@@ -152,6 +152,7 @@ export const TESSERACT_LANG_MAP: Partial<Record<string, TesseractLangCode>> = {
   'sk-sk': 'slk',
   'sl-si': 'slv',
   'es-es': 'spa',
+  'es-mx': 'spa',
   'spa-es': 'spa_old',
   'sq-al': 'sqi',
   'sr-rs': 'srp',

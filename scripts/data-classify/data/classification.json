@@ -866,7 +866,8 @@
         {
           "originalKey": "language",
           "type": "PreferenceTypes.LanguageVarious",
-          "defaultValue": "VALUE: null",
+          "defaultValue": "VALUE: 'es-MX'",
+          "nullable": true,
           "status": "classified",
           "category": "preferences",
           "targetKey": "app.language"
@@ -3172,7 +3173,7 @@
         {
           "originalKey": "Language",
           "type": "string",
-          "defaultValue": null,
+          "defaultValue": "VALUE: 'es-MX'",
           "status": "classified",
           "category": "preferences",
           "targetKey": "app.language"

@@ -135,6 +135,7 @@ export type LanguageVarious =
   | 'de-DE'
   | 'el-GR'
   | 'en-US'
+  | 'es-MX'
   | 'es-ES'
   | 'fr-FR'
   | 'it-IT'

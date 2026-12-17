@@ -4,6 +4,7 @@ export const languageEnglishNameMap: Record<LanguageVarious, string> = {
   'de-DE': 'German',
   'el-GR': 'Greek',
   'en-US': 'English',
+  'es-MX': 'Spanish (Mexico)',
   'es-ES': 'Spanish',
   'fr-FR': 'French',
   'it-IT': 'Italian',
@@ -32,6 +33,7 @@ export const languageNativeNameMap: Record<LanguageVarious, string> = {
   'ko-KR': '한국어',
   'ru-RU': 'Русский',
   'el-GR': 'Ελληνικά',
+  'es-MX': 'Español de México',
   'es-ES': 'Español',
   'fr-FR': 'Français',
   'pl-PL': 'Polski',
@@ -44,3 +46,4 @@ export const languageNativeNameMap: Record<LanguageVarious, string> = {
 }
 
 export const defaultLanguage = 'en-US'
+export const defaultAppLanguage: LanguageVarious = 'es-MX'

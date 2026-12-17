@@ -70,9 +70,26 @@ Requisito de aceptación de v0.1.0 (no mejora futura):
 - Preferencia configurable para que los asistentes respondan en es-MX por defecto.
 - Detectar cadenas nuevas/faltantes tras cada actualización de upstream.
 - No modificar los archivos de español existentes de upstream cuando sea posible crear una localización independiente.
-- Estado: **PENDIENTE** (se implementará tras la línea base, junto con Bloque 2/identidad o bloque propio).
+- Estado: **COMPLETADO** (v0.1.0).
+  - `src/renderer/i18n/locales/es-mx.json` (7730 claves) y `src/main/i18n/locales/es-mx.json` (425 claves), creados como archivos independientes; `es-es.json` de upstream intacto.
+  - Adaptación a español de México (computadora, celular, mouse, video, costo, presionar, etc.), traducción de cadenas que seguían en inglés y sustitución del nombre visible por `CHATSY STUDIO`; nombres oficiales de modelos/proveedores/protocolos conservados.
+  - `es-MX` añadido a `LanguageVarious`, selector de idioma, resolver de renderer/main, loader perezoso, dayjs `es-mx`, emojis, OCR, categorías de marketplace y ventana de reubicación.
+  - Defaults: `app.language` = `'es-MX'` y `agent.language` = `'Español de México'` en las fuentes de preferencias (`classification.json` / `target-key-definitions.json`), con soporte `nullable` en el generador para conservar `| null` (p. ej. "Seguir idioma de la conversación"). `getLanguage` cae a `defaultAppLanguage` (`es-MX`) si no hay preferencia.
+  - Validación: `pnpm chatsy:i18n:check` OK (renderer 7730/7730, main 425/425); `pnpm exec tsx scripts/i18n-check.ts` OK (165,739 traducciones).
+  - Tests: `OnboardingPage`, `RelocationApp`, `ExtensionsSourcesPage`, `resolver.test`, `GeneralSettings`, `AgentLanguageField`, `agentLanguage`, `AboutSettings`, `main i18n` y pruebas de identidad ajustadas pasan.
 
-## BLOQUE 2 — IDENTIDAD CHATSY STUDIO (EN CURSO)
+## BLOQUE 2 — IDENTIDAD CHATSY STUDIO (COMPLETADO)
+
+- [x] **Identidad visual oficial CHATSY** — commit `e462e59e21` (`feat(branding): implement official CHATSY visual identity`): 69 archivos, imagen maestra preservada, PNG 16–1024, ICO multirresolución, ICNS, favicon web, PWA 192/512 + maskable, Android adaptativo por densidad, bandeja monocromática, generador reproducible y README.
+- [x] **Nombre visible** `CHATSY STUDIO`: catálogos en-US y es-MX, títulos de ventanas HTML, About, onboarding, bandeja, diálogos/ventanas propias y textos de identidad seleccionados (MCP, API Gateway, OAuth, exportación). Sin reemplazos globales indiscriminados de nombres internos/atribuciones.
+- [x] **Versión de producto** `0.1.0` en `package.json`; versión upstream de referencia `2.2.8` conservada en `src/shared/utils/constants.ts` y documentada en `docs/chatsy/IDENTITY.md`.
+- [x] **Identidad independiente**: `appId` `com.chatsy.studio` (`electron-builder.yml` + `appEdition.ts`), GUID NSIS propio, `productName` `CHATSY STUDIO`, ejecutable Windows `CHATSY STUDIO`, Linux `chatsy-studio` (`chatsy-studio.desktop`, `StartupWMClass: chatsy-studio`).
+- [x] **Directorio de datos independiente**: userData `ChatsyStudio` (dev `ChatsyStudioDev`), logs en `<userData>/logs`, CHATSY home `~/.chatsy-studio`; sin tocar datos existentes de Cherry Studio. Portable conserva `data/` junto al ejecutable.
+- [x] **Protocolo propio**: `chatsy://` registrado (electron-builder, Linux mimeTypes, desktop file de AppImage y `ProtocolService`); `cherrystudio://` queda registrado como alias heredado para callbacks OAuth existentes.
+- [x] **Iconos en Windows/Linux**: reemplazados `build/icon.*`, `build/icons/*`, `build/tray_icon*`, logo del renderer y favicon; temas claros/oscuros compatibles (variantes monocromáticas de bandeja).
+- [x] **es-MX** como requisito de aceptación: ver sección de la enmienda arriba. `docs/chatsy/IDENTITY.md` resume valores y decisiones.
+- [ ] Pendiente opcional: otros idiomas originales (distintos de es-MX/en-US/es-ES) conservan las cadenas de nombre de producto de upstream; no se tocaron para minimizar conflictos.
+- Verificación: `pnpm typecheck:node` OK; `pnpm typecheck:web` OK; `pnpm i18n:check` OK; `pnpm chatsy:i18n:check` OK; tests dirigidos de rutas/identidad/i18n/preferencias/onboarding pasan. Nota: `moveToTrash.test.ts` falla en este Windows por `EPERM` al crear symlinks (restricción del entorno, no del cambio).
 
 ## BLOQUE 3 — RETIRADA COMERCIAL (PENDIENTE)
 
@@ -88,3 +105,6 @@ Requisito de aceptación de v0.1.0 (no mejora futura):
 |---|---|---|
 | `scripts/chatsy/run-electron-vite.mjs` (nuevo) | Evitar fallo de `dotenv-cli`/`cross-spawn` con rutas Windows con espacio; wrapper cross-platform que carga `.env` y lanza `electron-vite` con `node`. | `node scripts/chatsy/run-electron-vite.mjs --version`; `pnpm build` completo. |
 | `package.json` (scripts `build`, `dev`, `dev:watch`, `debug`) | Usar el wrapper anterior solo en invocaciones a `electron-vite`; resto de scripts intactos. | `pnpm build` OK; `pnpm exec electron-vite dev`/wrapper dev probado. |
+| `resources/chatsy-branding/**`, `scripts/chatsy/generate-branding-assets.mjs`, `build/icon*`, `build/icons/*`, `build/logo.png`, `build/tray_icon*`, `src/renderer/assets/images/logo.png`, `src/renderer/assets/images/favicon.ico`, `src/renderer/windows/main/index.html` | Identidad visual oficial CHATSY centralizada y generador reproducible. | Commit `e462e59e21`; validación ICO/ICNS/PNG y build de renderer. |
+| `electron-builder.yml`, `package.json`, `src/main/utils/appEdition.ts`, `src/main/core/paths/constants.ts`, `src/main/core/preboot/userDataLocation.ts`, `src/main/main.ts`, `src/main/services/protocol/ProtocolService.ts`, títulos/alt/textos visibles de identidad | Identidad independiente CHATSY STUDIO v0.1.0 (appId, datos, protocolo, nombres, versión). | Typecheck node/web OK; tests rutas/ProtocolService/appEdition/i18n pasan. |
+| `src/{renderer,main}/i18n/locales/es-mx.json`, `en-us.json` (nombre), resolvers/listas de idioma, `scripts/data-classify/**`, `preferenceSchemas.ts`, `AgentLanguageField`/presets, mapas emoji/marketplace/OCR, `scripts/chatsy/check-es-mx-i18n.mjs`, `docs/chatsy/IDENTITY.md` | Localización es-MX completa, default es-MX, preferencia de respuesta de asistentes y detección de faltantes. | `pnpm i18n:check` OK; `pnpm chatsy:i18n:check` OK; typecheck y tests dirigidos OK. |

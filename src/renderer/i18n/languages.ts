@@ -12,6 +12,7 @@ const APP_LANGUAGE_FLAGS: ReadonlyArray<{ value: LanguageVarious; flag: string }
   { value: 'ko-KR', flag: '🇰🇷' },
   { value: 'ru-RU', flag: '🇷🇺' },
   { value: 'el-GR', flag: '🇬🇷' },
+  { value: 'es-MX', flag: '🇲🇽' },
   { value: 'es-ES', flag: '🇪🇸' },
   { value: 'fr-FR', flag: '🇫🇷' },
   { value: 'pl-PL', flag: '🇵🇱' },

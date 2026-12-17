@@ -1265,7 +1265,8 @@
     {
       "targetKey": "agent.language",
       "type": "PreferenceTypes.AgentLanguagePreference",
-      "defaultValue": null,
+      "defaultValue": "Español de México",
+      "nullable": true,
       "status": "classified",
       "description": "Global default Agent reply language independent of UI (app.language). Human-readable label via AgentLanguageSchema (e.g. \"English\"); null means no language constraint is injected; per-Agent configuration.language overrides with undefined=inherit, null=explicit no constraint"
     },
