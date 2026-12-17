@@ -106,7 +106,18 @@ Requisito de aceptación de v0.1.0 (no mejora futura):
 - [x] Tests actualizados para la UI sin promociones: `UserAccountPanel`, `CherryCloudModelSelector`, `useCherryCloudModelSelectorData`, `CherryCloudQuotaNotice`, `ProviderQuotaNotice`, `ProfileSettings`, `ShellTabBarActions`, `Sidebar`, `DeviceConnectionsSettings`, `ModelSettings`, `ChatComposer` (204), `AgentComposer` (198), `MainApp`. Todos en verde.
 - Nota: `CherryCloudNotificationService` (recordatorios de renovación/suscripción) ya estaba restringido a edición CN por upstream; la edición de CHATSY es global. `SubscriptionSettings.tsx` queda sin uso para no perder código reversible.
 
-## BLOQUE 4 — SEGURIDAD INICIAL (PENDIENTE)
+## BLOQUE 4 — SEGURIDAD INICIAL (COMPLETADO)
+
+- [x] Actualizaciones de Cherry bloqueadas/deshabilitadas:
+  - `CHATSY_APP_UPDATES_ENABLED = false`; `AppUpdaterService` sin chequeo automático, sin red, sin descarga/instalación ni historial de releases cuando está desactivado; `quitAndInstall` no-op.
+  - `app.dist.auto_update.enabled` default `false`; eliminado `publish` (`releases.cherry-ai.com`) de `electron-builder.yml`; `verifyUpdateCodeSignature` restaurado a `true`.
+  - `queryUpdateAvailability()` → `unsupported`; `getUpgradeReleaseNotes()` → `unavailable` sin red; doctor/runtime no contactan el feed Cherry.
+- [x] Telemetría/reportes a Cherry deshabilitados:
+  - `CHATSY_TELEMETRY_ENABLED = false`; Sentry main/renderer no inicializan ni capturan; `ErrorReportingService` deshabilitado; `AnalyticsService` no activa cliente aunque la preferencia esté marcada; `app.privacy.data_collection.enabled` default `false`.
+  - Crash reporter local con `uploadToServer: false` y sin `submitURL`, identidad CHATSY STUDIO.
+- [x] Credenciales: `LoggerService` ahora redacta claves sensibles en objetos de log (`isSensitiveKey`/`REDACTED`) además de mensajes/stacks; sin secretos nuevos; auth oficial intacta.
+- [x] Documento `docs/chatsy/SECURITY.md` con controles aplicados y riesgos heredados (SQLite en claro, secretos en renderer, safeStorage Linux, CORS/gateway, deep links, backups, dependencias, DSN heredado).
+- Verificación: `pnpm typecheck:node`/`web` OK; tests updater/scheduler/notAvailable/Analytics/Sentry/SentryLog/LoggerService/crashTelemetry/preferenceSeeder/renderer Sentry/prepareWindow OK (380+ pruebas).
 
 ## BLOQUE 5 — PROVEEDORES (PENDIENTE)
 

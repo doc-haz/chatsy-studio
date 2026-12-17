@@ -23,7 +23,7 @@ import { IpcError, IpcErrorCode } from '@shared/ipc/errors/IpcError'
 import type { AppUpdaterNotAvailablePayload } from '@shared/ipc/schemas/app'
 import type { OutputFor } from '@shared/ipc/types'
 import type { FailureFacts } from '@shared/types/errorReporting'
-import { APP_NAME } from '@shared/utils/constants'
+import { APP_NAME, CHATSY_APP_UPDATES_ENABLED } from '@shared/utils/constants'
 import { isCancellation } from '@shared/utils/errorReporting'
 import {
   hasMultiLanguageReleaseNotes,
@@ -146,7 +146,8 @@ export class AppUpdaterService extends BaseService {
     // Packaged builds use app-update.yml generated from electron-builder.yml;
     // development uses the repository's dev-app-update.yml.
     autoUpdater.forceDevUpdateConfig = !app.isPackaged
-    autoUpdater.autoDownload = application.get('PreferenceService').get('app.dist.auto_update.enabled')
+    autoUpdater.autoDownload =
+      CHATSY_APP_UPDATES_ENABLED && application.get('PreferenceService').get('app.dist.auto_update.enabled')
     // Never auto-install on quit - user must explicitly click "Install Now"
     // Auto-install on quit can cause issues: unexpected updates on restart,
     // corruption if system shuts down during install, or app uninstall on force shutdown
@@ -182,7 +183,7 @@ export class AppUpdaterService extends BaseService {
 
     // Development builds skip automatic checks but still support manual checks.
     // Portable builds do not perform update checks.
-    if (!app.isPackaged || this.isPortable()) {
+    if (!CHATSY_APP_UPDATES_ENABLED || !app.isPackaged || this.isPortable()) {
       return
     }
     this.scheduleNextUpdateCheck(INITIAL_CHECK_DELAY_MS)
@@ -308,6 +309,7 @@ export class AppUpdaterService extends BaseService {
   }
 
   private async fetchReleaseHistory(): Promise<ReleaseNotesEntry[] | null> {
+    if (!CHATSY_APP_UPDATES_ENABLED) return null
     try {
       const { updateHeaders } = await this.getUpdateRequest()
       const response = await net.fetch(RELEASE_HISTORY_URL, {
@@ -342,6 +344,7 @@ export class AppUpdaterService extends BaseService {
     | { status: 'current'; currentVersion: string }
     | { status: 'available'; currentVersion: string; version: string }
   > {
+    if (!CHATSY_APP_UPDATES_ENABLED) return { status: 'unsupported' }
     if (this.isPortable()) return { status: 'unsupported' }
     const { currentVersion, updateChannel, updateHeaders } = await this.getUpdateRequest()
     const updater = new ReleaseNotesUpdater()
@@ -360,6 +363,7 @@ export class AppUpdaterService extends BaseService {
   }
 
   public async getLatestReleaseNotes(): Promise<ReleaseNotesEntry | null> {
+    if (!CHATSY_APP_UPDATES_ENABLED) return null
     try {
       const { updateChannel, updateHeaders } = await this.getUpdateRequest()
       const updater = new ReleaseNotesUpdater()
@@ -407,6 +411,9 @@ export class AppUpdaterService extends BaseService {
     ) {
       throw new IpcError(IpcErrorCode.VALIDATION_FAILED, 'Expected a stable upgrade range')
     }
+    if (!CHATSY_APP_UPDATES_ENABLED) {
+      return { fromVersion, toVersion: targetVersion, historyStatus: 'unavailable', releases: [] }
+    }
     const history = await this.fetchReleaseHistory()
     return {
       fromVersion,
@@ -439,6 +446,13 @@ export class AppUpdaterService extends BaseService {
    * broadcast (see `registerAutoUpdaterListeners`), not the return value.
    */
   private async performUpdateCheck() {
+    if (!CHATSY_APP_UPDATES_ENABLED) {
+      return {
+        currentVersion: app.getVersion(),
+        updateInfo: null
+      }
+    }
+
     void application.get('AnalyticsService').trackAppUpdate()
 
     if (this.isPortable()) {
@@ -488,6 +502,7 @@ export class AppUpdaterService extends BaseService {
    * discarded; cleanup is the single `unregister` registered in `onInit`.
    */
   private scheduleNextUpdateCheck(delayMs: number): void {
+    if (!CHATSY_APP_UPDATES_ENABLED) return
     application
       .get('SchedulerService')
       .registerSchedule(AUTO_UPDATE_SCHEDULE_ID, { kind: 'once', at: Date.now() + delayMs }, () =>
@@ -496,6 +511,7 @@ export class AppUpdaterService extends BaseService {
   }
 
   private async runScheduledUpdateCheck(): Promise<void> {
+    if (!CHATSY_APP_UPDATES_ENABLED) return
     try {
       // Gate per tick rather than subscribing to the preference: when disabled
       // the loop keeps ticking (harmless no-op) and resumes automatically once
@@ -520,6 +536,7 @@ export class AppUpdaterService extends BaseService {
   }
 
   public quitAndInstall() {
+    if (!CHATSY_APP_UPDATES_ENABLED) return
     application.markQuitting()
     setImmediate(() => autoUpdater.quitAndInstall(true, true))
   }

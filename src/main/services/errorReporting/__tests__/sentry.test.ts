@@ -6,6 +6,7 @@ import { mockMainLoggerService } from '@test-mocks/MainLoggerService'
 import { validate as isUuid } from 'uuid'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type * as SharedConstants from '@shared/utils/constants'
 import { LATEST_PRIVACY_POLICY_VERSION } from '@shared/utils/constants'
 
 type SentryEnvelope = Parameters<ReturnType<typeof SentryMain.makeElectronTransport>['send']>[0]
@@ -140,6 +141,11 @@ afterEach(async () => {
   vi.unstubAllEnvs()
   vi.unstubAllGlobals()
 })
+
+vi.mock('@shared/utils/constants', async (importOriginal) => ({
+  ...(await importOriginal<typeof SharedConstants>()),
+  CHATSY_TELEMETRY_ENABLED: true
+}))
 
 describe('Sentry consent gate', () => {
   it('delivers distinct native dumps through the SDK up to the critical hourly budget', async () => {

@@ -2,6 +2,8 @@ import type { UpdateInfo } from 'builder-util-runtime'
 import { CancellationError, HttpError } from 'builder-util-runtime'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type * as SharedConstants from '@shared/utils/constants'
+
 const { loggerErrorMock, netFetchMock, releaseNotesCheckMock, releaseNotesUpdaterInstances, trackAppUpdateMock } =
   vi.hoisted(() => ({
     loggerErrorMock: vi.fn(),
@@ -125,6 +127,11 @@ import { APP_NAME } from '@shared/utils/constants'
 import { shouldReportFailure } from '@shared/utils/errorReporting'
 
 import { AppUpdaterService, classifyUpdateFailure } from '../AppUpdaterService'
+
+vi.mock('@shared/utils/constants', async (importOriginal) => ({
+  ...(await importOriginal<typeof SharedConstants>()),
+  CHATSY_APP_UPDATES_ENABLED: true
+}))
 
 describe('AppUpdaterService', () => {
   let appUpdater: AppUpdaterService

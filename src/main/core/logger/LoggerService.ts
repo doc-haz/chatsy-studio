@@ -14,7 +14,7 @@ import { IpcChannel } from '@shared/IpcChannel'
 import type { ErrorObservation } from '@shared/types/errorReporting'
 import type { LogContextData, LogLevel, LogSourceWithContext } from '@shared/types/logger'
 import { LEVEL, LEVEL_MAP, MAX_LOG_RETENTION_DAYS } from '@shared/types/logger'
-import { redactSecretText } from '@shared/utils/redaction'
+import { isSensitiveKey, REDACTED, redactSecretText } from '@shared/utils/redaction'
 
 const ANSICOLORS = {
   RED: '\x1b[31m',
@@ -84,7 +84,9 @@ function sanitizeLogValue(value: unknown, depth = 0, seen = new WeakSet<object>(
   seen.add(value)
   if (Array.isArray(value)) return value.map((item) => sanitizeLogValue(item, depth + 1, seen))
   const out: Record<string, unknown> = {}
-  for (const [key, nested] of Object.entries(value)) out[key] = sanitizeLogValue(nested, depth + 1, seen)
+  for (const [key, nested] of Object.entries(value)) {
+    out[key] = isSensitiveKey(key) ? REDACTED : sanitizeLogValue(nested, depth + 1, seen)
+  }
   return out
 }
 

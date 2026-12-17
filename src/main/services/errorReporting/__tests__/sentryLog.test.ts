@@ -33,6 +33,7 @@ import { fileErrorCodes } from '@shared/ipc/errors/file'
 import { IpcError } from '@shared/ipc/errors/IpcError'
 import { IpcChannel } from '@shared/IpcChannel'
 import { AbsoluteFilePathSchema } from '@shared/types/file'
+import type * as SharedConstants from '@shared/utils/constants'
 import { LATEST_PRIVACY_POLICY_VERSION } from '@shared/utils/constants'
 import { markReportingHandled } from '@shared/utils/errorReporting'
 import { sanitizeSentryEvent } from '@shared/utils/sentry'
@@ -124,6 +125,11 @@ afterEach(async () => {
   await service._doDestroy()
   vi.unstubAllEnvs()
 })
+
+vi.mock('@shared/utils/constants', async (importOriginal) => ({
+  ...(await importOriginal<typeof SharedConstants>()),
+  CHATSY_TELEMETRY_ENABLED: true
+}))
 
 describe('Sentry log reporting', () => {
   it.each([

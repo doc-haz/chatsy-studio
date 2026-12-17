@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AnalyticsClient, AnalyticsClientOptions } from '@cherrystudio/analytics-client'
 import { BaseService } from '@main/core/lifecycle'
 import { getPackageEdition } from '@main/utils/appEdition'
+import type * as SharedConstants from '@shared/utils/constants'
 import { LATEST_PRIVACY_POLICY_VERSION } from '@shared/utils/constants'
 
 /**
@@ -107,6 +108,11 @@ beforeEach(() => {
   MockAnalyticsClient.mockClear()
   mockDestroy.mockImplementation(() => new Promise<void>((resolve) => destroyResolvers.push(resolve)))
 })
+
+vi.mock('@shared/utils/constants', async (importOriginal) => ({
+  ...(await importOriginal<typeof SharedConstants>()),
+  CHATSY_TELEMETRY_ENABLED: true
+}))
 
 describe('AnalyticsService data collection preference', () => {
   it('does not activate before the latest privacy policy is accepted', async () => {

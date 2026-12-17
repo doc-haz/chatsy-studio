@@ -7,6 +7,7 @@ import { application } from '@application'
 import { loggerService } from '@logger'
 import { BaseService, DependsOn, Injectable, Phase, ServicePhase } from '@main/core/lifecycle'
 import { isDataCollectionConsented } from '@main/utils/privacyConsent'
+import { CHATSY_TELEMETRY_ENABLED } from '@shared/utils/constants'
 import { hasReportingOwner, isCancellation, parseFailureFacts, shouldReportFailure } from '@shared/utils/errorReporting'
 import { getSentryLogContext } from '@shared/utils/sentry'
 
@@ -36,6 +37,7 @@ export class ErrorReportingService extends BaseService {
   }
 
   get enabled(): boolean {
+    if (!CHATSY_TELEMETRY_ENABLED) return false
     const preferences = application.getExisting('PreferenceService')
     return (
       !import.meta.env.DEV &&
@@ -49,7 +51,7 @@ export class ErrorReportingService extends BaseService {
   }
 
   protected onInit(): void {
-    if (import.meta.env.DEV) return
+    if (!CHATSY_TELEMETRY_ENABLED || import.meta.env.DEV) return
     // Scanning consumes startup dumps, so it must wait for preferences.
     addIntegration(sentryMinidumpIntegration())
     this.registerDisposable(
