@@ -1,0 +1,339 @@
+{
+  "generator": "scripts/chatsy/generate-branding-assets.mjs",
+  "master": {
+    "path": "resources/chatsy-branding/master/chatsy-studio-icon-master.png",
+    "width": 1254,
+    "height": 1254,
+    "bytes": 2410488,
+    "sha256": "877ec743c3a86a0d8bde4b46ffbb48d8e38625ccad77bc5a67345a68a71fc265"
+  },
+  "background": {
+    "r": 5,
+    "g": 12,
+    "b": 63
+  },
+  "outputs": [
+    {
+      "path": "png/icon-16.png",
+      "bytes": 1034,
+      "sha256": "7d42dd541f59f7382ac96e3dc890efcdcb4dda89706833c2f4e554df1367c0c0"
+    },
+    {
+      "path": "png/icon-24.png",
+      "bytes": 2011,
+      "sha256": "60731be9d3104c4c8d6addd7690fcc3479ca34f6477455a019d08816f4beefab"
+    },
+    {
+      "path": "png/icon-32.png",
+      "bytes": 3228,
+      "sha256": "6b6b27662ec3faf174e28baa66e73387f4d16970770b2bac7d13352cc45ac59d"
+    },
+    {
+      "path": "png/icon-48.png",
+      "bytes": 6658,
+      "sha256": "c43c4252b938693f48c7e04b6f014f99dc2c338f3c3a6dd3face5454b14d755c"
+    },
+    {
+      "path": "png/icon-64.png",
+      "bytes": 10914,
+      "sha256": "e03452af3fc0528c86d34d0e77fdc3f6719b8b575692fc36798f5021c1b0b775"
+    },
+    {
+      "path": "png/icon-128.png",
+      "bytes": 38955,
+      "sha256": "5b3b3fd2e870ad57246773c031ab4a5c8eeb326ae043a059c7317660211c7086"
+    },
+    {
+      "path": "png/icon-256.png",
+      "bytes": 133812,
+      "sha256": "71a0ecec79e9301976d75d611e5b9d82b1de4a1d3c73d342e4f1f50e4ccaf7b4"
+    },
+    {
+      "path": "png/icon-512.png",
+      "bytes": 484801,
+      "sha256": "4c113bc7062a41c27387790b64561330ef2c314dc9c3e1e72b51f7c61841498c"
+    },
+    {
+      "path": "png/icon-1024.png",
+      "bytes": 1848151,
+      "sha256": "24c3812e808f6b2390fab499dcca7964117361f480b75ee318a12be56db0d7fc"
+    },
+    {
+      "path": "ico/chatsy-studio.ico",
+      "bytes": 196730,
+      "sha256": "46c32c2ba2fa387c9c304505d93e7292bd7c1ba3fd69e316b0aae344e9d1bb04"
+    },
+    {
+      "path": "icns/chatsy-studio.icns",
+      "bytes": 3153746,
+      "sha256": "7268533c1f7247787a998bd247ab54e261102abcfd8c458071b990206bbfb32b"
+    },
+    {
+      "path": "web/favicon.ico",
+      "bytes": 23931,
+      "sha256": "604efdc7990afd29208aabdfae8018cfd110dd3b26772e2eaf760297b54bb6bd"
+    },
+    {
+      "path": "web/favicon-16x16.png",
+      "bytes": 1034,
+      "sha256": "7d42dd541f59f7382ac96e3dc890efcdcb4dda89706833c2f4e554df1367c0c0"
+    },
+    {
+      "path": "web/favicon-32x32.png",
+      "bytes": 3228,
+      "sha256": "6b6b27662ec3faf174e28baa66e73387f4d16970770b2bac7d13352cc45ac59d"
+    },
+    {
+      "path": "web/favicon-48x48.png",
+      "bytes": 6658,
+      "sha256": "c43c4252b938693f48c7e04b6f014f99dc2c338f3c3a6dd3face5454b14d755c"
+    },
+    {
+      "path": "web/apple-touch-icon.png",
+      "bytes": 72818,
+      "sha256": "fc04ec0799f582098df3071551cedf2923cfa2ecae2817c811742583d1c22841"
+    },
+    {
+      "path": "web/icon-192.png",
+      "bytes": 79828,
+      "sha256": "99ef7eaf03781965c47e1630222eb910db9ce8fa7b3b25e75643164d29663af6"
+    },
+    {
+      "path": "web/icon-maskable-192.png",
+      "bytes": 45091,
+      "sha256": "e2ca28bbb17ec5a14e5de9aea640ac7827864830c234dced808a0fdacc908358"
+    },
+    {
+      "path": "web/icon-512.png",
+      "bytes": 484801,
+      "sha256": "4c113bc7062a41c27387790b64561330ef2c314dc9c3e1e72b51f7c61841498c"
+    },
+    {
+      "path": "web/icon-maskable-512.png",
+      "bytes": 272610,
+      "sha256": "dd34f2f1e558a49ebaf43131394287cf399e217f2afb25019329acbc3448d1ee"
+    },
+    {
+      "path": "web/site.webmanifest",
+      "bytes": 685,
+      "sha256": "e7460369f716cd20d1a7d59d82d893da1869c3dfbb436c01a754387c7da33b64"
+    },
+    {
+      "path": "android/mipmap-mdpi/ic_launcher.png",
+      "bytes": 6574,
+      "sha256": "c6814553a8eaab4d47779edb639a2e54e1ce301fb21b8ef399ed7d21be7b0510"
+    },
+    {
+      "path": "android/mipmap-mdpi/ic_launcher_round.png",
+      "bytes": 6574,
+      "sha256": "c6814553a8eaab4d47779edb639a2e54e1ce301fb21b8ef399ed7d21be7b0510"
+    },
+    {
+      "path": "android/mipmap-mdpi/ic_launcher_foreground.png",
+      "bytes": 13297,
+      "sha256": "4fc632c440217aa35b0ec852d49d0270c8379df19681d127ab3f0c5b4c8c3c0b"
+    },
+    {
+      "path": "android/mipmap-mdpi/ic_launcher_background.png",
+      "bytes": 260,
+      "sha256": "f7dbbd684d330dc79ddda99ed5cefdb1b859f6387dfb2e431a2b9eb77b55aab0"
+    },
+    {
+      "path": "android/mipmap-hdpi/ic_launcher.png",
+      "bytes": 13414,
+      "sha256": "d12b85c025f33477a45fe42041e5ade7e7c90b7b6f42ac3fba554c64dda1a529"
+    },
+    {
+      "path": "android/mipmap-hdpi/ic_launcher_round.png",
+      "bytes": 13414,
+      "sha256": "d12b85c025f33477a45fe42041e5ade7e7c90b7b6f42ac3fba554c64dda1a529"
+    },
+    {
+      "path": "android/mipmap-hdpi/ic_launcher_foreground.png",
+      "bytes": 28428,
+      "sha256": "c5a8b70920abf3107148346faab8b6afb9e4651fdeffcf182dd7609acb299549"
+    },
+    {
+      "path": "android/mipmap-hdpi/ic_launcher_background.png",
+      "bytes": 395,
+      "sha256": "b439841d5149f5f725b795ea44c2971a50834f82efb1249ac07784fc3407928e"
+    },
+    {
+      "path": "android/mipmap-xhdpi/ic_launcher.png",
+      "bytes": 22465,
+      "sha256": "45fe1bd6dabc4a16d71468591d9b415055d1ed0de6d1adf28e515fafe7ae324c"
+    },
+    {
+      "path": "android/mipmap-xhdpi/ic_launcher_round.png",
+      "bytes": 22465,
+      "sha256": "45fe1bd6dabc4a16d71468591d9b415055d1ed0de6d1adf28e515fafe7ae324c"
+    },
+    {
+      "path": "android/mipmap-xhdpi/ic_launcher_foreground.png",
+      "bytes": 46812,
+      "sha256": "a7e0aa8d09ddc6888acae433616ac2de8e3b5218af84202f645b7ae2167b00ad"
+    },
+    {
+      "path": "android/mipmap-xhdpi/ic_launcher_background.png",
+      "bytes": 538,
+      "sha256": "f9a3a49011cc9c2d9483cd9515a46f6addf165b1ba73a93e8fc72c171e3f267b"
+    },
+    {
+      "path": "android/mipmap-xxhdpi/ic_launcher.png",
+      "bytes": 46307,
+      "sha256": "cf3efc898c9d1ab7fcd07e456964e4e1e3cbe9f8919c6ad839c65e32131add3b"
+    },
+    {
+      "path": "android/mipmap-xxhdpi/ic_launcher_round.png",
+      "bytes": 46307,
+      "sha256": "cf3efc898c9d1ab7fcd07e456964e4e1e3cbe9f8919c6ad839c65e32131add3b"
+    },
+    {
+      "path": "android/mipmap-xxhdpi/ic_launcher_foreground.png",
+      "bytes": 98697,
+      "sha256": "b8e9c07573ef848e9c64b628b84abf3e6e161403fc522cf950ab86d072b30dc4"
+    },
+    {
+      "path": "android/mipmap-xxhdpi/ic_launcher_background.png",
+      "bytes": 926,
+      "sha256": "1cd0b882bc6c9a8961b858c802ad1491aec44d2cdea0a6a9f190100a9b1070dd"
+    },
+    {
+      "path": "android/mipmap-xxxhdpi/ic_launcher.png",
+      "bytes": 79828,
+      "sha256": "99ef7eaf03781965c47e1630222eb910db9ce8fa7b3b25e75643164d29663af6"
+    },
+    {
+      "path": "android/mipmap-xxxhdpi/ic_launcher_round.png",
+      "bytes": 79828,
+      "sha256": "99ef7eaf03781965c47e1630222eb910db9ce8fa7b3b25e75643164d29663af6"
+    },
+    {
+      "path": "android/mipmap-xxxhdpi/ic_launcher_foreground.png",
+      "bytes": 164136,
+      "sha256": "f849a7a91ab793d35dd195612544bd1be02c3dcf95d066e605ebce909c94096c"
+    },
+    {
+      "path": "android/mipmap-xxxhdpi/ic_launcher_background.png",
+      "bytes": 1381,
+      "sha256": "3db3f29de02fb052377f1d51945f4a1cf1e3c904e22dc4f4694ee6d5abf16f31"
+    },
+    {
+      "path": "android/mipmap-anydpi-v26/ic_launcher.xml",
+      "bytes": 263,
+      "sha256": "b67187cab24a72f2de8543fd2cb4c5d93a48def77428725305b8cb3a0e3d44e4"
+    },
+    {
+      "path": "android/mipmap-anydpi-v26/ic_launcher_round.xml",
+      "bytes": 263,
+      "sha256": "b67187cab24a72f2de8543fd2cb4c5d93a48def77428725305b8cb3a0e3d44e4"
+    },
+    {
+      "path": "tray/tray-icon.png",
+      "bytes": 11039,
+      "sha256": "d0485fa78b30c659e7e0713404fbdde2d7d5205c296f70438679300e4d92e4fc"
+    },
+    {
+      "path": "tray/tray-icon-monochrome-dark.png",
+      "bytes": 2378,
+      "sha256": "ae603d800a81ff2a58bee81f8f096da3e0c9eb9533548a5f56860bf880629e25"
+    },
+    {
+      "path": "tray/tray-icon-monochrome-light.png",
+      "bytes": 2498,
+      "sha256": "1d93c9df1fcb986d7b98154809d09af0de541945bb68c33c3d2faf5ae00b6256"
+    }
+  ],
+  "targets": [
+    {
+      "path": "build/icon.png",
+      "bytes": 1848151,
+      "sha256": "24c3812e808f6b2390fab499dcca7964117361f480b75ee318a12be56db0d7fc"
+    },
+    {
+      "path": "build/icons/16x16.png",
+      "bytes": 1034,
+      "sha256": "7d42dd541f59f7382ac96e3dc890efcdcb4dda89706833c2f4e554df1367c0c0"
+    },
+    {
+      "path": "build/icons/24x24.png",
+      "bytes": 2011,
+      "sha256": "60731be9d3104c4c8d6addd7690fcc3479ca34f6477455a019d08816f4beefab"
+    },
+    {
+      "path": "build/icons/32x32.png",
+      "bytes": 3228,
+      "sha256": "6b6b27662ec3faf174e28baa66e73387f4d16970770b2bac7d13352cc45ac59d"
+    },
+    {
+      "path": "build/icons/48x48.png",
+      "bytes": 6658,
+      "sha256": "c43c4252b938693f48c7e04b6f014f99dc2c338f3c3a6dd3face5454b14d755c"
+    },
+    {
+      "path": "build/icons/64x64.png",
+      "bytes": 10914,
+      "sha256": "e03452af3fc0528c86d34d0e77fdc3f6719b8b575692fc36798f5021c1b0b775"
+    },
+    {
+      "path": "build/icons/128x128.png",
+      "bytes": 38955,
+      "sha256": "5b3b3fd2e870ad57246773c031ab4a5c8eeb326ae043a059c7317660211c7086"
+    },
+    {
+      "path": "build/icons/256x256.png",
+      "bytes": 133812,
+      "sha256": "71a0ecec79e9301976d75d611e5b9d82b1de4a1d3c73d342e4f1f50e4ccaf7b4"
+    },
+    {
+      "path": "build/icons/512x512.png",
+      "bytes": 484801,
+      "sha256": "4c113bc7062a41c27387790b64561330ef2c314dc9c3e1e72b51f7c61841498c"
+    },
+    {
+      "path": "build/icons/1024x1024.png",
+      "bytes": 1848151,
+      "sha256": "24c3812e808f6b2390fab499dcca7964117361f480b75ee318a12be56db0d7fc"
+    },
+    {
+      "path": "build/icon.ico",
+      "bytes": 196730,
+      "sha256": "46c32c2ba2fa387c9c304505d93e7292bd7c1ba3fd69e316b0aae344e9d1bb04"
+    },
+    {
+      "path": "build/icon.icns",
+      "bytes": 3153746,
+      "sha256": "7268533c1f7247787a998bd247ab54e261102abcfd8c458071b990206bbfb32b"
+    },
+    {
+      "path": "build/logo.png",
+      "bytes": 1848151,
+      "sha256": "24c3812e808f6b2390fab499dcca7964117361f480b75ee318a12be56db0d7fc"
+    },
+    {
+      "path": "build/tray_icon.png",
+      "bytes": 11039,
+      "sha256": "d0485fa78b30c659e7e0713404fbdde2d7d5205c296f70438679300e4d92e4fc"
+    },
+    {
+      "path": "build/tray_icon_dark.png",
+      "bytes": 2378,
+      "sha256": "ae603d800a81ff2a58bee81f8f096da3e0c9eb9533548a5f56860bf880629e25"
+    },
+    {
+      "path": "build/tray_icon_light.png",
+      "bytes": 2498,
+      "sha256": "1d93c9df1fcb986d7b98154809d09af0de541945bb68c33c3d2faf5ae00b6256"
+    },
+    {
+      "path": "src/renderer/assets/images/logo.png",
+      "bytes": 1848151,
+      "sha256": "24c3812e808f6b2390fab499dcca7964117361f480b75ee318a12be56db0d7fc"
+    },
+    {
+      "path": "src/renderer/assets/images/favicon.ico",
+      "bytes": 23931,
+      "sha256": "604efdc7990afd29208aabdfae8018cfd110dd3b26772e2eaf760297b54bb6bd"
+    }
+  ]
+}
