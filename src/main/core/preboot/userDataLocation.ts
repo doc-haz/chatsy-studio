@@ -4,7 +4,7 @@ import path from 'node:path'
 import { app } from 'electron'
 
 import { loggerService } from '@logger'
-import { DEV_PROFILE_ROOT, resolveDevUserDataPath } from '@main/core/paths/constants'
+import { DEV_PROFILE_ROOT, resolveDefaultUserDataPath, resolveDevUserDataPath } from '@main/core/paths/constants'
 import { isLinux, isPortable, isWin } from '@main/core/platform'
 import { bootConfigService } from '@main/data/bootConfig'
 
@@ -75,7 +75,12 @@ export function resolveUserDataLocation(): void {
     const portablePath = path.join(portableDir || app.getPath('exe'), 'data')
     app.setPath('userData', portablePath)
     logger.info('userData set for portable build', { portablePath })
+    return
   }
+
+  const defaultPath = resolveDefaultUserDataPath()
+  app.setPath('userData', defaultPath)
+  logger.info('userData set to CHATSY default', { defaultPath })
 }
 
 /**

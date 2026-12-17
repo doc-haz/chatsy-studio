@@ -22,7 +22,7 @@ const logger = loggerService.withContext('Mcp:OAuthClientProvider')
 
 const DEFAULT_CALLBACK_PORT = 12346
 const DEFAULT_CALLBACK_PATH = '/oauth/callback'
-const DEFAULT_CLIENT_NAME = 'Cherry Studio'
+const DEFAULT_CLIENT_NAME = 'CHATSY STUDIO'
 const DEFAULT_CLIENT_URI = 'https://cherryai.com'
 export const DEFAULT_MCP_OAUTH_REDIRECT_URL = `http://127.0.0.1:${DEFAULT_CALLBACK_PORT}${DEFAULT_CALLBACK_PATH}`
 export const DEFAULT_MCP_OAUTH_CLIENT_METADATA_URL = 'https://cherryai.com/oauth/client-metadata.json'

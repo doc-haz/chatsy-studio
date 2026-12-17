@@ -18,7 +18,8 @@ import path from 'node:path'
 
 import { app } from 'electron'
 
-export const CHERRY_HOME_DIRNAME = '.cherrystudio'
+export const CHERRY_HOME_DIRNAME = '.chatsy-studio'
+const CHATSY_USER_DATA_DIRNAME = 'ChatsyStudio'
 
 function resolveDevProfileRoot(): string | undefined {
   if (app.isPackaged) return undefined
@@ -38,6 +39,10 @@ export const CHERRY_HOME = DEV_PROFILE_ROOT
   ? path.join(DEV_PROFILE_ROOT, CHERRY_HOME_DIRNAME)
   : path.join(os.homedir(), CHERRY_HOME_DIRNAME)
 export const BOOT_CONFIG_PATH = path.join(CHERRY_HOME, 'boot-config.json')
+
+export function resolveDefaultUserDataPath(): string {
+  return path.join(app.getPath('appData'), CHATSY_USER_DATA_DIRNAME)
+}
 
 const DEFAULT_DEV_USER_DATA_SUFFIX = 'Dev'
 
@@ -80,23 +85,13 @@ function resolveDevUserDataSuffix(): string {
  */
 export function resolveDevUserDataPath(): string {
   if (DEV_PROFILE_ROOT) return path.join(DEV_PROFILE_ROOT, 'userData')
-  return app.getPath('userData') + resolveDevUserDataSuffix()
+  return resolveDefaultUserDataPath() + resolveDevUserDataSuffix()
 }
 
-// Divert dev logs BEFORE the app.getPath('logs') call below caches Electron's
-// default. That default never sees the dev userData suffix — on macOS it
-// derives from the app *name* (~/Library/Logs/CherryStudio), elsewhere from
-// the not-yet-suffixed userData — so without this a dev run would interleave
-// its logs with a packaged install's.
-if (!app.isPackaged) {
-  app.setAppLogsPath(
-    DEV_PROFILE_ROOT
-      ? path.join(DEV_PROFILE_ROOT, 'logs')
-      : process.platform === 'darwin'
-        ? app.getPath('logs') + resolveDevUserDataSuffix()
-        : path.join(resolveDevUserDataPath(), 'logs')
-  )
-}
+const CHATSY_LOGS_ROOT = DEV_PROFILE_ROOT
+  ? path.join(DEV_PROFILE_ROOT, 'logs')
+  : path.join(app.isPackaged ? resolveDefaultUserDataPath() : resolveDevUserDataPath(), 'logs')
+app.setAppLogsPath(CHATSY_LOGS_ROOT)
 
 /**
  * Logs directory. Resolves to Electron's platform-standard location:

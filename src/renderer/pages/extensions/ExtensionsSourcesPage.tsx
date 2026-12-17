@@ -26,7 +26,7 @@ import { cn } from '@renderer/utils/style'
 const BUILTIN_SOURCES = [
   {
     id: 'curated',
-    title: 'Cherry Studio Curated',
+    title: 'CHATSY STUDIO Curated',
     descriptionKey: 'extensions.sources.builtin_curated_desc',
     to: '/app/marketplace' as const
   },

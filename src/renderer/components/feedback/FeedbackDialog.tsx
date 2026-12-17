@@ -99,7 +99,7 @@ export function FeedbackDialog({ open, onOpenChange, settingsLayout }: FeedbackD
   const openEmailFeedback = async () => {
     const { version } = await ipcApi.request('app.get_info')
     const platform = window.electron.process.platform
-    const url = `mailto:${FEEDBACK_EMAIL}?subject=Cherry Studio Feedback&body=%0A%0AVersion: ${version} | Platform: ${platform}`
+    const url = `mailto:${FEEDBACK_EMAIL}?subject=CHATSY STUDIO Feedback&body=%0A%0AVersion: ${version} | Platform: ${platform}`
     await openExternalWebsite(url)
   }
 

@@ -22,9 +22,13 @@ import { parseMcpInstallProtocolUrl } from './handlers/mcpInstall'
 import { handleNavigateProtocolUrl } from './handlers/navigate'
 import { handleProvidersProtocolUrl } from './handlers/providersImport'
 
+export const CHATSY_PROTOCOL = 'chatsy'
+/** Legacy scheme kept registered for existing OAuth callbacks and external links. */
 export const CHERRY_STUDIO_PROTOCOL = 'cherrystudio'
+const PROTOCOL_SCHEMES = [CHATSY_PROTOCOL, CHERRY_STUDIO_PROTOCOL] as const
+const hasProtocolScheme = (value: string) => PROTOCOL_SCHEMES.some((scheme) => value.startsWith(`${scheme}://`))
 
-const DESKTOP_FILE_NAME = 'cherrystudio-url-handler.desktop'
+const DESKTOP_FILE_NAME = 'chatsy-url-handler.desktop'
 const execAsync = promisify(exec)
 const logger = loggerService.withContext('ProtocolService')
 
@@ -70,7 +74,7 @@ export class ProtocolService extends BaseService {
 
     // Deep links decide whether to raise Main when dispatched. A plain relaunch raises the current surface.
     const secondInstanceHandler = (_event: Electron.Event, argv: string[]) => {
-      const url = argv.find((arg) => arg.startsWith(`${CHERRY_STUDIO_PROTOCOL}://`))
+      const url = argv.find(hasProtocolScheme)
       if (url) this.handleProtocolUrl(url)
       else this.handleActivation()
     }
@@ -160,12 +164,16 @@ export class ProtocolService extends BaseService {
       if (process.argv.length >= 2) {
         const entry = process.argv[1]
         const absoluteEntry = path.isAbsolute(entry) ? entry : path.resolve(process.cwd(), entry)
-        app.setAsDefaultProtocolClient(CHERRY_STUDIO_PROTOCOL, process.execPath, [absoluteEntry])
+        for (const scheme of PROTOCOL_SCHEMES) {
+          app.setAsDefaultProtocolClient(scheme, process.execPath, [absoluteEntry])
+        }
       }
     } else if (isWin && isPortable && process.env.PORTABLE_EXECUTABLE_FILE) {
-      app.setAsDefaultProtocolClient(CHERRY_STUDIO_PROTOCOL, process.env.PORTABLE_EXECUTABLE_FILE, [])
+      for (const scheme of PROTOCOL_SCHEMES) {
+        app.setAsDefaultProtocolClient(scheme, process.env.PORTABLE_EXECUTABLE_FILE, [])
+      }
     } else {
-      app.setAsDefaultProtocolClient(CHERRY_STUDIO_PROTOCOL)
+      for (const scheme of PROTOCOL_SCHEMES) app.setAsDefaultProtocolClient(scheme)
     }
   }
 
@@ -260,13 +268,13 @@ export class ProtocolService extends BaseService {
   }
 
   private handleArgvForUrl(args: string[]) {
-    const url = args.find((arg) => arg.startsWith(CHERRY_STUDIO_PROTOCOL + '://'))
+    const url = args.find(hasProtocolScheme)
     if (url) this.handleProtocolUrl(url)
   }
 
   /**
    * Sets up deep linking for the AppImage build on Linux by creating a .desktop file.
-   * This allows the OS to open cherrystudio:// URLs with this App.
+   * This allows the OS to open chatsy:// URLs (and legacy cherrystudio:// callbacks) with this App.
    */
   private async setupAppImageDeepLink(): Promise<void> {
     // Only run on Linux and when packaged as an AppImage
@@ -284,11 +292,11 @@ export class ProtocolService extends BaseService {
       }
 
       const desktopFileContent = `[Desktop Entry]
-Name=Cherry Studio
+Name=CHATSY STUDIO
 Exec=${escapePathForExec(appPath)} %U
 Terminal=false
 Type=Application
-MimeType=x-scheme-handler/${CHERRY_STUDIO_PROTOCOL};
+MimeType=x-scheme-handler/${CHATSY_PROTOCOL};x-scheme-handler/${CHERRY_STUDIO_PROTOCOL};
 NoDisplay=true
 `
 

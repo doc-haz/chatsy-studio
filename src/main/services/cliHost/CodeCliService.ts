@@ -841,9 +841,9 @@ export class CodeCliService extends BaseService {
         const batContent = [
           '@echo off',
           'chcp 65001 >nul 2>&1', // Switch to UTF-8 code page for international path support
-          `title ${cliTool} - Cherry Studio`,
+          `title ${cliTool} - CHATSY STUDIO`,
           'echo ================================================',
-          'echo Cherry Studio CLI Tool Launcher',
+          'echo CHATSY STUDIO CLI Tool Launcher',
           `echo Tool: ${cliTool}`,
           `echo Time: ${new Date().toLocaleString()}`,
           'echo ================================================',

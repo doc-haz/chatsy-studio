@@ -68,7 +68,7 @@ describe('Add subscription source focus', () => {
     else await user.click(dialog.getByRole('button', { name: action }))
     await waitFor(() => expect(trigger).toHaveFocus())
     await user.tab()
-    expect(from === 'header' ? empty : screen.getByRole('button', { name: 'Cherry Studio Curated' })).toHaveFocus()
+    expect(from === 'header' ? empty : screen.getByRole('button', { name: 'CHATSY STUDIO Curated' })).toHaveFocus()
   })
 
   it.each([

@@ -33,9 +33,12 @@ import { CHERRY_MEDIA_SCHEME_DECLARATION } from '@main/services/mediaProtocol'
 import { configureRemoteDebugging } from '@main/services/remoteDebugging'
 import { runUserDataRelocation } from '@main/services/userDataRelocation'
 import { getApplicationId } from '@main/utils/appEdition'
+import { APP_NAME } from '@shared/utils/constants'
 
 import { registerIpc } from './ipc'
 import { versionService } from './services/VersionService'
+
+app.setName(APP_NAME)
 
 // should be the first to resolveUserDataLocation()
 resolveUserDataLocation()

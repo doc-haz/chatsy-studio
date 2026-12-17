@@ -225,7 +225,7 @@ const AboutSettings: FC = () => {
 
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-x-2">
-                <span className="text-lg leading-6 font-semibold text-foreground">Cherry Studio</span>
+                <span className="text-lg leading-6 font-semibold text-foreground">CHATSY STUDIO</span>
                 {version && (
                   <Button
                     variant="ghost"

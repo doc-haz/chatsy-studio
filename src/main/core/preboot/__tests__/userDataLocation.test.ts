@@ -30,6 +30,7 @@ interface ElectronStubOptions {
   isPackaged?: boolean
   exePath?: string
   userData?: string
+  appData?: string
 }
 
 interface FsStubOptions {
@@ -61,12 +62,21 @@ const bootConfigGetMock = vi.fn()
 const bootConfigSetMock = vi.fn()
 const bootConfigPersistMock = vi.fn()
 const TASK_ID = '11111111-1111-4111-8111-111111111111'
+const APP_DATA = resolvePath('/mock/appData')
+const DEFAULT_USER_DATA = resolvePath('/mock/appData/ChatsyStudio')
+const DEFAULT_USER_DATA_DEV = `${DEFAULT_USER_DATA}Dev`
 
 function stubElectron(opts: ElectronStubOptions = {}) {
-  const { isPackaged = true, exePath = resolvePath('/mock/exe'), userData = resolvePath('/mock/userData') } = opts
+  const {
+    isPackaged = true,
+    exePath = resolvePath('/mock/exe'),
+    userData = resolvePath('/mock/userData'),
+    appData = APP_DATA
+  } = opts
   const getPath = vi.fn((key: string) => {
     if (key === 'exe') return exePath
     if (key === 'userData') return userData
+    if (key === 'appData') return appData
     return resolvePath('/mock/unknown')
   })
   vi.doMock('electron', () => ({
@@ -297,7 +307,7 @@ describe('resolveUserDataLocation', () => {
       stubFs()
       const { resolveUserDataLocation } = await loadModule()
       resolveUserDataLocation()
-      expect(setPathMock).toHaveBeenCalledWith('userData', resolvePath('/mock/userDataDev'))
+      expect(setPathMock).toHaveBeenCalledWith('userData', DEFAULT_USER_DATA_DEV)
       expect(setPathMock).toHaveBeenCalledTimes(1)
     })
 
@@ -309,7 +319,7 @@ describe('resolveUserDataLocation', () => {
       stubFs()
       const { resolveUserDataLocation } = await loadModule()
       resolveUserDataLocation()
-      expect(setPathMock).toHaveBeenCalledWith('userData', resolvePath('/mock/userDataDevQuito'))
+      expect(setPathMock).toHaveBeenCalledWith('userData', `${DEFAULT_USER_DATA}DevQuito`)
       expect(setPathMock).toHaveBeenCalledTimes(1)
     })
 
@@ -323,10 +333,12 @@ describe('resolveUserDataLocation', () => {
       const { resolveUserDataLocation } = await loadModule()
       resolveUserDataLocation()
 
-      expect(mkdirSync).toHaveBeenCalledWith('/private/tmp/cherry-profile/userData', { recursive: true })
-      expect(mkdirSync).toHaveBeenCalledWith('/private/tmp/cherry-profile/home/temp', { recursive: true })
-      expect(setPathMock).toHaveBeenCalledWith('temp', '/private/tmp/cherry-profile/home/temp')
-      expect(setPathMock).toHaveBeenCalledWith('userData', '/private/tmp/cherry-profile/userData')
+      expect(mkdirSync).toHaveBeenCalledWith(join('/private/tmp/cherry-profile', 'userData'), { recursive: true })
+      expect(mkdirSync).toHaveBeenCalledWith(join('/private/tmp/cherry-profile', 'home', 'temp'), {
+        recursive: true
+      })
+      expect(setPathMock).toHaveBeenCalledWith('temp', join('/private/tmp/cherry-profile', 'home', 'temp'))
+      expect(setPathMock).toHaveBeenCalledWith('userData', join('/private/tmp/cherry-profile', 'userData'))
       expect(bootConfigGetMock).not.toHaveBeenCalled()
     })
 
@@ -338,7 +350,7 @@ describe('resolveUserDataLocation', () => {
       stubFs()
       const { resolveUserDataLocation } = await loadModule()
       resolveUserDataLocation()
-      expect(setPathMock).toHaveBeenCalledWith('userData', resolvePath('/mock/userDataDev'))
+      expect(setPathMock).toHaveBeenCalledWith('userData', DEFAULT_USER_DATA_DEV)
       expect(setPathMock).toHaveBeenCalledTimes(1)
     })
 
@@ -353,7 +365,7 @@ describe('resolveUserDataLocation', () => {
       expect(setPathMock).toHaveBeenCalledTimes(1)
     })
 
-    it('BootConfig has matching exe but path is missing (statSync throws): falls through, no setPath', async () => {
+    it('BootConfig has matching exe but path is missing (statSync throws): falls back to CHATSY default', async () => {
       stubConstants({ isLinux: false, isWin: false, isPortable: false })
       stubElectron({ exePath: resolvePath('/mock/exe') })
       stubBootConfig({ 'app.user_data_path': { [resolvePath('/mock/exe')]: resolvePath('/custom/data') } })
@@ -364,20 +376,22 @@ describe('resolveUserDataLocation', () => {
       })
       const { resolveUserDataLocation } = await loadModule()
       resolveUserDataLocation()
-      expect(setPathMock).not.toHaveBeenCalled()
+      expect(setPathMock).toHaveBeenCalledWith('userData', DEFAULT_USER_DATA)
+      expect(setPathMock).toHaveBeenCalledTimes(1)
     })
 
-    it('BootConfig has matching exe but path is a file, not a directory: falls through, no setPath', async () => {
+    it('BootConfig has matching exe but path is a file, not a directory: falls back to CHATSY default', async () => {
       stubConstants({ isLinux: false, isWin: false, isPortable: false })
       stubElectron({ exePath: resolvePath('/mock/exe') })
       stubBootConfig({ 'app.user_data_path': { [resolvePath('/mock/exe')]: resolvePath('/custom/data') } })
       stubFs({ statSyncImpl: () => ({ isDirectory: () => false, isFile: () => true }) })
       const { resolveUserDataLocation } = await loadModule()
       resolveUserDataLocation()
-      expect(setPathMock).not.toHaveBeenCalled()
+      expect(setPathMock).toHaveBeenCalledWith('userData', DEFAULT_USER_DATA)
+      expect(setPathMock).toHaveBeenCalledTimes(1)
     })
 
-    it('BootConfig has matching exe but path is not writable (accessSync throws): falls through, no setPath', async () => {
+    it('BootConfig has matching exe but path is not writable (accessSync throws): falls back to CHATSY default', async () => {
       stubConstants({ isLinux: false, isWin: false, isPortable: false })
       stubElectron({ exePath: resolvePath('/mock/exe') })
       stubBootConfig({ 'app.user_data_path': { [resolvePath('/mock/exe')]: resolvePath('/custom/data') } })
@@ -389,17 +403,19 @@ describe('resolveUserDataLocation', () => {
       })
       const { resolveUserDataLocation } = await loadModule()
       resolveUserDataLocation()
-      expect(setPathMock).not.toHaveBeenCalled()
+      expect(setPathMock).toHaveBeenCalledWith('userData', DEFAULT_USER_DATA)
+      expect(setPathMock).toHaveBeenCalledTimes(1)
     })
 
-    it('BootConfig has no matching exe key: falls through, no setPath', async () => {
+    it('BootConfig has no matching exe key: falls back to CHATSY default', async () => {
       stubConstants({ isLinux: false, isWin: false, isPortable: false })
       stubElectron({ exePath: resolvePath('/mock/exe') })
       stubBootConfig({ 'app.user_data_path': { [resolvePath('/other/exe')]: resolvePath('/custom/data') } })
       stubFs()
       const { resolveUserDataLocation } = await loadModule()
       resolveUserDataLocation()
-      expect(setPathMock).not.toHaveBeenCalled()
+      expect(setPathMock).toHaveBeenCalledWith('userData', DEFAULT_USER_DATA)
+      expect(setPathMock).toHaveBeenCalledTimes(1)
     })
 
     it('BootConfig empty + isPortable=true: setPath called with portableDir/data', async () => {
@@ -414,14 +430,15 @@ describe('resolveUserDataLocation', () => {
       expect(setPathMock).toHaveBeenCalledTimes(1)
     })
 
-    it('BootConfig empty + non-portable: no-op (falls through to Electron default)', async () => {
+    it('BootConfig empty + non-portable: uses independent CHATSY userData', async () => {
       stubConstants({ isLinux: false, isWin: false, isPortable: false })
       stubElectron({ exePath: resolvePath('/mock/exe') })
       stubBootConfig({ 'app.user_data_path': {} })
       stubFs()
       const { resolveUserDataLocation } = await loadModule()
       resolveUserDataLocation()
-      expect(setPathMock).not.toHaveBeenCalled()
+      expect(setPathMock).toHaveBeenCalledWith('userData', DEFAULT_USER_DATA)
+      expect(setPathMock).toHaveBeenCalledTimes(1)
     })
 
     it('AppImage normalized key matches in BootConfig: setPath called', async () => {
@@ -554,7 +571,7 @@ describe('resolveUserDataLocation', () => {
       expect(cpSyncMock).not.toHaveBeenCalled()
       // setPath is still called — but with the Dev suffix, not the
       // relocation target.
-      expect(setPathMock).toHaveBeenCalledWith('userData', resolvePath('/mock/userDataDev'))
+      expect(setPathMock).toHaveBeenCalledWith('userData', DEFAULT_USER_DATA_DEV)
       expect(setPathMock).toHaveBeenCalledTimes(1)
     })
   })

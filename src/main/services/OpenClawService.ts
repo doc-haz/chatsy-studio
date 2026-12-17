@@ -1406,7 +1406,7 @@ export class OpenClawService extends BaseService {
         }
       } else if (await this.checkPortOpen(port)) {
         return requirePortFree
-          ? { success: false, message: 'Gateway is running outside Cherry Studio' }
+          ? { success: false, message: 'Gateway is running outside CHATSY STUDIO' }
           : { success: true }
       }
 
@@ -1574,7 +1574,7 @@ export class OpenClawService extends BaseService {
   }
 
   /**
-   * Sync Cherry Studio Provider configuration to OpenClaw
+   * Sync CHATSY STUDIO Provider configuration to OpenClaw
    */
   public async syncConfig(uniqueModelId: UniqueModelId, port?: number, viaGateway = false): Promise<OperationResult> {
     return this.gatewayLifecycleMutex.runExclusive(async () => {
@@ -1645,7 +1645,7 @@ export class OpenClawService extends BaseService {
       provider: {
         id: openClawCli.gatewayProviderId,
         type: 'openai',
-        name: 'Cherry Studio',
+        name: 'CHATSY STUDIO',
         apiHost: credential.baseUrl,
         apiKey: credential.apiKey,
         models: [model]
