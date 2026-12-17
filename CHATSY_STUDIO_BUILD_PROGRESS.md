@@ -119,7 +119,16 @@ Requisito de aceptación de v0.1.0 (no mejora futura):
 - [x] Documento `docs/chatsy/SECURITY.md` con controles aplicados y riesgos heredados (SQLite en claro, secretos en renderer, safeStorage Linux, CORS/gateway, deep links, backups, dependencias, DSN heredado).
 - Verificación: `pnpm typecheck:node`/`web` OK; tests updater/scheduler/notAvailable/Analytics/Sentry/SentryLog/LoggerService/crashTelemetry/preferenceSeeder/renderer Sentry/prepareWindow OK (380+ pruebas).
 
-## BLOQUE 5 — PROVEEDORES (PENDIENTE)
+## BLOQUE 5 — PROVEEDORES (COMPLETADO — validación sin credenciales; pruebas en vivo pendientes del propietario)
+
+- [x] Inventario y verificación reproducible con `pnpm chatsy:providers:check` (`scripts/chatsy/check-providers.mjs`):
+  - 70 proveedores; 43 con endpoints OpenAI-compatible.
+  - `commandcode` (Command Code): OpenAI-compatible/Anthropic/Responses en `https://api.commandcode.ai/provider/v1`; preset ACP existente `command-code` (`command-code acp`, env `COMMAND_CODE_API_KEY`); 0 modelos empaquetados (usar API `/models` o añadir manualmente).
+  - `opencode` (OpenCode Go): OpenAI-compatible/Anthropic/Responses en `https://opencode.ai/zen/go/v1`; 67 modelos con contratos de razonamiento; paquete ACP `@cherrystudio/agent-runtime-opencode-acp` y preset/CLI existentes.
+  - Creación de proveedor personalizado existente soporta OpenAI Chat Completions/Responses/Anthropic/Google; válida URLs.
+- [x] No se crearon adaptadores nuevos ni se modificó CHATSY HOME; no se pidieron ni guardaron credenciales reales.
+- [x] Tests ejecutados (sin red/credenciales): suite main de proveedores/streaming/razonamiento/herramientas/cancelación/ACP 1011 passed + 18 skipped; renderer `customProviderCreation` + `ProviderApiOptionsDrawer` 27 passed; shared `codeCliTools` 6 passed. Ajuste menor: `CodeCliService.test` compara mensaje localizado con `t(...)` por default es-MX.
+- [x] Documento `docs/chatsy/PROVIDERS_VALIDATION.md` con inventario, evidencia y checklist de pruebas en vivo con credenciales del propietario (CHATSY HOME OpenAI-compatible, Command Code API+ACP, OpenCode API+ACP, streaming/razonamiento/herramientas/cancelación/selección de modelos). No se declaran pruebas en vivo no ejecutadas.
 
 ## BLOQUE 6 — COMPILACIÓN Y ENTREGA (PENDIENTE)
 

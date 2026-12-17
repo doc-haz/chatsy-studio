@@ -42,6 +42,7 @@
     "changeset:version": "changeset version && pnpm format",
     "chatsy:branding:generate": "node scripts/chatsy/generate-branding-assets.mjs",
     "chatsy:i18n:check": "node scripts/chatsy/check-es-mx-i18n.mjs",
+    "chatsy:providers:check": "node scripts/chatsy/check-providers.mjs",
     "check": "node scripts/validation/run.mjs",
     "check:all": "pnpm check --all",
     "check:case-collisions": "tsx scripts/check-case-sensitive-collisions.ts",
