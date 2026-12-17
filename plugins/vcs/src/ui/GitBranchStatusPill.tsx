@@ -1,7 +1,7 @@
 import { GitBranch } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
-import { useHostActions, usePluginRpcClient, usePluginTranslation } from '@cherrystudio/plugin-sdk/ui'
+import { usePluginRpcClient, usePluginTranslation, useWindow } from '@cherrystudio/plugin-sdk/ui'
 import type { AgentWorkspaceInlineStatusProps } from '@cherrystudio/plugin-sdk/ui/agent'
 import {
   Button,
@@ -30,7 +30,14 @@ interface PendingDirtySwitch {
  */
 export function GitBranchStatusPill({ workspacePath, isIsolated }: AgentWorkspaceInlineStatusProps) {
   const { t } = usePluginTranslation()
-  const { notify } = useHostActions()
+  const windowApi = useWindow()
+  const notify = (input: Parameters<NonNullable<typeof windowApi>['notify']>[0]) => {
+    try {
+      windowApi?.notify(input)
+    } catch {
+      /* ignore when deactivating */
+    }
+  }
   const rpc = usePluginRpcClient<VcsRpcContract>()
   const [branch, setBranch] = useState<string | null>(null)
   const [switching, setSwitching] = useState(false)
@@ -81,7 +88,6 @@ export function GitBranchStatusPill({ workspacePath, isIsolated }: AgentWorkspac
 
   const handleSelectBranch = async (item: GitRefItem) => {
     if (switching) return
-    if (item.kind === 'local' && item.name === branch) return
     setSwitching(true)
     try {
       const inspected = await rpc.branch.inspectSwitch({
@@ -89,6 +95,10 @@ export function GitBranchStatusPill({ workspacePath, isIsolated }: AgentWorkspac
         targetRef: item.ref,
         targetKind: item.kind
       })
+      if (inspected.isCurrent) {
+        setBranch(inspected.targetBranchName)
+        return
+      }
       if (inspected.checkedOutInWorktree) {
         notify({
           level: 'warn',
@@ -138,6 +148,7 @@ export function GitBranchStatusPill({ workspacePath, isIsolated }: AgentWorkspac
         activeRef={toQualifiedLocalRef(branch)}
         triggerText={branch}
         triggerTestId="git-branch-switcher-trigger"
+        side="top"
         triggerClassName="h-7 max-w-56 gap-1.5 rounded-md px-2 text-xs text-muted-foreground hover:text-foreground"
         disabled={switching}
         loadInitialBranch={false}
