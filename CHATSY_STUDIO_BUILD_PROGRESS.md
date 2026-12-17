@@ -1,0 +1,90 @@
+# CHATSY STUDIO — BUILD PROGRESS (MISIÓN 002)
+
+- Fecha: 2026-12-17
+- Rama de desarrollo: `chatsy-development`
+- Repositorio: `C:\Azuara\Chatsy Studio` (Desktop)
+- Prioridad de plataformas (enmienda): **Windows 11 x64 y Ubuntu Linux x64 a la misma prioridad desde v0.1.0**. Linux no se difiere. Ubuntu será el entorno principal de CHATSY HOME/servicios centrales. La validación Linux real queda pendiente (ver `docs/chatsy/LINUX_VALIDATION_ROG_ALLY_X.md`).
+- Reglas permanentes: no push, no releases, no modificar Mobile, no modificar CHATSY HOME, no MAGI, no memoria compartida, no ocultar errores.
+
+## Estado Git de línea base
+
+- Rama: `chatsy-development`.
+- Remotos: `origin` = `https://github.com/doc-haz/chatsy-studio.git`; `upstream` = `https://github.com/CherryHQ/cherry-studio.git`.
+- Punto de recuperación: tag anotado `chatsy-baseline-20261217` en `5c56372b69` (documentación de auditoría).
+- `git fetch --all --prune` ejecutado. `upstream/main` = `5b573a235d`.
+- Merge de sincronización: `b9fe53ec59` (`merge: sync upstream/main 5b573a235d into chatsy-development`), sin conflictos (`merge-tree` limpio previamente verificado).
+  - 16 commits de upstream, 364 archivos, +35134/-7666; incluye refactor de `plugin-sdk`/`plugins/github`/`plugins/vcs`, cambios en `src/main`/`src/renderer`, migración SQLite `0062_slow_query_indexes.sql` y `pnpm-lock.yaml`.
+- Documentos de auditoría preservados en `docs/chatsy/`; `.commandcode/` excluido en `.git/info/exclude`.
+- Mobile (`C:\Azuara\Chatsy Studio Mobile`): sin cambios; `git fetch` previo mostró 0/0.
+
+## BLOQUE 1 — LÍNEA BASE (COMPLETADO)
+
+- [x] Comprobar estado Git y remotos.
+- [x] `git fetch` para estado real de upstream.
+- [x] Revisar cambios recientes de upstream antes de integrarlos (listado, stat, archivos clave y `merge-tree` sin conflictos).
+- [x] Preservar documentos de auditoría y configuraciones locales.
+- [x] Crear punto de recuperación (`tag chatsy-baseline-20261217`).
+- [x] Verificar versiones de Node, pnpm y dependencias:
+  - Node del sistema: v24.24.0; Node exigido: `>=26.15.0 <27` (`engineStrict: true`).
+  - `fnm` disponible; Node **v26.15.0** instalado en `%APPDATA%\fnm\node-versions\v26.15.0\installation` (incluye pnpm). PATH usado para builds: esa instalación primero.
+  - pnpm `12.6.0`; Electron `45.2.2`; electron-vite `6.0.0`; electron-builder `26.15.6`; better-sqlite3 `13.0.3`; React `19.3.1`; TypeScript `5.9.3`.
+  - `pnpm install --frozen-lockfile --offline` OK; `pnpm exec install-electron` → `electron.exe` presente, `electron --version` = `v45.2.2`; `pnpm rebuild:electron` → `✔ Rebuild Complete`; `pnpm download:binaries` descargó mise/bun/uv/rg/MinGit a `resources/binaries/win32-x64`.
+- [x] Compilar Cherry Studio sin modificaciones funcionales:
+  - `pnpm build` completo OK tras resolver el error de `dotenv-cli` (ver abajo): build de 35 runtimes + typecheck + electron-vite (main/preload/renderer) + utility processes + pi-acp.
+  - Se compilaron addons nativos `native/external-app` y `terminal-scope` durante el build.
+- [x] Ejecutar Cherry Studio sin modificaciones y registrar resultado:
+  - Ejecución con perfil aislado (`CS_DEV_PROFILE_ROOT` en scratchpad) mediante `pnpm exec electron-vite dev`.
+  - Logs: `Bootstrap Summary` con **119 servicios en 1185 ms** (106 whenReady, 7 background), `Window created` para `main` (dev server `http://localhost:5173/windows/main/index.html`) y `subWindow`; sin errores fatales; advertencias normales de arranque (incluye auto-heal de proveedores `cherryai`/`cherryai-subscription` en perfil nuevo).
+  - Proceso detenido correctamente al terminar la prueba; sin procesos `electron.exe` residuales.
+- [x] Errores encontrados y resolución:
+  1. **`dotenv -- electron-vite build` falla en Windows con ruta con espacio** (`Cannot find module 'C:\Azuara\electron-vite\bin\electron-vite.js'`): `dotenv-cli`/`cross-spawn` rompe el shim `.CMD` cuando la ruta del repo contiene espacios (`Chatsy Studio`).
+     - Resolución: nuevo wrapper cross-platform `scripts/chatsy/run-electron-vite.mjs` (carga `.env` con `dotenv` si existe, resuelve `electron-vite/bin/electron-vite.js` y lo lanza con `process.execPath` sin `.cmd`). Scripts `build`, `dev`, `dev:watch` y `debug` de `package.json` usan el wrapper. `pnpm build` verificado OK; `node scripts/chatsy/run-electron-vite.mjs --version` → `electron-vite/6.0.0 win32-x64 node-v26.15.0`.
+  2. **`pnpm prepare:system-speech` falla** (`Visual Studio C++ x64 tools with ATL were not found`): VS 2022 Build Tools está instalado (MSVC 14.44.35207, C++ y Python 3.14 disponibles) pero falta el componente `Microsoft.VisualStudio.Component.VC.ATL`; el entorno no tiene permisos de administrador (`net session` → NOT_ADMIN) y no hay otra instalación de VS con ATL.
+     - Impacto: el helper nativo SAPI `cherry-system-speech.exe` no se compila; la app inicia igualmente (el resto de funciones no depende de él). `pnpm dev` se detiene en `preview:system-speech` hasta instalar ATL.
+     - Acción para el propietario (Windows): abrir Visual Studio Installer → Build Tools 2022 → Modificar → instalar "C++ ATL for latest v143 build tools (x86 & x64)" (`Microsoft.VisualStudio.Component.VC.ATL`), o ejecutar como administrador:
+       `"C:\Program Files (x86)\Microsoft Visual Studio\Installer\setup.exe" modify --installPath "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools" --add Microsoft.VisualStudio.Component.VC.ATL --quiet --norestart`
+     - Mientras tanto, la app puede ejecutarse con `pnpm exec electron-vite dev` (o `node scripts/chatsy/run-electron-vite.mjs dev`) tras `pnpm build`.
+  3. Node del sistema es v24.24.0 (no cumple `engines`): se usa Node 26.15.0 de `fnm` anteponiendo su ruta al PATH. No se modificó la configuración global del sistema.
+- [x] Comandos y hallazgos para Ubuntu/ROG Ally X: documentados en `docs/chatsy/LINUX_VALIDATION_ROG_ALLY_X.md` (pendiente de ejecución real).
+
+### Comandos Windows usados (referencia)
+
+```bat
+set "PATH=%APPDATA%\fnm\node-versions\v26.15.0\installation;%PATH%"
+pnpm install --frozen-lockfile
+pnpm exec install-electron
+pnpm rebuild:electron
+pnpm download:binaries
+pnpm build
+set "CS_DEV_PROFILE_ROOT=C:\ruta\perfil-aislado"
+node scripts/chatsy/run-electron-vite.mjs dev
+```
+
+## Enmienda — LOCALIZACIÓN ESPAÑOL DE MÉXICO (es-MX)
+
+Requisito de aceptación de v0.1.0 (no mejora futura):
+- es-MX como idioma **predeterminado** en instalaciones nuevas; inglés de EE. UU. como alternativa; conservar todos los idiomas originales de Cherry Studio.
+- Traducción completa de la interfaz (menús, settings, notificaciones, errores, diálogos, onboarding) usando el sistema i18n existente, con archivos de localización independientes para `es-MX`; evitar español de España; formatos regionales de México (fecha, hora, números, moneda).
+- Mantener intactos nombres oficiales de modelos, proveedores, protocolos y tecnologías.
+- Aplicar a Desktop Windows, Desktop Linux, Web y posteriormente Android; permitir cambio de idioma en configuración.
+- Preferencia configurable para que los asistentes respondan en es-MX por defecto.
+- Detectar cadenas nuevas/faltantes tras cada actualización de upstream.
+- No modificar los archivos de español existentes de upstream cuando sea posible crear una localización independiente.
+- Estado: **PENDIENTE** (se implementará tras la línea base, junto con Bloque 2/identidad o bloque propio).
+
+## BLOQUE 2 — IDENTIDAD CHATSY STUDIO (EN CURSO)
+
+## BLOQUE 3 — RETIRADA COMERCIAL (PENDIENTE)
+
+## BLOQUE 4 — SEGURIDAD INICIAL (PENDIENTE)
+
+## BLOQUE 5 — PROVEEDORES (PENDIENTE)
+
+## BLOQUE 6 — COMPILACIÓN Y ENTREGA (PENDIENTE)
+
+## Registro de cambios propios (para sincronización upstream)
+
+| Archivo | Motivo | Test/verificación |
+|---|---|---|
+| `scripts/chatsy/run-electron-vite.mjs` (nuevo) | Evitar fallo de `dotenv-cli`/`cross-spawn` con rutas Windows con espacio; wrapper cross-platform que carga `.env` y lanza `electron-vite` con `node`. | `node scripts/chatsy/run-electron-vite.mjs --version`; `pnpm build` completo. |
+| `package.json` (scripts `build`, `dev`, `dev:watch`, `debug`) | Usar el wrapper anterior solo en invocaciones a `electron-vite`; resto de scripts intactos. | `pnpm build` OK; `pnpm exec electron-vite dev`/wrapper dev probado. |
