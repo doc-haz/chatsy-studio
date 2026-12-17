@@ -1,30 +1,14 @@
-import { ChevronRight, CreditCard, Gauge, Loader2, LogIn, RotateCcw, Settings } from 'lucide-react'
+import { Loader2, LogIn, RotateCcw, Settings } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import {
-  Avatar,
-  AvatarImage,
-  Button,
-  ColFlex,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  EmojiAvatar,
-  HoverCard,
-  HoverCardContent,
-  HoverCardTrigger
-} from '@cherrystudio/ui'
+import { Avatar, AvatarImage, ColFlex, DropdownMenuItem, DropdownMenuSeparator, EmojiAvatar } from '@cherrystudio/ui'
 import { usePreference } from '@data/hooks/usePreference'
-import { CherryCloudQuotaUsage } from '@renderer/components/CherryCloudQuotaUsage'
 import { CommandShortcut } from '@renderer/components/command'
 import { useAppEdition } from '@renderer/hooks/useAppEdition'
 import useAvatar from '@renderer/hooks/useAvatar'
 import { useCherryAccountSession } from '@renderer/hooks/useCherryAccountSession'
-import { useCherryCloudPlans, useCherryCloudSubscribeReminder } from '@renderer/hooks/useCherryCloudPlans'
-import { openCherryCloudAccountPortal } from '@renderer/services/cherryCloudAccountPortal'
-import { startCherryCloudSubscription } from '@renderer/services/cherryCloudSubscription'
 import { openSettingsTab } from '@renderer/services/mainWindowNavigation'
-import { formatQuotaPercent, getLowestRemainingPercent } from '@renderer/utils/cherryCloudQuota'
 import { isEmoji } from '@renderer/utils/naming'
 
 import { AppearanceMenu } from './layout/AppearanceMenu'
@@ -52,15 +36,7 @@ export function UserAccountPanel({
     isAuthorizing
   } = useCherryAccountSession()
   const isGlobalEdition = useAppEdition() === 'global'
-  const showSubscribeDot = useCherryCloudSubscribeReminder()
   const isCloudSignedIn = cloudStatus?.phase === 'signed-in'
-
-  const {
-    plansQuery: { data: plans, error: plansError, mutate: reloadPlans },
-    activePaid,
-    upcomingPaid,
-    isPlansReady
-  } = useCherryCloudPlans()
 
   const handleOpenAccountDetails = () => {
     onRequestClose?.()
@@ -72,13 +48,8 @@ export function UserAccountPanel({
     openSettingsTab()
   }
 
-  const activePaidPlan = activePaid
-  // A bought plan that has not started yet is shown as such, not offered again.
-  const upcomingPaidPlan = activePaidPlan ? undefined : upcomingPaid
-  const paidPlanName = (activePaidPlan ?? upcomingPaidPlan)?.plan.display_name
-  const remainingPercent = activePaidPlan ? (getLowestRemainingPercent(activePaidPlan) ?? null) : null
   const cloudSubtitle = isCloudSignedIn
-    ? paidPlanName || cloudStatus.displayName || t('settings.provider.cherry_cloud.logged_in')
+    ? cloudStatus.displayName || t('settings.provider.cherry_cloud.logged_in')
     : isAuthorizing
       ? t('settings.provider.cherry_cloud.signing_in')
       : cloudStatusLoadState === 'error'
@@ -87,41 +58,6 @@ export function UserAccountPanel({
   const cloudSubtitleRole =
     isCloudSignedIn || isAuthorizing ? 'status' : cloudStatusLoadState === 'error' ? 'alert' : undefined
   const accountDisplayName = userName || t('settings.profile.title')
-  const subscriptionLoading =
-    cloudStatusLoadState === 'loading' || isAuthorizing || (isCloudSignedIn && !plans && !plansError)
-  const subscriptionFailed =
-    cloudStatusLoadState === 'error' || (isCloudSignedIn && !paidPlanName && !isPlansReady && !subscriptionLoading)
-  const subscriptionAction = subscriptionLoading ? (
-    t('common.loading')
-  ) : subscriptionFailed ? (
-    t('common.retry')
-  ) : upcomingPaidPlan ? (
-    t('settings.subscription.upcoming')
-  ) : paidPlanName ? (
-    remainingPercent === null ? (
-      t('settings.subscription.no_quota')
-    ) : (
-      t('settings.subscription.remaining', { percent: formatQuotaPercent(remainingPercent) })
-    )
-  ) : (
-    <span className="text-link">{t('settings.subscription.go_to_subscribe')}</span>
-  )
-  const handleSubscriptionClick = () => {
-    if (cloudStatusLoadState === 'error') {
-      void loadCloudStatus()
-    } else if (!isCloudSignedIn) {
-      void startCherryCloudSubscription()
-    } else if (!isPlansReady && !paidPlanName) {
-      void reloadPlans().catch(() => {})
-    } else if (plans) {
-      onRequestClose?.()
-      if (paidPlanName) {
-        openSettingsTab('/settings/profile')
-      } else {
-        void startCherryCloudSubscription()
-      }
-    }
-  }
   const cloudHeaderAction: {
     label: string
     loading: boolean
@@ -152,42 +88,6 @@ export function UserAccountPanel({
             }
           : null
 
-  // The web account page has the full usage breakdown the desktop summary leaves out.
-  const openUsage = () => {
-    onRequestClose?.()
-    void openCherryCloudAccountPortal()
-  }
-  const subscriptionRow = (
-    <DropdownMenuItem
-      className="h-8 min-h-8 gap-2 py-0"
-      disabled={subscriptionLoading}
-      // The click handler closes the menu itself when it navigates; retry and loading keep it open.
-      onSelect={(event) => {
-        event.preventDefault()
-        handleSubscriptionClick()
-      }}>
-      {paidPlanName ? (
-        <Gauge className="!text-muted-foreground size-4 shrink-0" aria-hidden />
-      ) : (
-        <CreditCard className="!text-muted-foreground size-4 shrink-0" aria-hidden />
-      )}
-      <span className="shrink-0">
-        {paidPlanName ? t('settings.subscription.usage') : t('settings.subscription.card_label')}
-      </span>
-      <span className="ml-auto flex min-w-0 items-center gap-1 text-muted-foreground">
-        <span className="truncate">{subscriptionAction}</span>
-        {showSubscribeDot && !subscriptionLoading && (
-          <span
-            aria-hidden
-            data-testid="subscribe-reminder-dot"
-            className="size-1.5 shrink-0 rounded-full bg-destructive"
-          />
-        )}
-        <ChevronRight className="size-4 shrink-0" aria-hidden />
-      </span>
-    </DropdownMenuItem>
-  )
-
   return (
     <>
       <DropdownMenuItem
@@ -215,28 +115,6 @@ export function UserAccountPanel({
         </ColFlex>
       </DropdownMenuItem>
       <DropdownMenuSeparator />
-      {activePaidPlan ? (
-        <HoverCard openDelay={150} closeDelay={120}>
-          <HoverCardTrigger asChild>{subscriptionRow}</HoverCardTrigger>
-          <HoverCardContent side="right" align="start" sideOffset={8} className="w-64">
-            <div className="truncate font-medium text-sm">{activePaidPlan.plan.display_name}</div>
-            <div className="mt-2 border-border border-t pt-1">
-              <CherryCloudQuotaUsage entitlement={activePaidPlan} />
-            </div>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="mt-1 w-full justify-between px-0 text-muted-foreground text-xs hover:bg-transparent hover:text-foreground"
-              onClick={openUsage}>
-              {t('settings.subscription.view_usage_details')}
-              <ChevronRight className="size-3.5" aria-hidden />
-            </Button>
-          </HoverCardContent>
-        </HoverCard>
-      ) : (
-        subscriptionRow
-      )}
       <NotificationCenterButton
         onRequestClose={() => {
           onNotificationsOpen?.()

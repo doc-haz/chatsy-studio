@@ -109,7 +109,8 @@ export function useCherryCloudModelSelectorOffers(
   enabled: boolean,
   includeAgentOnlyModels: boolean,
   offerFilter: CherryCloudOfferFilter,
-  showOffers: boolean
+  showOffers: boolean,
+  showSubscriptionOffers: boolean = showOffers
 ) {
   const { session, plansQuery, activePaid, upcomingPaid, isPlansReady } = useCherryCloudPlans(enabled)
   const { amdActivationRequiredModels, signInRequiredModels } = useCherryCloudModelAvailability(enabled)
@@ -141,7 +142,7 @@ export function useCherryCloudModelSelectorOffers(
       activePaid.plan.models ?? plansQuery.data?.available_plans.find((plan) => plan.id === activePaid.plan.id)?.models
     return new Set(planModels?.map((model) => model.id) ?? activePaid.quota_pools.flatMap((pool) => pool.model_ids))
   }, [activePaid, plansQuery.data])
-  const canOfferSubscription = showOffers && (signedOut || (isPlansReady && !paidPlan))
+  const canOfferSubscription = showOffers && showSubscriptionOffers && (signedOut || (isPlansReady && !paidPlan))
   const offers = useMemo(() => {
     const publicModels = (free: boolean) =>
       publicPlans?.plans.filter((plan) => plan.is_free === free).flatMap((plan) => plan.models)

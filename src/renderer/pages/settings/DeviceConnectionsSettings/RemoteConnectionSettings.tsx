@@ -25,7 +25,6 @@ import {
   settingsFlatDividerClassName,
   settingsSelectContentClassName
 } from '@renderer/pages/settings/settingsStyles'
-import { startCherryCloudSubscription } from '@renderer/services/cherryCloudSubscription'
 
 import type { useRelayPreferences } from './useRelayPreferences'
 
@@ -233,9 +232,6 @@ export function RemoteConnectionSettings({
         {isPlanRequired && (
           <SettingRow>
             <span className="text-xs text-warning">{t('deviceConnections.relay.status.entitlement_required')}</span>
-            <Button size="sm" onClick={() => void startCherryCloudSubscription()}>
-              {t('deviceConnections.relay.view_plans')}
-            </Button>
           </SettingRow>
         )}
 

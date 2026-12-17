@@ -91,7 +91,20 @@ Requisito de aceptación de v0.1.0 (no mejora futura):
 - [ ] Pendiente opcional: otros idiomas originales (distintos de es-MX/en-US/es-ES) conservan las cadenas de nombre de producto de upstream; no se tocaron para minimizar conflictos.
 - Verificación: `pnpm typecheck:node` OK; `pnpm typecheck:web` OK; `pnpm i18n:check` OK; `pnpm chatsy:i18n:check` OK; tests dirigidos de rutas/identidad/i18n/preferencias/onboarding pasan. Nota: `moveToTrash.test.ts` falla en este Windows por `EPERM` al crear symlinks (restricción del entorno, no del cambio).
 
-## BLOQUE 3 — RETIRADA COMERCIAL (PENDIENTE)
+## BLOQUE 3 — RETIRADA COMERCIAL (COMPLETADO)
+
+- [x] Eliminados recordatorios y adopción automática de planes comerciales:
+  - `MainApp.tsx` ya no invoca `useCherryCloudSubscriptionReminder` (sin toast de activación de plan ni adopción automática del modelo por defecto).
+  - IPC `cherry_cloud.default_model.adopt` devuelve `false` (no adopta modelos de planes comerciales aunque se invoque).
+  - `UserAccountMenu` sin punto/descripción de "suscribirse"; `UserAccountPanel` sin fila de suscripción, plan, cuota promocional ni portal de planes; se conserva identidad de cuenta, login oficial CN y menú de notificaciones/apariencia/ayuda/settings.
+  - `ProfileSettings` ya no muestra `SubscriptionSettings`; la ruta `/settings/subscription` sigue redirigiendo a `/settings/profile` y el componente queda sin render (reversible).
+  - `CherryCloudModelSelector`: por defecto oculta ofertas de planes pagados; conserva ofertas gratuitas de CherryAI (sign-in) y AMD. `false` explícito sigue ocultando todas las filas bloqueadas (painters/knowledge/config); `true` queda como opt-in para pruebas. `ModelSettings` dejó de activar planes pagados.
+  - `CherryCloudQuotaNotice`: sin botón "ir a suscribirse" ni "ver uso" de plan; conserva mensaje de cuota, login de CherryAI gratuito, entrada AMD gratuita y cambio de modelo.
+  - `ProviderQuotaNotice`: aviso genérico de cuota de proveedor con cambio de modelo; eliminada la promoción de plan CherryAI.
+  - Conexión remota: eliminados botones "ver planes" (`RemoteConnectionSettings` / `RemoteRelaySettings`); se conservan acceso directo LAN/VPN, relay personalizado/self-hosted, login y estado de entitlement sin CTA comercial.
+- [x] Conservado: proveedores externos, feeds/suscripciones de Skills, cuota genérica, autenticación oficial, acceso remoto directo y CherryAI gratuito cuando aplique. No se intenta evadir entitlements ni restricciones de servicios comerciales.
+- [x] Tests actualizados para la UI sin promociones: `UserAccountPanel`, `CherryCloudModelSelector`, `useCherryCloudModelSelectorData`, `CherryCloudQuotaNotice`, `ProviderQuotaNotice`, `ProfileSettings`, `ShellTabBarActions`, `Sidebar`, `DeviceConnectionsSettings`, `ModelSettings`, `ChatComposer` (204), `AgentComposer` (198), `MainApp`. Todos en verde.
+- Nota: `CherryCloudNotificationService` (recordatorios de renovación/suscripción) ya estaba restringido a edición CN por upstream; la edición de CHATSY es global. `SubscriptionSettings.tsx` queda sin uso para no perder código reversible.
 
 ## BLOQUE 4 — SEGURIDAD INICIAL (PENDIENTE)
 

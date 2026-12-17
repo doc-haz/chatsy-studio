@@ -4,43 +4,36 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { CherryCloudQuotaNotice } from '../CherryCloudQuotaNotice'
 
-const { execute, openSettingsTab, startCherryCloudSubscription } = vi.hoisted(() => ({
-  execute: vi.fn(),
-  openSettingsTab: vi.fn(),
-  startCherryCloudSubscription: vi.fn()
-}))
+const { execute } = vi.hoisted(() => ({ execute: vi.fn() }))
 
 vi.mock('@renderer/hooks/command', () => ({ useCommandRuntime: () => ({ execute }) }))
-vi.mock('@renderer/services/mainWindowNavigation', () => ({ openSettingsTab }))
-vi.mock('@renderer/services/cherryCloudSubscription', () => ({ startCherryCloudSubscription }))
 
 const request = vi.mocked(window.api.ipcApi.request)
 beforeEach(() => vi.clearAllMocks())
 
 describe('CherryCloudQuotaNotice', () => {
-  it('explains the daily free limit and starts a subscription from it', async () => {
+  it('explains the daily free limit without offering a subscription', async () => {
     render(
       <CherryCloudQuotaNotice exhaustion={{ reason: 'quota_exhausted', isFreeModel: true, isSubscribed: false }} />
     )
 
     expect(screen.getByText('这是免费模型，每天有使用次数限制，请明天再试或切换订阅模型')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: '去订阅' }))
-
-    expect(startCherryCloudSubscription).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('button', { name: '去订阅' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '查看用量' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '切换模型' }))
+    expect(execute).toHaveBeenCalledWith('chat.model.select')
   })
 
-  it('opens usage settings and switches models from a paid quota notice', async () => {
+  it('switches models from a paid quota notice without a subscription prompt', async () => {
     render(
       <CherryCloudQuotaNotice exhaustion={{ reason: 'quota_exhausted', isFreeModel: false, isSubscribed: true }} />
     )
 
     expect(screen.getByText('套餐额度已用完，待重置')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: '查看用量' }))
+    expect(screen.queryByRole('button', { name: '去订阅' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '查看用量' })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: '切换模型' }))
-
-    expect(openSettingsTab).toHaveBeenCalledWith('/settings/profile')
     expect(execute).toHaveBeenCalledWith('chat.model.select')
-    expect(startCherryCloudSubscription).not.toHaveBeenCalled()
   })
 
   it('asks a signed-out user to sign in', async () => {
@@ -52,7 +45,6 @@ describe('CherryCloudQuotaNotice', () => {
     await userEvent.click(screen.getByRole('button', { name: '登录' }))
 
     expect(request).toHaveBeenCalledWith('cherry_cloud.login.start', undefined)
-    expect(startCherryCloudSubscription).not.toHaveBeenCalled()
   })
 
   it('offers only a model switch for a delisted model', async () => {
@@ -83,38 +75,17 @@ describe('CherryCloudQuotaNotice', () => {
     await userEvent.click(screen.getByRole('button', { name: 'AMD 授权' }))
 
     expect(request).toHaveBeenCalledWith('cherry_cloud.amd_entry.open', { modelId: 'amd/qwen' })
-    expect(startCherryCloudSubscription).not.toHaveBeenCalled()
   })
 
   it.each([
-    ['subscription_required', '订阅后才能使用该模型', true],
-    ['not_in_plan', '当前套餐不包含该模型', false]
-  ] as const)(
-    'explains a locked model (%s) and offers a subscription only when it helps',
-    async (reason, text, offers) => {
-      render(<CherryCloudQuotaNotice exhaustion={{ reason, isFreeModel: false, isSubscribed: !offers }} />)
+    ['subscription_required', '订阅后才能使用该模型'],
+    ['not_in_plan', '当前套餐不包含该模型']
+  ] as const)('explains a locked model (%s) without a subscription button', async (reason, text) => {
+    render(<CherryCloudQuotaNotice exhaustion={{ reason, isFreeModel: false, isSubscribed: false }} />)
 
-      expect(screen.getByText(text)).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: '去订阅' }) !== null).toBe(offers)
-      await userEvent.click(screen.getByRole('button', { name: '切换模型' }))
-      expect(execute).toHaveBeenCalledWith('chat.model.select')
-    }
-  )
-})
-
-it('offers no purchase or login while quota subscription facts are unknown', () => {
-  render(
-    <CherryCloudQuotaNotice exhaustion={{ reason: 'quota_exhausted', isFreeModel: true, isSubscribed: undefined }} />
-  )
-  expect(screen.queryByRole('button', { name: '去订阅' })).toBeNull()
-  expect(screen.queryByRole('button', { name: '登录' })).toBeNull()
-})
-
-it.each(['loading', 'error', 'stale'] as const)('keeps %s session/plan facts neutral', (state) => {
-  render(
-    <CherryCloudQuotaNotice exhaustion={{ reason: 'unknown', state, isFreeModel: false, isSubscribed: undefined }} />
-  )
-  expect(screen.queryByRole('button', { name: '登录' })).toBeNull()
-  expect(screen.queryByRole('button', { name: '去订阅' })).toBeNull()
-  expect(screen.queryByText('当前套餐不包含该模型')).toBeNull()
+    expect(screen.getByText(text)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '去订阅' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '切换模型' }))
+    expect(execute).toHaveBeenCalledWith('chat.model.select')
+  })
 })

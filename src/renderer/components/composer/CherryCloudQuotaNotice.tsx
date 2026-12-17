@@ -7,8 +7,6 @@ import { useCommandRuntime } from '@renderer/hooks/command'
 import { useCherryAccountSession } from '@renderer/hooks/useCherryAccountSession'
 import { useCherryCloudAmdStatus } from '@renderer/hooks/useCherryCloudAmdStatus'
 import type { CherryCloudQuotaExhaustion } from '@renderer/hooks/useCherryCloudQuotaExhaustion'
-import { startCherryCloudSubscription } from '@renderer/services/cherryCloudSubscription'
-import { openSettingsTab } from '@renderer/services/mainWindowNavigation'
 
 /** Sits above the composer input while the current Cherry Cloud model cannot be used. */
 export function CherryCloudQuotaNotice({ exhaustion }: { exhaustion: CherryCloudQuotaExhaustion }) {
@@ -19,9 +17,6 @@ export function CherryCloudQuotaNotice({ exhaustion }: { exhaustion: CherryCloud
   const signIn = reason === 'sign_in_required'
   const session = useCherryAccountSession(signIn)
   const amdStatus = useCherryCloudAmdStatus(reason === 'amd_activation_required')
-  const offerSubscription = quota
-    ? exhaustion.isFreeModel && exhaustion.isSubscribed === false
-    : reason === 'subscription_required'
   const lockedMessages = {
     sign_in_required: t('chat.input.quota_notice.sign_in_required'),
     subscription_required: t('chat.input.quota_notice.subscription_required'),
@@ -64,17 +59,6 @@ export function CherryCloudQuotaNotice({ exhaustion }: { exhaustion: CherryCloud
       ) : exhaustion.reason === 'amd_activation_required' ? (
         <Button type="button" size="sm" onClick={() => void openAmdRegistration(exhaustion.cloudModelId)}>
           {t(getAmdActionLabelKey(amdStatus))}
-        </Button>
-      ) : quota || offerSubscription ? (
-        <Button
-          type="button"
-          size="sm"
-          variant={offerSubscription ? 'default' : 'outline'}
-          onClick={() => {
-            if (offerSubscription) void startCherryCloudSubscription()
-            else openSettingsTab('/settings/profile')
-          }}>
-          {t(offerSubscription ? 'settings.subscription.go_to_subscribe' : 'settings.subscription.view_usage')}
         </Button>
       ) : null}
       <Button type="button" size="sm" variant="outline" onClick={() => commandRuntime.execute('chat.model.select')}>

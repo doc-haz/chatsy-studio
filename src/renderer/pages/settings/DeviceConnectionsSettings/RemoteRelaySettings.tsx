@@ -22,7 +22,6 @@ import { useSharedCacheValue } from '@data/hooks/useCache'
 import { SettingTitleExternalLink } from '@renderer/components/SettingsPrimitives'
 import { useCherryAccountSession } from '@renderer/hooks/useCherryAccountSession'
 import { settingsSelectContentClassName } from '@renderer/pages/settings/settingsStyles'
-import { startCherryCloudSubscription } from '@renderer/services/cherryCloudSubscription'
 
 import type { PairingPath, useRelayPreferences } from './useRelayPreferences'
 
@@ -72,7 +71,6 @@ export function RemoteRelaySettings({
     ? runtime === 'sign_in_required'
     : isOfficial && account && account.phase !== 'signed-in'
   const isAccountLoading = isOfficial && !enabled && loadState === 'loading'
-  const isPlanRequired = enabled && runtime === 'entitlement_required'
   const [isInvalid, setIsInvalid] = useState(false)
   const address = draft ?? origin ?? ''
   const isSavedAddress = !!origin && address.trim() === origin
@@ -138,10 +136,6 @@ export function RemoteRelaySettings({
       {isLoginRequired ? (
         <Button size="lg" disabled={isSaving} loading={isAuthorizing} onClick={() => void signIn()}>
           {t('deviceConnections.setup.login')}
-        </Button>
-      ) : isPlanRequired ? (
-        <Button size="lg" onClick={() => void startCherryCloudSubscription()}>
-          {t('deviceConnections.relay.view_plans')}
         </Button>
       ) : isReady && (isOfficial || isSavedAddress) ? (
         <Button size="lg" onClick={onScan}>

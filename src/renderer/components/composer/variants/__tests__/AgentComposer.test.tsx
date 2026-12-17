@@ -1085,7 +1085,8 @@ describe('AgentComposer', () => {
     // The notice explains the block; a send-blocked toast would repeat it.
     expect(mocks.surfaceProps?.sendBlockedReason).toBeUndefined()
     render(<>{mocks.surfaceProps?.queueContent}</>)
-    expect(screen.getByRole('button', { name: 'settings.subscription.go_to_subscribe' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'settings.subscription.go_to_subscribe' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'chat.input.quota_notice.switch_model' })).toBeInTheDocument()
   })
 
   describe('Work image input', () => {

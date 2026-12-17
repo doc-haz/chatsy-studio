@@ -493,7 +493,7 @@ describe('DeviceConnectionsSettings', () => {
 
     MockUseCacheUtils.setSharedCacheValue('feature.remote_access.relay_status', { status: 'entitlement_required' })
     view.rerender(<DeviceConnectionsSettings />)
-    expect(screen.getByRole('button', { name: enUS['deviceConnections.relay.view_plans'] })).toBeVisible()
+    expect(screen.queryByRole('button', { name: enUS['deviceConnections.relay.view_plans'] })).not.toBeInTheDocument()
     expect(screen.queryByRole('img', pairingQr)).not.toBeInTheDocument()
   })
 

@@ -61,10 +61,13 @@ function OfferIcon({ id, name }: { id: string; name: string }) {
 export function CherryCloudModelSelector(props: CherryCloudModelSelectorProps) {
   const {
     offerFilter = isCherryCloudChatOffer,
-    showSubscriptionOffers = true,
+    showSubscriptionOffers,
     forUtilityTask = false,
     ...selectorProps
   } = props
+  // Omitted hides paid-plan offers while keeping free sign-in/AMD offers; false hides every locked row.
+  const showLockedOffers = showSubscriptionOffers !== false
+  const allowSubscriptionOffers = showSubscriptionOffers === true
   const { filter, includeAgentOnlyModels } = props
   const [internalOpen, setInternalOpen] = useState(false)
   const open = props.open ?? internalOpen
@@ -88,7 +91,13 @@ export function CherryCloudModelSelector(props: CherryCloudModelSelectorProps) {
     prioritizedProviderIds: props.prioritizedProviderIds
   })
   const { offers, paidPlan, activePaid, activePlanModelIds, canOfferSubscription, signedOut } =
-    useCherryCloudModelSelectorOffers(enabled, includeAgentOnlyModels ?? false, offerFilter, showSubscriptionOffers)
+    useCherryCloudModelSelectorOffers(
+      enabled,
+      includeAgentOnlyModels ?? false,
+      offerFilter,
+      showLockedOffers,
+      allowSubscriptionOffers
+    )
   const { isAvailabilityReady, isModelHidden } = availability
   const amdStatus = useCherryCloudAmdStatus(enabled && offers.some(({ kind }) => kind === 'amd'))
   const { providers } = useProviders({ enabled: true }, { enabled })

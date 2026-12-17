@@ -78,9 +78,7 @@ beforeEach(() => {
 })
 
 describe('Cloud selector subscription entries', () => {
-  // Without this a signed-out user facing an empty list has no way forward; Main signs in before the portal.
-  it('opens the subscription flow from an empty selector before sign-in', async () => {
-    const user = userEvent.setup()
+  it('hides subscription offers by default before sign-in', () => {
     render(
       <CherryCloudModelSelector
         multiple={false}
@@ -89,14 +87,12 @@ describe('Cloud selector subscription entries', () => {
         trigger={<button type="button">Models</button>}
       />
     )
-    const entry = within(screen.getByTestId('model-selector-empty')).getByRole('button', { name: 'Subscribe' })
-    await user.click(entry)
-    expect(startCherryCloudSubscription).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('button', { name: 'Subscribe' })).not.toBeInTheDocument()
+    expect(startCherryCloudSubscription).not.toHaveBeenCalled()
   })
 
-  it('opens the subscription flow from an empty selector for an unsubscribed account', async () => {
+  it('hides subscription offers by default for an unsubscribed account', async () => {
     plans.phase = 'signed-in'
-    const user = userEvent.setup()
     render(
       <CherryCloudModelSelector
         multiple={false}
@@ -105,9 +101,8 @@ describe('Cloud selector subscription entries', () => {
         trigger={<button type="button">Models</button>}
       />
     )
-    const entry = await screen.findByRole('button', { name: 'Subscribe' })
-    await user.click(entry)
-    expect(startCherryCloudSubscription).toHaveBeenCalledOnce()
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Subscribe' })).not.toBeInTheDocument())
+    expect(startCherryCloudSubscription).not.toHaveBeenCalled()
   })
 
   it('keeps empty capability-only pickers free of unrelated marketing', () => {
@@ -115,7 +110,6 @@ describe('Cloud selector subscription entries', () => {
       <CherryCloudModelSelector
         multiple={false}
         open
-        showSubscriptionOffers={false}
         onSelect={vi.fn()}
         trigger={<button type="button">Models</button>}
       />
