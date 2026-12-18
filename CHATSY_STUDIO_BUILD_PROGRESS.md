@@ -1,6 +1,6 @@
 # CHATSY STUDIO — BUILD PROGRESS (MISIÓN 002)
 
-- Fecha: 2026-12-17
+- Fecha: 2026-12-17 (actualizado 2026-12-18)
 - Rama de desarrollo: `chatsy-development`
 - Repositorio: `C:\Azuara\Chatsy Studio` (Desktop)
 - Prioridad de plataformas (enmienda): **Windows 11 x64 y Ubuntu Linux x64 a la misma prioridad desde v0.1.0**. Linux no se difiere. Ubuntu será el entorno principal de CHATSY HOME/servicios centrales. La validación Linux real queda pendiente (ver `docs/chatsy/LINUX_VALIDATION_ROG_ALLY_X.md`).
@@ -131,7 +131,27 @@ Requisito de aceptación de v0.1.0 (no mejora futura):
 - [x] Tests ejecutados (sin red/credenciales): suite main de proveedores/streaming/razonamiento/herramientas/cancelación/ACP 1011 passed + 18 skipped; renderer `customProviderCreation` + `ProviderApiOptionsDrawer` 27 passed; shared `codeCliTools` 6 passed. Ajuste menor: `CodeCliService.test` compara mensaje localizado con `t(...)` por default es-MX.
 - [x] Documento `docs/chatsy/PROVIDERS_VALIDATION.md` con inventario, evidencia y checklist de pruebas en vivo con credenciales del propietario (CHATSY HOME OpenAI-compatible, Command Code API+ACP, OpenCode API+ACP, streaming/razonamiento/herramientas/cancelación/selección de modelos). No se declaran pruebas en vivo no ejecutadas.
 
-## BLOQUE 6 — COMPILACIÓN Y ENTREGA (PENDIENTE)
+## BLOQUE 6 — COMPILACIÓN Y ENTREGA (AVANCE; EMPAQUETADO FINAL PENDIENTE DE ENTORNO/PROPIETARIO)
+
+- [x] Metadatos de versión 0.1.0:
+  - `electron-builder.yml`: notas de release CHATSY STUDIO 0.1.0 (sin contenido comercial de Cherry), `npmRebuild: false` para evitar doble reconstrucción nativa (`before-pack.js` ya reconstruye `better-sqlite3`); sin feed `publish`.
+  - `resources/cherry-studio/release-history.json`: entrada 0.1.0 al inicio; JSON válido.
+  - `CHANGELOG.md`: changelog 0.1.0 con identidad, localización es-MX, retirada comercial, seguridad inicial, proveedores/agentes y pendientes conocidos.
+- [x] Compilación local con Node 26.15.0: `pnpm build` exit 0 y `out/` regenerado (main, preload, renderer, utility-process, pi-acp); `pnpm typecheck` completo OK.
+- [x] Verificaciones: `pnpm chatsy:branding:check` (46 assets y 19 recursos), `pnpm chatsy:i18n:check` (es-MX: 7730 claves renderer y 425 main), `pnpm chatsy:providers:check` (70 proveedores, 43 OpenAI-compatible), `oxlint` sobre hooks de empaquetado (0 errores/0 warnings), `oxfmt --check` OK y JSON de `release-history.json` válido.
+- [ ] Empaquetado/instaladores actualizados: bloqueado en este equipo Windows porque falta el componente `Microsoft.VisualStudio.Component.VC.ATL`; `pnpm prepare:system-speech` falla con `Visual Studio C++ x64 tools with ATL were not found` (exit 1). Los artefactos existentes en `dist/` (17/12/2026 15:45) son anteriores al commit de cobertura visual `9eacb2c55e` y no se declaran como build final actualizado. Acción del propietario: instalar ATL (comando en BLOQUE 1), ejecutar `pnpm build:win:x64` y validar instalación/desinstalación; no se omitió el helper ni se relajó seguridad para empaquetar.
+- [ ] Validación Linux real (AppImage/deb/rpm, X11/Wayland, acceso remoto, gateway) en Ubuntu/ROG Ally X: pendiente según `docs/chatsy/LINUX_VALIDATION_ROG_ALLY_X.md`; no se declara Linux validado.
+- [ ] Pruebas en vivo de proveedores con credenciales del propietario (CHATSY HOME, Command Code, OpenCode): pendientes según BLOQUE 5; no ejecutadas ni declaradas.
+- [x] Sin push, sin release publicado y sin cambios en Mobile, CHATSY HOME ni MAGI.
+
+## Enmienda — DETECCIONES DE NORTON (DOCUMENTADO)
+
+- [x] Registro en `docs/chatsy/NORTON_DETECTIONS.md`: alerta `IDP.HELU.PSE97` (detectada 28/11/2026 16:43, último uso 17/12/2026 21:23, estado Reparado); actividad `powershell.exe` → `resources/binaries/win32-x64/rg.exe`, `__PSSCRIPTPOLICYTEST_TLFGCQ2U.HCV.PS1` eliminado y hash `14E086393D14A1FCF18F12BF8A154879` eliminado.
+- [x] Ejecutable afectado, procedencia y versión: `rg.exe` (ripgrep 14.1.1, rev 4649aa9700) empaquetado por `scripts/download-binaries.js` desde el release oficial BurntSushi/ripgrep; SHA-256 del proyecto y caché `f162b54de2adfc72d78adb1dbada2dedda111ae0a5e2f6e9500f4f909664c5d2`; MD5 informativo `221254977da4eec7b09733b68df6c15e`; tamaño 5,407,744 bytes; Authenticode `NotSigned`.
+- [x] Verificación de integridad contra distribución oficial (2026-12-18): ZIP oficial `ripgrep-14.1.1-x86_64-pc-windows-msvc.zip` con SHA-256 `d0f534024c42afd6cb4d38907c25cd2b249b79bbe6cc1dbee8e3e37c2b6e25a1` (coincide con el valor fijado en el script) y `rg.exe` extraído con SHA-256 idéntico al del proyecto y la caché; resultado: íntegro.
+- [x] Operación identificada: búsqueda de texto con el `rg.exe` del proyecto lanzada desde PowerShell durante la sesión de desarrollo (coincide con el último uso reportado); el `.ps1` temporal es la sonda estándar de política de ejecución de PowerShell, no pertenece al repositorio, y no existe código del proyecto que invoque PowerShell para lanzar `rg`.
+- [x] Interrupción/evaluación: Norton terminó los procesos y eliminó el archivo temporal/hash asociado; `rg.exe` permanece en proyecto y caché. Falso positivo probable de detección conductual de línea de comandos; no se confirmó compromiso. Documentada la acción del propietario para recurrencia o cuarentena (restaurar o `pnpm download:binaries` y verificar SHA-256).
+- [x] No se desactivó Norton, no se modificó su configuración y no se establecieron exclusiones generales; las tareas no afectadas continuaron (`pnpm build`, `pnpm typecheck`, checks CHATSY).
 
 ## Registro de cambios propios (para sincronización upstream)
 
@@ -142,3 +162,5 @@ Requisito de aceptación de v0.1.0 (no mejora futura):
 | `resources/chatsy-branding/**`, `scripts/chatsy/generate-branding-assets.mjs`, `build/icon*`, `build/icons/*`, `build/logo.png`, `build/tray_icon*`, `src/renderer/assets/images/logo.png`, `src/renderer/assets/images/favicon.ico`, `src/renderer/windows/main/index.html` | Identidad visual oficial CHATSY centralizada y generador reproducible. | Commit `e462e59e21`; validación ICO/ICNS/PNG y build de renderer. |
 | `electron-builder.yml`, `package.json`, `src/main/utils/appEdition.ts`, `src/main/core/paths/constants.ts`, `src/main/core/preboot/userDataLocation.ts`, `src/main/main.ts`, `src/main/services/protocol/ProtocolService.ts`, títulos/alt/textos visibles de identidad | Identidad independiente CHATSY STUDIO v0.1.0 (appId, datos, protocolo, nombres, versión). | Typecheck node/web OK; tests rutas/ProtocolService/appEdition/i18n pasan. |
 | `src/{renderer,main}/i18n/locales/es-mx.json`, `en-us.json` (nombre), resolvers/listas de idioma, `scripts/data-classify/**`, `preferenceSchemas.ts`, `AgentLanguageField`/presets, mapas emoji/marketplace/OCR, `scripts/chatsy/check-es-mx-i18n.mjs`, `docs/chatsy/IDENTITY.md` | Localización es-MX completa, default es-MX, preferencia de respuesta de asistentes y detección de faltantes. | `pnpm i18n:check` OK; `pnpm chatsy:i18n:check` OK; typecheck y tests dirigidos OK. |
+| `docs/chatsy/NORTON_DETECTIONS.md`, `docs/chatsy/SECURITY.md`, `CHANGELOG.md` | Registro de detección de Norton y política de manejo sin desactivar protecciones ni crear exclusiones; integridad de `rg.exe` verificada contra release oficial. | ZIP oficial y `rg.exe` SHA-256 coinciden con proyecto/caché; JSON, oxlint y build OK. |
+| `electron-builder.yml` (releaseNotes CHATSY 0.1.0 y `npmRebuild: false`), `resources/cherry-studio/release-history.json`, `CHANGELOG.md` | Metadatos de entrega CHATSY STUDIO 0.1.0 y evitar doble rebuild nativo en empaquetado. | `pnpm build`, `pnpm typecheck`, oxfmt/oxlint y JSON OK; empaquetado final pendiente por ATL ausente. |
