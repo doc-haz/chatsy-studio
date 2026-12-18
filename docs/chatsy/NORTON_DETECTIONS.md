@@ -1,0 +1,80 @@
+# CHATSY STUDIO — Detecciones de Norton
+
+> Registro de detecciones notificadas por el propietario. Las reglas de trabajo son: no desactivar Norton, no modificar sus configuraciones automáticamente, no crear exclusiones generales y continuar con las tareas no afectadas cuando un proceso legítimo resulte bloqueado.
+
+## 2026-12-18 — IDP.HELU.PSE97: detección de la línea de comandos
+
+### Datos reportados por Norton
+
+- Producto: Norton — Protección conductual.
+- Amenaza: `IDP.HELU.PSE97: detección de la línea de comandos`.
+- Tipo: Misceláneo — Software malicioso que podría dañar tus datos, tu equipo o tu red.
+- Estado: Reparado.
+- Detectado en el equipo: 2026-11-28 16:43.
+- Último uso: 2026-12-17 21:23.
+- Elemento de inicio: Sí (según la alerta de Norton).
+- Clasificación Norton: Muchos usuarios / Maduro / Riesgo alto.
+- Hash de archivo eliminado en la alerta: `14E086393D14A1FCF18F12BF8A154879`.
+
+Actividad reportada:
+
+| Ruta | Tipo | Estado |
+|---|---|---|
+| `C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe` | Proceso | Finalizado |
+| `C:\Azuara\Chatsy Studio\resources\binaries\win32-x64\rg.exe` | Proceso | Finalizado |
+| `C:\Users\doc_haz\AppData\Local\Temp\__PSSCRIPTPOLICYTEST_TLFGCQ2U.HCV.PS1` | Archivo | Eliminado |
+| Hash `14E086393D14A1FCF18F12BF8A154879` | Archivo | Eliminado |
+
+### Ejecutable afectado, procedencia y versión
+
+- Ruta en el proyecto: `C:\Azuara\Chatsy Studio\resources\binaries\win32-x64\rg.exe`.
+- Herramienta: **ripgrep** (`rg.exe`), buscador de texto de código abierto usado por la app y las pruebas.
+- Procedencia: descargado por `scripts/download-binaries.js` desde el release oficial de BurntSushi/ripgrep:
+  `https://github.com/BurntSushi/ripgrep/releases/download/14.1.1/ripgrep-14.1.1-x86_64-pc-windows-msvc.zip`.
+- Versión reportada por el binario: `ripgrep 14.1.1 (rev 4649aa9700)`, con `+pcre2` y PCRE2 10.43.
+- Tamaño: `5,407,744` bytes.
+- Copia en caché compartida: `.git\cherry-binaries\win32-x64\rg\14.1.1\rg.exe` (mismo tamaño y timestamp; hard link de la descarga).
+- Firma Authenticode: `NotSigned` (el release oficial de ripgrep para Windows no está firmado; no tiene metadatos de empresa/versión de archivo).
+
+Hashes:
+
+- `rg.exe` del proyecto — SHA-256: `f162b54de2adfc72d78adb1dbada2dedda111ae0a5e2f6e9500f4f909664c5d2`.
+- `rg.exe` de la caché — SHA-256: `f162b54de2adfc72d78adb1dbada2dedda111ae0a5e2f6e9500f4f909664c5d2`.
+- MD5 informativo del `rg.exe` actual: `221254977da4eec7b09733b68df6c15e`.
+- El hash de la alerta (`14E086393D14A1FCF18F12BF8A154879`) **no corresponde a `rg.exe`**; corresponde al elemento eliminado por Norton, consistente con el `.ps1` temporal eliminado y con el hash de archivo listado en la actividad.
+
+### Verificación de integridad contra la distribución oficial
+
+Ejecutada el 2026-12-18 en el equipo del propietario:
+
+1. Se descargó el ZIP oficial `ripgrep-14.1.1-x86_64-pc-windows-msvc.zip` desde la URL fijada en `scripts/download-binaries.js`.
+2. SHA-256 del ZIP descargado: `d0f534024c42afd6cb4d38907c25cd2b249b79bbe6cc1dbee8e3e37c2b6e25a1`.
+   Coincide con el SHA-256 fijado en `scripts/download-binaries.js` para `win32-x64`/`win32-arm64`.
+3. Se extrajo `ripgrep-14.1.1-x86_64-pc-windows-msvc/rg.exe` del ZIP oficial.
+4. SHA-256 del `rg.exe` oficial: `f162b54de2adfc72d78adb1dbada2dedda111ae0a5e2f6e9500f4f909664c5d2`.
+5. Coincide byte a byte con el `rg.exe` del proyecto y con la copia de la caché compartida.
+
+Resultado: **íntegro y idéntico a la distribución oficial de ripgrep 14.1.1**. No se reemplazó ni modificó el binario.
+
+### Operación que provocó la detección
+
+- La actividad de Norton registra `powershell.exe` como proceso padre que ejecutó `rg.exe` del proyecto y que creó/eliminó `__PSSCRIPTPOLICYTEST_TLFGCQ2U.HCV.PS1` en `%TEMP%`.
+- `__PSSCRIPTPOLICYTEST_*.ps1` es un archivo temporal de sonda de política de ejecución de Windows PowerShell; no pertenece al repositorio ni a la aplicación.
+- En el proyecto, `rg.exe` se ejecuta como búsqueda de texto del proyecto/servidor de archivos y en pruebas; no existe en el código una invocación a PowerShell para lanzar `rg.exe` (`scripts/download-binaries.js` usa `curl` y extracción ZIP en Node; el buscador se lanza directamente desde Node/Electron).
+- La operación identificada es una **búsqueda de texto con el `rg.exe` empaquetado en el proyecto lanzada desde una sesión de PowerShell** durante tareas de desarrollo/sesión de trabajo (coincide con el horario del último uso reportado). No es una operación del producto instalado ni un mecanismo de persistencia del repositorio.
+- Norton muestra solo el resumen de actividad; la línea de comandos completa no está disponible en la captura del propietario. Si la alerta reaparece, capturar la línea de comandos/árbol de procesos desde el detalle de Norton.
+
+### Interrupciones, impacto y evaluación de falso positivo
+
+- Norton terminó los procesos `powershell.exe` y `rg.exe`, eliminó el `.ps1` temporal y el archivo asociado al hash `14E086...`; el estado quedó como **Reparado**.
+- No se detectó pérdida de archivos del repositorio: `rg.exe` sigue presente en `resources/binaries/win32-x64/` y en la caché, y su SHA-256 coincide con el release oficial.
+- La ejecución de `rg.exe` fue interrumpida por Norton; no se modificó código ni configuración para evadir la protección.
+- Evaluación: **falso positivo probable de detección conductual de línea de comandos**. Evidencia: binario oficial íntegro, sin firma Authenticode, proceso padre PowerShell y sonda temporal estándar de PowerShell; el hash reportado no coincide con `rg.exe`; no hay componente del proyecto que cree autoarranque con esos archivos.
+- No se modificó Norton, no se desactivó su protección y no se establecieron exclusiones generales ni específicas.
+
+### Acciones para el propietario
+
+- No es necesario desactivar Norton; si vuelve a aparecer, revisar el detalle completo de la alerta para confirmar la línea de comandos.
+- Si Norton pusiera en cuarentena `rg.exe`, restaurarlo o regenerarlo con `pnpm download:binaries` (con Node 26 en PATH) y volver a verificar el SHA-256 contra `f162b54de2adfc72d78adb1dbada2dedda111ae0a5e2f6e9500f4f909664c5d2` / el ZIP oficial.
+- Si el propietario decide autorizar una exclusión, debe ser específica para `C:\Azuara\Chatsy Studio\resources\binaries\win32-x64\rg.exe` o la carpeta de binarios del proyecto, nunca para PowerShell ni para toda la carpeta temporal; esta acción no se ejecuta automáticamente.
+- Las tareas no afectadas por la detección continúan; las pruebas y builds que requieran `rg.exe` pueden reintentarse cuando Norton termine la reparación.

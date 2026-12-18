@@ -32,6 +32,12 @@
 - No se modificaron los flujos oficiales OAuth/OIDC/PKCE/loopback, device flow, API keys, IAM ni la sesión de proveedores; se conservan tal cual para no romper inicios de sesión existentes.
 - Cherry Cloud/auth oficial se mantiene; el acceso remoto directo (LAN/VPN) y el relay personalizado/self-hosted no se tocaron.
 
+### Detecciones de antivirus / Norton
+
+- Las detecciones de Norton se registran en `docs/chatsy/NORTON_DETECTIONS.md` con ejecutable afectado, procedencia, versión, hashes SHA-256, verificación contra la distribución oficial, operación que las provocó e impacto.
+- No se desactiva Norton, no se modifican sus configuraciones automáticamente y no se crean exclusiones generales. Si un proceso legítimo resulta bloqueado, se informa al propietario y se continúa con las tareas no afectadas.
+- Primera detección registrada: `IDP.HELU.PSE97` sobre `resources/binaries/win32-x64/rg.exe` (ripgrep 14.1.1), verificada íntegra contra el release oficial; falso positivo probable de detección conductual de línea de comandos desde PowerShell.
+
 ## Riesgos heredados de Cherry Studio (documentados, no resueltos en v0.1.0)
 
 1. **Credenciales de proveedores en SQLite en claro**: `user_provider.apiKeys` y `authConfig` se guardan como JSON en la base de datos local (sin cifrado por campo).
