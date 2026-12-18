@@ -3,7 +3,8 @@ import { join } from 'node:path'
 import { app, BrowserWindow } from 'electron'
 
 import { loggerService } from '@logger'
-import { isDev, isMac } from '@main/core/platform'
+import { isDev, isLinux, isMac } from '@main/core/platform'
+import { getLinuxWindowIcon } from '@main/utils/appIcon'
 
 import type { WindowOptions, WindowTypeMetadata } from './types'
 
@@ -21,8 +22,10 @@ export function createNativeWindow(metadata: WindowTypeMetadata, config: WindowO
   const preloadName = metadata.preload ?? 'preload.js'
   const preloadPath = preloadName ? join(__dirname, '../preload/', preloadName) : undefined
 
+  const defaultIcon = isLinux && config.icon === undefined ? getLinuxWindowIcon() : undefined
   const window = new BrowserWindow({
     ...config,
+    ...(defaultIcon ? { icon: defaultIcon } : {}),
     show: metadata.showMode === 'immediate',
     webPreferences: {
       ...(preloadPath ? { preload: preloadPath } : {}),

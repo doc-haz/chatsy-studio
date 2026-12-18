@@ -24,7 +24,7 @@
 - Los nombres internos de paquetes (`@cherrystudio/*`), rutas de código, claves de i18n, nombres de proveedores/modelos y atribuciones legales de Cherry Studio se conservan.
 - El formato de backups heredados (`appName: "Cherry Studio"`) se mantiene para no romper la restauración; los backups nuevos siguen usando el mismo formato.
 - `com.chatsy.studio` y el GUID NSIS son identidades independientes: la app no comparte instalación, datos ni registro con Cherry Studio.
-- Los recursos visuales de Cherry Studio usados como identidad de la app fueron sustituidos por la identidad oficial CHATSY en el commit `e462e59e21` (`feat(branding): implement official CHATSY visual identity`).
+- Los recursos visuales de Cherry Studio usados como identidad de la app fueron sustituidos por la identidad oficial CHATSY en el commit `e462e59e21` (`feat(branding): implement official CHATSY visual identity`) y su cobertura se extendió a todas las ventanas Linux, ventanas de arranque, notificaciones y pantalla de actualización de base de datos. `pnpm chatsy:branding:check` verifica los recursos generados y detecta restauraciones accidentales desde upstream.
 
 ## Localización es-MX
 

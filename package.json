@@ -40,6 +40,7 @@
     "changeset:publish": "changeset publish",
     "changeset:status": "changeset status",
     "changeset:version": "changeset version && pnpm format",
+    "chatsy:branding:check": "node scripts/chatsy/generate-branding-assets.mjs --check",
     "chatsy:branding:generate": "node scripts/chatsy/generate-branding-assets.mjs",
     "chatsy:i18n:check": "node scripts/chatsy/check-es-mx-i18n.mjs",
     "chatsy:providers:check": "node scripts/chatsy/check-providers.mjs",

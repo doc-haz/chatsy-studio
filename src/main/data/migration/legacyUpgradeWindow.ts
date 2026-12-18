@@ -12,6 +12,7 @@ import { application } from '@application'
 import { getLegacyProfilePaths } from '@main/core/paths/legacyProfilePaths'
 import { isDev } from '@main/core/platform'
 import { validateSender } from '@main/core/security/validateSender'
+import { getLinuxWindowIcon } from '@main/utils/appIcon'
 import { LegacyUpgradeChannels, type LegacyUpgradeScreen } from '@shared/types/legacyUpgrade'
 
 import { createLegacyBridgeUpdater, LegacyBridgeInstaller, prepareLegacyBridgeProfile } from './legacyBridgeInstaller'
@@ -40,12 +41,14 @@ export function showLegacyUpgradeWindow(
           createUpdater: () => createLegacyBridgeUpdater(bridge)
         }
       : undefined
+  const windowIcon = getLinuxWindowIcon()
   return new Promise((resolve, reject) => {
     const window = new BrowserWindow({
       width: 520,
       height: 420,
       minWidth: 440,
       minHeight: 380,
+      ...(windowIcon ? { icon: windowIcon } : {}),
       show: false,
       frame: false,
       autoHideMenuBar: true,

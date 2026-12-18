@@ -9,7 +9,8 @@ Elementos que deben conservarse: la C estilizada, el núcleo central de intelige
 Requisitos: Node 26 y dependencias instaladas (`pnpm install`). El script usa `sharp` (ya presente en el proyecto) y no añade dependencias.
 
 ```bash
-node scripts/chatsy/generate-branding-assets.mjs
+pnpm chatsy:branding:generate
+pnpm chatsy:branding:check
 ```
 
 El script:
@@ -20,8 +21,10 @@ El script:
 4. Genera recursos web/PWA (`web/`): favicon ICO/PNG, `apple-touch-icon.png`, iconos 192/512, variantes *maskable* y `site.webmanifest`.
 5. Genera iconos Android (`android/`): legacy, foreground/background adaptativos por densidad y XML `adaptive-icon` para `mipmap-anydpi-v26`.
 6. Genera iconos de bandeja (`tray/`): color para Windows/Linux y glifo monocromático oscuro/claro extraído de la C + cerebro para macOS/temas.
-7. Copia los recursos de Desktop a sus ubicaciones de la app (`build/` y `src/renderer/assets/images/`).
+7. Copia los recursos de Desktop a sus ubicaciones de la app (`build/`, `src/renderer/assets/images/` y `src/renderer/windows/databaseUpgrade/chatsy-mark.png`).
 8. Escribe `generated/manifest.json` con hashes SHA-256, tamaños y destinos para verificación.
+
+`pnpm chatsy:branding:check` valida sin escribir que todos los recursos generados y destinos coincidan con la imagen maestra, detecta el asset heredado `pixel-cherries.png` y falla si una actualización de upstream restauró iconos de Cherry Studio.
 
 ## Destinos en Desktop
 
@@ -35,8 +38,9 @@ El script:
 | `build/tray_icon_dark.png` | `tray/tray-icon-monochrome-dark.png` |
 | `build/tray_icon_light.png` | `tray/tray-icon-monochrome-light.png` |
 | `src/renderer/assets/images/favicon.ico` | `web/favicon.ico` |
+| `src/renderer/windows/databaseUpgrade/chatsy-mark.png` | `png/icon-64.png` |
 
-`electron-builder` usa por defecto `build/icon.ico`, `build/icon.png`, `build/icon.icns` y `build/icons/` para instalador, ejecutable, acceso directo, inicio y paquetes Linux (AppImage/DEB/RPM). La ventana principal/subventana y la bandeja consumen `build/icon.png` y `build/tray_icon*.png` vía `?asset` en `MainWindowService.ts`, `SubWindowService.ts` y `TrayService.ts`.
+`electron-builder` usa por defecto `build/icon.ico`, `build/icon.png`, `build/icon.icns` y `build/icons/` para instalador, ejecutable, acceso directo, inicio y paquetes Linux (AppImage/DEB/RPM). La ventana principal/subventana y la bandeja consumen `build/icon.png` y `build/tray_icon*.png` vía `?asset` en `MainWindowService.ts`, `SubWindowService.ts` y `TrayService.ts`. El resto de ventanas gestionadas usan `src/main/utils/appIcon.ts` en Linux, las ventanas de arranque (`legacyUpgradeWindow.ts`, `userDataRelocation/window.ts`) reciben el mismo icono y `NotificationService.ts` usa `build/icons/256x256.png`. La pantalla de carga principal y la pantalla de actualización de base de datos muestran el logo/marca CHATSY sin recortes circulares.
 
 ## Web, PWA y Mobile
 
@@ -48,4 +52,4 @@ El script:
 
 - No se eliminan las atribuciones legales de Cherry Studio ni los logotipos de proveedores externos.
 - Los recursos de identidad de Cherry Studio se sustituyen solo en las ubicaciones de identidad de la aplicación; el resto de assets (proveedores, mini-apps, iconos de modelos, etc.) se conservan.
-- Si una actualización de upstream sobrescribe recursos de `build/` o `src/renderer/assets/images/logo.png`, volver a ejecutar el generador y comprobar `git diff` para restaurar la identidad CHATSY.
+- Si una actualización de upstream sobrescribe recursos de `build/`, `src/renderer/assets/images/` o el icono/marca de la app, ejecutar `pnpm chatsy:branding:check`; si reporta diferencias, ejecutar `pnpm chatsy:branding:generate` y comprobar `git diff` para restaurar la identidad CHATSY.

@@ -44,7 +44,7 @@ const mocks = vi.hoisted(() => ({
   broadcastToType: vi.fn(),
   completionListener: undefined as ((event: ConversationCompletedEvent) => void) | undefined,
   electronNotifications: [] as Array<{
-    options: { title: string; body: string }
+    options: { title: string; body: string; icon?: string }
     click?: () => void
     reference: WeakRef<{ emit: (event: string) => boolean }>
     show: ReturnType<typeof vi.fn<() => void>>
@@ -96,6 +96,8 @@ vi.mock('@main/i18n', () => ({
       })[key] ?? key
   )
 }))
+vi.mock('../../../../build/icons/256x256.png?asset', () => ({ default: '/mock/notification-icon.png' }))
+
 vi.mock('electron', async () => {
   const { EventEmitter } = await import('node:events')
   return {
@@ -1694,7 +1696,8 @@ describe('NotificationService', () => {
 
     expect(mocks.electronNotifications[0].options).toEqual({
       title: 'Agent task complete',
-      body: 'Refactor project\nThe refactor is complete.'
+      body: 'Refactor project\nThe refactor is complete.',
+      icon: '/mock/notification-icon.png'
     })
     mocks.electronNotifications[0].click?.()
     expect(mocks.focusOrOpen).toHaveBeenCalledWith(
@@ -1720,7 +1723,8 @@ describe('NotificationService', () => {
     emitCompletion({ responseText })
     expect(mocks.electronNotifications[0].options).toEqual({
       title: 'Assistant response complete',
-      body: `Research notes\n${expected}`
+      body: `Research notes\n${expected}`,
+      icon: '/mock/notification-icon.png'
     })
     expect(NotificationRecordSchema.parse(notificationRecordService.list({}).items[0]).target).toMatchObject({
       replyPreview: expected
@@ -1734,7 +1738,11 @@ describe('NotificationService', () => {
     mocks.topicGetById.mockReturnValue({ name: '  ' })
     mocks.agentSessionGetById.mockReturnValue({ name: '' })
     emitCompletion({ topicId })
-    expect(mocks.electronNotifications[0].options).toEqual({ title, body: 'Here is the final answer.' })
+    expect(mocks.electronNotifications[0].options).toEqual({
+      title,
+      body: 'Here is the final answer.',
+      icon: '/mock/notification-icon.png'
+    })
     expect(NotificationRecordSchema.parse(notificationRecordService.list({}).items[0]).target).toMatchObject({
       replyPreview: 'Here is the final answer.'
     })

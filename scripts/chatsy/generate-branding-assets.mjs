@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -9,6 +9,16 @@ const scriptDir = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.resolve(scriptDir, '..', '..')
 const masterPath = path.join(repoRoot, 'resources', 'chatsy-branding', 'master', 'chatsy-studio-icon-master.png')
 const generatedRoot = path.join(repoRoot, 'resources', 'chatsy-branding', 'generated')
+const legacyDatabaseUpgradeArtwork = path.join(
+  repoRoot,
+  'src',
+  'renderer',
+  'windows',
+  'databaseUpgrade',
+  'pixel-cherries.png'
+)
+const CHECK_ONLY = process.argv.includes('--check')
+const checkMismatches = []
 
 const PNG_SIZES = [16, 24, 32, 48, 64, 128, 256, 512, 1024]
 const ICO_SIZES = [16, 24, 32, 48, 64, 128, 256]
@@ -35,17 +45,28 @@ const ANDROID_DENSITIES = [
 
 const sha256 = (data) => createHash('sha256').update(data).digest('hex')
 
-function writeGenerated(relativePath, data) {
-  const destination = path.join(generatedRoot, relativePath)
+function writeOrVerify(destination, relativePath, data) {
+  if (CHECK_ONLY) {
+    try {
+      if (!readFileSync(destination).equals(data)) {
+        checkMismatches.push(`${relativePath}: differs from generator output`)
+      }
+    } catch {
+      checkMismatches.push(`${relativePath}: missing`)
+    }
+    return
+  }
   mkdirSync(path.dirname(destination), { recursive: true })
   writeFileSync(destination, data)
+}
+
+function writeGenerated(relativePath, data) {
+  writeOrVerify(path.join(generatedRoot, relativePath), `resources/chatsy-branding/generated/${relativePath}`, data)
   return { path: relativePath, bytes: data.length, sha256: sha256(data) }
 }
 
 function copyToRepo(relativeDestination, data) {
-  const destination = path.join(repoRoot, relativeDestination)
-  mkdirSync(path.dirname(destination), { recursive: true })
-  writeFileSync(destination, data)
+  writeOrVerify(path.join(repoRoot, relativeDestination), relativeDestination, data)
   return { path: relativeDestination, bytes: data.length, sha256: sha256(data) }
 }
 
@@ -92,7 +113,7 @@ const smoothstep = (edge0, edge1, value) => {
 
 function buildMonochromeGlyph(sourceRaw, width, height, red, green, blue) {
   const output = Buffer.alloc(width * height * 4)
-  const margin = Math.round(Math.min(width, height) * 0.07)
+  const margin = Math.round(Math.min(width, height) * 0.11)
   for (let i = 0; i < sourceRaw.length; i += 4) {
     const pixel = i / 4
     const x = pixel % width
@@ -116,8 +137,10 @@ async function main() {
   const masterMeta = await sharp(master).metadata()
   if (masterMeta.width !== masterMeta.height) throw new Error('CHATSY master icon must be square')
 
-  rmSync(generatedRoot, { recursive: true, force: true })
-  mkdirSync(generatedRoot, { recursive: true })
+  if (!CHECK_ONLY) {
+    rmSync(generatedRoot, { recursive: true, force: true })
+    mkdirSync(generatedRoot, { recursive: true })
+  }
 
   const pngBySize = new Map()
   const outputs = []
@@ -330,6 +353,7 @@ async function main() {
   targets.push(copyToRepo('build/tray_icon_light.png', lightGlyph))
   targets.push(copyToRepo('src/renderer/assets/images/logo.png', pngBySize.get(1024)))
   targets.push(copyToRepo('src/renderer/assets/images/favicon.ico', favicon))
+  targets.push(copyToRepo('src/renderer/windows/databaseUpgrade/chatsy-mark.png', pngBySize.get(64)))
 
   const manifest = {
     generator: 'scripts/chatsy/generate-branding-assets.mjs',
@@ -344,7 +368,29 @@ async function main() {
     outputs,
     targets
   }
-  writeFileSync(path.join(generatedRoot, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n')
+  const manifestData = Buffer.from(JSON.stringify(manifest, null, 2) + '\n')
+  if (CHECK_ONLY) {
+    if (existsSync(legacyDatabaseUpgradeArtwork)) {
+      checkMismatches.push('src/renderer/windows/databaseUpgrade/pixel-cherries.png: legacy Cherry artwork present')
+    }
+    try {
+      if (!readFileSync(path.join(generatedRoot, 'manifest.json')).equals(manifestData)) {
+        checkMismatches.push('resources/chatsy-branding/generated/manifest.json: differs from generator output')
+      }
+    } catch {
+      checkMismatches.push('resources/chatsy-branding/generated/manifest.json: missing')
+    }
+    if (checkMismatches.length > 0) {
+      console.error(
+        `Branding assets are out of date:\n${checkMismatches.map((entry) => `  - ${entry}`).join('\n')}\n` +
+          'Run `pnpm chatsy:branding:generate` to restore the official CHATSY visual identity.'
+      )
+      process.exit(1)
+    }
+    process.stdout.write(`Verified ${outputs.length} branding assets and ${targets.length} app resources.\n`)
+    return
+  }
+  writeFileSync(path.join(generatedRoot, 'manifest.json'), manifestData)
   process.stdout.write(`Generated ${outputs.length} branding assets and updated ${targets.length} app resources.\n`)
 }
 

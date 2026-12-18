@@ -6,6 +6,7 @@ import { application } from '@application'
 import { loggerService } from '@logger'
 import { isDev, isMac } from '@main/core/platform'
 import { validateSender } from '@main/core/security/validateSender'
+import { getLinuxWindowIcon } from '@main/utils/appIcon'
 import {
   type RelocationProgress,
   type RelocationStage,
@@ -87,9 +88,11 @@ export function openUserDataRelocationWindow(options: OpenRelocationWindowOption
   handleGuarded(UserDataRelocationIpcChannels.GetProgress, () => options.getProgress())
   handleGuarded(UserDataRelocationIpcChannels.Restart, () => requestRestart())
 
+  const windowIcon = getLinuxWindowIcon()
   window = new BrowserWindow({
     width: 560,
     height: 380,
+    ...(windowIcon ? { icon: windowIcon } : {}),
     resizable: false,
     maximizable: false,
     minimizable: true,

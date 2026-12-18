@@ -235,13 +235,13 @@
     },
     {
       "path": "tray/tray-icon-monochrome-dark.png",
-      "bytes": 2378,
-      "sha256": "ae603d800a81ff2a58bee81f8f096da3e0c9eb9533548a5f56860bf880629e25"
+      "bytes": 2184,
+      "sha256": "b4e190b48d2deedbf2ec6a087361fba4b027a80c2bd3ace02c7e7ebb6bd650c1"
     },
     {
       "path": "tray/tray-icon-monochrome-light.png",
-      "bytes": 2498,
-      "sha256": "1d93c9df1fcb986d7b98154809d09af0de541945bb68c33c3d2faf5ae00b6256"
+      "bytes": 2306,
+      "sha256": "a0ba5d034c434f84018fd0a37bf4bb7d5a0c1c1b3b6dae1574a8579b433053ea"
     }
   ],
   "targets": [
@@ -317,13 +317,13 @@
     },
     {
       "path": "build/tray_icon_dark.png",
-      "bytes": 2378,
-      "sha256": "ae603d800a81ff2a58bee81f8f096da3e0c9eb9533548a5f56860bf880629e25"
+      "bytes": 2184,
+      "sha256": "b4e190b48d2deedbf2ec6a087361fba4b027a80c2bd3ace02c7e7ebb6bd650c1"
     },
     {
       "path": "build/tray_icon_light.png",
-      "bytes": 2498,
-      "sha256": "1d93c9df1fcb986d7b98154809d09af0de541945bb68c33c3d2faf5ae00b6256"
+      "bytes": 2306,
+      "sha256": "a0ba5d034c434f84018fd0a37bf4bb7d5a0c1c1b3b6dae1574a8579b433053ea"
     },
     {
       "path": "src/renderer/assets/images/logo.png",
@@ -334,6 +334,11 @@
       "path": "src/renderer/assets/images/favicon.ico",
       "bytes": 23931,
       "sha256": "604efdc7990afd29208aabdfae8018cfd110dd3b26772e2eaf760297b54bb6bd"
+    },
+    {
+      "path": "src/renderer/windows/databaseUpgrade/chatsy-mark.png",
+      "bytes": 10914,
+      "sha256": "e03452af3fc0528c86d34d0e77fdc3f6719b8b575692fc36798f5021c1b0b775"
     }
   ]
 }

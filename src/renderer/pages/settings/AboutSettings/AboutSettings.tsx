@@ -219,7 +219,7 @@ const AboutSettings: FC = () => {
                     />
                   </div>
                 )}
-                <LogoAvatar logo={AppLogo} size={APP_LOGO_SIZE} shape="circle" alt="" />
+                <LogoAvatar logo={AppLogo} size={APP_LOGO_SIZE} shape="rounded" alt="" />
               </span>
             </Button>
 
