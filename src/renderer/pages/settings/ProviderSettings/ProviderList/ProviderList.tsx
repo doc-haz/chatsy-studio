@@ -27,6 +27,18 @@ import ProviderListSearchField from './ProviderListSearchField'
 import { useProviderDelete } from './useProviderDelete'
 import { type ProviderCreationContext, type SubmitProviderEditorParams, useProviderEditor } from './useProviderEditor'
 
+const PREFERRED_PROVIDER_IDS = new Set([
+  'chatsy-home',
+  'commandcode',
+  'opencode',
+  'ollama',
+  'lmstudio',
+  'ovms',
+  'omlx',
+  'rapid-mlx',
+  'gpustack'
+])
+
 const ProviderEditorDrawer = lazy(() => import('./ProviderEditorDrawer'))
 
 export interface ProviderListProps {
@@ -165,8 +177,13 @@ export default function ProviderList({
       }
       return matchKeywordsInProvider(keywords, provider, providerModelsIndex?.get(provider.id))
     })
-    // Stable partition: enabled providers first, preserving relative order.
-    return [...matched.filter((p) => p.isEnabled), ...matched.filter((p) => !p.isEnabled)]
+    // Stable partition: preferred providers first, then the remaining ones,
+    // with enabled providers ahead of disabled providers in both groups.
+    const prioritize = (items: Provider[]) => [
+      ...items.filter((provider) => PREFERRED_PROVIDER_IDS.has(provider.id)),
+      ...items.filter((provider) => !PREFERRED_PROVIDER_IDS.has(provider.id))
+    ]
+    return [...prioritize(matched.filter((p) => p.isEnabled)), ...prioritize(matched.filter((p) => !p.isEnabled))]
   }, [filterMode, isOvmsSupported, providers, providerModelsIndex, searchText])
 
   const providerCounts = useMemo(
