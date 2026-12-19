@@ -1,5 +1,6 @@
 import { and, eq, inArray } from 'drizzle-orm'
 
+import { agentTable } from '@data/db/schemas/agent'
 import { assistantTable } from '@data/db/schemas/assistant'
 import { preferenceTable } from '@data/db/schemas/preference'
 import { CHERRYAI_DEFAULT_UNIQUE_MODEL_ID } from '@shared/data/presets/cherryai'
@@ -7,7 +8,7 @@ import { CHERRYAI_DEFAULT_UNIQUE_MODEL_ID } from '@shared/data/presets/cherryai'
 import type { DbType, ISeeder } from '../../types'
 import { hashObject } from '../hashObject'
 
-const SEEDER_REVISION = 2
+const SEEDER_REVISION = 3
 const DEFAULT_MODEL_PREFERENCE_SCOPE = 'default' as const
 
 export const DEFAULT_MODEL_PREFERENCE_KEYS = [
@@ -66,6 +67,15 @@ export class CherryAiDefaultModelSeeder implements ISeeder {
         .all()
       for (const assistant of assistants) {
         tx.update(assistantTable).set({ modelId: null }).where(eq(assistantTable.id, assistant.id)).run()
+      }
+
+      const agents = tx
+        .select({ id: agentTable.id })
+        .from(agentTable)
+        .where(eq(agentTable.model, CHERRYAI_DEFAULT_UNIQUE_MODEL_ID))
+        .all()
+      for (const agent of agents) {
+        tx.update(agentTable).set({ model: null }).where(eq(agentTable.id, agent.id)).run()
       }
     })
   }
