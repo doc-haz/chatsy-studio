@@ -63,4 +63,27 @@ describe('buildUserProfileContext', () => {
     expect(context).not.toContain('Nickname:')
     expect(context).toContain('</user_profile>')
   })
+
+  it('stops exposing profile context immediately when authorization is revoked', () => {
+    values = {
+      'app.user.profile_context_enabled': true,
+      'app.user.name': 'Ana',
+      'app.privacy.data_collection.enabled': true
+    }
+    expect(buildUserProfileContext()).toContain('Name: Ana')
+
+    values['app.user.profile_context_enabled'] = false
+    expect(buildUserProfileContext()).toBeUndefined()
+  })
+
+  it('does not share profile data when only privacy policy consent is present', () => {
+    values = {
+      'app.user.profile_context_enabled': false,
+      'app.user.name': 'Ana',
+      'app.privacy.policy_version': 'latest',
+      'app.privacy.data_collection.enabled': true
+    }
+
+    expect(buildUserProfileContext()).toBeUndefined()
+  })
 })

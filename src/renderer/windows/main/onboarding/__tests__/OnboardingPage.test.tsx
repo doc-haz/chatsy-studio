@@ -540,7 +540,7 @@ describe('OnboardingPage', () => {
     expect(MockUsePreferenceUtils.getPreferenceValue('app.privacy.policy_version')).toBe(LATEST_PRIVACY_POLICY_VERSION)
   })
 
-  it('persists the privacy choice before leaving onboarding', async () => {
+  it('persists an affirmative privacy acceptance before leaving onboarding', async () => {
     let resolvePrivacyUpdate: (() => void) | undefined
     const updatePreferences = vi
       .fn()
@@ -551,16 +551,17 @@ describe('OnboardingPage', () => {
           })
       )
       .mockResolvedValueOnce(undefined)
-    mockUseMultiplePreferences.mockReturnValueOnce([
+    mockUseMultiplePreferences.mockReturnValue([
       {
         providerSetupStatus: 'pending',
-        dataCollectionEnabled: true,
+        dataCollectionEnabled: false,
         policyVersion: ''
       },
       updatePreferences
     ])
     render(<OnboardingPage />)
 
+    fireEvent.click(screen.getByRole('checkbox', { name: 'onboarding.privacy.accept_policy' }))
     fireEvent.click(screen.getByRole('button', { name: 'onboarding.welcome.continue_without_setup' }))
 
     expect(updatePreferences).toHaveBeenCalledExactlyOnceWith({
@@ -600,8 +601,7 @@ describe('OnboardingPage', () => {
     expect(toastErrorMock).not.toHaveBeenCalled()
   })
 
-  it('opens provider setup without privacy acceptance and disables data collection', async () => {
-    MockUsePreferenceUtils.setPreferenceValue('app.privacy.policy_version', '')
+  it('opens provider setup after revoking privacy acceptance and disables data collection', async () => {
     render(<OnboardingPage />)
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'onboarding.privacy.accept_policy' }))
@@ -614,8 +614,7 @@ describe('OnboardingPage', () => {
     expect(MockUsePreferenceUtils.getPreferenceValue('app.privacy.data_collection.enabled')).toBe(false)
   })
 
-  it('skips onboarding without privacy acceptance and disables data collection', async () => {
-    MockUsePreferenceUtils.setPreferenceValue('app.privacy.policy_version', '')
+  it('skips onboarding after revoking privacy acceptance and disables data collection', async () => {
     render(<OnboardingPage />)
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'onboarding.privacy.accept_policy' }))
@@ -631,12 +630,16 @@ describe('OnboardingPage', () => {
     expect(MockUsePreferenceUtils.getPreferenceValue('app.privacy.data_collection.enabled')).toBe(false)
   })
 
-  it('persists a checked agreement only when leaving the welcome page', async () => {
+  it('starts unchecked for a new profile and persists a checked agreement only when leaving the welcome page', async () => {
     MockUsePreferenceUtils.setPreferenceValue('app.privacy.policy_version', '')
+    MockUsePreferenceUtils.setPreferenceValue('app.privacy.data_collection.enabled', false)
     render(<OnboardingPage />)
 
     const agreement = screen.getByRole('checkbox', { name: 'onboarding.privacy.accept_policy' })
 
+    expect(agreement).not.toBeChecked()
+    expect(MockUsePreferenceUtils.getPreferenceValue('app.privacy.policy_version')).toBe('')
+    fireEvent.click(agreement)
     expect(agreement).toBeChecked()
     expect(MockUsePreferenceUtils.getPreferenceValue('app.privacy.policy_version')).toBe('')
 
@@ -645,13 +648,62 @@ describe('OnboardingPage', () => {
     expect(MockUsePreferenceUtils.getPreferenceValue('app.privacy.policy_version')).toBe(LATEST_PRIVACY_POLICY_VERSION)
   })
 
-  it('opens the local CHATSY STUDIO privacy notice without changing consent', async () => {
-    const user = userEvent.setup()
+  it('leaves privacy consent empty when a new profile skips without an affirmative check', async () => {
     MockUsePreferenceUtils.setPreferenceValue('app.privacy.policy_version', '')
+    MockUsePreferenceUtils.setPreferenceValue('app.privacy.data_collection.enabled', false)
+    MockUsePreferenceUtils.setPreferenceValue('app.user.profile_context_enabled', false)
     render(<OnboardingPage />)
 
     const agreement = screen.getByRole('checkbox', { name: 'onboarding.privacy.accept_policy' })
-    await user.click(agreement)
+    expect(agreement).not.toBeChecked()
+    fireEvent.click(screen.getByRole('button', { name: 'onboarding.welcome.continue_without_setup' }))
+
+    await waitFor(() =>
+      expect(MockUsePreferenceUtils.getPreferenceValue('app.onboarding.provider_setup.status')).toBe('skipped')
+    )
+    expect(MockUsePreferenceUtils.getPreferenceValue('app.privacy.policy_version')).toBe('')
+    expect(MockUsePreferenceUtils.getPreferenceValue('app.privacy.data_collection.enabled')).toBe(false)
+    expect(MockUsePreferenceUtils.getPreferenceValue('app.user.profile_context_enabled')).toBe(false)
+  })
+
+  it('preserves a valid existing consent without rewriting it when leaving welcome', async () => {
+    const updatePreferences = vi.fn().mockResolvedValue(undefined)
+    mockUseMultiplePreferences.mockReturnValueOnce([
+      {
+        providerSetupStatus: 'pending',
+        dataCollectionEnabled: true,
+        policyVersion: LATEST_PRIVACY_POLICY_VERSION
+      },
+      updatePreferences
+    ])
+    render(<OnboardingPage />)
+
+    expect(screen.getByRole('checkbox', { name: 'onboarding.privacy.accept_policy' })).toBeChecked()
+    fireEvent.click(screen.getByRole('button', { name: 'onboarding.welcome.continue_without_setup' }))
+
+    await waitFor(() => expect(updatePreferences).toHaveBeenCalledWith({ providerSetupStatus: 'skipped' }))
+    expect(updatePreferences).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps profile AI context authorization independent when privacy acceptance is revoked', async () => {
+    MockUsePreferenceUtils.setPreferenceValue('app.user.profile_context_enabled', true)
+    render(<OnboardingPage />)
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'onboarding.privacy.accept_policy' }))
+    await waitFor(() => expect(MockUsePreferenceUtils.getPreferenceValue('app.privacy.policy_version')).toBe(''))
+
+    expect(MockUsePreferenceUtils.getPreferenceValue('app.user.profile_context_enabled')).toBe(true)
+    expect(MockUsePreferenceUtils.getPreferenceValue('app.privacy.data_collection.enabled')).toBe(false)
+  })
+
+  it('opens the local CHATSY STUDIO privacy notice without changing consent', async () => {
+    const user = userEvent.setup()
+    MockUsePreferenceUtils.setPreferenceValue('app.privacy.policy_version', '')
+    MockUsePreferenceUtils.setPreferenceValue('app.privacy.data_collection.enabled', false)
+    render(<OnboardingPage />)
+
+    const agreement = screen.getByRole('checkbox', { name: 'onboarding.privacy.accept_policy' })
+    expect(agreement).not.toBeChecked()
     await user.click(screen.getByRole('button', { name: 'onboarding.privacy.policy' }))
 
     expect(screen.getByText('onboarding.privacy.chatsy_summary')).toBeInTheDocument()
@@ -663,16 +715,17 @@ describe('OnboardingPage', () => {
 
   it('stays on the welcome page when saving privacy acceptance fails', async () => {
     const updatePreferences = vi.fn().mockRejectedValue(new Error('write failed'))
-    mockUseMultiplePreferences.mockReturnValueOnce([
+    mockUseMultiplePreferences.mockReturnValue([
       {
         providerSetupStatus: 'pending',
-        dataCollectionEnabled: true,
+        dataCollectionEnabled: false,
         policyVersion: ''
       },
       updatePreferences
     ])
     render(<OnboardingPage />)
 
+    fireEvent.click(screen.getByRole('checkbox', { name: 'onboarding.privacy.accept_policy' }))
     fireEvent.click(screen.getByRole('button', { name: 'onboarding.welcome.setup_providers' }))
 
     await waitFor(() => expect(toastErrorMock).toHaveBeenCalledWith('onboarding.privacy.update_failed'))
@@ -687,7 +740,8 @@ describe('OnboardingPage', () => {
     render(<OnboardingPage />)
 
     const agreement = screen.getByRole('checkbox', { name: 'onboarding.privacy.accept_policy' })
-    expect(agreement).toBeChecked()
+    expect(agreement).not.toBeChecked()
+    fireEvent.click(agreement)
     fireEvent.click(screen.getByRole('button', { name: 'onboarding.welcome.continue_without_setup' }))
 
     await waitFor(() =>
@@ -703,16 +757,17 @@ describe('OnboardingPage', () => {
 
   it('shows an error when completing onboarding fails', async () => {
     const updatePreferences = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('write failed'))
-    mockUseMultiplePreferences.mockReturnValueOnce([
+    mockUseMultiplePreferences.mockReturnValue([
       {
         providerSetupStatus: 'pending',
-        dataCollectionEnabled: true,
+        dataCollectionEnabled: false,
         policyVersion: ''
       },
       updatePreferences
     ])
     render(<OnboardingPage />)
 
+    fireEvent.click(screen.getByRole('checkbox', { name: 'onboarding.privacy.accept_policy' }))
     fireEvent.click(screen.getByRole('button', { name: 'onboarding.welcome.continue_without_setup' }))
 
     await waitFor(() => expect(toastErrorMock).toHaveBeenCalledWith('onboarding.toast.complete_failed'))

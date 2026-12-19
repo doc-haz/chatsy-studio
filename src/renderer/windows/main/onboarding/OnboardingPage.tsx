@@ -1,6 +1,6 @@
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router'
 import { ArrowLeft, Check, House, KeyRound } from 'lucide-react'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -66,7 +66,7 @@ function OnboardingProviderSettings({ initialProviderId }: { initialProviderId?:
 export default function OnboardingPage() {
   const { t } = useTranslation()
   const [language, setLanguage] = usePreference('app.language')
-  const [{ policyVersion }, updateOnboardingPreferences] = useMultiplePreferences(
+  const [{ dataCollectionEnabled, policyVersion }, updateOnboardingPreferences] = useMultiplePreferences(
     ONBOARDING_PREFERENCE_KEYS,
     PESSIMISTIC_PREFERENCE_OPTIONS
   )
@@ -77,7 +77,12 @@ export default function OnboardingPage() {
   const [providerInitialId, setProviderInitialId] = useState<string | undefined>()
   const [isCompleting, setIsCompleting] = useState(false)
   const [isUpdatingPrivacy, setIsUpdatingPrivacy] = useState(false)
-  const [privacyAccepted, setPrivacyAccepted] = useState(true)
+  const hasStoredPrivacyConsent = policyVersion === LATEST_PRIVACY_POLICY_VERSION
+  const [privacyAccepted, setPrivacyAccepted] = useState(hasStoredPrivacyConsent)
+
+  useEffect(() => {
+    if (hasStoredPrivacyConsent) setPrivacyAccepted(true)
+  }, [hasStoredPrivacyConsent])
 
   const eligibleProviderIds = new Set(
     enabledProviders.filter((provider) => !isManagedCherryProviderId(provider.id)).map((provider) => provider.id)
@@ -152,15 +157,19 @@ export default function OnboardingPage() {
   const persistPrivacyChoice = useCallback(async (): Promise<boolean> => {
     setIsUpdatingPrivacy(true)
     try {
-      if (privacyAccepted && policyVersion === LATEST_PRIVACY_POLICY_VERSION) {
+      if (privacyAccepted) {
+        if (policyVersion === LATEST_PRIVACY_POLICY_VERSION) {
+          return true
+        }
+        await updateOnboardingPreferences({ policyVersion: LATEST_PRIVACY_POLICY_VERSION })
         return true
       }
 
-      await updateOnboardingPreferences(
-        privacyAccepted
-          ? { policyVersion: LATEST_PRIVACY_POLICY_VERSION }
-          : { dataCollectionEnabled: false, policyVersion: '' }
-      )
+      if (policyVersion === LATEST_PRIVACY_POLICY_VERSION) {
+        await updateOnboardingPreferences({ dataCollectionEnabled: false, policyVersion: '' })
+      } else if (dataCollectionEnabled) {
+        await updateOnboardingPreferences({ dataCollectionEnabled: false })
+      }
       return true
     } catch {
       toast.error(t('onboarding.privacy.update_failed'))
@@ -168,7 +177,7 @@ export default function OnboardingPage() {
     } finally {
       setIsUpdatingPrivacy(false)
     }
-  }, [policyVersion, privacyAccepted, t, updateOnboardingPreferences])
+  }, [dataCollectionEnabled, policyVersion, privacyAccepted, t, updateOnboardingPreferences])
 
   const updatePrivacyAcceptance = useCallback(
     async (accepted: boolean) => {
