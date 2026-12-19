@@ -146,4 +146,14 @@ describe('topic context menu actions', () => {
     await run(choice().id)
     expect(dispatch).toHaveBeenCalledTimes(1)
   })
+  it('offers Duplicate conversation only when a duplicate target exists', () => {
+    const withTarget = createTopicActionFixture({ canDuplicate: true })
+    const duplicate = resolveTopicMenuActions(withTarget).find((item) => item.id === 'topic.duplicate')
+    expect(duplicate).toMatchObject({ label: 'chat.topics.duplicate' })
+    expect(resolveTopicCommand(withTarget, 'topic.duplicate')?.command).toBe('topic.duplicate')
+
+    const withoutTarget = createTopicActionFixture({ canDuplicate: false })
+    expect(resolveTopicMenuActions(withoutTarget).some((item) => item.id === 'topic.duplicate')).toBe(false)
+    expect(resolveTopicCommand(withoutTarget, 'topic.duplicate')).toBeUndefined()
+  })
 })

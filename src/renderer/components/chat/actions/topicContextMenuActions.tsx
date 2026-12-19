@@ -4,6 +4,7 @@ import {
   BrushCleaning,
   Check,
   Copy,
+  CopyPlus,
   Database,
   Edit3,
   ExternalLink,
@@ -72,6 +73,7 @@ export interface TopicActionContext {
   sidebarPinned?: boolean
   canCreateCustomGroup?: boolean
   canDeletePermanently?: boolean
+  canDuplicate?: boolean
   canMoveToAssistant?: boolean
   canMoveToCustomGroup?: boolean
   canOpenInNewTab?: boolean
@@ -293,6 +295,15 @@ const items: ActionDescriptor<TopicActionContext>[] = [
     icon: () => <BrushCleaning size={14} />,
     order: 40,
     surface: 'menu'
+  },
+  {
+    id: 'topic.duplicate',
+    commandId: 'topic.duplicate',
+    label: ({ t }) => t('chat.topics.duplicate'),
+    icon: () => <CopyPlus size={14} />,
+    order: 45,
+    surface: 'menu',
+    availability: ({ canDuplicate }) => ({ visible: canDuplicate === true })
   },
   {
     id: 'topic.save-notes',

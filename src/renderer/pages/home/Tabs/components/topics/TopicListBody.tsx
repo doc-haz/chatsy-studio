@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 
 import { Kbd, Tooltip } from '@cherrystudio/ui'
 import { useSharedCacheSelector } from '@data/hooks/useCache'
+import { useMutation } from '@data/hooks/useDataApi'
 import { menuEntries } from '@renderer/components/chat/actions/bindMenu'
 import { ResourceListActionContextMenu } from '@renderer/components/chat/actions/ResourceListActionContextMenu'
 import type {
@@ -31,6 +32,7 @@ import {
 } from '@renderer/components/composer/variants/chat/chatDraftCache'
 import EditNameDialog from '@renderer/components/EditNameDialog'
 import { useTopicRenameState } from '@renderer/hooks/chat/useTopicRenameState'
+import { toast } from '@renderer/services/toast'
 import type { Topic } from '@renderer/types/topic'
 import type { TopicDisplayMode } from '@renderer/utils/chat/topicsHelpers'
 import { cn } from '@renderer/utils/style'
@@ -314,6 +316,22 @@ const TopicRow = memo(function TopicRow({
   const startInlineRename = useCallback(() => actions.startRename(topic.id), [actions, topic.id])
   const startMenuRename = useCallback(() => setRenameDialogOpen(true), [])
   const submitRenameDialog = useCallback((name: string) => actions.commitRename(topic.id, name), [actions, topic.id])
+  const { trigger: duplicateTopicTrigger } = useMutation('POST', '/topics/:id/duplicate', {
+    refresh: ['/topics']
+  })
+  const duplicateNodeId = topic.activeNodeId ?? topic.messages?.at(-1)?.id
+  const handleDuplicateTopic = useCallback(async () => {
+    if (!duplicateNodeId) return
+    try {
+      await duplicateTopicTrigger({
+        params: { id: topic.id },
+        body: { nodeId: duplicateNodeId }
+      })
+      toast.success(t('chat.topics.duplicate_success'))
+    } catch {
+      toast.error(t('common.error'))
+    }
+  }, [duplicateNodeId, duplicateTopicTrigger, t, topic.id])
   const { getMenuActions, target } = useTopicMenuActions(
     {
       exportMenuOptions,
@@ -324,6 +342,7 @@ const TopicRow = memo(function TopicRow({
       customGroupTargets,
       canCreateCustomGroup: !!onCreateCustomGroup,
       canDeletePermanently: !!onDeletePermanently,
+      canDuplicate: Boolean(duplicateNodeId),
       permanentDeleteShortcut,
       canMoveToAssistant: !!onMoveToAssistant,
       canMoveToCustomGroup: !!onMoveToCustomGroup,
@@ -345,6 +364,8 @@ const TopicRow = memo(function TopicRow({
           return startMenuRename()
         case 'topic.clear-messages':
           return onClearMessages(topic)
+        case 'topic.duplicate':
+          return handleDuplicateTopic()
         case 'topic.pin':
           return onPinTopic(topic)
         case 'topic.delete':
