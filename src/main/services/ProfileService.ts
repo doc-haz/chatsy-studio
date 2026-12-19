@@ -3,6 +3,7 @@ import { loggerService } from '@logger'
 import { FileEntryIdSchema, type FileEntryId, STORED_FILE_REF_PREFIX, tagStoredFileRef } from '@shared/data/types/file'
 import type { InputFor } from '@shared/ipc/types'
 import { Mutex } from '@shared/utils/async'
+import { tagChatsyAvatar } from '@shared/utils/chatsyAvatar'
 
 import { withCreatedImageEntry } from './entityImageBinding'
 
@@ -31,8 +32,12 @@ class ProfileService {
         await withCreatedImageEntry(input.data, 'manual', async (fileId) => {
           await preferences.set('app.user.avatar', tagStoredFileRef(fileId))
         })
+      } else if (input.kind === 'emoji') {
+        await preferences.set('app.user.avatar', input.emoji)
+      } else if (input.kind === 'preset') {
+        await preferences.set('app.user.avatar', tagChatsyAvatar(input.preset))
       } else {
-        await preferences.set('app.user.avatar', input.kind === 'emoji' ? input.emoji : '')
+        await preferences.set('app.user.avatar', '')
       }
       await this.retireAvatar(previousId)
     })

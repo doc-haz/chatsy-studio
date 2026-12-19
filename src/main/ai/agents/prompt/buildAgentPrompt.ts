@@ -5,6 +5,7 @@ import { CHERRY_MCP_SERVER } from '@main/ai/toolApproval/builtinToolPolicy'
 import { buildGenUiGuidance } from '@main/ai/tools/genUi'
 import { getEffectiveAgentLanguage } from '@main/ai/utils/agentLanguage'
 import { PICTURE_INSTRUCTIONS } from '@main/ai/utils/pictureInstructions'
+import { buildUserProfileContext } from '@main/ai/utils/userProfileContext'
 import { replacePromptVariables } from '@main/utils/prompt'
 import { type AgentPromptOverrides, isEditablePromptSection } from '@shared/ai/agentPromptSections'
 import { CONFIG_TOOL_NAME, WEB_FETCH_TOOL_NAME, WEB_SEARCH_TOOL_NAME } from '@shared/ai/builtinTools'
@@ -18,7 +19,7 @@ import { type AgentPromptBase, PromptBuilder } from './promptContext'
 
 const logger = loggerService.withContext('AgentPrompt')
 const MINIMAL_CHERRY_ASSISTANT_INSTRUCTIONS =
-  'Within Cherry Studio, serve as Cherry Assistant, its built-in general-purpose Agent and onboarding guide. Help the user complete any request using the available tools.'
+  'Within CHATSY STUDIO, serve as CHATSY Assistant, its built-in general-purpose Agent and onboarding guide. Help the user complete any request using the available tools.'
 
 const AGENT_INSTRUCTION_PRECEDENCE_PROMPT = `## Instruction Precedence
 
@@ -76,7 +77,7 @@ export interface BuildAgentPromptOptions {
 
 const promptBuilder = new PromptBuilder()
 
-/** Materialize Cherry-owned prompt policy once; runtime adapters only map base/append into their SDK. */
+/** Materialize CHATSY-owned prompt policy once; runtime adapters only map base/append into their SDK. */
 export async function buildAgentPrompt({
   workspacePath,
   agentDataPath,
@@ -102,7 +103,7 @@ export async function buildAgentPrompt({
   if (builtinRole && !instructions?.trim()) {
     instructions = loadBuiltinAgentDefinition(builtinRole)?.instructions
     if (!instructions && isAssistant) {
-      logger.error('Builtin Cherry Assistant definition missing; using minimal fallback instructions')
+      logger.error('Builtin CHATSY Assistant definition missing; using minimal fallback instructions')
       instructions = MINIMAL_CHERRY_ASSISTANT_INSTRUCTIONS
     }
   }
@@ -158,6 +159,7 @@ export async function buildAgentPrompt({
       ],
       ['bootstrap', 'guidance', parts.bootstrap],
       ['memories', 'guidance', parts.memories],
+      ['user_profile', 'live', buildUserProfileContext()],
       ['cwd', 'live', base.kind === 'custom' ? customBaseContext : undefined],
       [
         'plugin_context',
