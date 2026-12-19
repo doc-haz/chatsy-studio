@@ -1158,7 +1158,7 @@ function assertCronMutationAuthorized(ctx: AutonomyToolsContext): void {
     interaction.autoApproveHeadlessTools === true
   if (!interactive && !authorizedHeadless) {
     throw new Error(
-      'External channel or unauthorized headless turns cannot create, update, pause, resume, or remove scheduled tasks. Ask the user to manage scheduled tasks in Cherry Studio.'
+      'External channel or unauthorized headless turns cannot create, update, pause, resume, or remove scheduled tasks. Ask the user to manage scheduled tasks in CHATSY STUDIO.'
     )
   }
 }
@@ -1628,7 +1628,7 @@ function assertConfigMutationAuthorized(ctx: AutonomyToolsContext): void {
   const interaction = application.get('AgentSessionRuntimeService').getInteractionState(ctx.sessionId)
   if (interaction.currentTurn === 'headless') {
     throw new Error(
-      'Headless channel or scheduled turns cannot mutate agent configuration. Ask the user to make this change in Cherry Studio.'
+      'Headless channel or scheduled turns cannot mutate agent configuration. Ask the user to make this change in CHATSY STUDIO.'
     )
   }
 }

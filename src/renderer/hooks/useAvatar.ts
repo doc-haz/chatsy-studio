@@ -3,8 +3,10 @@ import { useEffect, useState } from 'react'
 import { usePreference } from '@data/hooks/usePreference'
 import UserAvatar from '@renderer/assets/images/avatar.svg'
 import { ipcApi } from '@renderer/ipc'
+import { getChatsyAvatarSrc } from '@renderer/utils/chatsyAvatarAssets'
 import type { FileEntryId } from '@shared/data/types/file'
 import { STORED_FILE_REF_PREFIX } from '@shared/data/types/file'
+import { parseChatsyAvatarToken } from '@shared/utils/chatsyAvatar'
 import { toFileUrl } from '@shared/utils/file'
 
 import { useTheme } from './useTheme'
@@ -55,5 +57,7 @@ export default function useAvatar(): string {
   }, [storedId])
 
   if (storedId) return resolvedSrc ?? defaultAvatar
+  const chatsyId = parseChatsyAvatarToken(avatar)
+  if (chatsyId) return getChatsyAvatarSrc(chatsyId)
   return avatar || defaultAvatar
 }

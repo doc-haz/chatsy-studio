@@ -229,7 +229,7 @@ describe('desktop facts and approvals through the shared behavior gate', () => {
     expect(emitted[0].request).toMatchObject({
       toolName: 'powershell',
       providerMetadata: {
-        cherry: { commandPolicy: { reason: expect.stringContaining('Submitting Cherry Studio feedback') } }
+        cherry: { commandPolicy: { reason: expect.stringContaining('Submitting CHATSY STUDIO feedback') } }
       }
     })
   })
@@ -344,7 +344,7 @@ describe('desktop facts and approvals through the shared behavior gate', () => {
     )
     await flush()
     expect(emitted[0]?.request.providerMetadata).toMatchObject({
-      cherry: { commandPolicy: { reason: expect.stringContaining('Submitting Cherry Studio feedback') } }
+      cherry: { commandPolicy: { reason: expect.stringContaining('Submitting CHATSY STUDIO feedback') } }
     })
   })
 

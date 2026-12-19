@@ -15,7 +15,7 @@ const OFF_SCHEDULE_LINES: Partial<Record<AgentTaskRunTrigger, string>> = {
   manual:
     "The user started this run manually just now, outside its schedule. Carry out the user's instruction for this moment; do not assume it is the scheduled time.",
   'catch-up':
-    "This run starts late: its scheduled time passed while the computer was asleep or Cherry Studio was not running. Carry out the user's instruction for the current time; do not assume it is the scheduled time."
+    "This run starts late: its scheduled time passed while the computer was asleep or CHATSY STUDIO was not running. Carry out the user's instruction for the current time; do not assume it is the scheduled time."
 }
 
 export function frameScheduledTrigger(input: {

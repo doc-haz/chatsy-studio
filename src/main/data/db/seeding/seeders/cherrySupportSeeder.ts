@@ -23,7 +23,7 @@ export class CherrySupportSeeder implements ISeeder {
         includeDeleted: true
       })
       if (existing) {
-        if (existing.name === 'Cherry 支持') {
+        if (existing.name === 'Cherry 支持' || existing.name === 'Cherry Support') {
           agentService.updateAgentTx(tx, existing.id, { name: loadBuiltinAgentSeedDefaults(builtinRole, 'zh-CN').name })
         }
         return
