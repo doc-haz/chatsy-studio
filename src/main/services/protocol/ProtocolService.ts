@@ -23,9 +23,9 @@ import { handleNavigateProtocolUrl } from './handlers/navigate'
 import { handleProvidersProtocolUrl } from './handlers/providersImport'
 
 export const CHATSY_PROTOCOL = 'chatsy'
-/** Legacy scheme kept registered for existing OAuth callbacks and external links. */
 export const CHERRY_STUDIO_PROTOCOL = 'cherrystudio'
 const PROTOCOL_SCHEMES = [CHATSY_PROTOCOL, CHERRY_STUDIO_PROTOCOL] as const
+const REGISTERED_PROTOCOL_SCHEMES = [CHATSY_PROTOCOL] as const
 const hasProtocolScheme = (value: string) => PROTOCOL_SCHEMES.some((scheme) => value.startsWith(`${scheme}://`))
 
 const DESKTOP_FILE_NAME = 'chatsy-url-handler.desktop'
@@ -164,16 +164,16 @@ export class ProtocolService extends BaseService {
       if (process.argv.length >= 2) {
         const entry = process.argv[1]
         const absoluteEntry = path.isAbsolute(entry) ? entry : path.resolve(process.cwd(), entry)
-        for (const scheme of PROTOCOL_SCHEMES) {
+        for (const scheme of REGISTERED_PROTOCOL_SCHEMES) {
           app.setAsDefaultProtocolClient(scheme, process.execPath, [absoluteEntry])
         }
       }
     } else if (isWin && isPortable && process.env.PORTABLE_EXECUTABLE_FILE) {
-      for (const scheme of PROTOCOL_SCHEMES) {
+      for (const scheme of REGISTERED_PROTOCOL_SCHEMES) {
         app.setAsDefaultProtocolClient(scheme, process.env.PORTABLE_EXECUTABLE_FILE, [])
       }
     } else {
-      for (const scheme of PROTOCOL_SCHEMES) app.setAsDefaultProtocolClient(scheme)
+      for (const scheme of REGISTERED_PROTOCOL_SCHEMES) app.setAsDefaultProtocolClient(scheme)
     }
   }
 
@@ -220,9 +220,8 @@ export class ProtocolService extends BaseService {
           // Retired OAuth callbacks must never fall through to the renderer broadcast.
           return
         case 'cherry-cloud':
-          // The sign-in page only returns focus; credentials travel through the loopback callback.
-          if (urlObj.pathname === '/login-complete') application.get('MainWindowService').showMainWindow()
-          else logger.warn('Ignored unknown Cherry Cloud protocol URL', { path: urlObj.pathname })
+          // Cherry Cloud integration is disabled in CHATSY STUDIO.
+          logger.warn('Ignored disabled Cherry Cloud protocol URL', { path: urlObj.pathname })
           return
       }
 

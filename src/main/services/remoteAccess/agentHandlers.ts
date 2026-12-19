@@ -166,10 +166,11 @@ export function registerAgentMethods(
   on('agent.models.list', async (params) => {
     if (!params.cursor) {
       // A cloud refresh failure still leaves locally configured models available.
-      await application
-        .get('CherryCloudService')
-        .syncEntitledModelsIfStale()
-        .catch(() => undefined)
+      try {
+        await application.getExisting('CherryCloudService')?.syncEntitledModelsIfStale()
+      } catch {
+        // Cherry Cloud integration is disabled in CHATSY STUDIO.
+      }
       access.requireAgent()
     }
     const result = await listModels(params)
@@ -198,7 +199,8 @@ export function registerAgentMethods(
         access.requireAgent()
       } else if (isManagedCherryCloudModel(params.model.providerId)) {
         try {
-          await application.get('CherryCloudService').syncEntitledModelsIfStale()
+          const cloud = application.getExisting('CherryCloudService')
+          if (cloud) await cloud.syncEntitledModelsIfStale()
         } catch {
           cloudRefreshFailed = true
         }

@@ -268,3 +268,81 @@ Requisito de aceptación de v0.1.0 (no mejora futura):
 - Pruebas en vivo de conexión/sincronización con CHATSY HOME, Command Code y OpenCode usando credenciales del propietario fuera del repositorio.
 - Firma Authenticode pendiente; artefactos actuales `NotSigned`.
 - Cadenas upstream de nombre de producto en locales distintos de en-US/es-MX conservadas deliberadamente para reducir conflictos con upstream.
+
+## MISIÓN 006 — CHATSY STUDIO v0.1.2 — SECURITY, PRIVACY, STABILITY & INDEPENDENCE UPDATE
+
+- Fecha de cierre: 2026-12-19. Autorización del propietario: remediación de `docs/chatsy/AUDIT_V011_EXTRA.md` y aislamiento de Cherry Cloud/CherryAI conforme a `docs/chatsy/CHERRY_FLASH_FEASIBILITY.md` (sin integración de Cherry Flash).
+- Estado: Windows x64 construido, empaquetado y validado en perfiles aislados. Linux x64 real, firma Authenticode, instalación/desinstalación en VM limpia y pruebas en vivo de proveedores con credenciales siguen pendientes y no se declaran realizadas.
+- Reglas respetadas: sin push ni release público; sin modificar CHATSY HOME, Mobile, MAGI ni Norton; sin credenciales reales en el repositorio.
+
+### Hallazgos de auditoría
+
+| Hallazgo | Estado | Evidencia principal |
+|---|---|---|
+| A-01 — SSRF en avatar por URL | Cerrado | `profile.fetch_avatar_url` con validación de destino público, redirecciones revalidadas, límite en streaming y verificación real de imagen; pruebas de loopback, redirección, tamaño, MIME falso y timeout (`ba6b6fb35a`). |
+| M-01 — Consentimiento de privacidad | Cerrado | Casilla de bienvenida desmarcada; sin `policy_version` sin acción afirmativa; consentimiento válido previo conservado; pruebas de onboarding y seeder (`d30d58c450`). |
+| M-02 — Fallback CherryAI | Cerrado | Sin fallback a `cherryai::qwen` en nombres automáticos; modelos de agentes heredados migrados (`cd507ddb30`). |
+| M-03 — Defaults independientes | Cerrado | `setDefaultModel`/resolución sin cascada silenciosa ni fallback remoto; defaults `null` en perfil nuevo; pruebas por categoría (`0a3645f4c2`). |
+| M-04 — Identidad residual | Cerrado | Limpieza de cadenas visibles “Cherry Studio/Cherry Support” fuera de i18n (`06132510b4`). |
+| M-05 — Catálogo remoto CherryHQ | Cerrado | `ProviderRegistryUpdaterService` condicionado a bandera y desactivado por defecto; `builtinEndpoints()` vacío; pruebas de no consulta. |
+| A-03 — Metadatos heredados | Cerrado | `package.json` y ejecutables con nombre, autor, descripción, homepage, copyright, licencia y versión CHATSY STUDIO; `product-manifest.json` actualizado. |
+| A-04 — Actualizador/legado residual | Cerrado (nota) | `publish: []`, `--publish never`, `app-update.yml` eliminado tras empaquetar, `release-history.json` excluido, `RELEASE_HISTORY_URL` en dominio `.invalid`, puente legacy retirado. `latest.yml` sigue generándose en `dist/` como metadato de electron-builder, sin consumo por la app. |
+| A-05 — Retirada comercial | Cerrado | Cherry Cloud/CherryAI aislados: `@cherryinternal/accounts-portal` eliminado, servicios fuera del registro, proveedores gestionados fallan cerrados, UI de login/planes/ofertas/cuotas inerte, `cherry-cloud` ignorado. |
+| A-02 — Firma Authenticode | Abierto | Setup, portable y ejecutable `NotSigned`; verificar SHA-256 antes de ejecutar. |
+| C-01 — Linux x64 | Abierto | Sin artefactos ni ejecución real en Ubuntu/ROG Ally X; guía actualizada a 0.1.2. |
+| A-06 — Riesgos heredados | Abierto/documentado | SQLite en claro, secretos en renderer, `safeStorage`, CORS gateway, broadcast de deep links desconocidos, backups sin cifrar. |
+| B-01/B-02 — Observaciones menores | Abierto | Límite UI 80 vs 50 de idioma preferido y etiquetas en inglés/escape del bloque `<user_profile>` (solo con contexto de perfil opt-in). |
+| B-03 — `CHATSY_VERSION` | Cerrado | Actualizada a `0.1.2`. |
+| B-04 — Cobertura de pruebas | Parcial | Nuevas pruebas de SSRF, aislamiento Cherry Cloud, seeder de anuncios, empaquetado, updater, región, spellcheck y renderer; quedan pendientes pruebas de integración amplias y E2E. |
+
+### Implementación
+
+- **Aislamiento Cherry Cloud/CherryAI:** eliminado `@cherryinternal/accounts-portal` (package.json/pnpm-lock); `CherryCloudService`, `CherryCloudNotificationService` y `OfficialRelayAccessService` fuera de `serviceRegistry`; consumidores usan `getExisting`/comprobaciones; `portalSignIn` devuelve no disponible; `cherryai`/`cherryai-subscription` lanzan `ModelUnavailableError`; secretos HMAC de CherryAI retirados de `env.d.ts`/`cherryai.ts`; handlers IPC y componentes `AccountSignOutButton`, `UserAccountPanel`, `CherryCloudModelSelector`, `useCherryCloudModelSelectorData` y `CherryCloudQuotaNotice` neutralizados; `ui.model_selector.cherryai_pinned = false`.
+- **Actualizador, catálogo y legado:** `RELEASE_HISTORY_URL` en `updates.chatsy.invalid`; `builtinEndpoints()` devuelve `[]`; `ProviderRegistryUpdaterService` desactivado por defecto; `electron-builder.yml` con `publish: []`, copyright CHATSY, maintainer propio, exclusión de `resources/cherry-studio/**` y sin protocolo `cherrystudio`; scripts de build con `--publish never`; `after-pack.js` elimina `app-update.yml`; `ProtocolService` solo registra `chatsy://` e ignora `cherry-cloud`; `legacyUpgradeGate` ya no descarga/instala Cherry Studio (solo `portableTrayRestore`).
+- **Anuncios y runtimes:** `app.notification.center.official.enabled = false` por defecto; `ChatsyOfficialAnnouncementDisableSeeder` desactiva el valor heredado activo; `CHATSY_AUTO_RUNTIME_PROVISIONING_ENABLED = false` desactiva provisión automática de PowerShell y Claude Code.
+- **Región:** `RegionService`/`DesktopRegionService` resuelven país/edición localmente por locale; sin consultas a servicios Cherry.
+- **Red y spellcheck:** detectado en el paquete 0.1.2 previo tráfico a `https://redirector.gvt1.com/edgedl/chrome/dict/en-us-10-2.bdic` (netlog). Causa: las particiones de webviews restringidas se creaban en `MainWindowService.onInit` antes de aplicar la preferencia de corrector ortográfico y heredaban el spellchecker activado con `en-US`. Se añadió `src/main/utils/spellCheck.ts` y se aplica la preferencia a las sesiones restringidas y a `persist:webview` (con sincronización en cambios de preferencia). Revalidado: 0 solicitudes externas.
+- **Empaquetado/identidad:** `package.json` (`chatsy-studio`, 0.1.2, autor/homepage/licencia/descripción CHATSY); `CHATSY_VERSION = 0.1.2`; `resources/builtin-agents/cherry-assistant/product-manifest.json` y `release-history.json` actualizados; `scripts/chatsy/check-chatsy-artifacts.mjs` nuevo y script `pnpm chatsy:artifacts:check`.
+- **Pruebas nuevas/actualizadas:** `config.test.ts` (178), `CherryCloudService.test.ts` (188), `MainWindowService.test.ts` (154), `WebviewService.test.ts` (37), `AppUpdaterService.test.ts` (41), `ClaudeCodeBinaryService.test.ts` (26), `ProtocolService.test.ts` (25), `models.test.ts` (22), `PowerShellRuntimeService.test.ts` (11), `cherryCloudIsolation.test.ts` (9), `DesktopRegionService.test.ts` (8), `desktop-packaging.test.ts` (6), `cherryCloud.test.ts` (5), `RegionService.test.ts` (4), `usageCapture.test.ts` (4), `legacyUpgradeGate.test.ts` (3), `ProviderRegistryUpdaterService.test.ts` (3), `preferenceSchemas.test.ts` (3), `ChatsyOfficialAnnouncementDisableSeeder.test.ts` (2), renderer components (1 c/u) y `portalSignIn.test.ts` (1).
+
+### Validación ejecutada (2026-12-19)
+
+- `pnpm typecheck:node` y `pnpm typecheck:web`: OK.
+- `pnpm build`: exit 0 (incluye typecheck completo del workspace y builds de main/preload/renderer/utility/pi-acp).
+- Pruebas dirigidas: 24 archivos / 698 pruebas de la misión en verde + `WebviewService` (37) = todas en verde.
+- Checks CHATSY: `chatsy:i18n:check` (renderer 7,775 / main 425 claves), `chatsy:branding:check` (46 assets, 19 recursos), `chatsy:providers:check` (70 proveedores, 43 OpenAI-compatible, OpenCode 67 modelos, Command Code 0), `chatsy:artifacts:check` (20,099 entradas, 4,553 archivos de texto, 14 marcadores prohibidos ausentes): OK.
+- **Prueba de red en vivo (42 s):** `net-probe` con proxy local y sondeo netstat de todos los procesos del paquete: `proxyRequests: []`, `remoteSeen: []`, sin archivos `.bdic` en el perfil.
+- **Validación en vivo por CDP (unpacked y portable):**
+  - Perfil nuevo: bienvenida es-MX, casilla de privacidad `aria-checked=false`/`data-state=unchecked`; `app.privacy.policy_version=""`, `app.privacy.data_collection.enabled=false`, `app.notification.center.official.enabled=false`, `app.dist.auto_update.enabled=false`, defaults de modelos `null`, `chatsy-home` habilitado, `cherryin` deshabilitado; sin recursos externos del renderer.
+  - Perfil y avatar: 14 campos persistidos; avatar emoji/preset; `profile.fetch_avatar_url` rechaza loopback y metadatos (`Avatar URL destination is not allowed`).
+  - Conversación duplicada y perfil conservado al reiniciar (migración); anuncios oficiales y defaults permanecen desactivados/neutrales; `externalResources: []`.
+  - Portable: arranque con datos junto al ejecutable, bienvenida es-MX con privacidad desmarcada y preferencias por defecto correctas.
+- No se ejecutó el instalador NSIS para no modificar el sistema del propietario; la instalación/desinstalación en VM limpia sigue pendiente.
+
+### Empaquetado Windows x64 0.1.2 definitivo
+
+- Comando: `pnpm exec electron-builder --win --x64 --publish never` (exit 0).
+- Artefactos en `dist/` (0.1.1 preservado en el scratchpad de la sesión anterior; se eliminaron residuos 0.1.1 de `dist/`):
+  - `CHATSY-STUDIO-0.1.2-win-x64-setup.exe` — 334,659,835 bytes — SHA-256 `e75a910ca3db41e334ce6b9efbdc8452a6a5834ed69fde7c4122b23abe1136fa`; SHA-512 `203ULkYPFtQMfa4knDHFU8qmRO3rqeS0hP2lmNTA/NQvqznm4SY+cKntD+8NCxIsxmSH8oOb0woKT3RJNaZbWg==` (coincide con `latest.yml`).
+  - `CHATSY-STUDIO-0.1.2-win-x64-portable.exe` — 334,128,559 bytes — SHA-256 `ddcbd9e3e6094fa57674babfa64df0c46b119068188245d081e27b5c1978d952`.
+  - `CHATSY-STUDIO-0.1.2-win-x64-setup.exe.blockmap` — 349,695 bytes — SHA-256 `467980506b4b88f59c9f737634bc759ec227ad972f90cc11512e8c9b579f7cb2`.
+  - `latest.yml` — 1,615 bytes — SHA-256 `374b23091445d7fe7aee73c243722edb05f644da6a0c5fc7d8950be464e411a8`; `version: 0.1.2`, `path: CHATSY-STUDIO-0.1.2-win-x64-setup.exe`, `size: 334659835`.
+- `dist/SHA256SUMS.txt` actualizado con los cuatro hashes.
+- Metadatos: setup y portable `ProductName=CHATSY STUDIO`, `ProductVersion=0.1.2`, `CompanyName=CHATSY STUDIO`, `LegalCopyright=Copyright © 2026 CHATSY STUDIO`, `FileDescription` = descripción de CHATSY STUDIO, `NotSigned`; ejecutable desempaquetado `ProductVersion=0.1.2.0`, `FileDescription=CHATSY STUDIO`.
+- `app.asar`: 20,099 entradas; `package.json` interno `name=chatsy-studio`, `version=0.1.2`, `author=CHATSY STUDIO`, `license=AGPL-3.0-or-later`; ausentes `app-update.yml`, `release-history.json` y `@cherryinternal/accounts-portal`.
+
+### Commits locales (rama `chatsy-development`)
+
+- `ba6b6fb35a` — fix(security): harden remote avatar imports against SSRF
+- `d30d58c450` — fix(privacy): require explicit privacy consent on new profiles
+- `cd507ddb30` — fix(M-02): remove residual CherryAI default dependency
+- `0a3645f4c2` — fix(M-03): isolate model defaults per category
+- `06132510b4` — fix(M-04): clean residual visible identity strings
+- Los cambios de aislamiento Cherry Cloud/CherryAI, actualizador, empaquetado 0.1.2, fix de red/spellcheck, pruebas y documentación se incluyen en el commit final de la serie. Sin push ni publicación.
+
+### Pendientes
+
+- Firma Authenticode (A-02) y verificación de instalación/desinstalación/actualización en VM limpia Windows.
+- Validación Linux x64 real en Ubuntu/ROG Ally X según `docs/chatsy/LINUX_VALIDATION_ROG_ALLY_X.md`.
+- Pruebas en vivo con credenciales del propietario para CHATSY HOME, Command Code y OpenCode.
+- Riesgos heredados A-06 y observaciones menores B-01/B-02.

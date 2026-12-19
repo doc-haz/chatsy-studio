@@ -1,6 +1,5 @@
-import { createHash, createHmac } from 'node:crypto'
+import { createHash } from 'node:crypto'
 
-import { AccountsPortalError } from '@cherryinternal/accounts-portal/client'
 import { MockApplicationUtils } from '@test-mocks/main/application'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -8,6 +7,8 @@ import type { Model } from '@shared/data/types/model'
 
 import type * as AccountCredentialStore from '../CherryAccountCredentialStore'
 import { cherryAccountCredentialStore } from '../CherryAccountCredentialStore'
+import type * as PortalSignInModule from '../portalSignIn'
+import { AccountsPortalError } from '../portalSignIn'
 
 /** What Cherry Cloud answers an entry with: the exchange body, a refusal, or a reply still in flight. */
 type PortalEntryReply = { exchange: unknown } | Error | Promise<unknown>
@@ -136,7 +137,8 @@ vi.mock('../CherryCloudLoopbackCallback', () => ({
   CherryCloudLoopbackCallback: { open: mocks.loopbackOpen }
 }))
 
-vi.mock('../portalSignIn', () => ({
+vi.mock('../portalSignIn', async (importOriginal) => ({
+  ...(await importOriginal<typeof PortalSignInModule>()),
   createPortalSignIn: (port: number) => {
     mocks.portal.create(port)
     return {
@@ -686,41 +688,23 @@ describe('CherryCloudService', () => {
       ]
     }
 
-    it('signs the catalog with the client HMAC and unlocks only guest-callable standalone models', async () => {
+    it('refuses to sign a guest catalog without an authorized CHATSY client identity', async () => {
       const service = await createService()
       mockCloudRoute('/v1/models?limit=1000&catalog=full', jsonResponse(guestCatalog))
 
       const result = await service['syncEntitledModels']()
 
       expect(result).toMatchObject({
-        entitledModelIds: ['cherryai-subscription::guest-model'],
-        freeModelIds: ['cherryai-subscription::guest-model'],
+        entitledModelIds: [],
+        freeModelIds: [],
         defaultModelId: null,
-        availableModelIds: {
-          agent: ['cherryai-subscription::guest-model'],
-          general: ['cherryai-subscription::guest-model']
-        }
+        availableModelIds: { agent: [], general: [] },
+        signInRequiredModels: [],
+        amdActivationRequiredModels: [],
+        catalogModelIds: null
       })
-      expect(result.signInRequiredModels.map((model) => model.id)).toEqual(['member-model'])
-      expect(result.catalogModelIds).toEqual([
-        'cherryai-subscription::plan-model',
-        'cherryai-subscription::guest-model',
-        'cherryai-subscription::member-model',
-        'cherryai-subscription::amd/qwen'
-      ])
-      expect(result.amdActivationRequiredModels.map((model) => model.id)).toEqual(['amd/qwen'])
-      const created = mocks.modelCreate.mock.calls.flatMap(([rows]) => rows.map((row: any) => row.dto.modelId))
-      expect(created).toEqual(['guest-model'])
-      const headers = new Headers(requestCalls('/v1/models?limit=1000&catalog=full')[0][1].headers)
-      const timestamp = headers.get('X-Timestamp')
-      expect(headers.has('Authorization')).toBe(false)
-      expect(headers.has('Cherry-Device-ID')).toBe(false)
-      expect(headers.get('X-Client-ID')).toBe('cherry-studio')
-      expect(headers.get('X-Signature')).toBe(
-        createHmac('sha256', 'cloud-login-test-secret')
-          .update(`GET\n/v1/models\nlimit=1000&catalog=full\ncherry-studio\n${timestamp}\n`)
-          .digest('hex')
-      )
+      expect(mocks.netFetch).not.toHaveBeenCalled()
+      expect(mocks.modelCreate).not.toHaveBeenCalled()
     })
 
     it('leaves signed-out users with plan previews when the server refuses the catalog', async () => {
@@ -736,29 +720,21 @@ describe('CherryCloudService', () => {
       })
     })
 
-    it('calls a guest model with the client HMAC over the exact body and no session headers', async () => {
+    it('refuses signed-out guest model requests without a CHATSY client identity', async () => {
       const service = await createService()
       const body = JSON.stringify({ model: 'guest-model', messages: [{ role: 'user', content: 'hi' }] })
       mockCloudRoute('/v1/chat/completions', jsonResponse({ id: 'done' }))
 
-      const response = await service.modelFetch('/v1/chat/completions', {
-        method: 'POST',
-        headers: { Authorization: 'Bearer managed-by-cherry-cloud', 'Content-Type': 'application/json' },
-        body
-      })
+      await expect(
+        service.modelFetch('/v1/chat/completions', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer managed-by-cherry-cloud', 'Content-Type': 'application/json' },
+          body
+        })
+      ).rejects.toBeInstanceOf(CherryCloudLoginUnavailableError)
 
-      expect(response.status).toBe(200)
-      const [[, init]] = requestCalls('/v1/chat/completions')
-      const headers = new Headers(init.headers)
-      const timestamp = headers.get('X-Timestamp')
-      expect(init.body).toBe(body)
-      expect(headers.has('Authorization')).toBe(false)
-      expect(headers.has('Idempotency-Key')).toBe(false)
-      expect(headers.get('X-Signature')).toBe(
-        createHmac('sha256', 'cloud-login-test-secret')
-          .update(`POST\n/v1/chat/completions\n\ncherry-studio\n${timestamp}\n${body}`)
-          .digest('hex')
-      )
+      expect(mocks.netFetch).not.toHaveBeenCalled()
+      expect(body).toContain('guest-model')
     })
 
     it('makes login-only standalone models usable once signed in, without a plan', async () => {

@@ -3,6 +3,9 @@ import { CHERRY_CLOUD_PROVIDER_ID } from '@shared/data/presets/cherryai'
 import { ENDPOINT_TYPE, type EndpointType, type UniqueModelId } from '@shared/data/types/model'
 
 import type { ProviderConfig } from '../types'
+import { ModelUnavailableError } from './modelUnavailableError'
+
+export { ModelUnavailableError } from './modelUnavailableError'
 
 const CHERRY_CLOUD_MESSAGES_PATH = '/v1/messages'
 const CHERRY_CLOUD_CHAT_COMPLETIONS_PATH = '/v1/chat/completions'
@@ -26,13 +29,6 @@ const UNSAFE_FORWARD_HEADERS = new Set([
   'x-cherry-internal-request-token',
   'x-cherry-internal-usage-token'
 ])
-
-export class ModelUnavailableError extends Error {
-  constructor(message: string, options?: ErrorOptions) {
-    super(message, options)
-    this.name = 'ModelUnavailableError'
-  }
-}
 
 function forwardedHeaders(source: Headers): Headers {
   const headers = new Headers()

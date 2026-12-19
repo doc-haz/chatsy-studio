@@ -130,11 +130,17 @@ describe('PowerShellRuntimeService', () => {
     vi.restoreAllMocks()
   })
 
+  it('does not provision PowerShell automatically during startup', async () => {
+    await service._doAllReady()
+    expect(service.getStatus()).toEqual({ phase: 'missing' })
+    expect(vi.mocked(net.fetch)).not.toHaveBeenCalled()
+  })
+
   it('skips silently when host platform/arch is unsupported', async () => {
     vi.spyOn(windowsPowerShell, 'resolvePowerShellRuntimePackage').mockReturnValue(null)
     const fetchSpy = vi.mocked(net.fetch)
 
-    await service._doAllReady()
+    service.ensure()
     const status = await waitForSettled(service)
 
     expect(status).toEqual({ phase: 'skipped' })
@@ -145,7 +151,7 @@ describe('PowerShellRuntimeService', () => {
     vi.spyOn(windowsPowerShell, 'findSystemPowerShell7').mockReturnValue('C:\\Program Files\\PowerShell\\7\\pwsh.exe')
     const fetchSpy = vi.mocked(net.fetch)
 
-    await service._doAllReady()
+    service.ensure()
     const status = await waitForSettled(service)
 
     expect(status).toEqual({ phase: 'skipped', version: '7.5.13' })
@@ -163,7 +169,7 @@ describe('PowerShellRuntimeService', () => {
       return new Response(webStreamOf(archiveBuffer), { status: 200 })
     })
 
-    await service._doAllReady()
+    service.ensure()
     const status = await waitForSettled(service)
 
     expect(status).toEqual({ phase: 'ready', version: '7.5.13' })
@@ -201,7 +207,7 @@ describe('PowerShellRuntimeService', () => {
       return new Response(webStreamOf(archiveBuffer), { status: 200 })
     })
 
-    await service._doAllReady()
+    service.ensure()
     const status = await waitForSettled(service)
 
     expect(status).toEqual({ phase: 'ready', version: '7.5.13' })
@@ -224,7 +230,7 @@ describe('PowerShellRuntimeService', () => {
     })
     vi.mocked(net.fetch).mockResolvedValue(new Response(webStreamOf(archiveBuffer), { status: 200 }))
 
-    await service._doAllReady()
+    service.ensure()
     const status = await waitForSettled(service)
 
     expect(status).toEqual({ phase: 'error', version: '7.5.13', error: 'storage' })
@@ -236,7 +242,7 @@ describe('PowerShellRuntimeService', () => {
     platformState.isWin = true
     vi.mocked(net.fetch).mockResolvedValue(new Response(webStreamOf(archiveBuffer), { status: 200 }))
 
-    await service._doAllReady()
+    service.ensure()
     const status = await waitForSettled(service)
     expect(status).toEqual({ phase: 'ready', version: '7.5.13' })
 
@@ -312,7 +318,7 @@ describe('PowerShellRuntimeService', () => {
     pkg = { ...pkg, sha256: '0'.repeat(64) }
     vi.mocked(net.fetch).mockResolvedValue(new Response(webStreamOf(tampered), { status: 200 }))
 
-    await service._doAllReady()
+    service.ensure()
     const status = await waitForSettled(service)
 
     expect(status).toEqual({ phase: 'error', version: '7.5.13', error: 'integrity' })
@@ -328,7 +334,7 @@ describe('PowerShellRuntimeService', () => {
     pkg = { ...pkg, size: traversalZip.length, sha256: sha256Hex(traversalZip) }
     vi.mocked(net.fetch).mockResolvedValue(new Response(webStreamOf(traversalZip), { status: 200 }))
 
-    await service._doAllReady()
+    service.ensure()
     const status = await waitForSettled(service)
 
     expect(status).toEqual({ phase: 'error', version: '7.5.13', error: 'integrity' })
@@ -351,7 +357,7 @@ describe('PowerShellRuntimeService', () => {
     })
     vi.mocked(net.fetch).mockResolvedValue(new Response(webStreamOf(archiveBuffer), { status: 200 }))
 
-    await service._doAllReady()
+    service.ensure()
     const status = await waitForSettled(service)
 
     expect(status).toEqual({ phase: 'ready', version: '7.5.13' })
@@ -374,7 +380,7 @@ describe('PowerShellRuntimeService', () => {
         })
     )
 
-    await service._doAllReady()
+    service.ensure()
     expect(service.getStatus()).toEqual({ phase: 'downloading', version: '7.5.13' })
     await vi.waitFor(() => expect(net.fetch).toHaveBeenCalledTimes(1))
 

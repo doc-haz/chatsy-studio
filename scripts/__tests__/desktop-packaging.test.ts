@@ -8,23 +8,31 @@ import { getExpectedReleaseArtifacts, getReleaseChannel } from '../release/artif
 
 const projectRoot = path.join(import.meta.dirname, '..', '..')
 describe('desktop packaging', () => {
-  it('keeps the existing global product and update identity', () => {
+  it('keeps the independent CHATSY product and update identity', () => {
     const config = parse(readFileSync(path.join(projectRoot, 'electron-builder.yml'), 'utf8'))
 
     expect({
       appId: config.appId,
       nsisGuid: config.nsis.guid,
       productName: config.productName,
-      protocol: config.protocols[0].schemes[0],
+      protocols: config.protocols[0].schemes,
       publish: config.publish,
-      windowsArtifactName: config.win.artifactName
-    }).toEqual({
-      appId: 'com.kangfenmao.CherryStudio',
-      nsisGuid: '41a4ccd8-bcc0-5710-9eee-0e164da68057',
-      productName: 'Cherry Studio',
-      protocol: 'cherrystudio',
-      publish: expect.objectContaining({ provider: 'generic', url: 'https://releases.cherry-ai.com' }),
-      windowsArtifactName: '${productName}-${version}-${arch}-setup.${ext}'
+      windowsArtifactName: config.win.artifactName,
+      windowsExecutableName: config.win.executableName,
+      linuxExecutableName: config.linux.executableName,
+      linuxMaintainer: config.linux.maintainer,
+      files: config.files
+    }).toMatchObject({
+      appId: 'com.chatsy.studio',
+      nsisGuid: '9d3c3f64-2b7e-5b41-8f8d-7a1e6c9b2f30',
+      productName: 'CHATSY STUDIO',
+      protocols: ['chatsy'],
+      publish: [],
+      windowsArtifactName: '${productName}-${version}-${arch}-setup.${ext}',
+      windowsExecutableName: 'CHATSY STUDIO',
+      linuxExecutableName: 'chatsy-studio',
+      linuxMaintainer: 'CHATSY STUDIO <noreply@chatsy.studio>',
+      files: expect.arrayContaining(['!resources/cherry-studio/**'])
     })
   })
 

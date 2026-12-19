@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
 
-import { AccountsPortalError, type CherryAccount } from '@cherryinternal/accounts-portal/client'
 import { app, net, shell } from 'electron'
 import { retry } from 'es-toolkit'
 import type { infer as Infer, ZodType } from 'zod'
@@ -10,7 +9,7 @@ import { notifyDataApiDataChange } from '@data/dataApiDataChange'
 import { modelService } from '@data/services/ModelService'
 import { providerRegistryService } from '@data/services/ProviderRegistryService'
 import { loggerService } from '@logger'
-import { SignatureClient, type SignatureHeaders, type SignatureOptions } from '@main/ai/provider/cherryai'
+import type { SignatureHeaders, SignatureOptions } from '@main/ai/provider/cherryai'
 import {
   BaseService,
   DependsOn,
@@ -64,6 +63,7 @@ import {
 } from './contracts'
 import { createDeviceKeyPair, createDeviceSignature, createIdempotencyKey } from './crypto'
 import { getMachineCode } from './machineCode'
+import { AccountsPortalError, type CherryAccount } from './portalSignIn'
 import { createPortalSignIn } from './portalSignIn'
 
 const logger = loggerService.withContext('CherryCloudService')
@@ -144,7 +144,7 @@ function cloudSignInError(error: unknown): unknown {
     error.code === 'network_error' ||
     error.code === 'config_unavailable' ||
     error.code === 'region_unavailable' ||
-    error.status >= 500
+    (error.status !== undefined && error.status >= 500)
   ) {
     return new CherryCloudLoginUnavailableError()
   }
@@ -1842,13 +1842,10 @@ export class CherryCloudService extends BaseService {
     return net.fetch(url.toString(), { ...init, headers, redirect: 'error' })
   }
 
-  /** The pre-login client HMAC; it gates unauthenticated requests but never identifies a user. */
+  /** Cherry Cloud guest requests are disabled: CHATSY STUDIO does not present a CherryHQ client identity. */
   private clientSignature(options: SignatureOptions): SignatureHeaders {
-    const clientSecret = import.meta.env.MAIN_VITE_CHERRY_CLOUD_CLIENT_SECRET
-    if (!clientSecret) {
-      logger.warn('Cherry Cloud client secret is not configured')
-      throw new CherryCloudLoginUnavailableError()
-    }
-    return new SignatureClient('cherry-studio', clientSecret).generateSignature(options)
+    void options
+    logger.warn('Cherry Cloud guest signing is disabled in CHATSY STUDIO')
+    throw new CherryCloudLoginUnavailableError()
   }
 }

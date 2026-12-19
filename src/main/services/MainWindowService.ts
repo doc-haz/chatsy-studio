@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import path from 'path'
 
 import { optimizer } from '@electron-toolkit/utils'
-import type { BrowserWindow } from 'electron'
+import type { BrowserWindow, Session } from 'electron'
 import { app, dialog, nativeImage, nativeTheme, screen, session, shell } from 'electron'
 
 import { application } from '@application'
@@ -29,6 +29,7 @@ import {
   isAllowedAgentHtmlArtifactEntryUrl
 } from '@main/utils/agentWebviewRequest'
 import { isAllowedHtmlArtifactRequest } from '@main/utils/htmlArtifactRequest'
+import { applySpellCheckPreference, applySpellCheckSettings } from '@main/utils/spellCheck'
 import { getWindowsBackgroundMaterial, replaceDevtoolsFont } from '@main/utils/windowUtil'
 import type { InputFor, WindowId } from '@shared/ipc/types'
 import type { MainWindowInitData } from '@shared/types/mainWindow'
@@ -57,6 +58,7 @@ export class MainWindowService extends BaseService {
   public readonly onMainWindowCreated: Event<BrowserWindow>
 
   private readonly externalWebsiteCleanups = new Set<() => void>()
+  private readonly restrictedSpellCheckSessions = new Set<Session>()
 
   // Direct BrowserWindow reference, kept in sync with WindowManager's lifecycle
   // events (onWindowCreatedByType / onWindowDestroyedByType). External callers
@@ -303,9 +305,9 @@ export class MainWindowService extends BaseService {
       try {
         const enabled = preferenceService.get('app.spell_check.enabled')
         const languages = preferenceService.get('app.spell_check.languages')
-        session.defaultSession.setSpellCheckerEnabled(enabled)
-        if (enabled && languages.length > 0) {
-          session.defaultSession.setSpellCheckerLanguages(languages)
+        applySpellCheckSettings(session.defaultSession, enabled, languages)
+        for (const restrictedSession of this.restrictedSpellCheckSessions) {
+          applySpellCheckSettings(restrictedSession, enabled, languages)
         }
       } catch (error) {
         logger.error('Failed to apply spell check settings:', error as Error)
@@ -387,6 +389,12 @@ export class MainWindowService extends BaseService {
     allowDownloads = false
   ) {
     const restrictedSession = session.fromPartition(partition)
+    this.restrictedSpellCheckSessions.add(restrictedSession)
+    try {
+      applySpellCheckPreference(restrictedSession)
+    } catch (error) {
+      logger.error('Failed to apply spell check settings:', error as Error)
+    }
     const handleWillDownload = (event: Electron.Event) => event.preventDefault()
     const userAgent = restrictedSession
       .getUserAgent()
@@ -414,6 +422,7 @@ export class MainWindowService extends BaseService {
     })
 
     this.registerDisposable(() => {
+      this.restrictedSpellCheckSessions.delete(restrictedSession)
       restrictedSession.setPermissionCheckHandler(null)
       restrictedSession.setPermissionRequestHandler(null)
       restrictedSession.removeListener('will-download', handleWillDownload)

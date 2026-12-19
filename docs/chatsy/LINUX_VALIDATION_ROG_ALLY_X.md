@@ -1,6 +1,6 @@
 # Validación Linux x64 (Ubuntu / ASUS ROG Ally X)
 
-> **Estado: PENDIENTE DE EJECUCIÓN REAL.** Este documento prepara la compilación y las pruebas para ejecutarlas en Ubuntu x64 (ROG Ally X). No se declara Linux validado hasta obtener evidencia real de arranque, build, empaquetado y pruebas en ese entorno. Actualizado 2026-12-19 para CHATSY STUDIO v0.1.1: en Windows x64 se generaron y probaron los artefactos 0.1.1; Linux conserva la misma prioridad y su validación real sigue pendiente.
+> **Estado: PENDIENTE DE EJECUCIÓN REAL.** Este documento prepara la compilación y las pruebas para ejecutarlas en Ubuntu x64 (ROG Ally X). No se declara Linux validado hasta obtener evidencia real de arranque, build, empaquetado y pruebas en ese entorno. Actualizado 2026-12-19 para CHATSY STUDIO v0.1.2: en Windows x64 se generaron y probaron los artefactos 0.1.2; Linux conserva la misma prioridad y su validación real sigue pendiente.
 
 Contexto de la enmienda de plataformas de la MISIÓN 002:
 - **Windows 11 x64 y Ubuntu Linux x64 tienen la misma prioridad** desde CHATSY STUDIO v0.1.0; Linux no se difiere.
@@ -132,9 +132,9 @@ corepack pnpm exec electron-builder --linux --x64
 
 Targets configurados en `electron-builder.yml`: **AppImage**, **deb** y **rpm**. El hook `scripts/packaging/artifact-build-completed.js` normaliza los nombres a:
 
-- `dist/CHATSY-STUDIO-0.1.1-linux-x64.AppImage`
-- `dist/CHATSY-STUDIO-0.1.1-linux-x64.deb`
-- `dist/CHATSY-STUDIO-0.1.1-linux-x64.rpm`
+- `dist/CHATSY-STUDIO-0.1.2-linux-x64.AppImage`
+- `dist/CHATSY-STUDIO-0.1.2-linux-x64.deb`
+- `dist/CHATSY-STUDIO-0.1.2-linux-x64.rpm`
 
 Comprobar primero la salida real con `ls -lh dist/`. Notas del pipeline (`docs/dev/contrib/linux-packaging.md`):
 - `beforePack` descarga el prebuild fijado de `better-sqlite3` en `scripts/linux-native/prebuilt/` (git-ignored), verifica su checksum y compila `external-app.node` en Docker (`almalinux:8-minimal`, `gcc-toolset-11`).
@@ -161,11 +161,11 @@ dpkg-deb -f "$DEB" Package Version Architecture Maintainer
 rpm -qip "$RPM" | sed -n '1,25p'
 ```
 
-Confirmar: arquitectura x86_64/x64, versión `0.1.1`, metadatos coherentes de CHATSY STUDIO y hashes registrados. No publicar estos artefactos ni hacer release.
+Confirmar: arquitectura x86_64/x64, versión `0.1.2`, metadatos coherentes de CHATSY STUDIO (`maintainer: CHATSY STUDIO <noreply@chatsy.studio>`) y hashes registrados. No publicar estos artefactos ni hacer release.
 
 ### 5.2 Verificación de identidad visual en paquetes
 
-Configuración esperada en `electron-builder.yml`: `executableName: chatsy-studio`, `Name: CHATSY STUDIO`, `StartupWMClass: chatsy-studio`, MIME `x-scheme-handler/chatsy` (y alias heredado `cherrystudio`), iconos de `build/icons/` (derivados de `resources/chatsy-branding`).
+Configuración esperada en `electron-builder.yml`: `executableName: chatsy-studio`, `Name: CHATSY STUDIO`, `StartupWMClass: chatsy-studio`, MIME `x-scheme-handler/chatsy` (único protocolo registrado; `cherrystudio` ya no se declara), iconos de `build/icons/` (derivados de `resources/chatsy-branding`). Confirmar también que el paquete no incluye `app-update.yml`, `resources/cherry-studio/release-history.json` ni `@cherryinternal/accounts-portal`, y que `pnpm chatsy:artifacts:check` pasa sobre `dist/win-unpacked` o el paquete Linux equivalente.
 
 ```bash
 # DEB: inspeccionar sin instalar

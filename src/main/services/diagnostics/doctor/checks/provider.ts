@@ -95,7 +95,8 @@ export const providerModel = defineDoctorCheck({
 })
 
 async function isCherryAccountSignedIn(): Promise<boolean> {
-  const cloud = application.get('CherryCloudService')
+  const cloud = application.getExisting('CherryCloudService')
+  if (!cloud) return false
   if (!cloud.isReady) throw new Error('Cherry account service is not ready')
   const status = await cloud.getStatus()
   if (status.phase === 'authorizing') throw new Error('Cherry account authorization is still in progress')
@@ -159,6 +160,7 @@ export const cherryAccount = defineDoctorCheck({
   id: 'provider-cherry-account',
   async run() {
     if (desktopRegionService.getEdition() !== 'cn') return { status: 'pass' }
+    if (!application.getExisting('CherryCloudService')) return { status: 'pass' }
     if (await isCherryAccountSignedIn()) return { status: 'pass' }
 
     return {

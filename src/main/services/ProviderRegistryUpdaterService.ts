@@ -6,7 +6,6 @@ import {
   isCatalogManifestCompatible,
   ModelListSchema,
   ProviderModelListSchema,
-  REGISTRY_SCHEMA_VERSION,
   REMOTE_REGISTRY_FILES,
   type RemoteRegistryFileName
 } from '@cherrystudio/provider-registry/node'
@@ -22,23 +21,18 @@ import type { DataApiDataChangeEffect } from '@shared/data/api/types'
 
 const logger = loggerService.withContext('ProviderRegistryUpdaterService')
 
-// Remote source of the regenerated catalog. Pinned to a stable branch (not a
-// moving `main`), under a schema-version dir so a structurally-breaking schema
-// change can't reach older clients: an app only ever fetches the `v{N}` its
-// bundled schema understands. Zod validation on download is the second line of
-// defence, fallback-to-bundled the third. The `x-files/*` branch matches
-// x-files/app-upgrade-config so the same GitCode repo mirror serves CN clients.
-const REMOTE_BRANCH = 'x-files/provider-registry'
-const REMOTE_SUBPATH = `v${REGISTRY_SCHEMA_VERSION}`
-export const REGISTRY_URL_GITHUB = `https://raw.githubusercontent.com/CherryHQ/cherry-studio/refs/heads/${REMOTE_BRANCH}/${REMOTE_SUBPATH}`
-export const REGISTRY_URL_GITCODE = `https://raw.gitcode.com/CherryHQ/cherry-studio/raw/${encodeURIComponent(REMOTE_BRANCH)}/${REMOTE_SUBPATH}`
+// Remote catalog updates are disabled in CHATSY STUDIO until an official
+// CHATSY channel is available. No inherited CherryHQ mirror is contacted.
+export const REGISTRY_URL_GITHUB = ''
+export const REGISTRY_URL_GITCODE = ''
 
-/**
- * The mirror an update cycle fetches from; the network doctor probes the same one.
- * Unknown egress keeps the updater's historical GitCode fallback.
- */
-export const resolveRegistryBaseUrl = async (): Promise<string> =>
-  (await regionService.getCountry()).toLowerCase() === 'cn' ? REGISTRY_URL_GITCODE : REGISTRY_URL_GITHUB
+/** Disabled in CHATSY STUDIO: no inherited CherryHQ catalog mirror is contacted. */
+export const CHATSY_REMOTE_CATALOG_ENABLED = false
+
+export const resolveRegistryBaseUrl = async (): Promise<string> => {
+  void regionService
+  return ''
+}
 
 const MANIFEST_FILE = 'manifest.json'
 
@@ -85,9 +79,7 @@ interface StagedFile {
 @ServicePhase(Phase.WhenReady)
 export class ProviderRegistryUpdaterService extends BaseService {
   protected onReady(): void {
-    // Dev/test never auto-download — an override under userData would silently
-    // shadow the source catalog a developer just regenerated. `check()` is still
-    // callable directly for manual/test runs.
+    if (!CHATSY_REMOTE_CATALOG_ENABLED) return
     if (!app.isPackaged) return
 
     this.registerInterval(() => this.check(), CHECK_INTERVAL_MS)
@@ -99,6 +91,7 @@ export class ProviderRegistryUpdaterService extends BaseService {
 
   /** Run one update cycle: fetch → compatibility+revision validate → apply → notify. Never throws. */
   public async check(): Promise<void> {
+    if (!CHATSY_REMOTE_CATALOG_ENABLED) return
     try {
       const result = await this.fetchAndValidate()
       if (!result) return
@@ -131,7 +124,9 @@ export class ProviderRegistryUpdaterService extends BaseService {
     manifest: CatalogManifest
     manifestBody: string
   } | null> {
+    if (!CHATSY_REMOTE_CATALOG_ENABLED) return null
     const baseUrl = await resolveRegistryBaseUrl()
+    if (!baseUrl) return null
     const headers = {
       'User-Agent': generateUserAgent(),
       'Cache-Control': 'no-cache',

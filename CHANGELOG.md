@@ -1,5 +1,46 @@
 # CHATSY STUDIO — Changelog
 
+## 0.1.2 — 2026-12-19
+
+Actualización de seguridad, privacidad, estabilidad e independencia.
+
+### Seguridad y privacidad
+
+- Importación de avatar por URL endurecida contra SSRF, DNS rebinding, redirecciones no validadas, respuestas sobresaturadas y contenido falso: solo destinos públicos, límite de bytes en streaming y validación real de imagen antes de almacenar.
+- Consentimiento de privacidad explícito en instalaciones nuevas: la casilla de la bienvenida inicia desmarcada y no se registra `policy_version` sin acción afirmativa; un consentimiento válido previo se conserva y no se renueva automáticamente.
+- La preferencia de corrector ortográfico se aplica también a las particiones de webviews restringidas y `persist:webview`, evitando la descarga automática de diccionarios de Chromium cuando el corrector está desactivado.
+- Monitoreo del paquete en vivo sin solicitudes externas automáticas al arrancar (0 conexiones remotas y 0 diccionarios descargados en 42 s).
+
+### Independencia de Cherry Cloud/CherryAI y servicios heredados
+
+- Cherry Cloud y CherryAI quedan aislados y deshabilitados por defecto: eliminada la dependencia `@cherryinternal/accounts-portal`; servicios `CherryCloudService`, notificaciones y relay oficial fuera del registro; proveedores gestionados fallan con `ModelUnavailableError`; inicio de sesión, planes, cuotas, suscripciones, ofertas y cuotas de UI quedan inertes.
+- `cherry-cloud` deja de procesarse como deep link y `cherrystudio://` deja de registrarse en el sistema operativo y en el paquete Linux; solo se registra `chatsy://` (el alias heredado se acepta únicamente si llega por argv).
+- Actualizador y catálogo remotos heredados desactivados: URL de historial en dominio `.invalid`, endpoints integrados vacíos, actualizador de catálogo condicionado a bandera, `publish: []` y `--publish never` en scripts, `app-update.yml` eliminado tras empaquetar y `release-history.json` excluido del paquete.
+- Anuncios oficiales deshabilitados por defecto en perfiles nuevos y desactivados en perfiles heredados mediante `ChatsyOfficialAnnouncementDisableSeeder`.
+- Provisión automática de runtimes (PowerShell/Claude Code) desactivada por defecto (`CHATSY_AUTO_RUNTIME_PROVISIONING_ENABLED = false`).
+- Se retiró el puente de actualización legacy de Cherry Studio del arranque; se conserva la recuperación local de bandeja para portables interrumpidos.
+- Región y edición resueltas localmente por locale del sistema, sin consultas a servicios Cherry; `ui.model_selector.cherryai_pinned` por defecto `false`.
+
+### Modelos, identidad y empaquetado
+
+- Eliminados fallbacks residuales a CherryAI en nombres automáticos y migrados modelos de agentes; defaults independientes por categoría sin cascada ni fallback remoto; limpieza de cadenas visibles heredadas.
+- Metadatos propios de CHATSY STUDIO en `package.json` y ejecutables: `name: chatsy-studio`, versión `0.1.2`, autor/descripción/homepage/licencia y copyright CHATSY; `CHATSY_VERSION` actualizada a `0.1.2`.
+- Nuevo check `pnpm chatsy:artifacts:check` para verificar aislamiento del paquete (marcadores prohibidos, metadatos y recursos).
+
+### Validación
+
+- `pnpm build` completo y typecheck node/web: OK; 698 pruebas en 24 archivos de la misión y 37 de `WebviewService`: todas en verde.
+- `pnpm chatsy:artifacts:check`: OK (20,099 entradas en `app.asar`, 4,553 archivos de texto, 14 marcadores prohibidos ausentes); sin `app-update.yml`, `release-history.json` ni `@cherryinternal/accounts-portal` en el paquete.
+- Pruebas en vivo Windows x64 (unpacked y portable): bienvenida es-MX con privacidad desmarcada; perfil nuevo con defaults `null`, anuncios oficiales y actualizaciones en `false`; perfil existente conserva datos personales/avatar y migra defaults; avatar URL bloqueado contra loopback/metadatos; duplicado de conversación funcional.
+- Artefactos Windows x64 0.1.2 regenerados con hashes en `dist/SHA256SUMS.txt`; instalador, portable y `win-unpacked` con metadatos CHATSY STUDIO.
+
+### Pendientes conocidos
+
+- Artefactos Windows x64 sin firma Authenticode (`NotSigned`); verificar SHA-256 antes de ejecutar.
+- Validación real en Linux x64 (Ubuntu/ROG Ally X) pendiente según `docs/chatsy/LINUX_VALIDATION_ROG_ALLY_X.md`; no se declara Linux validado.
+- Instalación/desinstalación/actualización en VM limpia Windows y pruebas en vivo de proveedores con credenciales del propietario pendientes.
+- Riesgos heredados de seguridad (A-06) documentados en `docs/chatsy/SECURITY.md`; observaciones menores B-01/B-02 (límite de UI del idioma preferido y endurecimiento del contexto de perfil) permanecen abiertas.
+
 ## 0.1.1 — 2026-12-19
 
 Actualización de identidad y personalización de CHATSY STUDIO.

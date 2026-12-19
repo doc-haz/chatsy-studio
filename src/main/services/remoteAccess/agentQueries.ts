@@ -907,7 +907,13 @@ type SelectableModelEntry = {
 
 function enabledProviderContext() {
   const providers = new Map(providerService.list({ enabled: true }).map((provider) => [provider.id, provider]))
-  const cloud = createCherryCloudModelAccess(application.get('CherryCloudService').getAccountReceipt().models)
+  let cloud = createCherryCloudModelAccess(undefined)
+  try {
+    const service = application.getExisting('CherryCloudService')
+    if (service) cloud = createCherryCloudModelAccess(service.getAccountReceipt().models)
+  } catch {
+    // Cherry Cloud integration is disabled in CHATSY STUDIO.
+  }
   return { providers, cloud }
 }
 

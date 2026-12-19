@@ -62,6 +62,11 @@ exports.default = async function (
   } = {}
 ) {
   installRuntime(context)
+  // CHATSY STUDIO has no official signed update channel; never ship inherited updater metadata.
+  const resourcesDir = context.packager.getResourcesDir(context.appOutDir)
+  for (const metadataFile of ['app-update.yml', 'app-update.yml.blockmap']) {
+    fs.rmSync(path.join(resourcesDir, metadataFile), { force: true })
+  }
   const platform = context.packager.platform.name
   if (platform === 'windows') {
     fs.rmSync(path.join(context.appOutDir, 'LICENSE.electron.txt'), { force: true })

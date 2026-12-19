@@ -54,8 +54,8 @@ import { AppUpdaterService } from '@main/services/AppUpdaterService'
 import { AutoBackupService } from '@main/services/AutoBackupService'
 import { AutomationReplService } from '@main/services/automation'
 import { BinaryManager, PowerShellRuntimeService } from '@main/services/binaryManager'
-import { CherryCloudNotificationService } from '@main/services/cherryCloud/CherryCloudNotificationService'
-import { CherryCloudService } from '@main/services/cherryCloud/CherryCloudService'
+import type { CherryCloudNotificationService } from '@main/services/cherryCloud/CherryCloudNotificationService'
+import type { CherryCloudService } from '@main/services/cherryCloud/CherryCloudService'
 import { CherryInModelSyncService } from '@main/services/CherryInModelSyncService'
 import { CitationPreviewService } from '@main/services/CitationPreviewService'
 import { CodeCliService, LocalAgentInstallService } from '@main/services/cliHost'
@@ -96,7 +96,7 @@ import { ProviderRegistryUpdaterService } from '@main/services/ProviderRegistryU
 import { ProxyService } from '@main/services/proxy/ProxyService'
 import { PythonService } from '@main/services/PythonService'
 import { QuickAssistantService } from '@main/services/QuickAssistantService'
-import { AttachmentPresenceService, OfficialRelayAccessService, RemoteAccessService } from '@main/services/remoteAccess'
+import { AttachmentPresenceService, RemoteAccessService } from '@main/services/remoteAccess'
 import { RuntimeQuitConfirmationService } from '@main/services/RuntimeQuitConfirmationService'
 import { SandboxService } from '@main/services/SandboxService'
 import { ScreenshotOverlayService } from '@main/services/screenshot'
@@ -163,9 +163,6 @@ export const services = {
   CommandService,
   ConversationNavigationService,
   CitationPreviewService,
-  CherryCloudService,
-  OfficialRelayAccessService,
-  CherryCloudNotificationService,
   DeepSeekHarnessService,
   HermesDashboardService,
   CodeBuddyWebUiService,
@@ -260,9 +257,14 @@ export const services = {
 } as const
 
 /** Auto-derived service name to instance type mapping */
+type DisabledLegacyServiceRegistry = {
+  CherryCloudService: CherryCloudService
+  CherryCloudNotificationService: CherryCloudNotificationService
+}
+
 export type ServiceRegistry = {
   [K in keyof typeof services]: InstanceType<(typeof services)[K]>
-}
+} & DisabledLegacyServiceRegistry
 
 /** Service list for Application.registerAll() */
 export const serviceList = Object.values(services) as ServiceConstructor[]

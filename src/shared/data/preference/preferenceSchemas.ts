@@ -844,7 +844,7 @@ export const DefaultPreferences: PreferenceSchemas = {
     'app.logs.retention_days': 30,
     'app.notification.assistant.enabled': false,
     'app.notification.backup.enabled': false,
-    'app.notification.center.official.enabled': true,
+    'app.notification.center.official.enabled': false,
     'app.notification.center.system.enabled': true,
     'app.notification.center.usage.enabled': true,
     'app.notification.completion_sound.enabled': false,

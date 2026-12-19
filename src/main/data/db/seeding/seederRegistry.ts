@@ -4,6 +4,7 @@ import { BrowserCapabilityUpgradeSeeder } from './seeders/browserCapabilityUpgra
 import { BuiltinMcpServerSeeder } from './seeders/builtinMcpServerSeeder'
 import { ChatsyHomeProviderSeeder } from './seeders/ChatsyHomeProviderSeeder'
 import { ChatsyIdentityUpgradeSeeder } from './seeders/ChatsyIdentityUpgradeSeeder'
+import { ChatsyOfficialAnnouncementDisableSeeder } from './seeders/ChatsyOfficialAnnouncementDisableSeeder'
 import { ChatsyTranslateDefaultUpgradeSeeder } from './seeders/ChatsyTranslateDefaultUpgradeSeeder'
 import { CherryAiDefaultModelSeeder } from './seeders/cherryaiDefaultModelSeeder'
 import { CherryAssistantInstructionsUpgradeSeeder } from './seeders/CherryAssistantInstructionsUpgradeSeeder'
@@ -63,6 +64,7 @@ export const seeders: ISeeder[] = [
   new MessageNavigationUpgradeSeeder(),
   new ConversationListSortSeeder(),
   new PreferenceSeeder(),
+  new ChatsyOfficialAnnouncementDisableSeeder(),
   new ChatsyTranslateDefaultUpgradeSeeder(),
   new TranslateLanguageSeeder(),
   new LocalModelSeeder(),

@@ -1,5 +1,10 @@
 # Cherry Cloud
 
+> CHATSY STUDIO note: Cherry Cloud integration is disabled by default and the
+> `@cherryinternal/accounts-portal` SDK is not distributed with CHATSY STUDIO.
+> The upstream description below is retained only as provenance and architecture
+> reference; it is not an active CHATSY STUDIO feature.
+
 ## Account and operation ownership
 
 `CherryCloudService` owns the device-bound session and the terminal result of a

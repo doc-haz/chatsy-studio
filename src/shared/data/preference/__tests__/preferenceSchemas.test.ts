@@ -15,7 +15,7 @@ describe('DefaultPreferences', () => {
       sound: defaults['app.notification.completion_sound.enabled'],
       budget: defaults['app.notification.daily_budget.tokens'],
       threshold: defaults['app.notification.daily_budget.threshold']
-    }).toEqual({ system: true, usage: true, official: true, os: false, sound: false, budget: 0, threshold: 80 })
+    }).toEqual({ system: true, usage: true, official: false, os: false, sound: false, budget: 0, threshold: 80 })
   })
 
   it('seeds Voice selections without guessing resources or enabling auto-read', () => {

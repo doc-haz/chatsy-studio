@@ -3,8 +3,7 @@ import { app } from 'electron'
 import { application } from '@application'
 import type { AppEdition } from '@shared/types/appEdition'
 
-import { type CherryAccountCredentials, cherryAccountCredentialStore } from './cherryCloud/CherryAccountCredentialStore'
-import { getAccountEdition, getTrustedStoredCloudOrigin } from './cherryCloud/cloudOrigin'
+import type { CherryAccountCredentials } from './cherryCloud/CherryAccountCredentialStore'
 
 const MAINLAND_TIME_ZONES = new Set([
   'Asia/Shanghai',
@@ -37,23 +36,16 @@ function getSystemEdition(): AppEdition {
 export class DesktopRegionService {
   private initialized = false
   private edition: AppEdition = 'global'
-  private startupCredentials: CherryAccountCredentials | null | undefined
 
   private ensureInitialized(): void {
     if (this.initialized) return
     this.initialized = true
-    this.startupCredentials = cherryAccountCredentialStore.get()
-    const session = this.startupCredentials?.session
-    const origin =
-      session && session.sessionExpiresAt > Date.now() ? getTrustedStoredCloudOrigin(session.apiOrigin) : undefined
-    this.edition = getAccountEdition(origin) ?? getSystemEdition()
+    this.edition = getSystemEdition()
   }
 
   takeStartupCredentials(): CherryAccountCredentials | null {
     this.ensureInitialized()
-    const stored = this.startupCredentials
-    this.startupCredentials = undefined
-    return stored === undefined ? cherryAccountCredentialStore.get() : stored
+    return null
   }
 
   getEdition(): AppEdition {

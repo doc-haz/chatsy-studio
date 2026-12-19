@@ -25,7 +25,11 @@ vi.mock('@application', async () => {
       get: (name: Parameters<typeof application.get>[0]) =>
         name === 'CherryCloudService'
           ? { syncEntitledModelsIfStale: mocks.syncEntitledModelsIfStale }
-          : application.get(name)
+          : application.get(name),
+      getExisting: (name: Parameters<typeof application.getExisting>[0]) =>
+        name === 'CherryCloudService'
+          ? { syncEntitledModelsIfStale: mocks.syncEntitledModelsIfStale }
+          : application.getExisting(name)
     }
   }
 })

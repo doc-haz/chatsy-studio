@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "package": {
-    "name": "CherryStudio",
-    "version": "0.1.1",
-    "description": "A powerful AI assistant for producer.",
-    "homepage": "https://github.com/CherryHQ/cherry-studio"
+    "name": "chatsy-studio",
+    "version": "0.1.2",
+    "description": "Estación de trabajo de inteligencia artificial local y en la nube para CHATSY STUDIO.",
+    "homepage": "https://github.com/doc-haz/chatsy-studio"
   },
   "routes": {
     "primary": [

@@ -623,7 +623,7 @@ const DEFAULT_SIDEBAR_ICON_WIDTH = 48
 export const DefaultRendererPersistCache: RendererPersistCacheSchema = {
   'local_agent.model_catalogs': {},
   'ui.model_selector.presentation': 'popover',
-  'ui.model_selector.cherryai_pinned': true,
+  'ui.model_selector.cherryai_pinned': false,
   'ui.browser.import_prompt_hidden': false,
   'ui.composer.prefill_confirm_hidden': false,
   'ui.browser.last_urls': {},

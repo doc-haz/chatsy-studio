@@ -33,6 +33,8 @@ const {
     removeListener: vi.fn(),
     setPermissionCheckHandler: vi.fn(),
     setPermissionRequestHandler: vi.fn(),
+    setSpellCheckerEnabled: vi.fn(),
+    setSpellCheckerLanguages: vi.fn(),
     setUserAgent: vi.fn(),
     webRequest: {
       onBeforeRequest: vi.fn()
@@ -733,7 +735,7 @@ describe('MainWindowService', () => {
       ;(svc as any).setupSpellCheck()
 
       expect(defaultSessionMock.setSpellCheckerEnabled).toHaveBeenCalledWith(false)
-      expect(defaultSessionMock.setSpellCheckerLanguages).not.toHaveBeenCalled()
+      expect(defaultSessionMock.setSpellCheckerLanguages).toHaveBeenCalledWith([])
     })
 
     it('restores the saved languages when spell check is enabled', () => {
@@ -767,6 +769,19 @@ describe('MainWindowService', () => {
 
       expect(() => (svc as any).setupSpellCheck()).not.toThrow()
       expect(defaultSessionMock.setSpellCheckerEnabled).toHaveBeenCalledWith(true)
+    })
+
+    it('applies the spell check preference to restricted webview partitions before they load content', () => {
+      ;(svc as any).setupHtmlArtifactPreviewSession()
+      expect(previewSessionMock.setSpellCheckerEnabled).toHaveBeenCalledWith(false)
+      expect(previewSessionMock.setSpellCheckerLanguages).toHaveBeenCalledWith([])
+
+      prefValues['app.spell_check.enabled'] = true
+      prefValues['app.spell_check.languages'] = ['es-MX']
+      ;(svc as any).setupSpellCheck()
+
+      expect(previewSessionMock.setSpellCheckerEnabled).toHaveBeenLastCalledWith(true)
+      expect(previewSessionMock.setSpellCheckerLanguages).toHaveBeenLastCalledWith(['es-MX'])
     })
   })
 

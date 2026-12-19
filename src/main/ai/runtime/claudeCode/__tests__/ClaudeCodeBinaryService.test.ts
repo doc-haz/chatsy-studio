@@ -81,7 +81,7 @@ describe('Claude runtime acquisition', () => {
     expect(claudeBinaryTarget(platform, arch, glibc)).toBe(expected)
   })
 
-  it('starts downloading after application startup without waiting for the network or opening an agent', async () => {
+  it('waits for an explicit request instead of downloading during application startup', async () => {
     let release!: () => void
     const network = new Promise<void>((resolve) => {
       release = resolve
@@ -90,11 +90,13 @@ describe('Claude runtime acquisition', () => {
       await network
       return new Response(new Uint8Array(archive))
     })
+    await service._doAllReady()
+    expect(service.getStatus().phase).toBe('missing')
+    expect(vi.mocked(net.fetch)).not.toHaveBeenCalled()
     try {
-      await service._doAllReady()
+      service.ensure()
       expect(service.getStatus().phase).toBe('downloading')
       expect(() => service.requireExecutable()).toThrow()
-      service.ensure()
     } finally {
       release()
     }
