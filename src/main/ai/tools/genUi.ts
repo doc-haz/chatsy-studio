@@ -9,7 +9,7 @@ import { GEN_UI_ISSUES_HEADER } from '@shared/ai/genUi'
 export { GEN_UI_TOOL_NAME }
 
 export const GEN_UI_TOOL_DESCRIPTION =
-  "Render UI inline in your reply, built from Cherry Studio's design-system components. Use it when the content " +
+  "Render UI inline in your reply, built from CHATSY STUDIO's design-system components. Use it when the content " +
   'needs something Markdown cannot show: figures to take in at a glance (metrics, charts, progress), status ' +
   'overviews made of several parts, several items that each have a picture and details, and fields with Buttons. ' +
   'A table, list, text or single picture on its own belongs in Markdown, which already renders it, even inside a ' +

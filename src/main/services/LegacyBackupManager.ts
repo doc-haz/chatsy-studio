@@ -788,7 +788,7 @@ class BackupManager {
 
       if (!(await fs.pathExists(path.join(extractionDir, 'metadata.json')))) {
         throw new BackupInputError(
-          `Unsupported v1 backup. Cherry Studio v2 can only restore backup version ${DIRECT_BACKUP_VERSION}.`
+          `Unsupported v1 backup. CHATSY STUDIO can only restore backup version ${DIRECT_BACKUP_VERSION}.`
         )
       }
 
@@ -817,13 +817,13 @@ class BackupManager {
 
     const existingJournal = readRestoreJournal()
     if (existingJournal.kind === 'corrupt') {
-      throw new Error('A corrupt restore journal already exists. Restart Cherry Studio before trying again.')
+      throw new Error('A corrupt restore journal already exists. Restart CHATSY STUDIO before trying again.')
     }
     if (
       existingJournal.kind === 'ok' &&
       (existingJournal.journal.state === 'staged' || existingJournal.journal.state === 'promoting')
     ) {
-      throw new Error('Another restore is already pending. Restart Cherry Studio before trying again.')
+      throw new Error('Another restore is already pending. Restart CHATSY STUDIO before trying again.')
     }
 
     // No restore is pending: terminal journals have already released their
@@ -913,7 +913,7 @@ class BackupManager {
       const chain = this.validateStagedDatabase(workDatabase)
       if (!this.isChainBundledPrefix(chain)) {
         throw new Error(
-          `${BACKUP_NEWER_VERSION_ERROR_CODE}: This backup was created by a newer version of Cherry Studio (database is ahead of this version) and cannot be restored here. Please update Cherry Studio and try again. Backup appVersion: ${metadata.appVersion ?? 'unknown'}, current: ${app.getVersion()}.`
+          `${BACKUP_NEWER_VERSION_ERROR_CODE}: This backup was created by a newer version of CHATSY STUDIO (database is ahead of this version) and cannot be restored here. Please update CHATSY STUDIO and try again. Backup appVersion: ${metadata.appVersion ?? 'unknown'}, current: ${app.getVersion()}.`
         )
       }
       onProgress({ stage: 'restoring_database', progress: 95, total: 100 })
@@ -1046,16 +1046,16 @@ class BackupManager {
     const raw = (await fs.readJson(path.join(extractionDir, 'metadata.json'))) as Record<string, unknown>
 
     if (!raw || typeof raw !== 'object' || raw.appName !== 'Cherry Studio') {
-      throw new BackupInputError('This backup file is not from Cherry Studio and cannot be restored')
+      throw new BackupInputError('This backup file is not a supported CHATSY STUDIO backup and cannot be restored')
     }
     if (typeof raw.version === 'number' && raw.version > DIRECT_BACKUP_VERSION) {
       throw new BackupInputError(
-        `${BACKUP_NEWER_VERSION_ERROR_CODE}: This backup was created by a newer version of Cherry Studio (backup version ${String(raw.version)}) and cannot be restored on this version (supports ${DIRECT_BACKUP_VERSION}). Please update Cherry Studio and try again.`
+        `${BACKUP_NEWER_VERSION_ERROR_CODE}: This backup was created by a newer version of CHATSY STUDIO (backup version ${String(raw.version)}) and cannot be restored on this version (supports ${DIRECT_BACKUP_VERSION}). Please update CHATSY STUDIO and try again.`
       )
     }
     if (raw.version !== DIRECT_BACKUP_VERSION) {
       throw new BackupInputError(
-        `Unsupported backup version ${String(raw.version)}. Cherry Studio v2 can only restore backup version ${DIRECT_BACKUP_VERSION}.`
+        `Unsupported backup version ${String(raw.version)}. CHATSY STUDIO can only restore backup version ${DIRECT_BACKUP_VERSION}.`
       )
     }
 

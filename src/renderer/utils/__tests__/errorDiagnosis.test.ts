@@ -83,11 +83,11 @@ describe('Error diagnosis', () => {
     it.each([
       'pi-ai provider "native-route" has no configured model "glm-5"',
       'NO_ADAPTER: no adapter registered for provider "native-route"'
-    ])('diagnoses the native CLI catalog rather than Cherry model settings: %s', async (message) => {
+    ])('diagnoses the native CLI catalog rather than CHATSY model settings: %s', async (message) => {
       const result = await diagnoseError(makeError({ message }), 'en')
       expect(result.category).toBe('model')
       expect(result.explanation).toContain('native configuration')
-      expect(result.explanation).toContain('does not mean the model is missing from Cherry Studio')
+      expect(result.explanation).toContain('does not mean the model is missing from CHATSY STUDIO')
       expect(result.steps[0].text).toContain('CLI')
       expect(mockIpcRequest).not.toHaveBeenCalled()
     })

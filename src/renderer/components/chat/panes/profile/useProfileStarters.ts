@@ -12,7 +12,7 @@ const logger = loggerService.withContext('useProfileStarters')
 
 const GENERATE_TIMEOUT_MS = 30_000
 const MAX_PROMPT_CHARS = 6000
-const AGENT_SUGGESTIONS_VERSION = 2
+const AGENT_SUGGESTIONS_VERSION = 3
 // Entries are keyed by Agent or Assistant ID and never pruned on delete, so only the newest are kept.
 const MAX_CACHED_OWNERS = 50
 
@@ -22,7 +22,7 @@ const KIND_RULE = '- When you name it, use only the given "Kind" word; never cal
 
 const SYSTEM_PROMPTS = {
   agent: [
-    'You suggest what the user could do next with a Cherry Studio Agent. They appear as cards in its profile.',
+    'You suggest what the user could do next with a CHATSY STUDIO Agent. They appear as cards in its profile.',
     JSON_ONLY,
     'Shape: {"items":[{"kind":"...","title":"...","hint":"...","prompt":"..."}]}',
     '',
@@ -38,7 +38,7 @@ const SYSTEM_PROMPTS = {
     KIND_RULE
   ].join('\n'),
   assistant: [
-    'You write opening questions a user could ask a Cherry Studio Assistant. They appear as "Try asking" cards in its profile.',
+    'You write opening questions a user could ask a CHATSY STUDIO Assistant. They appear as "Try asking" cards in its profile.',
     JSON_ONLY,
     'Shape: {"items":[{"title":"...","hint":"...","prompt":"..."}]}',
     '',

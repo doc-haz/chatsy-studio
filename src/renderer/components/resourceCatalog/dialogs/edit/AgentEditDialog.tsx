@@ -822,7 +822,7 @@ function AgentSettingsCards({
           <p className="text-muted-foreground text-xs">
             {t(
               'library.config.agent.field.permission_mode.support_headless_hint',
-              'Shell commands are unavailable to Cherry Support in scheduled tasks and headless channels, regardless of permission mode. Use another agent for headless shell execution.'
+              'Shell commands are unavailable to CHATSY Support in scheduled tasks and headless channels, regardless of permission mode. Use another agent for headless shell execution.'
             )}
           </p>
         ) : null}
