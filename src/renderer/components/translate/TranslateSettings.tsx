@@ -53,7 +53,7 @@ type Props = {
 }
 
 const BUILTIN_LANG_CODES = new Set<string>(BUILTIN_TRANSLATE_LANGUAGES.map((lang) => lang.langCode))
-const EMOJI_OPTIONS = ['🌐', '🇺🇸', '🇬🇧', '🇨🇳', '🇯🇵', '🇰🇷', '🇫🇷', '🇩🇪', '🇪🇸', '🇵🇹', '🇮🇳', '🇧🇷']
+const EMOJI_OPTIONS = ['🌐', '🇺🇸', '🇬🇧', '🇨🇳', '🇯🇵', '🇰🇷', '🇫🇷', '🇩🇪', '🇪🇸', '🇲🇽', '🇵🇹', '🇮🇳', '🇧🇷']
 const logger = loggerService.withContext('TranslateSettings')
 
 const TranslateSettings: FC<Props> = ({ visible, onClose }) => {
