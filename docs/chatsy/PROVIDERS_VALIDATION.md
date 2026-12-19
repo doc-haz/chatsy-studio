@@ -48,3 +48,11 @@ No se declaran como probados en vivo. Pasos sugeridos (usar un perfil aislado si
    - Proveedor `OpenCode Go`: configurar API key oficial o usar el flujo oficial que corresponda.
    - Agente local OpenCode (ACP/CLI): iniciar sesión oficial del CLI y probar streaming, razonamiento, herramientas, cancelación y selección de modelos.
 4. Registrar los resultados reales en este documento cuando el propietario ejecute las pruebas; no asumir éxito sin evidencia.
+
+## Actualización CHATSY STUDIO v0.1.1 (2026-12-19)
+
+- **CHATSY HOME preconfigurado:** `ChatsyHomeProviderSeeder` siembra una sola vez el proveedor personalizado `chatsy-home` (nombre `CHATSY HOME`, `endpointConfigs.openai-chat-completions.baseUrl = http://localhost:3000/v1`, endpoint por defecto OpenAI Chat Completions, habilitado). El usuario puede editar dirección del servidor, puerto/URL base y autenticación mediante la configuración de proveedor existente; el seeder no sobrescribe ediciones posteriores. Prueba de conexión y sincronización de modelos reutilizan las funciones existentes de `ProviderSettings`.
+- **Visibilidad preferente:** `ProviderList` prioriza CHATSY HOME, Command Code, OpenCode y proveedores locales (Ollama, LM Studio, OVMS, oMLX, Rapid-MLX, GPUStack) dentro de habilitados/deshabilitados, conservando búsqueda y filtros existentes.
+- **Modelos predeterminados:** se retiró la dependencia automática de CherryAI (`CherryAiDefaultModelSeeder` solo limpia selecciones heredadas `cherryai::qwen`); los defaults quedan vacíos hasta que el usuario elija y hay selección independiente para conversación, respuestas rápidas, razonamiento, programación, traducción, visión, embeddings y generación de imágenes (más los defaults locales de voz existentes).
+- **Opcionales conservados:** CherryIN/CherryAI permanecen como proveedores opcionales cuando el usuario los configuren; no se añadió promoción de suscripciones.
+- **Pruebas ejecutadas (sin red/credenciales):** `pnpm chatsy:providers:check` OK; `mission004Seeding.test.ts` (4 pruebas, incluido CHATSY HOME sin sobrescritura), `ProviderList.test.tsx`, `ModelSettings.test.tsx`, `useModel.test.ts` y ajustes de `DefaultModel` en verde. La validación en vivo con credenciales del propietario sigue pendiente y no se declara realizada.

@@ -259,33 +259,45 @@ artifactBuildCompleted: scripts/packaging/artifact-build-completed.js
 releaseInfo:
   releaseNotes: |
     <!--LANG:en-->
-    CHATSY STUDIO 0.1.0 - First CHATSY STUDIO release
+    CHATSY STUDIO 0.1.1 - Identity and personalization update
 
-    Identity and visual identity
-    - Visible product name CHATSY STUDIO with independent appId, data directory, executable/installer names and chatsy:// protocol (cherrystudio:// kept for official OAuth callbacks).
-    - Official CHATSY visual identity across Windows, Linux, web/PWA, Android assets and tray icons.
+    Identity and welcome
+    - Built-in assistants renamed to CHATSY Assistant, CHATSY Support and CHATSY Doctor with official CHATSY avatars; inherited stock defaults migrate without overwriting custom names, prompts or avatars.
+    - New welcome screen with three options: Connect to CHATSY HOME, Configure AI providers, Continue without setup. CherryIN is no longer the primary welcome path; the privacy notice is local inside the app and does not link to third-party policies.
 
-    Localization
-    - Full Spanish (Mexico) localization (es-MX) as default language for new installs; English (US) and all original languages remain available.
-    - Assistant reply language defaults to Español de México and is configurable.
+    Personal profile and avatars
+    - Expanded Personal information with optional fields: last name, nickname, username, profession, about me, personal preferences, custom instructions, preferred language, time zone, regional format and response tone/length/style.
+    - Avatar options: CHATSY default icons, emoji, file upload with crop, image import from URL (validated and stored locally), paste from clipboard and reset.
+    - Opt-in "Use my profile as AI context" (off by default); profile fields are sent as AI context only when enabled.
 
-    Commercial and security
-    - Removed Cherry subscription promotions, reminders and automatic paid-plan default model adoption.
-    - Disabled Cherry Studio automatic updates and telemetry/reporting; file logs redact sensitive fields.
-    - Preserved providers, ACP agents (including Command Code and OpenCode), Skills, MCP, direct remote access and official authentication flows.
+    Providers and models
+    - CHATSY HOME is a preconfigured, editable OpenAI-compatible provider (default http://localhost:3000/v1) seeded first; Command Code, OpenCode and local providers are prioritized in the provider list.
+    - Removed the legacy CherryAI default model dependency. Default models are unset until the user selects them; independent defaults are available for chat, quick assistant, reasoning, coding, translation, vision, embeddings and image generation, plus existing local voice defaults.
+    - Existing CherryIN/CherryAI optional configurations are preserved; no subscription promotion is added.
+
+    Translator and es-MX
+    - Added Spanish (Mexico) as an independent translation language (Mexico flag), default target language es-MX, automatic source detection, preserved Spanish (Spain) and all original languages, and remembered user preferences.
+    - es-MX terminology cleanup: Agregar, Haz clic, Ingresa, endpoint, generación de imágenes, Configuración general, Acerca de CHATSY STUDIO and automated regression checks.
+
+    Experience
+    - Added Duplicate conversation to the conversation context menu.
+    - Documented existing low-risk experience features and deferred architectural items in docs/chatsy/UX_FEATURES_V011.md.
 
     Notes
-    - Linux x64 packages are prepared by the existing pipeline but require real validation on Ubuntu (ROG Ally X).
-    - Command Code, OpenCode, custom OpenAI-compatible providers and CHATSY HOME live connections require the owner credentials configured outside the repository.
+    - Windows x64 artifacts are unsigned (Authenticode NotSigned); verify SHA-256 before running.
+    - Linux x64 packages still require real validation on Ubuntu x64 (ROG Ally X).
+    - Live provider connections (CHATSY HOME, Command Code, OpenCode) require owner credentials configured outside the repository.
 
     <!--LANG:zh-CN-->
-    CHATSY STUDIO 0.1.0 - CHATSY STUDIO 首个版本
+    CHATSY STUDIO 0.1.1 - 身份与个性化更新
 
-    - 产品名称、独立应用标识、数据目录、可执行文件/安装程序名称和 chatsy:// 协议已切换为 CHATSY STUDIO（保留 cherrystudio:// 以兼容官方 OAuth 回调）。
-    - 新增 CHATSY 官方图标集（Windows、Linux、Web/PWA、Android 资源与托盘）。
-    - 新增完整墨西哥西班牙语 (es-MX) 本地化并作为新安装默认语言；保留 English (US) 及所有原语言。
-    - 助手默认回复语言为 Español de México，可在设置中修改。
-    - 移除 Cherry 订阅推广、提醒和商业套餐默认模型自动采纳。
-    - 禁用 Cherry Studio 自动更新与遥测/上报；日志增加敏感字段脱敏。
-    - 保留所有提供商、ACP Agent（含 Command Code、OpenCode）、Skills、MCP、直连远程访问和官方认证流程。
+    - 内置助手更名为 CHATSY Assistant、CHATSY Support 和 CHATSY Doctor，并采用官方 CHATSY 头像；仅迁移继承的默认值，不覆盖自定义名称、提示词或头像。
+    - 新欢迎界面提供三个选项：连接 CHATSY HOME、配置 AI 提供商、跳过配置继续。CherryIN 不再是主要欢迎方式；隐私提示改为应用内本地说明。
+    - 扩展个人信息：姓氏、昵称、用户名、职业、关于我、个人偏好、自定义指令、偏好语言、时区、区域格式及回复语气/篇幅/风格；支持 CHATSY 图标、Emoji、文件上传裁剪、URL 导入（校验并本地保存）、粘贴及重置头像。
+    - 新增“将我的个人资料用作 AI 上下文”开关（默认关闭）；仅在启用时发送资料上下文。
+    - 新增预配置且可编辑的 OpenAI 兼容提供商 CHATSY HOME，并优先展示 CHATSY HOME、Command Code、OpenCode 与本地提供商。
+    - 移除 CherryAI 默认模型依赖；新增聊天、快速助手、推理、编程、翻译、视觉、嵌入、图像生成等独立默认模型，保留已有语音本地模型设置。
+    - 翻译器新增独立墨西哥西班牙语（墨西哥国旗），默认目标语言改为 es-MX，保留西班牙西班牙语及全部原语言与用户偏好。
+    - 新增复制对话操作并记录现有 UX 功能与延后事项。
+    - Windows x64 产物仍未签名（NotSigned）；Linux x64 仍需在 Ubuntu x64（ROG Ally X）实际验证。
     <!--LANG:END-->

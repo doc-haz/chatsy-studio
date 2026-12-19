@@ -1,6 +1,6 @@
 # Validación Linux x64 (Ubuntu / ASUS ROG Ally X)
 
-> **Estado: PENDIENTE DE EJECUCIÓN REAL.** Este documento prepara la compilación y las pruebas para ejecutarlas en Ubuntu x64 (ROG Ally X). No se declara Linux validado hasta obtener evidencia real de arranque, build, empaquetado y pruebas en ese entorno. Actualizado 2026-12-18: Windows x64 ya fue empaquetado y probado; Linux conserva la misma prioridad y su validación real sigue pendiente.
+> **Estado: PENDIENTE DE EJECUCIÓN REAL.** Este documento prepara la compilación y las pruebas para ejecutarlas en Ubuntu x64 (ROG Ally X). No se declara Linux validado hasta obtener evidencia real de arranque, build, empaquetado y pruebas en ese entorno. Actualizado 2026-12-19 para CHATSY STUDIO v0.1.1: en Windows x64 se generaron y probaron los artefactos 0.1.1; Linux conserva la misma prioridad y su validación real sigue pendiente.
 
 Contexto de la enmienda de plataformas de la MISIÓN 002:
 - **Windows 11 x64 y Ubuntu Linux x64 tienen la misma prioridad** desde CHATSY STUDIO v0.1.0; Linux no se difiere.
@@ -65,8 +65,9 @@ corepack pnpm prepare:system-speech # en Linux es no-op y debe terminar con exit
 corepack pnpm run build             # incluye build:agent-runtimes, typecheck y utility processes
 corepack pnpm typecheck             # verificación explícita adicional
 corepack pnpm chatsy:branding:check
-corepack pnpm chatsy:i18n:check
+corepack pnpm chatsy:i18n:check     # incluye claves, placeholders/etiquetas y terminología es-MX
 corepack pnpm chatsy:providers:check
+corepack pnpm build:builtin-knowledge:check
 ```
 
 Registrar `exit 0` de cada paso en `$HOME/chatsy-evidence/commands.txt` (o salida de terminal). Si algo falla, conservar el mensaje exacto y no declarar el paso como aprobado.
@@ -131,9 +132,9 @@ corepack pnpm exec electron-builder --linux --x64
 
 Targets configurados en `electron-builder.yml`: **AppImage**, **deb** y **rpm**. El hook `scripts/packaging/artifact-build-completed.js` normaliza los nombres a:
 
-- `dist/CHATSY-STUDIO-0.1.0-linux-x64.AppImage`
-- `dist/CHATSY-STUDIO-0.1.0-linux-x64.deb`
-- `dist/CHATSY-STUDIO-0.1.0-linux-x64.rpm`
+- `dist/CHATSY-STUDIO-0.1.1-linux-x64.AppImage`
+- `dist/CHATSY-STUDIO-0.1.1-linux-x64.deb`
+- `dist/CHATSY-STUDIO-0.1.1-linux-x64.rpm`
 
 Comprobar primero la salida real con `ls -lh dist/`. Notas del pipeline (`docs/dev/contrib/linux-packaging.md`):
 - `beforePack` descarga el prebuild fijado de `better-sqlite3` en `scripts/linux-native/prebuilt/` (git-ignored), verifica su checksum y compila `external-app.node` en Docker (`almalinux:8-minimal`, `gcc-toolset-11`).
@@ -160,7 +161,7 @@ dpkg-deb -f "$DEB" Package Version Architecture Maintainer
 rpm -qip "$RPM" | sed -n '1,25p'
 ```
 
-Confirmar: arquitectura x86_64/x64, versión `0.1.0`, metadatos coherentes de CHATSY STUDIO y hashes registrados. No publicar estos artefactos ni hacer release.
+Confirmar: arquitectura x86_64/x64, versión `0.1.1`, metadatos coherentes de CHATSY STUDIO y hashes registrados. No publicar estos artefactos ni hacer release.
 
 ### 5.2 Verificación de identidad visual en paquetes
 
@@ -214,7 +215,7 @@ APP_PID=$!
 ```
 
 Esperar a que aparezca la ventana y comprobar:
-- Título `CHATSY STUDIO` y pantalla de bienvenida “Bienvenido a CHATSY STUDIO” con selector “Español de México” y logo CHATSY.
+- Título `CHATSY STUDIO` y pantalla de bienvenida “Bienvenido a CHATSY STUDIO” con selector “Español de México”, logo CHATSY y las tres opciones “Conectar con CHATSY HOME”, “Configurar proveedores de IA” y “Continuar sin configurar”.
 - Opcional (solo validación local loopback): `curl -sS http://127.0.0.1:9333/json/list` debe listar la página `windows/main/index.html` con título `CHATSY STUDIO`; cerrar la app al terminar para no dejar el puerto de depuración abierto.
 
 Cerrar la ventana normalmente (o `kill "$APP_PID"` y `wait "$APP_PID"` si se lanzó en segundo plano; verificar con `pgrep -a chatsy-studio` que no queden procesos). Después revisar logs y preferencias:
@@ -230,7 +231,16 @@ sqlite3 "$TEST_ROOT/config/ChatsyStudio/Data/cherrystudio.sqlite" \
 # Esperado:
 # app.language|"es-MX"
 # agent.language|"Español de México"
+
+# CHATSY HOME preconfigurado y asistentes con identidad CHATSY (v0.1.1)
+sqlite3 "$TEST_ROOT/config/ChatsyStudio/Data/cherrystudio.sqlite" \
+  "select provider_id, name, is_enabled from user_provider where provider_id='chatsy-home';"
+sqlite3 "$TEST_ROOT/config/ChatsyStudio/Data/cherrystudio.sqlite" \
+  "select name, json_extract(configuration,'$.builtin_role'), json_extract(configuration,'$.avatar') from agent where json_extract(configuration,'$.builtin_role') in ('assistant','support','doctor');"
+# Esperado (perfil nuevo): chatsy-home | CHATSY HOME | 1; agentes CHATSY Assistant/CHATSY Support con avatar chatsy:* (CHATSY Doctor solo aparece si el perfil ya tenía un agente Doctor).
 ```
+
+La prueba de perfil/avatar de v0.1.1 (campos personales, avatar por emoji/icono/archivo/URL/portapapeles y restablecer) debe repetirse en Linux y quedar registrada; el avatar se almacena localmente y no se realizan solicitudes externas automáticas al mostrar el perfil.
 
 Registrar captura de pantalla de la bienvenida para la evidencia de identidad visual y es-MX. Repetir la prueba de arranque en X11 y Wayland, y también con el paquete `deb` instalado solo si el propietario autoriza la instalación (`sudo dpkg -i "$DEB"`, abrir desde menú, verificar `dpkg-deb -f "$DEB" Package` para desinstalar después). Para RPM en Ubuntu, validar con `rpm -qip`/`rpm2cpio` o en una distro/entorno RPM si está disponible.
 

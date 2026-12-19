@@ -1,11 +1,11 @@
-# CHATSY STUDIO — Identidad de producto (v0.1.0)
+# CHATSY STUDIO — Identidad de producto (v0.1.1)
 
 ## Valores oficiales
 
 | Campo | Valor |
 |---|---|
 | Nombre visible | `CHATSY STUDIO` |
-| Versión de producto | `0.1.0` (campo `version` de `package.json`) |
+| Versión de producto | `0.1.1` (campo `version` de `package.json`) |
 | Versión upstream de referencia | `2.2.8` (`CHATSY_UPSTREAM_VERSION` en `src/shared/utils/constants.ts`) |
 | `appId` | `com.chatsy.studio` |
 | Producto / ejecutable Windows | `CHATSY STUDIO` |

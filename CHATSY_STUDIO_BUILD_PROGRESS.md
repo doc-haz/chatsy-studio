@@ -1,6 +1,6 @@
-# CHATSY STUDIO — BUILD PROGRESS (MISIÓN 002)
+# CHATSY STUDIO — BUILD PROGRESS (MISIONES 002–004)
 
-- Fecha: 2026-12-17 (actualizado 2026-12-18)
+- Fecha: 2026-12-17 (actualizado 2026-12-19)
 - Rama de desarrollo: `chatsy-development`
 - Repositorio: `C:\Azuara\Chatsy Studio` (Desktop)
 - Prioridad de plataformas (enmienda): **Windows 11 x64 y Ubuntu Linux x64 a la misma prioridad desde v0.1.0**. Linux no se difiere. Ubuntu será el entorno principal de CHATSY HOME/servicios centrales. La validación Linux real queda pendiente (ver `docs/chatsy/LINUX_VALIDATION_ROG_ALLY_X.md`).
@@ -186,3 +186,85 @@ Requisito de aceptación de v0.1.0 (no mejora futura):
 | `docs/chatsy/NORTON_DETECTIONS.md`, `docs/chatsy/SECURITY.md`, `CHANGELOG.md` | Registro de detección de Norton y política de manejo sin desactivar protecciones ni crear exclusiones; integridad de `rg.exe` verificada contra release oficial. | ZIP oficial y `rg.exe` SHA-256 coinciden con proyecto/caché; JSON, oxlint y build OK. |
 | `electron-builder.yml` (releaseNotes CHATSY 0.1.0 y `npmRebuild: false`), `resources/cherry-studio/release-history.json`, `CHANGELOG.md` | Metadatos de entrega CHATSY STUDIO 0.1.0 y evitar doble rebuild nativo en empaquetado. | `pnpm build`, `pnpm typecheck`, oxfmt/oxlint y JSON OK; empaquetado final completado 2026-12-18 (ver BLOQUE 6). |
 | `CHATSY_STUDIO_BUILD_PROGRESS.md`, `docs/chatsy/LINUX_VALIDATION_ROG_ALLY_X.md` | Registro de resultados del empaquetado Windows x64 (instalador, portable, identidad visual, es-MX, arranque, hashes) y guía reproducible de compilación/validación para Ubuntu x64 en ROG Ally X. | `pnpm chatsy:branding:check` (46/19), `pnpm chatsy:i18n:check` (7730/425), arranque empaquetado unpacked y portable, hashes SHA-256 registrados; validación Linux real pendiente de ejecución en la ROG Ally X. |
+
+## MISIÓN 004 — CHATSY STUDIO v0.1.1 — IDENTITY & PERSONALIZATION UPDATE
+
+- Fecha de cierre: 2026-12-19. Autorización del propietario: implementación aprobada.
+- Estado: bloques 1–8 y validación/empaquetado Windows x64 completados. Validación real en Linux x64 y pruebas en vivo de proveedores con credenciales siguen pendientes y no se declaran realizadas.
+- Reglas respetadas: sin push, sin releases públicos, sin modificar CHATSY HOME, Mobile, MAGI ni Norton; sin reemplazos globales indiscriminados; se conservan atribuciones legales, licencias, identificadores internos y proveedores legítimos.
+
+### Resumen por bloque
+
+| Bloque | Estado | Evidencia principal |
+|---|---|---|
+| 1 — Identidad interna | Completado | `resources/builtin-agents/**` en CHATSY Assistant/Support/Doctor; `ChatsyIdentityUpgradeSeeder`; avatar `chatsy:*`; prompts/herramientas visibles en CHATSY STUDIO. |
+| 2 — Pantalla de bienvenida | Completado | `OnboardingPage.tsx` con título/subtítulo es-MX, tres opciones (CHATSY HOME, proveedores, continuar sin configurar), sin CherryIN principal; `PrivacyPolicyLink.tsx` con aviso local. |
+| 3 — Perfil personal | Completado | `PersonalProfileFields.tsx`, `UserProfileEditor.tsx`, `ProfileService`/IPC/schema, `userProfileContext.ts` opt-in; avatar local con emoji, iconos CHATSY, archivo/recorte, URL validada, portapapeles y restablecer. |
+| 4 — Proveedores | Completado (validación en vivo con credenciales pendiente) | `ChatsyHomeProviderSeeder` crea una vez `chatsy-home` editable con `http://localhost:3000/v1`; `ProviderList` prioriza CHATSY HOME, Command Code, OpenCode y locales; CherryIN/CherryAI opcionales. |
+| 5 — Modelos predeterminados | Completado | Sin dependencia de `cherryai::qwen`; defaults independientes por categoría; voz local conservada; estado neutral con defaults `null` en perfil nuevo; sin fallback remoto automático. |
+| 6 — Traductor | Completado | es-MX independiente con 🇲🇽 como destino inicial; `useDetectLang` detecta español como es-MX; `ChatsyTranslateDefaultUpgradeSeeder` migra solo defaults intactos; prompt de traducción neutro. |
+| 7 — Localización | Completado | es-MX sin términos heredados (Agregar, Haz clic, Ingresa, endpoint, generación de imágenes, Configuración general, Acerca de CHATSY STUDIO, Automático); `check-es-mx-i18n.mjs` valida placeholders/HTML y términos; todos los idiomas originales conservados. |
+| 8 — Experiencia de usuario | Completado (bajo riesgo) | `docs/chatsy/UX_FEATURES_V011.md`; acción “Duplicar conversación” en menú contextual reutilizando `POST /topics/:id/duplicate`; prueba unitaria de `topic.duplicate`; elementos arquitectónicos diferidos documentados. |
+| 9 — Validación | Windows x64 completado; Linux real pendiente | Build/typecheck/checks/tests dirigidos, empaquetado 0.1.1 final, pruebas en vivo de perfiles y actualización de guía Linux. |
+
+### Detalle de implementación
+
+- **Bloque 1:** recursos de agentes integrados actualizados (incluidas skills y manifiesto regenerado con `pnpm build:builtin-knowledge`, versión 0.1.1); `ChatsyIdentityUpgradeSeeder` solo migra nombres/avatares stock (`Cherry Assistant`, `Cherry Support`, `Cherry Doctor` o nombres chinos, avatares 🍒/🧰/🩺) sin tocar prompts, nombres, configuraciones ni archivos de avatar personalizados. `chatsyAvatar.ts`/`chatsyAvatarAssets.ts` (en `renderer/utils`), `ChatsyAvatar`, `AssistantAvatarImage`, `MessageAvatar`, `TabIcon`, `useAvatar` y selector del perfil usan los recursos oficiales `logo.png` y `chatsy-mark.png`. Pasada selectiva en prompts/mensajes visibles de asistentes y herramientas (`builtinAgentGuardRules`, `agentConfigTool`, `doctorTools`, `scheduledTriggerFraming`, `assistant` MCP, `cherryAutonomyTools`, `taskFormatting`, `McpTaskService`, `citations`, `sandboxSettings`, `AgentService`, `errorDiagnosis`, `piApprovalFacts.test.ts`), conservando rutas heredadas, compat de backups y nombres de proveedores.
+- **Bloque 2:** la bienvenida no exige cuentas externas y permite continuar sin configurar; el aviso de privacidad es texto local de CHATSY STUDIO. En renderer/main en-US y es-MX no quedan cadenas visibles `Cherry Assistant`, `Cherry Support`, `Cherie` ni `Cherry Studio`.
+- **Bloque 3:** 14 campos de perfil persistidos en preferencias existentes (`app.user.*` y `agent.language`), avatar con validación de tipo/tamaño/URL (solo http/https, sin credenciales embebidas), transcodificación local y sin solicitudes externas al mostrar el perfil. El contexto de perfil se inyecta en `buildAgentPrompt`/`assembleSystemPrompt` solo con `app.user.profile_context_enabled = true` (por defecto `false`).
+- **Bloque 4:** `ChatsyHomeProviderSeeder` registrado en `seederRegistry`, con prueba de no sobrescritura de ediciones; `PROVIDERS_VALIDATION.md` actualizado. CherryIN se conserva deshabilitado como preset opcional; no se siembra CherryAI por defecto.
+- **Bloque 5:** `CherryAiDefaultModelSeeder` ya no adopta `cherryai::qwen` y limpia selecciones heredadas; `ModelService`, `useModel` y `ModelSettings` incorporan razonamiento, programación, visión y embeddings junto con conversación, respuestas rápidas, traducción e imágenes; voz conserva defaults locales. En perfil nuevo todos los defaults de modelo quedan `null`.
+- **Bloque 6:** `translateLanguages.ts` agrega es-MX independiente y conserva es-ES y los demás idiomas; `TranslateSettings`/`useDetectLang`/`PreferenceService` actualizados; `ChatsyTranslateDefaultUpgradeSeeder` conserva preferencias personalizadas (verificado en vivo con `action.preferred_lang = fr-fr`).
+- **Bloque 7:** `scripts/chatsy/check-es-mx-i18n.mjs` ampliado para comparar placeholders/etiquetas HTML contra en-US y bloquear términos heredados; 17 idiomas originales conservados (los locales distintos de en-US/es-MX mantienen textos upstream de nombre de producto para minimizar conflictos).
+- **Bloque 8:** inventario y clasificación en `docs/chatsy/UX_FEATURES_V011.md`; duplicado de conversación conectado al endpoint existente en `TopicListBody`; la falta de prueba unitaria propia de `TopicListBody` queda declarada en el documento.
+- **Metadatos:** `package.json` a `0.1.1`; `electron-builder.yml` con notas de release 0.1.1; `resources/cherry-studio/release-history.json` con entrada 0.1.1; `docs/chatsy/IDENTITY.md` a v0.1.1; `CHANGELOG.md`, guía Linux y validación de proveedores actualizados.
+
+### Validación ejecutada (2026-12-19)
+
+- `pnpm build`: exit 0 (incluye typecheck y builds de main/preload/renderer/utility/pi-acp).
+- `pnpm typecheck`: exit 0 (node, web y paquetes del workspace).
+- `pnpm exec oxlint` sobre 59 archivos tocados: 0 warnings, 0 errores.
+- `pnpm exec oxfmt --check` sobre 58 archivos de código y 21 JSON de locales: OK.
+- Checks CHATSY: `pnpm chatsy:branding:check`, `pnpm chatsy:i18n:check`, `pnpm chatsy:providers:check`, `pnpm build:builtin-knowledge:check` OK; `pnpm exec tsx scripts/i18n-check.ts` OK (166,594 traducciones).
+- Pruebas main confirmadas en verde (8 archivos, 36 pruebas): `mission004Seeding.test.ts` (4), `defaultAssistantSeeder.test.ts` (6), `cherrySupportSeeder.test.ts` (6), `cherryaiDefaultModelSeeder.test.ts` (4), `PreferenceService.translateLanguages.test.ts` (2), `translateLanguageSeeder.test.ts` (2), `userProfileContext.test.ts` (3), `profile.test.ts` (9).
+- Pruebas dirigidas adicionales en verde: `buildAgentPrompt`, `assembleSystemPrompt`, `ModelService`/`ModelService.edition`, `AgentService` (96), `McpTaskService` (15), `agentConfigTools.integration` (47), `scheduledTriggerFraming` (6), `sandboxEscapeGuidance` (5); renderer: `UserProfileEditor` (10), `AvatarCropPopup` (7), `useAvatar` (5), `AssistantAvatarImage` (4), `topicContextMenuActions` (6), onboarding, perfiles, proveedores, modelos, traductor, `TabIcon`, `MessageAvatar`, `useDetectLang`.
+- Fallos ambientales preexistentes no relacionados con la misión y no declarados en verde: `piApprovalFacts.test.ts` (4 aserciones en inglés frente a mensajes localizados es-MX), `doctorTools.test.ts` (2 `EPERM` por symlinks en Windows) y `sandboxSettings.test.ts` (12 `spawn claude ENOENT` con fixtures POSIX).
+
+### Empaquetado Windows x64 0.1.1 definitivo
+
+- Comando: `pnpm exec electron-builder --win --x64 --publish never` (exit 0).
+- Artefactos en `dist/` (sin datos de perfil residuales; los 0.1.0 se movieron al scratchpad de la sesión):
+  - `CHATSY-STUDIO-0.1.1-win-x64-setup.exe` — 334,821,030 bytes — SHA-256 `deb26998c7e28a5c6e7a8a4a1f705cb2d516508bc7c6fb5f1bd2949ac5ee78e1`.
+  - `CHATSY-STUDIO-0.1.1-win-x64-portable.exe` — 334,289,259 bytes — SHA-256 `3253bac99b78ddb3d81145a48f47a681e620fe9e38aacc81dd6643faf0731144`.
+  - `CHATSY-STUDIO-0.1.1-win-x64-setup.exe.blockmap` — 350,045 bytes — SHA-256 `3d799a5b375011478375eb9eaee55f227523c0672bf0f48eb95f56d49184fd7b`.
+  - `latest.yml` — 4,614 bytes — SHA-256 `68bd4a68508ba142733a74d1719011226e3d086826f579eb3dc08d76d8e5c7da`; `sha512` `sJHlSi3MMUkT15gPoD7vZpj5AszvKPT5WnOYqJp9gktHuZLe7PA5E9pAwzihwKWNIZscTy66AycpNj9967eGMg==` coincide con el instalador.
+- `dist/SHA256SUMS.txt` actualizado con los cuatro hashes.
+- Versión/firma: `ProductVersion 0.1.1.0`, `FileDescription CHATSY STUDIO`, Authenticode `NotSigned` en instalador y portable (sin cambios en Norton).
+
+### Pruebas en vivo del paquete (perfil aislado en scratchpad)
+
+- **Perfil nuevo (onboarding):** título “Bienvenido a CHATSY STUDIO”, subtítulo de estación de trabajo, tres opciones y aviso local de privacidad en es-MX; SQLite: `chatsy-home` habilitado y primero (`orderKey Zz`, `endpointConfigs.openai-chat-completions.baseUrl = http://localhost:3000/v1`), `cherryin` deshabilitado, CherryAI sin configurar, agentes `CHATSY Assistant`/`CHATSY Support` con avatares `chatsy:assistant`/`chatsy:support`, asistente `CHATSY` con emoji `chatsy:studio`, defaults de modelos `null`, traducción destino `es-mx`/origen `auto`, `app.language = es-MX`, `agent.language = Español de México`.
+- **Perfil y avatar vía IPC:** 14 campos personales persistidos y releídos (`Ana`, `López`, instrucciones, zona horaria, formato regional, tono/extensión/estilo, `profile_context_enabled`); avatar emoji → preset `assistant` → restablecer → preset `studio` con valores persistidos correctos; conservados al relanzar.
+- **Perfil existente simulado (estado 0.1.0):** nombres/avatares Cherry y asistente `Cherie`/😀, `chatsy-home` eliminado, defaults zh-cn y `action.preferred_lang = fr-fr` como personalización, estado de seeders eliminado. Al relanzar: migraron identidad a CHATSY Assistant/Support y asistente CHATSY, se recreó `chatsy-home`, se registraron seeders, los defaults de traducción pasaron a es-MX conservando `fr-fr`, y se mantuvieron los campos personales y el avatar `chatsy:studio`.
+- **Sin cuenta Cherry / CHATSY HOME desconectado:** “Continuar sin configurar” abrió el inicio con agentes CHATSY, idioma es-MX (“Agregar Agente”) y `externalResources: []` (sin solicitudes externas automáticas).
+- **Paquete final reconstruido:** smoke test sobre perfil existente; título `CHATSY STUDIO`, es-MX, imágenes `assets/logo-EvLWpuJ2.png` (1024 px) y `assets/chatsy-mark-7lwwLHQs.png` (64 px) cargadas, `brokenImages: []`, `externalResources: []`; app detenida y puerto CDP 9333 liberado.
+
+### Commits locales (rama `chatsy-development`)
+
+- `f400aec97a` — feat(identity): rebrand built-in assistants and runtime prompts to CHATSY
+- `37140c3603` — feat(onboarding): add CHATSY welcome screen and local privacy notice
+- `eb52aebc6d` — feat(profile): expand personal profile, avatars and opt-in AI context
+- `58b4923fb4` — feat(providers): seed editable CHATSY HOME provider and prioritize ecosystem providers
+- `c10608ec0f` — feat(models): remove legacy CherryAI default and add independent defaults
+- `26b73b5408` — feat(translate): add es-MX translation language and migrate legacy defaults
+- `112888f1dd` — feat(i18n): complete es-MX localization and strengthen terminology checks
+- `c4c722d383` — feat(ux): add duplicate conversation action and document v0.1.1 UX review
+- `b94d8048b3` — docs(review): add independent v0.1.0 acceptance review
+- Los metadatos de release y este registro se incluyen en el commit final de la serie. Sin push ni publicación.
+
+### Pendientes
+
+- Validación real en Ubuntu Linux x64/ROG Ally X con la guía actualizada (no se declara Linux validado).
+- Pruebas en vivo de conexión/sincronización con CHATSY HOME, Command Code y OpenCode usando credenciales del propietario fuera del repositorio.
+- Firma Authenticode pendiente; artefactos actuales `NotSigned`.
+- Cadenas upstream de nombre de producto en locales distintos de en-US/es-MX conservadas deliberadamente para reducir conflictos con upstream.
