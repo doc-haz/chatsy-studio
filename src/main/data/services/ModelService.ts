@@ -114,7 +114,13 @@ function getUserDefaultModelIds(): Set<string> {
   const ids = [
     preferenceService.get('chat.default_model_id'),
     preferenceService.get('feature.quick_assistant.model_id'),
-    preferenceService.get('feature.translate.model_id')
+    preferenceService.get('feature.translate.model_id'),
+    preferenceService.get('feature.reasoning.model_id'),
+    preferenceService.get('feature.code.model_id'),
+    preferenceService.get('feature.vision.model_id'),
+    preferenceService.get('feature.embedding.model_id'),
+    preferenceService.get('feature.paintings.default_model_id'),
+    preferenceService.get('chat.context_settings.compress.model_id')
   ].filter((id): id is string => typeof id === 'string' && id.length > 0)
   return new Set(ids)
 }

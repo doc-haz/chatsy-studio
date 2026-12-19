@@ -21,12 +21,10 @@ const logger = loggerService.withContext('useModels')
 const EMPTY_MODELS: readonly Model[] = Object.freeze([])
 
 /**
- * Reactive read of the user's default / quick / translate / painting models.
- * Each id lives in Preference; the Model record lives in DataApi. Quick /
- * translate fall back to the default-model id when their dedicated preference
- * is unset; painting does not — it needs an image-generation model, which the
- * chat default is not, so it stays empty (and out of the cascade) until the
- * user picks one.
+ * Reactive read of the user's independent default models.
+ * Each id lives in Preference; the Model record lives in DataApi.
+ * An unset quick/translate/painting/... default stays empty (and out of any
+ * cascade) until the user explicitly picks one — no silent remote fallback.
  */
 export function useDefaultModel(options: { enabled?: boolean } = {}) {
   const enabled = options.enabled ?? true
@@ -34,15 +32,21 @@ export function useDefaultModel(options: { enabled?: boolean } = {}) {
   const [quickModelId, setQuickModelId] = usePreference('feature.quick_assistant.model_id')
   const [translateModelId, setTranslateModelId] = usePreference('feature.translate.model_id')
   const [paintingModelId, setPaintingModelId] = usePreference('feature.paintings.default_model_id')
+  const [reasoningModelId, setReasoningModelId] = usePreference('feature.reasoning.model_id')
+  const [codeModelId, setCodeModelId] = usePreference('feature.code.model_id')
+  const [visionModelId, setVisionModelId] = usePreference('feature.vision.model_id')
+  const [embeddingModelId, setEmbeddingModelId] = usePreference('feature.embedding.model_id')
 
   const { model: defaultModel, isLoading: isDefaultModelLoading } = useModelById(
     enabled ? (defaultModelId as UniqueModelId) : null
   )
-  const { model: quickModel } = useModelById(enabled ? ((quickModelId as UniqueModelId) ?? defaultModelId) : null)
-  const { model: translateModel } = useModelById(
-    enabled ? ((translateModelId as UniqueModelId) ?? defaultModelId) : null
-  )
+  const { model: quickModel } = useModelById(enabled ? (quickModelId as UniqueModelId) : null)
+  const { model: translateModel } = useModelById(enabled ? (translateModelId as UniqueModelId) : null)
   const { model: paintingModel } = useModelById(enabled ? (paintingModelId as UniqueModelId) : null)
+  const { model: reasoningModel } = useModelById(enabled ? (reasoningModelId as UniqueModelId) : null)
+  const { model: codeModel } = useModelById(enabled ? (codeModelId as UniqueModelId) : null)
+  const { model: visionModel } = useModelById(enabled ? (visionModelId as UniqueModelId) : null)
+  const { model: embeddingModel } = useModelById(enabled ? (embeddingModelId as UniqueModelId) : null)
 
   return {
     defaultModel,
@@ -52,6 +56,10 @@ export function useDefaultModel(options: { enabled?: boolean } = {}) {
     quickModel,
     translateModel,
     paintingModel,
+    reasoningModel,
+    codeModel,
+    visionModel,
+    embeddingModel,
     // v2 Model.id is already the UniqueModelId — store it directly.
     setDefaultModel: async (next: { id: UniqueModelId }, options?: { forceCascade?: boolean }) => {
       await setDefaultModelId(next.id)
@@ -62,7 +70,11 @@ export function useDefaultModel(options: { enabled?: boolean } = {}) {
     },
     setQuickModel: (next: { id: UniqueModelId }) => setQuickModelId(next.id),
     setTranslateModel: (next: { id: UniqueModelId }) => setTranslateModelId(next.id),
-    setPaintingModel: (next: { id: UniqueModelId }) => setPaintingModelId(next.id)
+    setPaintingModel: (next: { id: UniqueModelId }) => setPaintingModelId(next.id),
+    setReasoningModel: (next: { id: UniqueModelId }) => setReasoningModelId(next.id),
+    setCodeModel: (next: { id: UniqueModelId }) => setCodeModelId(next.id),
+    setVisionModel: (next: { id: UniqueModelId }) => setVisionModelId(next.id),
+    setEmbeddingModel: (next: { id: UniqueModelId }) => setEmbeddingModelId(next.id)
   }
 }
 

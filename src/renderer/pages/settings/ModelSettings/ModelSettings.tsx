@@ -1,4 +1,16 @@
-import { ArrowRight, Languages, MessageSquareMore, Palette, Rocket, RotateCcw, Settings2 } from 'lucide-react'
+import {
+  ArrowRight,
+  Brain,
+  Code2,
+  Database,
+  Eye,
+  Languages,
+  MessageSquareMore,
+  Palette,
+  Rocket,
+  RotateCcw,
+  Settings2
+} from 'lucide-react'
 import type { FC, ReactNode, Ref } from 'react'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -26,7 +38,13 @@ import { scrollIntoView } from '@renderer/utils/dom'
 import { cn } from '@renderer/utils/style'
 import { TRANSLATE_PROMPT } from '@shared/ai/prompts'
 import type { Model } from '@shared/data/types/model'
-import { isGenerateImageModel, isNonChatModel } from '@shared/utils/model'
+import {
+  isEmbeddingModel,
+  isGenerateImageModel,
+  isNonChatModel,
+  isReasoningModel,
+  isVisionModel
+} from '@shared/utils/model'
 
 const TopicNamingSettings = lazy(() =>
   import('./TopicNamingSettings').then((module) => ({ default: module.TopicNamingSettings }))
@@ -145,10 +163,18 @@ const ModelSettings: FC<ModelSettingsProps> = ({
     quickModel,
     translateModel,
     paintingModel,
+    reasoningModel,
+    codeModel,
+    visionModel,
+    embeddingModel,
     setDefaultModel,
     setQuickModel,
     setTranslateModel,
-    setPaintingModel
+    setPaintingModel,
+    setReasoningModel,
+    setCodeModel,
+    setVisionModel,
+    setEmbeddingModel
   } = useDefaultModel()
   const { providers } = useProviders({ enabled: true })
   const [activePanel, setActivePanel] = useState<ModelSettingsPanel>(null)
@@ -170,9 +196,29 @@ const ModelSettings: FC<ModelSettingsProps> = ({
     [modelFilter]
   )
   const paintingModelFilter = useCallback((model: Model) => isGenerateImageModel(model), [])
+  const reasoningModelFilter = useCallback(
+    (model: Model) => isReasoningModel(model) && (modelFilter?.(model) ?? true),
+    [modelFilter]
+  )
+  const codeModelFilter = useCallback(
+    (model: Model) => !isNonChatModel(model) && (modelFilter?.(model) ?? true),
+    [modelFilter]
+  )
+  const visionModelFilter = useCallback(
+    (model: Model) => isVisionModel(model) && (modelFilter?.(model) ?? true),
+    [modelFilter]
+  )
+  const embeddingModelFilter = useCallback(
+    (model: Model) => isEmbeddingModel(model) && (modelFilter?.(model) ?? true),
+    [modelFilter]
+  )
   const selectableDefaultModel = defaultModel && chatModelFilter(defaultModel) ? defaultModel : undefined
   const selectableQuickModel = quickModel && chatModelFilter(quickModel) ? quickModel : undefined
   const selectableTranslateModel = translateModel && translateModelFilter(translateModel) ? translateModel : undefined
+  const selectableReasoningModel = reasoningModel && reasoningModelFilter(reasoningModel) ? reasoningModel : undefined
+  const selectableCodeModel = codeModel && codeModelFilter(codeModel) ? codeModel : undefined
+  const selectableVisionModel = visionModel && visionModelFilter(visionModel) ? visionModel : undefined
+  const selectableEmbeddingModel = embeddingModel && embeddingModelFilter(embeddingModel) ? embeddingModel : undefined
   const shouldAutoFillEmptyModels =
     autoFillEmptyModels && !selectableDefaultModel && !selectableQuickModel && !selectableTranslateModel
 
@@ -215,6 +261,38 @@ const ModelSettings: FC<ModelSettingsProps> = ({
       void setPaintingModel(selected)
     },
     [setPaintingModel]
+  )
+
+  const onSelectReasoning = useCallback(
+    (selected: Model | undefined) => {
+      if (!selected) return
+      void setReasoningModel(selected)
+    },
+    [setReasoningModel]
+  )
+
+  const onSelectCode = useCallback(
+    (selected: Model | undefined) => {
+      if (!selected) return
+      void setCodeModel(selected)
+    },
+    [setCodeModel]
+  )
+
+  const onSelectVision = useCallback(
+    (selected: Model | undefined) => {
+      if (!selected) return
+      void setVisionModel(selected)
+    },
+    [setVisionModel]
+  )
+
+  const onSelectEmbedding = useCallback(
+    (selected: Model | undefined) => {
+      if (!selected) return
+      void setEmbeddingModel(selected)
+    },
+    [setEmbeddingModel]
   )
 
   const onResetTranslatePrompt = () => {
@@ -339,6 +417,74 @@ const ModelSettings: FC<ModelSettingsProps> = ({
               forUtilityTask
               compact={compact}
               onSelect={onSelectTranslate}
+              placeholder={t('settings.models.empty')}
+            />
+          </ModelSettingRow>
+          {showDividers && <SettingDivider className={dividerClassName} />}
+          <ModelSettingRow
+            compact={compact}
+            id={compact ? undefined : 'setting-model-reasoning-model'}
+            icon={<Brain size={16} className="lucide-custom shrink-0 text-foreground" />}
+            title={t('settings.models.reasoning_model')}
+            description={showDescription ? t('settings.models.reasoning_model_description') : undefined}>
+            <DefaultModelSelector
+              model={selectableReasoningModel}
+              providers={providers}
+              filter={reasoningModelFilter}
+              showSubscriptionOffers={false}
+              compact={compact}
+              onSelect={onSelectReasoning}
+              placeholder={t('settings.models.empty')}
+            />
+          </ModelSettingRow>
+          {showDividers && <SettingDivider className={dividerClassName} />}
+          <ModelSettingRow
+            compact={compact}
+            id={compact ? undefined : 'setting-model-code-model'}
+            icon={<Code2 size={16} className="lucide-custom shrink-0 text-foreground" />}
+            title={t('settings.models.code_model')}
+            description={showDescription ? t('settings.models.code_model_description') : undefined}>
+            <DefaultModelSelector
+              model={selectableCodeModel}
+              providers={providers}
+              filter={codeModelFilter}
+              showSubscriptionOffers={false}
+              compact={compact}
+              onSelect={onSelectCode}
+              placeholder={t('settings.models.empty')}
+            />
+          </ModelSettingRow>
+          {showDividers && <SettingDivider className={dividerClassName} />}
+          <ModelSettingRow
+            compact={compact}
+            id={compact ? undefined : 'setting-model-vision-model'}
+            icon={<Eye size={16} className="lucide-custom shrink-0 text-foreground" />}
+            title={t('settings.models.vision_model')}
+            description={showDescription ? t('settings.models.vision_model_description') : undefined}>
+            <DefaultModelSelector
+              model={selectableVisionModel}
+              providers={providers}
+              filter={visionModelFilter}
+              showSubscriptionOffers={false}
+              compact={compact}
+              onSelect={onSelectVision}
+              placeholder={t('settings.models.empty')}
+            />
+          </ModelSettingRow>
+          {showDividers && <SettingDivider className={dividerClassName} />}
+          <ModelSettingRow
+            compact={compact}
+            id={compact ? undefined : 'setting-model-embedding-model'}
+            icon={<Database size={16} className="lucide-custom shrink-0 text-foreground" />}
+            title={t('settings.models.embedding_model')}
+            description={showDescription ? t('settings.models.embedding_model_description') : undefined}>
+            <DefaultModelSelector
+              model={selectableEmbeddingModel}
+              providers={providers}
+              filter={embeddingModelFilter}
+              showSubscriptionOffers={false}
+              compact={compact}
+              onSelect={onSelectEmbedding}
               placeholder={t('settings.models.empty')}
             />
           </ModelSettingRow>

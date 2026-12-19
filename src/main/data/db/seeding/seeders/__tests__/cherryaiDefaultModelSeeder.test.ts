@@ -1,8 +1,9 @@
 import { setupTestDatabase } from '@test-helpers/db'
 import { mockMainLoggerService } from '@test-mocks/MainLoggerService'
-import { and, eq } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 
+import { assistantTable } from '@data/db/schemas/assistant'
 import { preferenceTable } from '@data/db/schemas/preference'
 import { userModelTable } from '@data/db/schemas/userModel'
 import { userProviderTable } from '@data/db/schemas/userProvider'
@@ -11,15 +12,8 @@ import {
   DEFAULT_MODEL_PREFERENCE_KEYS
 } from '@data/db/seeding/seeders/cherryaiDefaultModelSeeder'
 import { generateOrderKeyBetween } from '@data/services/utils/orderKey'
-import {
-  CHERRY_CLOUD_PROVIDER_ID,
-  CHERRYAI_API_BASE_URL,
-  CHERRYAI_DEFAULT_MODEL_CONTEXT_WINDOW,
-  CHERRYAI_DEFAULT_MODEL_ID,
-  CHERRYAI_DEFAULT_UNIQUE_MODEL_ID,
-  CHERRYAI_PROVIDER_ID
-} from '@shared/data/presets/cherryai'
-import { ENDPOINT_TYPE } from '@shared/data/types/model'
+import { CHERRYAI_DEFAULT_UNIQUE_MODEL_ID, CHERRYAI_PROVIDER_ID } from '@shared/data/presets/cherryai'
+import { DEFAULT_ASSISTANT_SETTINGS } from '@shared/data/types/assistant'
 
 describe('CherryAiDefaultModelSeeder', () => {
   const dbh = setupTestDatabase()
@@ -29,116 +23,132 @@ describe('CherryAiDefaultModelSeeder', () => {
   })
 
   async function readPreferenceValue(key: string) {
-    const [preference] = await dbh.db
-      .select()
-      .from(preferenceTable)
-      .where(and(eq(preferenceTable.scope, 'default'), eq(preferenceTable.key, key)))
-      .limit(1)
-    return preference?.value
+    const rows = await dbh.db.select().from(preferenceTable)
+    return rows.find((row) => row.scope === 'default' && row.key === key)?.value
   }
 
-  it('seeds branded CherryAI providers, Qwen model, and missing default model preferences', async () => {
+  it('does not seed CherryAI providers, models, or default model preferences', async () => {
     new CherryAiDefaultModelSeeder().run(dbh.db)
 
-    const [provider] = await dbh.db
-      .select()
-      .from(userProviderTable)
-      .where(eq(userProviderTable.providerId, CHERRYAI_PROVIDER_ID))
-      .limit(1)
-    const [model] = await dbh.db
-      .select()
-      .from(userModelTable)
-      .where(eq(userModelTable.id, CHERRYAI_DEFAULT_UNIQUE_MODEL_ID))
-      .limit(1)
-    const [cloudProvider] = await dbh.db
-      .select()
-      .from(userProviderTable)
-      .where(eq(userProviderTable.providerId, CHERRY_CLOUD_PROVIDER_ID))
-      .limit(1)
+    const providers = await dbh.db.select().from(userProviderTable)
+    const models = await dbh.db.select().from(userModelTable)
+    const preferences = await dbh.db.select().from(preferenceTable)
 
-    expect(provider).toMatchObject({
-      providerId: CHERRYAI_PROVIDER_ID,
-      presetProviderId: CHERRYAI_PROVIDER_ID
-    })
-    expect(provider?.endpointConfigs?.[ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]?.baseUrl).toBe(CHERRYAI_API_BASE_URL)
-    expect(cloudProvider).toMatchObject({
-      providerId: CHERRY_CLOUD_PROVIDER_ID,
-      presetProviderId: CHERRYAI_PROVIDER_ID,
-      defaultChatEndpoint: ENDPOINT_TYPE.ANTHROPIC_MESSAGES
-    })
-    expect(model).toMatchObject({
-      id: CHERRYAI_DEFAULT_UNIQUE_MODEL_ID,
-      providerId: CHERRYAI_PROVIDER_ID,
-      modelId: CHERRYAI_DEFAULT_MODEL_ID,
-      contextWindow: CHERRYAI_DEFAULT_MODEL_CONTEXT_WINDOW
-    })
+    expect(providers).toHaveLength(0)
+    expect(models).toHaveLength(0)
+    expect(preferences).toHaveLength(0)
   })
 
-  it('does not overwrite existing non-empty default model preferences', async () => {
-    await dbh.db.insert(preferenceTable).values([
-      {
+  it('clears only legacy CherryAI default model selections and preserves other values', async () => {
+    const values = [
+      ...DEFAULT_MODEL_PREFERENCE_KEYS.map((key) => ({
         scope: 'default',
-        key: 'chat.default_model_id',
-        value: 'openai::gpt-4o'
+        key,
+        value: CHERRYAI_DEFAULT_UNIQUE_MODEL_ID
+      })),
+      { scope: 'default', key: 'custom.kept_model', value: CHERRYAI_DEFAULT_UNIQUE_MODEL_ID }
+    ]
+    await dbh.db.insert(preferenceTable).values(values)
+    await dbh.db
+      .update(preferenceTable)
+      .set({ value: 'openai::gpt-4o' })
+      .where(eq(preferenceTable.key, 'feature.code.model_id'))
+    await dbh.db
+      .update(preferenceTable)
+      .set({ value: 'anthropic::claude-3-haiku' })
+      .where(eq(preferenceTable.key, 'feature.quick_assistant.model_id'))
+
+    new CherryAiDefaultModelSeeder().run(dbh.db)
+
+    for (const key of DEFAULT_MODEL_PREFERENCE_KEYS) {
+      const value = await readPreferenceValue(key)
+      if (key === 'feature.code.model_id') {
+        expect(value).toBe('openai::gpt-4o')
+      } else if (key === 'feature.quick_assistant.model_id') {
+        expect(value).toBe('anthropic::claude-3-haiku')
+      } else {
+        expect(value).toBeNull()
+      }
+    }
+    expect(await readPreferenceValue('custom.kept_model')).toBe(CHERRYAI_DEFAULT_UNIQUE_MODEL_ID)
+  })
+
+  it('clears the legacy CherryAI model only on assistants that inherited it', async () => {
+    await dbh.db.insert(userProviderTable).values([
+      {
+        providerId: CHERRYAI_PROVIDER_ID,
+        name: 'CherryAI',
+        isEnabled: false,
+        orderKey: generateOrderKeyBetween(null, null)
       },
       {
-        scope: 'default',
-        key: 'feature.quick_assistant.model_id',
-        value: 'anthropic::claude-3-haiku'
+        providerId: 'openai',
+        name: 'OpenAI',
+        isEnabled: true,
+        orderKey: generateOrderKeyBetween(null, null)
+      }
+    ])
+    await dbh.db.insert(userModelTable).values([
+      {
+        id: CHERRYAI_DEFAULT_UNIQUE_MODEL_ID,
+        providerId: CHERRYAI_PROVIDER_ID,
+        modelId: 'qwen',
+        presetModelId: 'qwen',
+        orderKey: generateOrderKeyBetween(null, null)
       },
       {
-        scope: 'default',
-        key: 'feature.translate.model_id',
-        value: 'google::gemini-2.5-flash'
+        id: 'openai::gpt-4o',
+        providerId: 'openai',
+        modelId: 'gpt-4o',
+        presetModelId: 'gpt-4o',
+        orderKey: generateOrderKeyBetween(null, null)
+      }
+    ])
+    await dbh.db.insert(assistantTable).values([
+      {
+        id: 'legacy-default',
+        name: 'CHATSY',
+        emoji: 'chatsy:studio',
+        description: '',
+        modelId: CHERRYAI_DEFAULT_UNIQUE_MODEL_ID,
+        prompt: '',
+        settings: DEFAULT_ASSISTANT_SETTINGS,
+        orderKey: 'a0',
+        createdAt: Date.now(),
+        updatedAt: Date.now()
+      },
+      {
+        id: 'custom-assistant',
+        name: 'Custom',
+        emoji: '🤖',
+        description: '',
+        modelId: 'openai::gpt-4o',
+        prompt: 'Custom instructions',
+        settings: DEFAULT_ASSISTANT_SETTINGS,
+        orderKey: 'a1',
+        createdAt: Date.now(),
+        updatedAt: Date.now()
       }
     ])
 
     new CherryAiDefaultModelSeeder().run(dbh.db)
 
-    expect(await readPreferenceValue('chat.default_model_id')).toBe('openai::gpt-4o')
-    expect(await readPreferenceValue('feature.quick_assistant.model_id')).toBe('anthropic::claude-3-haiku')
-    expect(await readPreferenceValue('feature.translate.model_id')).toBe('google::gemini-2.5-flash')
+    const rows = await dbh.db.select().from(assistantTable)
+    const byId = new Map(rows.map((row) => [row.id, row]))
+    expect(byId.get('legacy-default')?.modelId).toBeNull()
+    expect(byId.get('custom-assistant')?.modelId).toBe('openai::gpt-4o')
+    expect(byId.get('custom-assistant')?.prompt).toBe('Custom instructions')
   })
 
-  it('preserves existing null default model preferences', async () => {
-    await dbh.db.insert(preferenceTable).values(
-      DEFAULT_MODEL_PREFERENCE_KEYS.map((key) => ({
-        scope: 'default',
-        key,
-        value: null
-      }))
-    )
-
-    new CherryAiDefaultModelSeeder().run(dbh.db)
-
-    for (const key of DEFAULT_MODEL_PREFERENCE_KEYS) {
-      expect(await readPreferenceValue(key)).toBeNull()
-    }
-  })
-
-  it('preserves existing empty default model preferences', async () => {
-    await dbh.db.insert(preferenceTable).values(
-      DEFAULT_MODEL_PREFERENCE_KEYS.map((key) => ({
-        scope: 'default',
-        key,
-        value: ''
-      }))
-    )
-
-    new CherryAiDefaultModelSeeder().run(dbh.db)
-
-    for (const key of DEFAULT_MODEL_PREFERENCE_KEYS) {
-      expect(await readPreferenceValue(key)).toBe('')
-    }
-  })
-
-  it('preserves an existing CherryAI provider row', async () => {
-    await dbh.db.insert(userProviderTable).values({
-      providerId: CHERRYAI_PROVIDER_ID,
-      presetProviderId: CHERRYAI_PROVIDER_ID,
-      name: 'Renamed CherryAI',
-      orderKey: generateOrderKeyBetween(null, null)
-    })
+  it('leaves optional CherryAI provider and model rows untouched and does not re-enable providers', async () => {
+    await dbh.db.insert(userProviderTable).values([
+      {
+        providerId: CHERRYAI_PROVIDER_ID,
+        name: 'Renamed CherryAI',
+        isEnabled: false,
+        orderKey: generateOrderKeyBetween(null, null)
+      }
+    ])
 
     new CherryAiDefaultModelSeeder().run(dbh.db)
 
@@ -147,79 +157,12 @@ describe('CherryAiDefaultModelSeeder', () => {
       .from(userProviderTable)
       .where(eq(userProviderTable.providerId, CHERRYAI_PROVIDER_ID))
       .limit(1)
-    const [model] = await dbh.db
-      .select()
-      .from(userModelTable)
-      .where(eq(userModelTable.id, CHERRYAI_DEFAULT_UNIQUE_MODEL_ID))
-      .limit(1)
 
-    expect(provider?.name).toBe('Renamed CherryAI')
-    expect(model?.id).toBe(CHERRYAI_DEFAULT_UNIQUE_MODEL_ID)
-  })
-
-  it('re-enables disabled managed Cherry providers without touching other providers', async () => {
-    const firstKey = generateOrderKeyBetween(null, null)
-    const secondKey = generateOrderKeyBetween(firstKey, null)
-    const thirdKey = generateOrderKeyBetween(secondKey, null)
-    await dbh.db.insert(userProviderTable).values([
-      { providerId: CHERRYAI_PROVIDER_ID, name: 'Renamed CherryAI', isEnabled: false, orderKey: firstKey },
-      { providerId: CHERRY_CLOUD_PROVIDER_ID, name: 'CherryAI', isEnabled: false, orderKey: secondKey },
-      { providerId: 'deepseek', name: 'DeepSeek', isEnabled: false, orderKey: thirdKey }
-    ])
-
-    new CherryAiDefaultModelSeeder().run(dbh.db)
-
-    const providers = await dbh.db
-      .select({
-        providerId: userProviderTable.providerId,
-        name: userProviderTable.name,
-        isEnabled: userProviderTable.isEnabled
-      })
-      .from(userProviderTable)
-    const byId = new Map(providers.map((provider) => [provider.providerId, provider]))
-
-    expect(byId.get(CHERRYAI_PROVIDER_ID)).toEqual({
+    expect(provider).toMatchObject({
       providerId: CHERRYAI_PROVIDER_ID,
       name: 'Renamed CherryAI',
-      isEnabled: true
+      isEnabled: false
     })
-    expect(byId.get(CHERRY_CLOUD_PROVIDER_ID)?.isEnabled).toBe(true)
-    expect(byId.get('deepseek')?.isEnabled).toBe(false)
-    expect(mockMainLoggerService.warn).toHaveBeenCalledWith('Self-healed disabled managed Cherry providers', {
-      providerIds: expect.arrayContaining([CHERRYAI_PROVIDER_ID, CHERRY_CLOUD_PROVIDER_ID])
-    })
-  })
-
-  async function insertDefaultModel(contextWindow: number | null) {
-    new CherryAiDefaultModelSeeder().run(dbh.db)
-    await dbh.db
-      .update(userModelTable)
-      .set({ contextWindow })
-      .where(eq(userModelTable.id, CHERRYAI_DEFAULT_UNIQUE_MODEL_ID))
-  }
-
-  async function readDefaultModelContextWindow() {
-    const [model] = await dbh.db
-      .select({ contextWindow: userModelTable.contextWindow })
-      .from(userModelTable)
-      .where(eq(userModelTable.id, CHERRYAI_DEFAULT_UNIQUE_MODEL_ID))
-      .limit(1)
-    return model?.contextWindow
-  }
-
-  it('backfills the context window on a default model seeded without one', async () => {
-    await insertDefaultModel(null)
-
-    new CherryAiDefaultModelSeeder().run(dbh.db)
-
-    expect(await readDefaultModelContextWindow()).toBe(CHERRYAI_DEFAULT_MODEL_CONTEXT_WINDOW)
-  })
-
-  it('keeps a context window the user already set on the default model', async () => {
-    await insertDefaultModel(32_768)
-
-    new CherryAiDefaultModelSeeder().run(dbh.db)
-
-    expect(await readDefaultModelContextWindow()).toBe(32_768)
+    expect(mockMainLoggerService.warn).not.toHaveBeenCalled()
   })
 })
