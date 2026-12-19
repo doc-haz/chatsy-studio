@@ -61,12 +61,13 @@ export function useDefaultModel(options: { enabled?: boolean } = {}) {
     visionModel,
     embeddingModel,
     // v2 Model.id is already the UniqueModelId — store it directly.
+    // Normal settings only update the chat default. The Quick and Translate
+    // models cascade only when onboarding explicitly passes forceCascade.
     setDefaultModel: async (next: { id: UniqueModelId }, options?: { forceCascade?: boolean }) => {
       await setDefaultModelId(next.id)
-      await Promise.all([
-        options?.forceCascade || !quickModelId ? setQuickModelId(next.id) : Promise.resolve(),
-        options?.forceCascade || !translateModelId ? setTranslateModelId(next.id) : Promise.resolve()
-      ])
+      if (options?.forceCascade) {
+        await Promise.all([setQuickModelId(next.id), setTranslateModelId(next.id)])
+      }
     },
     setQuickModel: (next: { id: UniqueModelId }) => setQuickModelId(next.id),
     setTranslateModel: (next: { id: UniqueModelId }) => setTranslateModelId(next.id),

@@ -521,28 +521,54 @@ describe('useDefaultModel', () => {
     expect(MockUsePreferenceUtils.getPreferenceValue('feature.paintings.default_model_id')).toBe('openai::dall-e-3')
   })
 
-  it('cascades setDefaultModel to quick and translate but not painting', async () => {
+  it('updates only the chat default without cascading to quick, translate, or painting', async () => {
     const { result } = renderHook(() => useDefaultModel())
 
     await act(async () => {
       await result.current.setDefaultModel({ id: 'openai::gpt-4o' })
     })
 
-    expect(MockUsePreferenceUtils.getPreferenceValue('feature.quick_assistant.model_id')).toBe('openai::gpt-4o')
-    expect(MockUsePreferenceUtils.getPreferenceValue('feature.translate.model_id')).toBe('openai::gpt-4o')
+    expect(MockUsePreferenceUtils.getPreferenceValue('chat.default_model_id')).toBe('openai::gpt-4o')
+    expect(MockUsePreferenceUtils.getPreferenceValue('feature.quick_assistant.model_id')).toBeNull()
+    expect(MockUsePreferenceUtils.getPreferenceValue('feature.translate.model_id')).toBeNull()
     expect(MockUsePreferenceUtils.getPreferenceValue('feature.paintings.default_model_id')).toBeNull()
   })
 
-  it('force-cascades setDefaultModel over existing quick and translate models', async () => {
+  it('cascades only when onboarding explicitly requests forceCascade', async () => {
     MockUsePreferenceUtils.setPreferenceValue('feature.quick_assistant.model_id', 'cherryai::quick')
     MockUsePreferenceUtils.setPreferenceValue('feature.translate.model_id', 'cherryai::translate')
+    MockUsePreferenceUtils.setPreferenceValue('feature.reasoning.model_id', 'openai::reasoning')
     const { result } = renderHook(() => useDefaultModel())
 
     await act(async () => {
       await result.current.setDefaultModel({ id: 'openai::gpt-4o' }, { forceCascade: true })
     })
 
+    expect(MockUsePreferenceUtils.getPreferenceValue('chat.default_model_id')).toBe('openai::gpt-4o')
     expect(MockUsePreferenceUtils.getPreferenceValue('feature.quick_assistant.model_id')).toBe('openai::gpt-4o')
     expect(MockUsePreferenceUtils.getPreferenceValue('feature.translate.model_id')).toBe('openai::gpt-4o')
+    expect(MockUsePreferenceUtils.getPreferenceValue('feature.reasoning.model_id')).toBe('openai::reasoning')
+  })
+
+  it('keeps each category setter independent from all other model categories', async () => {
+    MockUsePreferenceUtils.setPreferenceValue('chat.default_model_id', 'openai::chat')
+    MockUsePreferenceUtils.setPreferenceValue('feature.translate.model_id', 'openai::translate')
+    const { result } = renderHook(() => useDefaultModel())
+
+    await act(async () => {
+      await result.current.setQuickModel({ id: 'openai::quick' })
+    })
+
+    expect(MockUsePreferenceUtils.getPreferenceValue('feature.quick_assistant.model_id')).toBe('openai::quick')
+    expect(MockUsePreferenceUtils.getPreferenceValue('chat.default_model_id')).toBe('openai::chat')
+    expect(MockUsePreferenceUtils.getPreferenceValue('feature.translate.model_id')).toBe('openai::translate')
+
+    await act(async () => {
+      await result.current.setTranslateModel({ id: 'anthropic::translate' })
+    })
+
+    expect(MockUsePreferenceUtils.getPreferenceValue('feature.translate.model_id')).toBe('anthropic::translate')
+    expect(MockUsePreferenceUtils.getPreferenceValue('feature.quick_assistant.model_id')).toBe('openai::quick')
+    expect(MockUsePreferenceUtils.getPreferenceValue('chat.default_model_id')).toBe('openai::chat')
   })
 })

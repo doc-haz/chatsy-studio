@@ -222,13 +222,27 @@ describe('note naming boundary', () => {
     expect(await fetchNoteSummary({ content: 'note' })).toBe('a'.repeat(37))
   })
 
-  it('does not invent a title without a model or on generation failure', async () => {
+  it('does not fall back to the chat default model for topic or note naming', async () => {
     readQuickModelMock.mockResolvedValue(null)
-    readDefaultModelMock.mockResolvedValue(null)
+    readDefaultModelMock.mockResolvedValue(TEST_MODEL)
+
+    expect(await fetchMessagesSummary({ messages: [] })).toEqual({
+      text: null,
+      error: expect.any(String)
+    })
     expect(await fetchNoteSummary({ content: 'note' })).toBeNull()
     expect(generateTextMock).not.toHaveBeenCalled()
-    readDefaultModelMock.mockResolvedValue(TEST_MODEL)
+    expect(readDefaultModelMock).not.toHaveBeenCalled()
+  })
+
+  it('does not invent a title without a model or on generation failure', async () => {
+    readQuickModelMock.mockResolvedValue(null)
+    expect(await fetchNoteSummary({ content: 'note' })).toBeNull()
+    expect(generateTextMock).not.toHaveBeenCalled()
+
+    readQuickModelMock.mockResolvedValue(TEST_MODEL)
     generateTextMock.mockRejectedValue(new Error('offline'))
     expect(await fetchNoteSummary({ content: 'note' })).toBeNull()
+    expect(generateTextMock).toHaveBeenCalledOnce()
   })
 })
