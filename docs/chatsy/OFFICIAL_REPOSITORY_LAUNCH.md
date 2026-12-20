@@ -113,7 +113,7 @@
 | Nombre | `CHATSY STUDIO v0.3.1 — Native Updater Foundation` (em dash U+2014 verificado en servidor) |
 | Estado | `draft=true`, `prerelease=true` — **PRE-RELEASE NO PUBLICADA**, oculta al público, sin tag creado |
 | `tag_name` / `target_commitish` | `v0.3.1` / `b5393e94f113d7643b8a83b161b0a46783b868a8` (commit fuente v0.3.1) |
-| URL de borrador | <https://github.com/doc-haz/chatsy-studio/releases/tag/untagged-447251ce51d2a09768b5> (no pública; no usar como enlace público) |
+| URL de borrador | Página privada de borrador del repositorio; GitHub muestra un slug `untagged-…` temporal (no público; no usar como enlace público). La referencia estable es el ID `490508611` y `tag_name` `v0.3.1`. |
 | Cuerpo | 11,899 caracteres; em dash UTF-8 correcto; identifica PRE-RELEASE, Windows x64, `NotSigned`, Native Updater deshabilitado, validación física en curso, Linux no homologado, Android separado, fuente correspondiente, licencias/avisos y limitaciones |
 | Assets | **12/12 en estado `uploaded`** |
 | Tags tras crear/adjuntar | **0** (el borrador no creó `v0.3.1` en refs) |
