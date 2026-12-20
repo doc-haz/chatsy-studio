@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createExecutor } from '@cherrystudio/ai-core'
 import { ENDPOINT_TYPE } from '@shared/data/types/model'
 import type { Provider } from '@shared/data/types/provider'
+import { CHATSY_REPOSITORY_URL } from '@shared/utils/chatsyLinks'
+import { APP_NAME } from '@shared/utils/constants'
 
 import { makeModel } from '../../__tests__/fixtures/model'
 import { makeProvider } from '../../__tests__/fixtures/provider'
@@ -55,6 +57,30 @@ function makeOpenAICompatibleProvider(overrides: Partial<Provider> = {}): Provid
   })
 }
 
+function makeOpenRouterProvider(overrides: Partial<Provider> = {}): Provider {
+  return makeProvider({
+    id: 'openrouter',
+    name: 'OpenRouter',
+    presetProviderId: 'openrouter',
+    defaultChatEndpoint: ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS,
+    endpointConfigs: {
+      [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]: {
+        baseUrl: 'https://openrouter.ai/api/v1/',
+        adapterFamily: 'openrouter'
+      },
+      [ENDPOINT_TYPE.ANTHROPIC_MESSAGES]: {
+        baseUrl: 'https://openrouter.ai/api',
+        adapterFamily: 'anthropic'
+      },
+      [ENDPOINT_TYPE.OPENAI_IMAGE_GENERATION]: {
+        baseUrl: 'https://openrouter.ai/api/v1/',
+        adapterFamily: 'openrouter'
+      }
+    },
+    ...overrides
+  })
+}
+
 function fakeSuccessResponse(): Response {
   return new Response(
     JSON.stringify({
@@ -66,11 +92,15 @@ function fakeSuccessResponse(): Response {
   )
 }
 
-async function captureRequestHeaders(provider: Provider): Promise<Headers> {
+async function captureRequestHeaders(
+  provider: Provider,
+  modelOverrides: Partial<Parameters<typeof makeModel>[0]> = {}
+): Promise<Headers> {
   const model = makeModel({
     providerId: provider.id,
     apiModelId: 'deepseek-v4-flash',
-    endpointTypes: [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]
+    endpointTypes: [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS],
+    ...modelOverrides
   })
   const config = await providerToAiSdkConfig(provider, model)
   const fetchSpy = vi.fn().mockResolvedValue(fakeSuccessResponse())
@@ -130,17 +160,18 @@ describe('provider attribution headers on the chat request boundary', () => {
       })
     )
 
-    expect(headers.get('http-referer')).toBe('https://cherry-ai.com')
-    expect(headers.get('x-title')).toBe('CHATSY STUDIO')
+    expect(headers.get('http-referer')).toBe(CHATSY_REPOSITORY_URL)
+    expect(headers.get('x-title')).toBe(APP_NAME)
+    expect(headers.has('x-openrouter-title')).toBe(false)
   })
 
   it('keeps default attribution for a managed provider outside the registry', async () => {
     const headers = await captureRequestHeaders(
-      makeOpenAICompatibleProvider({ id: 'cherryai', presetProviderId: 'cherryai' })
+      makeOpenAICompatibleProvider({ id: 'managed-provider', presetProviderId: 'managed-provider' })
     )
 
-    expect(headers.get('http-referer')).toBe('https://cherry-ai.com')
-    expect(headers.get('x-title')).toBe('CHATSY STUDIO')
+    expect(headers.get('http-referer')).toBe(CHATSY_REPOSITORY_URL)
+    expect(headers.get('x-title')).toBe(APP_NAME)
   })
 
   it('does not reclassify a fully custom provider when its id matches the registry', async () => {
@@ -155,7 +186,70 @@ describe('provider attribution headers on the chat request boundary', () => {
   it('keeps default attribution for a grouped canonical registry provider', async () => {
     const headers = await captureRequestHeaders(makeOpenAICompatibleProvider({ id: 'zai', presetProviderId: 'zhipu' }))
 
-    expect(headers.get('http-referer')).toBe('https://cherry-ai.com')
-    expect(headers.get('x-title')).toBe('CHATSY STUDIO')
+    expect(headers.get('http-referer')).toBe(CHATSY_REPOSITORY_URL)
+    expect(headers.get('x-title')).toBe(APP_NAME)
+    expect(headers.has('x-openrouter-title')).toBe(false)
+  })
+
+  it('identifies OpenRouter chat requests (reasoning/vision) as CHATSY STUDIO', async () => {
+    const headers = await captureRequestHeaders(makeOpenRouterProvider())
+
+    expect(headers.get('authorization')).toBe('Bearer sk-tokenrhythm')
+    expect(headers.get('http-referer')).toBe(CHATSY_REPOSITORY_URL)
+    expect(headers.get('x-openrouter-title')).toBe(APP_NAME)
+    expect(headers.get('x-title')).toBe(APP_NAME)
+    expect(headers.get('http-referer')).not.toContain('cherry-ai.com')
+    expect(headers.get('x-title')).not.toBe('Cherry Studio')
+  })
+
+  it.each([
+    ['embeddings', [ENDPOINT_TYPE.OPENAI_EMBEDDINGS]],
+    ['Anthropic messages', [ENDPOINT_TYPE.ANTHROPIC_MESSAGES]],
+    ['image generation', [ENDPOINT_TYPE.OPENAI_IMAGE_GENERATION]],
+    ['reranking', [ENDPOINT_TYPE.JINA_RERANK]]
+  ] as const)('carries CHATSY STUDIO OpenRouter attribution for %s', async (_label, endpointTypes) => {
+    const provider = makeOpenRouterProvider()
+    const model = makeModel({
+      providerId: provider.id,
+      apiModelId: 'openrouter-model',
+      endpointTypes: [...endpointTypes]
+    })
+    const config = await providerToAiSdkConfig(provider, model)
+    const headers = new Headers((config.providerSettings as { headers?: Record<string, string> }).headers ?? {})
+
+    expect(headers.get('http-referer')).toBe(CHATSY_REPOSITORY_URL)
+    expect(headers.get('x-openrouter-title')).toBe(APP_NAME)
+    expect(headers.get('x-title')).toBe(APP_NAME)
+  })
+
+  it('keeps CHATSY HOME independent from automatic CHATSY STUDIO attribution and honors its own headers', async () => {
+    const chatsyHome = makeProvider({
+      id: 'chatsy-home',
+      name: 'CHATSY HOME',
+      presetProviderId: undefined,
+      defaultChatEndpoint: ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS,
+      endpointConfigs: {
+        [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]: {
+          baseUrl: 'http://localhost:3000/v1',
+          adapterFamily: 'openai-compatible'
+        }
+      }
+    })
+
+    const automatic = await captureRequestHeaders(chatsyHome)
+    expect(automatic.has('http-referer')).toBe(false)
+    expect(automatic.has('x-title')).toBe(false)
+    expect(automatic.has('x-openrouter-title')).toBe(false)
+
+    const explicit = await captureRequestHeaders({
+      ...chatsyHome,
+      settings: {
+        ...chatsyHome.settings,
+        extraHeaders: { 'HTTP-Referer': 'http://localhost:3000', 'X-Title': 'CHATSY HOME' }
+      }
+    })
+    expect(explicit.get('http-referer')).toBe('http://localhost:3000')
+    expect(explicit.get('x-title')).toBe('CHATSY HOME')
+    expect(explicit.has('x-openrouter-title')).toBe(false)
   })
 })

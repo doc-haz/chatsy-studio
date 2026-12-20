@@ -249,6 +249,42 @@ Metodología: ZIP final extraído con 7-Zip en `…\portable-val-021\CHATSY STUD
   Vercel AI Gateway durante la investigación confirmó las formas de metadatos usadas en los
   fixtures, sin usar ni exponer credenciales.
 
+### A.7 Hotfix identidad de aplicación OpenRouter (2026-12-20)
+
+- **Causa raíz:** `defaultAppHeaders()` en `src/main/utils/http.ts` enviaba
+  `HTTP-Referer: https://cherry-ai.com` (y `X-Title: CHATSY STUDIO`); OpenRouter usa
+  `HTTP-Referer` como identificador único de app, por lo que la actividad de CHATSY STUDIO
+  se atribuía a la app heredada «Cherry Studio» con su favicon. CHATSY HOME, al ser
+  proveedor personalizado sin `presetProviderId`, no recibía cabeceras automáticas y
+  aparecía como «Unknown», confirmando que ambas identidades pueden permanecer separadas.
+- **Corrección:** `defaultAppHeaders` usa `CHATSY_REPOSITORY_URL`
+  (`https://github.com/doc-haz/chatsy-studio`) y `APP_NAME`; nuevo `openRouterAppHeaders`
+  agrega `X-OpenRouter-Title: CHATSY STUDIO` manteniendo `X-Title` como alias oficial de
+  compatibilidad. `getProviderAppHeaders` aplica el trío OpenRouter solo a proveedores
+  canónicos de OpenRouter; otros canónicos reciben el par genérico y los personalizados
+  (incluido CHATSY HOME) siguen sin atribución automática, conservando sus
+  `settings.extraHeaders` propios.
+- **Modalidades cubiertas:** chat, razonamiento, visión, Anthropic Messages, embeddings,
+  generación de imágenes, reranking y listado de modelos pasan por
+  `getProviderAppHeaders`; probado con captura de encabezados SDK real en chat y
+  configuración por modalidad para el resto.
+- **Favicon:** OpenRouter no expone encabezado ni API cliente para icono/favicon; su
+  documentación oficial solo define `HTTP-Referer`, `X-OpenRouter-Title` (`X-Title`
+  heredado), `X-OpenRouter-Categories` y `X-OpenRouter-App-Visibility`, y el OpenAPI añade
+  `X-OpenRouter-Metadata` (metadatos de respuesta). La página pública usa el favicon de
+  Google a partir de `origin_url`/`favicon_url` interno. Para mostrar el icono CHATSY
+  STUDIO el propietario debe alojar públicamente uno de los recursos oficiales existentes
+  (`resources/chatsy-branding/generated/web/favicon.ico`, `favicon-32x32.png`,
+  `icon-512.png` o `src/renderer/assets/images/favicon.ico`) y/o solicitar a OpenRouter
+  Support fijar `favicon_url`/dominio de la nueva app; no se inventó ningún dominio. El
+  historial previo de 60.1K tokens bajo «Cherry Studio» no se reasigna automáticamente.
+- **Pruebas:** `providerAttributionHeaders.test.ts` + `http.test.ts` 2 archivos/**17
+  passed**; `transport.test.ts` + `ApiProviders.test.ts` + `McpServerService.test.ts` +
+  `config.test.ts` 4 archivos/**357 passed**; `listModels.test.ts` **136 passed**;
+  `typecheck:node`, `typecheck:web`, `oxfmt`, `oxlint` dirigido y checks CHATSY
+  verificados en la pasada. No se modificaron credenciales, conversaciones, bases de
+  conocimiento, avisos legales/licencias, ZIP ni historial; commit local sin push.
+
 ---
 
 ## Histórico v0.2.0 — Validación y evidencia

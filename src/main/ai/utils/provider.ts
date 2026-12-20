@@ -1,7 +1,7 @@
 import { providerRegistryService } from '@data/services/ProviderRegistryService'
 import { providerService } from '@data/services/ProviderService'
 import { TOKEN_DANCE_APP_URL } from '@main/ai/provider/constants'
-import { defaultAppHeaders, mergeHeaders } from '@main/utils/http'
+import { defaultAppHeaders, mergeHeaders, openRouterAppHeaders } from '@main/utils/http'
 import { ENDPOINT_TYPE, type EndpointType } from '@shared/data/types/model'
 import type { Provider } from '@shared/data/types/provider'
 import { matchesPreset } from '@shared/utils/provider'
@@ -77,18 +77,22 @@ export function getExtraHeaders(provider: Provider): Record<string, string> {
 }
 
 /**
- * Canonical bundled and managed providers retain Cherry's existing app
- * attribution. User-created providers can point at arbitrary hosts, where
- * these browser-style headers may be rejected as CSRF metadata. Keep explicit
- * user headers separate so a custom provider can still opt in through
- * `settings.extraHeaders`.
+ * Canonical bundled and managed providers retain the app's attribution on
+ * requests to their official hosts. OpenRouter additionally receives
+ * `X-OpenRouter-Title`; other canonical providers receive only the generic
+ * `HTTP-Referer`/`X-Title` pair. User-created providers (including the
+ * independent CHATSY HOME custom provider and copied presets) get nothing
+ * automatically — their hosts are arbitrary and these browser-style headers
+ * may be rejected as CSRF metadata. A custom provider can still opt in through
+ * `settings.extraHeaders`, which also lets CHATSY HOME define its own identity.
  */
 export function getProviderAppHeaders(provider: Provider): Record<string, string> {
   if (!provider.presetProviderId) return {}
 
   const isCanonicalProvider =
     provider.id === provider.presetProviderId || providerRegistryService.isRegistryProvider(provider.id)
-  return isCanonicalProvider ? defaultAppHeaders() : {}
+  if (!isCanonicalProvider) return {}
+  return matchesPreset(provider, SystemProviderIds.openrouter) ? openRouterAppHeaders() : defaultAppHeaders()
 }
 
 export function defaultHeaders(provider: Provider): Record<string, string> {

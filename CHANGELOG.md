@@ -185,6 +185,60 @@
   AIHubMix y Vercel durante la investigación confirmó las formas de metadatos usadas en los
   fixtures; no se compartieron claves.
 
+### Hotfix identidad de aplicación OpenRouter — CHATSY STUDIO
+
+- **Causa raíz:** `src/main/utils/http.ts` enviaba por defecto `HTTP-Referer:
+  https://cherry-ai.com` y `X-Title: CHATSY STUDIO` en todas las solicitudes canónicas,
+  incluido OpenRouter. OpenRouter identifica la aplicación por el valor de
+  `HTTP-Referer`; por ello las solicitudes de CHATSY STUDIO se agrupaban bajo la app
+  heredada «Cherry Studio» (nombre y favicon de `cherry-ai.com`). `X-OpenRouter-Title` no
+  se enviaba y `X-Title` heredado no crea una app independiente.
+- **Identidad independiente:** `defaultAppHeaders` usa ahora la URL oficial existente del
+  proyecto `CHATSY_REPOSITORY_URL` (`https://github.com/doc-haz/chatsy-studio`, definida en
+  `src/shared/utils/chatsyLinks.ts` y usada por `package.json#homepage`) y `APP_NAME`
+  (`CHATSY STUDIO`). Nuevo `openRouterAppHeaders` añade `X-OpenRouter-Title: CHATSY STUDIO`
+  (encabezado actual documentado) manteniendo `X-Title` como alias de compatibilidad.
+  `getProviderAppHeaders` envía el trío OpenRouter solo a proveedores canónicos/registrados
+  de OpenRouter; el resto de proveedores canónicos recibe el par genérico
+  `HTTP-Referer`/`X-Title`. No se inventaron dominios ni URLs públicas.
+- **Cobertura de solicitudes:** el cambio aplica a todas las rutas que pasan por
+  `getProviderAppHeaders`: chat, razonamiento y visión (chat completions/responses),
+  Anthropic Messages, embeddings, generación de imágenes, reranking y listado de modelos.
+  Se verificó con captura real de encabezados SDK en chat y con configuración dirigida por
+  modalidad para endpoints Anthropic, embeddings, imágenes y rerank.
+- **CHATSY HOME independiente:** los proveedores personalizados (incluido `chatsy-home`,
+  `presetProviderId: null`, y copias de presets con id propio) siguen sin recibir
+  atribución automática; pueden definir o conservar su propia identidad mediante
+  `settings.extraHeaders`. Las cabeceras explícitas del usuario mantienen precedencia.
+- **Investigación de favicon (sin cambio de código posible):** la documentación oficial
+  de OpenRouter App Attribution solo admite `HTTP-Referer`, `X-OpenRouter-Title`
+  (`X-Title` heredado), `X-OpenRouter-Categories` y
+  `X-OpenRouter-App-Visibility`; el OpenAPI añade `X-OpenRouter-Metadata` (metadatos de
+  enrutado en la respuesta, no atribución). No existe encabezado ni endpoint cliente para
+  favicon/icono. La ficha pública de OpenRouter muestra el icono mediante el servicio de
+  favicon de Google a partir de `origin_url` (o `favicon_url` interno de la ficha); en la
+  app heredada `favicon_url` era `null` y el origen era `https://cherry-ai.com/`. Para
+  mostrar el favicon oficial CHATSY STUDIO hace falta un dominio/URL pública que aloje uno
+  de los recursos existentes (`resources/chatsy-branding/generated/web/favicon.ico`,
+  `favicon-32x32.png`, `icon-512.png`, o `src/renderer/assets/images/favicon.ico`) y que el
+  propietario lo publique o solicite a OpenRouter Support fijar `favicon_url`/el origen de
+  la nueva app; no se inventó un dominio. Con la URL oficial de GitHub como `HTTP-Referer`
+  la nueva app se crea como entidad separada de Cherry Studio, pero el icono automático de
+  GitHub no es el logotipo CHATSY hasta completar esa acción del propietario. El historial
+  de tokens ya atribuido a «Cherry Studio» (60.1K) no se migra automáticamente desde el
+  cliente.
+- **Pruebas añadidas/actualizadas:** `src/main/utils/__tests__/http.test.ts` (identidad
+  exacta, sin `cherry-ai.com`); `src/main/ai/provider/__tests__/providerAttributionHeaders.test.ts`
+  (OpenRouter chat real, modalidades embeddings/Anthropic/imágenes/rerank, proveedores
+  canónicos y CHATSY HOME independiente con cabeceras propias); fixtures de
+  `McpServerService.test.ts` y `transport.test.ts` alineados a la nueva identidad.
+  Resultados: `providerAttributionHeaders` + `http` 2 archivos/**17 passed**; lote
+  `transport` + `ApiProviders` + `McpServerService` + `config` 4 archivos/**357 passed**;
+  `listModels` **136 passed**.
+- **Alcance:** no se tocaron credenciales, conversaciones, bases de conocimiento,
+  atribuciones legales ni licencias (AGPL-3.0-or-later y avisos de Cherry Studio se
+  conservan); el ZIP de `dist/` no se regeneró y el commit es local sin push.
+
 ### Documentación, empaquetado y validación
 
 - Nuevos: `docs/chatsy/AUDIT_V021_EXTRA.md`, `docs/chatsy/RELEASE_CANDIDATE_V021.md`,

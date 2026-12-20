@@ -8,6 +8,8 @@ import { mcpServerTable } from '@data/db/schemas/mcpServer'
 import { mcpServerService } from '@data/services/McpServerService'
 import { DataApiError, ErrorCode } from '@shared/data/api/errors'
 import { CreateMcpServerSchema, UpdateMcpServerSchema } from '@shared/data/api/schemas/mcpServers'
+import { CHATSY_REPOSITORY_URL } from '@shared/utils/chatsyLinks'
+import { APP_NAME } from '@shared/utils/constants'
 import { BuiltinMcpServerNames } from '@shared/utils/mcp'
 
 describe('McpServerService', () => {
@@ -316,7 +318,7 @@ describe('McpServerService', () => {
             name: 'test-server',
             type,
             baseUrl: 'https://example.com',
-            headers: { 'HTTP-Referer': 'https://cherry-ai.com', 'X-Title': 'Cherry Studio' }
+            headers: { 'HTTP-Referer': CHATSY_REPOSITORY_URL, 'X-Title': APP_NAME }
           })?.id
         ).toBe('srv-1')
       }

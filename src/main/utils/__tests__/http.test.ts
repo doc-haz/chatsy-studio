@@ -1,6 +1,30 @@
 import { describe, expect, it } from 'vitest'
 
-import { mergeHeaders } from '../http'
+import { CHATSY_REPOSITORY_URL } from '@shared/utils/chatsyLinks'
+import { APP_NAME } from '@shared/utils/constants'
+
+import { defaultAppHeaders, mergeHeaders, openRouterAppHeaders } from '../http'
+
+describe('app attribution headers', () => {
+  it('uses the official CHATSY STUDIO identity and never the inherited Cherry Studio URL', () => {
+    const headers = defaultAppHeaders()
+
+    expect(headers).toEqual({
+      'HTTP-Referer': CHATSY_REPOSITORY_URL,
+      'X-Title': APP_NAME
+    })
+    expect(JSON.stringify(headers)).not.toContain('cherry-ai.com')
+    expect(JSON.stringify(headers)).not.toContain('Cherry Studio')
+  })
+
+  it('adds the current OpenRouter title header while retaining the legacy alias', () => {
+    expect(openRouterAppHeaders()).toEqual({
+      'HTTP-Referer': CHATSY_REPOSITORY_URL,
+      'X-OpenRouter-Title': APP_NAME,
+      'X-Title': APP_NAME
+    })
+  })
+})
 
 describe('mergeHeaders', () => {
   it('collapses case variants of the same header so the last writer wins', () => {
