@@ -1,5 +1,55 @@
 # CHATSY STUDIO — Changelog
 
+## 0.2.1 (propuesta) — 2026-12-20
+
+> Candidato integrado en la rama `chatsy-development`. El empaquetado definitivo, los nuevos
+> checksums y la auditoría del paquete corresponden a EXTRA en MISIÓN 010; el ZIP oficial vigente
+> sigue siendo `CHATSY-STUDIO-0.2.0-win-x64-portable.zip`.
+
+### Command Code GOAT — HOTFIX-001
+
+- Envía el encabezado `CommandCode-Session-Id` estable por conversación/sesión de agente en los
+  tres endpoints del Provider API (`chat/completions`, `responses`, `messages`), con paridad
+  funcional respecto al parche upstream CherryHQ/cherry-studio PR `#28652` (commit `8d6f351`).
+- Nuevo helper `src/main/ai/provider/conversationHeader.ts`: normaliza valores a 1–256 caracteres
+  ASCII imprimibles (trim; valor inválido → `session-<sha256>` determinista; sin identificador →
+  UUID fresco) y solo transforma `CommandCode-Session-Id` (OpenCode y otros proveedores intactos).
+- Cobertura: chat/agentes (streaming, reintentos y reparación de tool calls), compresión de
+  contexto (`resolveCompressionModel`), gateway API HTTP y Pi Durable (`prepareGatewayMessage` y
+  `AiStreamManager.streamPrompt` con `conversationId`); encabezados explícitos del proveedor o del
+  llamador se respetan; proveedores ajenos en el mismo host no reciben el encabezado.
+- La sesión se deriva de identificadores persistidos en SQLite (`topic.id` / `agent_session.id`);
+  prueba con reapertura real de SQLite. Sin dependencias nuevas ni cambios en CHATSY HOME/vault.
+
+### Correcciones de auditoría independiente (MISIÓN 009, NOVA)
+
+- **F-01 (HIGH, privacidad):** `app.notification.center.official.enabled` vuelve a ser `false` por
+  defecto en la fuente (`scripts/data-classify/data/target-key-definitions.json`) y en
+  `preferenceSchemas.ts` regenerado; v0.2.0 lo había revertido a `true` al regenerar. Restaura las
+  pruebas `cherryCloudIsolation.test.ts` y `preferenceSchemas.test.ts`.
+- **F-02 (LOW):** `isValidCredentialBackup` comparte la validación acotada de parámetros scrypt
+  (`N/r/p`) con `isValidVaultFile`, evitando consumo excesivo de memoria por un respaldo local
+  manipulado; prueba añadida en `vaultCore.test.ts`.
+- **F-07 (MEDIUM):** `src/main/ipc/handlers/app.ts` usa `Boolean(application.getPath('app.portable.root'))`
+  en lugar de importar `@main/core/paths/constants` (que ejecutaba efectos secundarios de Electron
+  al cargar el módulo); restaura la carga de `app.test.ts` (12/12).
+
+### Documentación y validación
+
+- Nuevos: `docs/chatsy/AUDIT_V020_NOVA.md`, `docs/chatsy/INTEGRATION_V021_NOVA.md`,
+  `docs/chatsy/GOAT_LIVE_SMOKE_TEST.md`; se incluye `docs/chatsy/HOTFIX_001_GOAT_SESSION.md`.
+- Verificaciones M009 (2026-12-20): HOTFIX 6 archivos / 801 pruebas; lote amplio main 36 archivos
+  → 815/816 con 1 fallo ambiental (puerto 1001 ocupado por PID 4 del sistema); vault 2/9;
+  renderer 9/106; scripts 100 passed + 3 skipped + 13 fallos ambientales por `bash` ausente;
+  `pnpm build`, `typecheck:node`, `typecheck:web`, `oxlint --deny-warnings`,
+  `oxfmt --check`, `git diff --check`, `chatsy:i18n:check`, `chatsy:branding:check`,
+  `chatsy:providers:check` y `check-chatsy-artifacts` OK. ZIP v0.2.0 y checksums históricos
+  verificados sin cambios.
+- **Pendiente:** validación en vivo de Command Code por el propietario
+  (`GOAT_LIVE_SMOKE_TEST.md`; `LIVE PROVIDER VALIDATION PENDING — OWNER ACTION REQUIRED`), firma
+  Authenticode A-02, VM limpia/segunda PC, USB físicos, Linux real C-01, revisión legal N-07,
+  proveedores en vivo y riesgos A-06/B-01/B-02.
+
 ## 0.2.0 — 2026-12-19
 
 Actualización **ALWAYS PORTABLE**: distribución Windows x64 exclusivamente en ZIP

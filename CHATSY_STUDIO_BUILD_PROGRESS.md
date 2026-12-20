@@ -386,3 +386,79 @@ Requisito de aceptación de v0.1.0 (no mejora futura):
 - Validación Linux x64 real en Ubuntu/ROG Ally X (C-01; N-03 corregido en código).
 - Pruebas en vivo de proveedores con credenciales del propietario.
 - Revisión legal formal N-07 y riesgos heredados A-06/B-01/B-02.
+
+## MISIÓN 009 — INDEPENDENT AUDIT & GOAT HOTFIX INTEGRATION (NOVA)
+
+- Fecha de cierre: 2026-12-20. Base: `d357f507db` (v0.2.0, EXTRA); rama `chatsy-development`.
+- Estado: auditoría independiente completada; HOTFIX-001 integrado; 3 correcciones de auditoría
+  aplicadas; commit local creado (sin push ni release). Versión objetivo propuesta `v0.2.1`;
+  el empaquetado final corresponde a EXTRA en MISIÓN 010.
+- Reglas respetadas: sin push, sin release, sin credenciales reales, sin desactivar Norton, sin
+  modificaciones destructivas; artefactos históricos v0.1.2 y v0.2.0 intactos.
+
+### Auditoría independiente v0.2.0
+
+- ZIP v0.2.0 verificado independientemente: 449,378,364 bytes; SHA-256 `da48dfc4…3461` y SHA-512
+  `4e869d87…de1d` coincidentes con los checksums externos; 1,401 archivos / 301 directorios;
+  correspondencia 1:1 con `.portable-build/win-unpacked` (0 faltantes, 0 diferencias de tamaño);
+  `SHA256SUMS.txt` interno idéntico (1,400 líneas); sin `chatsy-data` ni `app-update.yml`.
+- `check-chatsy-artifacts.mjs --unpacked .portable-build/win-unpacked`: exit 0 (20,498 entradas
+  asar, 432 licencias, 4,555 textos, 1,400 hashes, 14 marcadores ausentes).
+- Históricos v0.1.2 (setup/portable/blockmap/latest) y `app.asar` `d156017e…` revalidados.
+- Evidencia en vivo de EXTRA inspeccionada (`validation-report.json`: `status PASS`, 91/91
+  aserciones, 0 fallos, 3 lanzamientos); no re-ejecutada por NOVA.
+- Controles verificados en código: portabilidad (detección estricta por marcador, storage check
+  previo al arranque, reubicación deshabilitada, binarios en sitio, snapshot pre-migración/WAL),
+  vault (AES-256-GCM, scrypt, AAD por scope, DEK limpiada, escrituras atómicas, migración y
+  respaldos), privacidad (consentimiento de catálogos, telemetría/actualizaciones off,
+  spellcheck/NEL) y empaquetado/licencias.
+
+### Hallazgos y correcciones
+
+- **F-01 (HIGH, corregido):** default `app.notification.center.official.enabled` revertido a
+  `true` por regeneración en v0.2.0; corregido en `target-key-definitions.json` + regeneración de
+  `preferenceSchemas.ts`; pruebas de aislamiento y esquema en verde (12/12).
+- **F-02 (LOW, corregido):** validación de parámetros scrypt en respaldos cifrados compartida con
+  el vault (`isValidScryptParams`) + prueba; 9/9 pruebas de vault.
+- **F-07 (MEDIUM, corregido):** `ipc/handlers/app.ts` evita importar `constants.ts` (efectos
+  secundarios Electron) y usa `application.getPath('app.portable.root')`; `app.test.ts` 12/12.
+- **F-03/F-04 (INFORMATIONAL, para M010):** lectura completa del ZIP en memoria para SHA-512 y
+  orden de escritura/chequeo en `build-portable-zip.mjs`.
+- **F-05/F-06 (ambientales):** `bash` ausente en Windows (13 fallos en `release-workflow`) y
+  puerto 1001 ocupado por PID 4 (`server.test.ts`, 1 fallo); no son regresiones de producto.
+
+### HOTFIX-001 Command Code GOAT
+
+- Paridad funcional verificada contra upstream PR `#28652` (commit `8d6f351`): helper
+  `conversationHeader.ts`, `buildCommandCodeConfig`, `buildAgentParams`, `resolveCompressionModel`,
+  `AiStreamManager.streamPrompt` (`conversationId`) y `prepareGatewayMessage`; más la prueba local
+  `conversationHeader.test.ts` (8 pruebas con reapertura SQLite).
+- Suite focalizada: 6 archivos / 801 pruebas passed (17.85 s). Riesgo residual principal:
+  validación en vivo con credenciales del propietario
+  (`LIVE PROVIDER VALIDATION PENDING — OWNER ACTION REQUIRED`), documentada en
+  `docs/chatsy/GOAT_LIVE_SMOKE_TEST.md`.
+
+### Validación ejecutada (2026-12-20)
+
+- `pnpm build`: exit 0; `pnpm typecheck:node` y `pnpm typecheck:web`: exit 0;
+  `oxlint --deny-warnings`: 0/0 (11,530 archivos); `oxfmt --check`: OK (10,896 archivos);
+  `git diff --check`: exit 0.
+- Pruebas: HOTFIX 6/801; lote amplio main 36 archivos → 815/816 passed (1 fallo ambiental F-06)
+  tras corregir F-07; vault 2/9; renderer 9/106; scripts 100 passed + 3 skipped + 13 fallos
+  ambientales F-05; `desktop-packaging` 6/6.
+- Checks CHATSY: `i18n` (7,821/425), `branding` (46/19), `providers`, `artifacts` (20,498/432/
+  4,555/1,400/14): OK.
+
+### Entregables
+
+- `docs/chatsy/AUDIT_V020_NOVA.md`, `docs/chatsy/INTEGRATION_V021_NOVA.md`,
+  `docs/chatsy/GOAT_LIVE_SMOKE_TEST.md`, `docs/chatsy/MISSION_009_CHECKPOINT_NOVA.md`;
+  `CHANGELOG.md` y este documento actualizados; `docs/chatsy/HOTFIX_001_GOAT_SESSION.md`
+  conservado e incluido. Commit local en `chatsy-development` (sin push).
+
+### Pendientes preservados
+
+- Validación en vivo de Command Code por el propietario (antes/después de 2026-12-23 00:00 UTC).
+- A-02 (Authenticode), VM limpia/segunda PC, USB físicos CHATSY PRIME/LAB, C-01 (Linux real),
+  N-07 (revisión legal), proveedores en vivo y riesgos residuales A-06/B-01/B-02.
+- EXTRA (MISIÓN 010): bump a 0.2.1, nuevo ZIP/checksums, aplicar F-03/F-04 y revalidación.

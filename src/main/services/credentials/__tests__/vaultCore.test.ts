@@ -76,4 +76,21 @@ describe('credential vault cryptography', () => {
     expect(decryptCredentialBackup(backup, 'backup password 123')).toBe(JSON.stringify({ provider: 'openai' }))
     expect(() => decryptCredentialBackup(backup, 'wrong backup password')).toThrow(/Contraseña de respaldo/)
   })
+
+  it('rejects credential backups whose KDF parameters are out of range', () => {
+    const backup = encryptCredentialBackup('backup password 123', JSON.stringify({ provider: 'openai' }))
+    for (const kdf of [
+      { ...backup.kdf, N: 1 << 30 },
+      { ...backup.kdf, r: 64 },
+      { ...backup.kdf, N: 100000 }
+    ]) {
+      try {
+        decryptCredentialBackup({ ...backup, kdf }, 'backup password 123')
+        throw new Error('expected malformed backup rejection')
+      } catch (error) {
+        expect(error).toBeInstanceOf(CredentialVaultError)
+        expect((error as CredentialVaultError).code).toBe('VAULT_MALFORMED_FILE')
+      }
+    }
+  })
 })

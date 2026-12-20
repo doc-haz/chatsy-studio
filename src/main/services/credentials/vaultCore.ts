@@ -139,29 +139,33 @@ function decryptAead(key: Buffer, payload: AeadPayload, aad: string): Buffer {
   }
 }
 
+function isValidScryptParams(kdf: unknown): kdf is ScryptParams {
+  if (!kdf || typeof kdf !== 'object') return false
+  const params = kdf as Partial<ScryptParams>
+  return (
+    params.name === VAULT_KDF &&
+    typeof params.salt === 'string' &&
+    Number.isInteger(params.N) &&
+    Number.isInteger(params.r) &&
+    Number.isInteger(params.p) &&
+    Number.isInteger(params.keyLength) &&
+    (params.N as number) >= 16384 &&
+    (params.N as number) <= 1048576 &&
+    ((params.N as number) & ((params.N as number) - 1)) === 0 &&
+    (params.r as number) >= 8 &&
+    (params.r as number) <= 32 &&
+    (params.p as number) >= 1 &&
+    (params.p as number) <= 4 &&
+    params.keyLength === 32
+  )
+}
+
 export function isValidVaultFile(value: unknown): value is VaultFileV1 {
   if (!value || typeof value !== 'object') return false
   const file = value as Partial<VaultFileV1>
   if (file.version !== VAULT_FILE_VERSION || file.cipher !== VAULT_CIPHER) return false
   const kdf = file.kdf
-  if (!kdf || typeof kdf !== 'object' || kdf.name !== VAULT_KDF) return false
-  if (
-    typeof kdf.salt !== 'string' ||
-    !Number.isInteger(kdf.N) ||
-    !Number.isInteger(kdf.r) ||
-    !Number.isInteger(kdf.p) ||
-    !Number.isInteger(kdf.keyLength) ||
-    kdf.N < 16384 ||
-    kdf.N > 1048576 ||
-    (kdf.N & (kdf.N - 1)) !== 0 ||
-    kdf.r < 8 ||
-    kdf.r > 32 ||
-    kdf.p < 1 ||
-    kdf.p > 4 ||
-    kdf.keyLength !== 32
-  ) {
-    return false
-  }
+  if (!isValidScryptParams(kdf)) return false
   const wrapped = file.wrappedKey
   if (
     !wrapped ||
@@ -347,13 +351,7 @@ export function isValidCredentialBackup(value: unknown): value is EncryptedCrede
     typeof file.iv === 'string' &&
     typeof file.tag === 'string' &&
     typeof file.data === 'string' &&
-    Boolean(file.kdf) &&
-    file.kdf?.name === VAULT_KDF &&
-    typeof file.kdf.salt === 'string' &&
-    Number.isInteger(file.kdf.N) &&
-    Number.isInteger(file.kdf.r) &&
-    Number.isInteger(file.kdf.p) &&
-    file.kdf.keyLength === 32
+    isValidScryptParams(file.kdf)
   )
 }
 

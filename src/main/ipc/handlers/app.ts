@@ -5,7 +5,6 @@ import { app, BrowserWindow } from 'electron'
 
 import { application } from '@application'
 import { loggerService } from '@logger'
-import { isPortableDeployment } from '@main/core/paths/constants'
 import { cacheCleanupService } from '@main/services/cacheCleanup'
 import { requestDataReset } from '@main/services/dataReset'
 import { desktopRegionService } from '@main/services/DesktopRegionService'
@@ -37,7 +36,7 @@ export const appHandlers: IpcHandlersFor<typeof appRequestSchemas> = {
     resourcesPath: application.getPath('app.root.resources'),
     logsPath: loggerService.getLogsDir(),
     arch: arch(),
-    isPortable: isPortableDeployment(),
+    isPortable: Boolean(application.getPath('app.portable.root')),
     installPath: application.getPath('app.install')
   }),
   // The request face of userData relocation IPC: the running app validates a

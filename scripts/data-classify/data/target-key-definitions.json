@@ -1526,7 +1526,7 @@
     {
       "targetKey": "app.notification.center.official.enabled",
       "type": "boolean",
-      "defaultValue": true,
+      "defaultValue": false,
       "status": "classified",
       "description": "Save new release announcements in the notification center"
     },
