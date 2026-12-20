@@ -1,95 +1,158 @@
-# Cherry Studio Contributor Guide
+# Contributing to CHATSY STUDIO
 
 English | [中文](CONTRIBUTING.zh.md)
 
-Welcome to the Cherry Studio contributor community! We are committed to making Cherry Studio a project that provides long-term value and hope to invite more developers to join us. Whether you are an experienced developer or a beginner just starting out, your contributions will help us better serve users and improve software quality.
+Thank you for contributing. CHATSY STUDIO is an independent, local-first AI workstation derived
+from Cherry Studio 2.2.8 and distributed under **AGPL-3.0-or-later**. This guide replaces the
+inherited upstream contribution instructions and describes the CHATSY workflow.
 
-## How to Contribute
+By contributing, you agree that your contributions are licensed under **AGPL-3.0-or-later** and
+that upstream licenses, copyright notices and attributions are preserved. Sign your commits with
+`git commit -s` (`Signed-off-by:` / Developer Certificate of Origin).
 
-Here are several ways you can participate:
+## Ground rules
 
-1.  **Contribute Code**: Help us develop new features or optimize existing code. Please ensure your code adheres to our coding standards and passes all tests.
+- **Never commit or paste credentials, API keys, tokens, private keys, `.env` files, personal data,
+  unreviewed logs or `chatsy-data` profiles** in code, issues, pull requests, commit messages or
+  discussions.
+- **Report security vulnerabilities privately** through GitHub Security Advisories as described in
+  [SECURITY.md](SECURITY.md). Do not open public issues with exploit details.
+- **Preserve upstream attribution and licenses.** Do not remove AGPL notices, `LICENSE`,
+  `THIRD_PARTY_NOTICES.md`, Electron/Chromium notices or third-party license files. Do not use
+  Cherry Studio branding, screenshots, website content or commercial CherryHQ/CherryAI links as
+  CHATSY STUDIO identity.
+- **Respect the CHATSY visual identity.** The official master
+  `resources/chatsy-branding/master/chatsy-studio-icon-master.png` is frozen; it is not modified or
+  redesigned without explicit owner authorization. Use `pnpm chatsy:branding:generate` and
+  `pnpm chatsy:branding:check`; never hand-edit generated branding assets.
+- **Preserve ALWAYS PORTABLE and PRIVACY FIRST.** Do not add installers, Registry writes,
+  machine-wide paths, hidden auto-updates, telemetry, silent network calls or managed commercial
+  provider fallbacks to the official distribution. Remote catalogs require explicit consent.
+- **Do not expand the frozen v1.0.0 scope.** See [ROADMAP.md](ROADMAP.md). New features go to the
+  post-v1.0.0 backlog unless the owner authorizes otherwise; necessary security, stability or
+  compatibility fixes are prioritized.
+- **Upstream changes require audit.** Any change inspired by Cherry Studio upstream must follow
+  [docs/UPSTREAM_POLICY.md](docs/UPSTREAM_POLICY.md), be classified **ADOPT / ADAPT / DEFER / REJECT /
+  INVESTIGATE / ALREADY FIXED**, preserve licenses and never be merged automatically. See the current
+  findings in [docs/chatsy/UPSTREAM_AUDIT_001.md](docs/chatsy/UPSTREAM_AUDIT_001.md).
+- **Workflow/security governance.** The four `chatsy-*.yml` workflows are integrated locally but
+  **not active**; do not enable publication or run inherited upstream workflows that require
+  CherryHQ/infrastructure credentials. The 25 inherited workflows must be disabled/archived by the
+  owner before any remote push; see [docs/chatsy/WORKFLOW_AUDIT_NOVA.md](docs/chatsy/WORKFLOW_AUDIT_NOVA.md).
+  Do not push branches/tags, publish releases or change repository visibility without explicit owner
+  authorization.
+- Follow [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) in all project spaces.
 
-2.  **Fix Bugs**: If you find a bug, you are welcome to submit a fix. Please confirm the issue is resolved before submitting and include relevant tests.
+## Environment
 
-3.  **Maintain Issues**: Help us manage issues on GitHub by assisting with tagging, classifying, and resolving problems.
+- Node **26.15.0** (`engines: >=26.15.0 <27`; see `.node-version`).
+- pnpm **12.6.0** (pinned in `packageManager`; `corepack enable` is recommended).
+- Windows 11 x64 or Ubuntu Linux x64 for development. Linux packaging additionally requires Docker
+  and system libraries; see
+  [docs/dev/contrib/linux-packaging.md](docs/dev/contrib/linux-packaging.md) and
+  [docs/chatsy/LINUX_VALIDATION_ROG_ALLY_X.md](docs/chatsy/LINUX_VALIDATION_ROG_ALLY_X.md).
+- Do not install system packages or change machine protections without the owner's authorization.
 
-4.  **Product Design**: Participate in product design discussions to help us improve user experience and interface design.
-
-5.  **Write Documentation**: Help us improve the user manual, API documentation, and developer guides.
-
-6.  **Community Maintenance**: Participate in community discussions, help answer user questions, and promote community activity.
-
-7.  **Promote Usage**: Promote Cherry Studio through blogs, social media, and other channels to attract more users and developers.
-
-## Before You Start
-
-Please make sure you have read the [Code of Conduct](CODE_OF_CONDUCT.md) and the [LICENSE](LICENSE).
-
-## Setting Up Your Development Environment
-
-Please refer to the [Developer Guide](docs/dev/contrib/development.md) for instructions on setting up your local development environment, including prerequisites, installation steps, and available commands.
-
-For a comprehensive overview of the project architecture, tech stack, conventions, and available commands, see [`CLAUDE.md`](CLAUDE.md).
-
-## Getting Started
-
-To help you get familiar with the codebase, we recommend tackling issues tagged with one or more of the following labels: [good first issue](https://github.com/CherryHQ/cherry-studio/labels/good%20first%20issue), [help wanted](https://github.com/CherryHQ/cherry-studio/labels/help%20wanted), or [bug](https://github.com/CherryHQ/cherry-studio/labels/bug). Any help is welcome.
-
-### Testing
-
-Features without tests are considered non-existent. To ensure code is truly effective, relevant processes should be covered by unit tests and functional tests. Therefore, when considering contributions, please also consider testability. All tests can be run locally without dependency on CI. Please refer to the "Testing" section in the [Developer Guide](docs/dev/contrib/development.md).
-
-### Automated Testing for Pull Requests
-
-Automated tests are triggered on pull requests (PRs) opened by members of the Cherry Studio organization, except for draft PRs. PRs opened by new contributors will initially be marked with the `needs-ok-to-test` label and will not be automatically tested. Once a Cherry Studio organization member adds `/ok-to-test` to the PR, the test pipeline will be created.
-
-### Consider Opening Your Pull Request as a Draft
-
-Not all pull requests are ready for review when created. This might be because the author wants to start a discussion, they are not entirely sure if the changes are heading in the right direction, or the changes are not yet complete. Please consider creating these PRs as [draft pull requests](https://github.blog/2019-02-14-introducing-draft-pull-requests/). Draft PRs are skipped by CI, thus saving CI resources. This also means reviewers will not be automatically assigned, and the community will understand that this PR is not yet ready for review.
-Reviewers will be assigned after you mark the draft pull request as ready for review.
-
-### Contributor Compliance with Project Terms
-
-We require every contributor to certify that they have the right to legally contribute to our project. Contributors express this by consciously signing their commits, thereby indicating their compliance with the [LICENSE](LICENSE).
-A signed commit is one where the commit message includes the following:
-
-```
-Signed-off-by: Your Name <your.email@example.com>
-```
-
-You can generate a signed commit using the following command [git commit --signoff](https://git-scm.com/docs/git-commit#Documentation/git-commit.txt---signoff):
-
-```
-git commit --signoff -m "Your commit message"
+```bash
+corepack enable
+pnpm install --frozen-lockfile
 ```
 
-### Getting Code Reviewed/Merged
+## Branches and pull requests
 
-Maintainers are here to help you implement your use case within a reasonable timeframe. They will do their best to review your code and provide constructive feedback promptly. However, if you get stuck during the review process or feel your Pull Request is not receiving the attention it deserves, please contact us via comments in the Issue or through the [Community](README.md#-community).
+Proposed branch model (owner confirms repository settings):
 
-### Participating in the Test Plan
+- `chatsy-development` is the CHATSY integration branch for day-to-day work.
+- `main` is the promotion/stable branch; changes reach it only through owner-approved promotion.
+- Create topic branches from `chatsy-development` (for example `docs/...` or `fix/chatsy-...`) and
+  open pull requests **against `chatsy-development`**, unless the owner explicitly requests a
+  promotion PR to `main`.
+- Do not force-push shared branches; do not merge your own PR without review; do not publish
+  releases or push tags.
+- Keep changes focused and reviewable. Separate product changes, documentation and CI/CD changes
+  into distinct commits/PRs. Do not mix unrelated refactors with fixes.
+- Avoid interfering with an in-progress consolidation branch owned by another contributor; unit
+  work must wait for the owner's coordination when needed.
 
-The Test Plan aims to provide users with a more stable application experience and faster iteration speed. For details, please refer to the [Test Plan](docs/dev/contrib/test-plan.md).
+## Required checks
 
-### Other Suggestions
+Run the checks relevant to your change locally and report **only evidence actually executed**. A
+typical validation set:
 
-- **Contact Developers**: Before submitting a PR, you can contact the developers first to discuss or get help.
+```bash
+pnpm typecheck:node
+pnpm typecheck:web
+pnpm build
+pnpm exec oxlint --deny-warnings
+pnpm exec oxfmt --check .
+git diff --check
+pnpm chatsy:branding:check
+pnpm chatsy:i18n:check
+pnpm chatsy:providers:check
+pnpm docs:check            # when docs changed
+```
 
-## Important Contribution Guidelines & Focus Areas
+Tests:
 
-Please review the following critical information before submitting your Pull Request:
+```bash
+pnpm test                  # full suite; run on Linux/CI where bash is available
+pnpm exec vitest run --project main|renderer|shared|scripts <paths>   # targeted suites
+pnpm test:e2e              # when applicable and authorized
+```
 
-### Branch Strategy
+Notes:
 
-`main` is the default branch for active development — submit features, refactors, optimizations, and fixes here.
+- The `release-workflow` tests require `bash`, which is not available by default on Windows. Run
+  the full suite on Ubuntu or a compatible environment; do not hide environment failures as
+  functional regressions.
+- `pnpm chatsy:artifacts:check` validates the staged/packaged CHATSY artifact tree. Portable
+  packaging: `pnpm chatsy:portable:build` then
+  `node scripts/chatsy/check-chatsy-artifacts.mjs --unpacked .portable-build/win-unpacked`.
+- Do not claim a check or test passed if you did not run it. Record environment-related failures
+  explicitly.
 
+## Change-specific requirements
 
-## Contact Us
+- **Documentation:** new root/planning docs do not use the `docs/dev/` frontmatter, but must keep
+  internal links valid and pass `pnpm docs:check`. Do not edit `docs/dev/` governance or EN/ZH
+  pairing rules unless your change follows them; read the docs governance references under
+  `docs/dev/` first. Mark inherited `docs/website/` content as upstream, not CHATSY documentation.
+- **Branding:** change generated assets only through the generator script; never modify the master
+  without owner approval. Never reintroduce Cherry assets.
+- **i18n:** new Spanish strings must preserve UTF-8/Unicode integrity and es-MX terminology;
+  run `pnpm chatsy:i18n:check`.
+- **Providers:** do not add managed commercial defaults or hidden fallback routing; update
+  validation notes and run `pnpm chatsy:providers:check`.
+- **Packaging/releases:** do not add secrets or publish artifacts; update manifests/checksums only
+  through approved workflows. See [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md).
+- **Upstream integrations:** include an audit summary with classification, impact on branding,
+  ALWAYS PORTABLE, Native Updater, Profile Manager, Linux compatibility and license attribution, plus
+  integration instructions for EXTRA (see [docs/UPSTREAM_POLICY.md](docs/UPSTREAM_POLICY.md)).
 
-If you have any questions or suggestions, feel free to contact us through the following ways:
+## Commits and pull requests
 
-- WeChat: kangfenmao
-- [GitHub Issues](https://github.com/CherryHQ/cherry-studio/issues)
+- Use clear, focused commit messages following the existing style, for example
+  `fix(chatsy): ...`, `feat(chatsy): ...`, `docs(chatsy): ...`, `test(chatsy): ...`.
+- Include `Signed-off-by:` (`git commit -s`).
+- Pull request description should state what changed before/after, why, how it was verified
+  (commands and results actually run), security/privacy impact, breaking changes and release note.
+  Use the repository PR template.
+- Reference issues with `Fixes #<number>` when applicable.
+- Include screenshots only from a real CHATSY STUDIO build with test data and no personal
+  information; do not use mockups, fabricated captures or Cherry Studio screenshots.
 
-Thank you for your support and contributions! We look forward to working with you to make Cherry Studio a better product.
+## Reporting issues
+
+- Use the issue templates under `.github/ISSUE_TEMPLATE/`.
+- Search existing issues first; use the bug, feature, question or other form as appropriate.
+- Include version, artifact filename and SHA-256 if using a packaged build, platform, steps and
+  sanitized logs. Never attach credentials, personal data or `chatsy-data`.
+- Questions about security must use the private advisory channel, not issues.
+
+## License and attribution
+
+CHATSY STUDIO is distributed under **AGPL-3.0-or-later** (see [LICENSE](LICENSE)). Upstream Cherry
+Studio 2.2.8 attribution and third-party licenses are preserved in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [LICENSES.md](LICENSES.md). Do not add
+dependencies or assets with incompatible licenses or missing notices. Legal review **N-07** is
+pending; flag license questions to the owner.
