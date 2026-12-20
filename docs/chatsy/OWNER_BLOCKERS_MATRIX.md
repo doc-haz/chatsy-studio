@@ -55,3 +55,30 @@
 8. **D-08:** Autorizar MISIÓN 014/updater solo cuando B-10/B-11/B-13 estén definidos (B-14).
 
 Sin estas decisiones, el estado seguro es: **sin push, sin releases, sin workflows activos, sin llaves productivas, sin contratos, sin actualizador habilitado**.
+
+---
+
+## 3. Actualización MISIÓN 017 — lanzamiento del repositorio oficial (2026-12-20)
+
+> La tabla superior es el registro histórico de MISIÓN 013-C. Esta sección prevalece para los
+> bloqueadores afectados tras la autorización expresa del propietario y la ejecución de MISIÓN 017.
+> Evidencia completa, checklist y matriz de decisiones vigente:
+> [OFFICIAL_REPOSITORY_LAUNCH.md](OFFICIAL_REPOSITORY_LAUNCH.md).
+
+| ID | Estado tras MISIÓN 017 | Evidencia / pendiente |
+|---|---|---|
+| B-01 | **CERRADO** (autorizado y ejecutado) | Autorización expresa para push del código fuente v0.3.1 y renovación del repositorio; ejecutado en worktree aislado |
+| B-02 | **CERRADO** (historia preservada, opción B) | Fast-forward `21dd300ffb → 9db24b3f4c` en `main`, sin force-push; auditoría de secretos/rutas locales en árbol y documentación; hallazgo residual del ZIP documentado |
+| B-03 | **PARCIAL** | Aplicado: descripción, homepage de CHATSY STUDIO (sin enlace heredado de CherryAI), 17 topics, Issues habilitadas, private vulnerability reporting, secret scanning/push protection confirmados, branch protection `main` (sin force-push ni borrado), ruleset `v*` activo; pendientes: Dependabot alerts/updates y protección de `chatsy-development` si se publica; relación fork conservada |
+| B-04 | **CERRADO para el push inicial** | GitHub Actions deshabilitado antes del push (`enabled:false`), 0 runs tras el push; los 4 workflows CHATSY siguen inactivos |
+| B-05 | **ABIERTO** | Sin environment `chatsy-release`, secretos ni variables de firma; provisionar solo con autorización v0.3.2 ([PRODUCTION_UPDATER_ACTIVATION_PLAN.md](PRODUCTION_UPDATER_ACTIVATION_PLAN.md)) |
+| B-06 | **ABIERTO** | Activación individual de workflows pendiente de autorización expresa; Actions sigue deshabilitado |
+| B-10 / B-11 / B-12 | **ABIERTO** | No se generaron llaves Ed25519 productivas ni se contrató Authenticode; plan v0.3.2 entregado (U-01..U-03, U-10) |
+| B-14 | **MITIGADO / PARCIAL** | Native Updater implementado y validado en v0.3.1 pero deshabilitado; plan de activación productiva v0.3.2 entregado; MISIÓN 016 de EXTRA no fue tocada; activación pendiente de decisiones del propietario |
+| B-15 | **ABIERTO** | Revisión legal N-07 pendiente; se añadieron avisos de Corresponding Source/AGPL en README, LICENSES, notas y borrador; no sustituye revisión legal |
+| B-16 | **PARCIAL** | Información de fuente correspondiente, licencias y avisos añadidos en docs/borrador; ZIP v0.3.1 no se reconstruyó. Pendientes para próximo rebuild: incluir PRIVACY/aviso en raíz y sanear la copia empaquetada antigua de `docs/NORTON_DETECTIONS.md` (rutas locales sin secretos) |
+| B-17 | **PARCIAL** | Banner, logotipo, social preview y cinco capturas reales publicados en repo; carga manual de avatar/Social preview en GitHub Settings pendiente del propietario; capturas v0.3.1 pendientes |
+| B-22 | **ABIERTO** | Validación física de EXTRA, proveedores en vivo, VM/segunda PC/USB y Linux C-01 pendientes; v0.3.1 queda como borrador pre-release |
+| B-23 | **CERRADO para MISIÓN 017** | Worktree aislado `mission017-worktree`; working tree principal y `chatsy-development` intactos; MISIÓN 016 no interferida |
+| B-24 | **PARCIAL** | Topología pública activa en `doc-haz/chatsy-studio`; borrador pre-release preparado; feed/descriptor productivo y publicación pública pendientes de gates |
+| B-25 | **PARCIAL** | 0 tags empujados; borrador `v0.3.1` (`draft=true`, `prerelease=true`, id `490508611`) oculto al público; tag protection `v*` activa; publicación pendiente de gates |

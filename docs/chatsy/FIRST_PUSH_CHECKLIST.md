@@ -1,10 +1,24 @@
 # CHATSY STUDIO — First Push Checklist (sincronización inicial pública)
 
 **Responsable:** NOVA · **Fecha:** 2026-12-20 · **Baseline local de referencia:** `chatsy-development` HEAD `223be73508` + commits de MISIÓN 013-C (ver entrega).
-**Estado:** **procedimiento preparado, NO ejecutado.** MISIÓN 013-C prohíbe `git push`, publicación, cambio de visibilidad y activación de workflows. Requiere autorización expresa del propietario y cierre de bloqueadores de [OWNER_BLOCKERS_MATRIX.md](OWNER_BLOCKERS_MATRIX.md).
+**Estado:** procedimiento histórico de MISIÓN 013-C (no ejecutado entonces). **Ejecutado con autorización expresa del propietario en MISIÓN 017 (2026-12-20)** — ver el registro siguiente y [OFFICIAL_REPOSITORY_LAUNCH.md](OFFICIAL_REPOSITORY_LAUNCH.md).
 **Objetivo:** sincronizar por primera vez el código/documentación aprobados con `https://github.com/doc-haz/chatsy-studio` manteniendo **los cuatro workflows CHATSY inactivos**, sin releases/tags y sin exponer secretos, WIP ni trabajo de EXTRA/DIESEL.
 
 > **Regla de oro:** si cualquier checkbox obligatorio no está verificado, **detener**. No usar `--force`, no saltar hooks, no deshabilitar protecciones, no publicar releases, no empujar tags.
+
+> **Registro de ejecución — MISIÓN 017 (2026-12-20):** este checklist fue **ejecutado con
+> autorización expresa del propietario** en un worktree aislado (`mission017-worktree`) usando la
+> **opción B (historia preservada)** mediante fast-forward `21dd300ffb → 9db24b3f4c` sobre `main`,
+> sin force-push ni tags. Antes del push se deshabilitó GitHub Actions (`enabled:false`), se
+> verificaron 25/25 hashes de workflows en cuarentena, se saneó documentación y se creó un bundle de
+> respaldo. Tras el push se verificó el árbol remoto, README/assets por HTTP 200 y 0 runs; se
+> aplicaron protección de `main`, ruleset de tags `v*`, Issues y private vulnerability reporting.
+> Se preparó el borrador pre-release v0.3.1 (id `490508611`, 12 assets `uploaded`, sin tag público).
+> **Pendientes:** avatar/Social preview manuales, revisión legal N-07, validación física de EXTRA,
+> decisión sobre rutas locales empaquetadas en `docs/NORTON_DETECTIONS.md` del ZIP validado, y todas
+> las decisiones de activación del updater v0.3.2. Evidencia completa en
+> [OFFICIAL_REPOSITORY_LAUNCH.md](OFFICIAL_REPOSITORY_LAUNCH.md). El texto original siguiente se
+> conserva como procedimiento histórico.
 
 ---
 
