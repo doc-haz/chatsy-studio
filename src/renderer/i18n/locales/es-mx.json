@@ -4407,6 +4407,7 @@
   "provider.radeon-cloud": "AMD GPU Cloud",
   "provider.rapid-mlx": "Rapid-MLX",
   "provider.silicon": "SiliconFlow",
+  "provider.silicon-cn": "SiliconFlow CN",
   "provider.sophnet": "SophNet",
   "provider.stepfun": "StepFun",
   "provider.system": "OCR del sistema",

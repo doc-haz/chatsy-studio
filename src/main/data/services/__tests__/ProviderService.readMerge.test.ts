@@ -5,13 +5,14 @@ import { eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 
 import { ProviderModelOverrideSchema } from '@cherrystudio/provider-registry'
+import { userModelTable } from '@data/db/schemas/userModel'
 import { userProviderTable } from '@data/db/schemas/userProvider'
 import { providerService } from '@data/services/ProviderService'
 import { makeModel } from '@main/ai/__tests__/fixtures/model'
 import { resolveAiSdkProviderId, resolveEffectiveEndpoint } from '@main/ai/provider/endpoint'
 import { resolveSdkConfig } from '@main/ai/provider/sdkConfig'
 import { ErrorCode } from '@shared/data/api/errors'
-import { ENDPOINT_TYPE } from '@shared/data/types/model'
+import { createUniqueModelId, ENDPOINT_TYPE } from '@shared/data/types/model'
 import { ProviderSchema } from '@shared/data/types/provider'
 
 import providerModels from '../../../../../packages/provider-registry/data/provider-models.json'
@@ -28,7 +29,9 @@ vi.mock('@cherrystudio/provider-registry/node', async () => {
   class RegistryLoader {
     loadProviders() {
       return [
-        ...registry.providers.filter(({ id }) => ['grok', 'huggingface', 'ollama', 'openai'].includes(id)),
+        ...registry.providers.filter(({ id }) =>
+          ['grok', 'huggingface', 'ollama', 'openai', 'silicon', 'silicon-cn'].includes(id)
+        ),
         {
           id: 'cherryin',
           endpointConfigs: {
@@ -577,6 +580,84 @@ describe('ProviderService read-time registry merge (#17096)', () => {
     const runtime = providerService.getByProviderId('cherryin')
     expect(runtime.endpointConfigs?.[ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]?.baseUrl).toBe('https://open.cherryin.net')
     expect(runtime.endpointConfigs?.[ENDPOINT_TYPE.GOOGLE_GENERATE_CONTENT]?.baseUrl).toBe('https://proxy.corp.example')
+  })
+
+  it('resolves the international endpoint for newly seeded SiliconFlow rows and China only via its own preset', async () => {
+    await dbh.db.insert(userProviderTable).values([
+      { providerId: 'silicon', presetProviderId: 'silicon', name: 'SiliconFlow', orderKey: 'a0' },
+      { providerId: 'silicon-cn', presetProviderId: 'silicon', name: 'SiliconFlow CN', orderKey: 'a1' }
+    ])
+
+    const global = providerService.getByProviderId('silicon')
+    expect(global.endpointConfigs?.[ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]).toMatchObject({
+      adapterFamily: 'openai-compatible',
+      baseUrl: 'https://api.siliconflow.com'
+    })
+    expect(global.endpointConfigs?.[ENDPOINT_TYPE.ANTHROPIC_MESSAGES]).toMatchObject({
+      adapterFamily: 'anthropic',
+      baseUrl: 'https://api.siliconflow.com'
+    })
+    expect(global.websites).toEqual({
+      apiKey: 'https://cloud.siliconflow.com/account/ak',
+      docs: 'https://docs.siliconflow.com/',
+      models: 'https://cloud.siliconflow.com/models',
+      official: 'https://www.siliconflow.com'
+    })
+
+    const china = providerService.getByProviderId('silicon-cn')
+    expect(china.presetProviderId).toBe('silicon')
+    expect(china.endpointConfigs?.[ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]).toMatchObject({
+      adapterFamily: 'openai-compatible',
+      baseUrl: 'https://api.siliconflow.cn/v1'
+    })
+    expect(china.endpointConfigs?.[ENDPOINT_TYPE.ANTHROPIC_MESSAGES]).toMatchObject({
+      adapterFamily: 'anthropic',
+      baseUrl: 'https://api.siliconflow.cn'
+    })
+  })
+
+  it('keeps existing SiliconFlow custom endpoints, API keys and models when the China preset is seeded', async () => {
+    await dbh.db.insert(userProviderTable).values({
+      providerId: 'silicon',
+      presetProviderId: 'silicon',
+      name: 'My SiliconFlow',
+      endpointConfigs: {
+        [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]: { baseUrl: 'https://custom-silicon.example/v1' }
+      },
+      apiKeys: [{ id: 'legacy-key', key: 'sk-existing', label: 'Legacy', isEnabled: true }],
+      orderKey: 'a0'
+    })
+    await dbh.db.insert(userModelTable).values({
+      id: createUniqueModelId('silicon', 'deepseek-v3'),
+      providerId: 'silicon',
+      modelId: 'deepseek-v3',
+      presetModelId: null,
+      name: 'DeepSeek V3',
+      capabilities: [],
+      supportsStreaming: true,
+      orderKey: 'a0'
+    })
+
+    // Insert-only seeding adds the new regional provider without touching the existing row.
+    providerService.batchUpsert([{ providerId: 'silicon-cn', presetProviderId: 'silicon', name: 'SiliconFlow CN' }])
+
+    const runtime = providerService.getByProviderId('silicon')
+    expect(runtime.name).toBe('My SiliconFlow')
+    expect(runtime.endpointConfigs?.[ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]?.baseUrl).toBe(
+      'https://custom-silicon.example/v1'
+    )
+    const [providerRow] = await dbh.db
+      .select()
+      .from(userProviderTable)
+      .where(eq(userProviderTable.providerId, 'silicon'))
+    expect(providerRow?.apiKeys).toEqual([{ id: 'legacy-key', key: 'sk-existing', label: 'Legacy', isEnabled: true }])
+    const models = await dbh.db.select().from(userModelTable).where(eq(userModelTable.providerId, 'silicon'))
+    expect(models.map((model) => model.modelId)).toEqual(['deepseek-v3'])
+
+    const china = providerService.getByProviderId('silicon-cn')
+    expect(china.endpointConfigs?.[ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]?.baseUrl).toBe(
+      'https://api.siliconflow.cn/v1'
+    )
   })
 
   it('strips legacy registry-only fields before merging', async () => {

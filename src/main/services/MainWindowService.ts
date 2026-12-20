@@ -781,6 +781,8 @@ export class MainWindowService extends BaseService {
         'https://maas.aiionly.com/login'
       ]
       const billingUrls = [
+        'https://cloud.siliconflow.com/bills',
+        'https://cloud.siliconflow.com/expensebill',
         'https://cloud.siliconflow.cn/bills',
         'https://cloud.siliconflow.cn/expensebill',
         'https://console.inferera.com/topup',

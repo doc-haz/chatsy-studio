@@ -64,6 +64,53 @@
   inspeccionaron en español sin `?` corruptos ni U+FFFD. Los scripts de release/generación usan
   UTF-8 explícito.
 
+### Hotfix SiliconFlow — Global por defecto y China regional opcional
+
+- **Global como predeterminado:** el preset `silicon` (SiliconFlow) usa la base exacta
+  `https://api.siliconflow.com` (sin `/v1`) en `openai-chat-completions` y
+  `anthropic-messages`; la capa de configuración/modelos añade `/v1` una sola vez para chat,
+  embeddings, Anthropic Messages, imágenes y `GET /v1/models`, sin generar `/v1/v1`.
+  `siliconProvider.ts` expone `SILICON_DEFAULT_BASE_URL = 'https://api.siliconflow.com'` y
+  formatea el fallback con `formatApiHost`; los endpoints personalizados recibidos del
+  configurador se conservan intactos (incluido el opt-out con `#`).
+- **China independiente y opcional:** nuevo preset `silicon-cn` (SiliconFlow CN,
+  `presetProviderId: 'silicon'`) con `https://api.siliconflow.cn/v1`, Anthropic
+  `https://api.siliconflow.cn`, enlaces `.cn` y la misma lista de 59 modelos/contratos de
+  razonamiento que `silicon`; `SiliconExtension` lo acepta como alias y su icono reutiliza el
+  de SiliconFlow. Añadido a `SystemProviderIds`, `provider.silicon-cn` en los 19 locales y
+  panel de facturación para ambos presets.
+- **Enlaces internacionales:** obtención de API key `https://cloud.siliconflow.com/account/ak`,
+  documentación `https://docs.siliconflow.com/`, modelos
+  `https://cloud.siliconflow.com/models`, web oficial `https://www.siliconflow.com`; recarga y
+  facturación en `https://cloud.siliconflow.com/expensebill` y
+  `https://cloud.siliconflow.com/bills`. Los enlaces de China se conservan para `silicon-cn`;
+  la allowlist de popups de facturación acepta ambos dominios y mantiene `sandbox: true`.
+  Mini app de SiliconFlow y `.env.example` apuntan al equivalente internacional.
+- **Persistencia y compatibilidad:** sin cambios en autenticación (API key manual, formato
+  `Bearer`/claves existentes) ni migraciones destructivas. Las filas existentes conservan sus
+  claves API, modelos, nombre y `baseUrl` personalizado como override delta; el seeder
+  insert-only añade `silicon-cn` sin sobrescribir `silicon`, y las instalaciones nuevas resuelven
+  automáticamente el endpoint internacional. La generación de imágenes sigue usando
+  `SiliconExtension` (`providerId: 'silicon'`, namespace `providerOptions.silicon`) para ambos
+  endpoints.
+- **Validación real (addendum del propietario):** cambiar la dirección API de SiliconFlow a
+  `https://api.siliconflow.com` sin `/v1`, conservando la misma API key, recuperó el catálogo de
+  modelos → **sincronización real de catálogo: PASS** (sin compartir credenciales). La
+  validación real de generación de imágenes con el ZIP/cuenta del propietario queda
+  **PENDING — OWNER ACTION REQUIRED**; solo se verificó compatibilidad de transporte/routing en
+  pruebas.
+- **Pruebas añadidas/actualizadas:** `silicon-regional.test.ts` (presets, enlaces, paridad de
+  catálogo y contratos), `config.test.ts` (chat/embeddings/Anthropic/imagen, sin `/v1/v1`, auth,
+  overrides personalizados), `listModels.test.ts` (`/v1/models` global y CN, Bearer),
+  `siliconProvider.test.ts` (default global), `ProviderService.readMerge.test.ts` (instalación
+  nueva + preservación de claves/modelos/endpoint personalizado al sembrar China),
+  `oauth.test.ts`, `providerSpecificSettingsRegistry.test.ts`, `MainWindowService.test.ts` e
+  icono UI. Suites dirigidas en verde: provider-registry 47 archivos/708 passed; main
+  config/listModels/siliconProvider/readMerge 4 archivos/368 passed; renderer
+  oauth/registro 2 archivos/27 passed; MainWindowService 158 passed; UI icons 53 passed;
+  scripts system-provider-ids 2 passed; typecheck node/web, i18n (7,822 claves), branding y
+  providers (71 proveedores/44 OpenAI-compatible) OK.
+
 ### Documentación, empaquetado y validación
 
 - Nuevos: `docs/chatsy/AUDIT_V021_EXTRA.md`, `docs/chatsy/RELEASE_CANDIDATE_V021.md`,

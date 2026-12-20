@@ -2203,6 +2203,20 @@ describe('MainWindowService', () => {
     expect(handler({ url })).toEqual({ action: 'deny' })
   })
 
+  it.each([
+    'https://cloud.siliconflow.com/bills',
+    'https://cloud.siliconflow.com/expensebill',
+    'https://cloud.siliconflow.cn/bills',
+    'https://cloud.siliconflow.cn/expensebill'
+  ])('keeps SiliconFlow billing popups sandboxed for %s', (url) => {
+    ;(svc as any).setupWebContentsHandlers(win)
+    const handler = win.webContents.setWindowOpenHandler.mock.calls[0]?.[0]
+    expect(handler({ url })).toMatchObject({
+      action: 'allow',
+      overrideBrowserWindowOptions: { webPreferences: { sandbox: true } }
+    })
+  })
+
   it('keeps billing popups sandboxed', () => {
     ;(svc as any).setupWebContentsHandlers(win)
     const handler = win.webContents.setWindowOpenHandler.mock.calls[0]?.[0]

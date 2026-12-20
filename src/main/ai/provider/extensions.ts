@@ -306,6 +306,7 @@ export const DmxapiExtension = ProviderExtension.create({
  */
 export const SiliconExtension = ProviderExtension.create({
   name: 'silicon',
+  aliases: ['silicon-cn'] as const,
   supportsImageGeneration: true,
   create: async (settings) => (await import('./custom/silicon/siliconProvider')).createSiliconProvider(settings)
 } as const satisfies ProviderExtensionConfig<SiliconProviderSettings, ProviderV3, 'silicon'>)

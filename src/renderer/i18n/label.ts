@@ -77,6 +77,7 @@ const providerKeyMap = {
   'radeon-cloud': 'provider.radeon-cloud',
   'rapid-mlx': 'provider.rapid-mlx',
   silicon: 'provider.silicon',
+  'silicon-cn': 'provider.silicon-cn',
   stepfun: 'provider.stepfun',
   'tencent-cloud-ti': 'provider.tencent-cloud-ti',
   together: 'provider.together',

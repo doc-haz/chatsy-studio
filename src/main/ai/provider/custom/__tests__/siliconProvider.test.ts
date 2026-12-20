@@ -1,8 +1,42 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { createSiliconProvider } from '../silicon/siliconProvider'
+import { createSiliconProvider, SILICON_DEFAULT_BASE_URL } from '../silicon/siliconProvider'
 
 describe('createSiliconProvider', () => {
+  it('uses the international global root by default and formats /v1 once', () => {
+    expect(SILICON_DEFAULT_BASE_URL).toBe('https://api.siliconflow.com')
+    expect(SILICON_DEFAULT_BASE_URL).not.toMatch(/\/v1$/)
+  })
+
+  it.each([
+    ['https://api.siliconflow.com', 'https://api.siliconflow.com/v1/images/generations'],
+    ['https://api.siliconflow.com/', 'https://api.siliconflow.com/v1/images/generations'],
+    ['https://api.siliconflow.com/v1', 'https://api.siliconflow.com/v1/images/generations'],
+    ['https://api.siliconflow.cn', 'https://api.siliconflow.cn/v1/images/generations'],
+    ['https://api.siliconflow.cn/v1', 'https://api.siliconflow.cn/v1/images/generations']
+  ])('normalizes the regional root %s to one /v1', async (baseURL, expectedURL) => {
+    const fetch = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ images: [{ url: 'https://x/y.png' }] }), {
+        headers: { 'content-type': 'application/json' },
+        status: 200
+      })
+    )
+    const provider = createSiliconProvider({ apiKey: 'sk-test', baseURL, fetch })
+
+    await provider.imageModel('OpenMOSS-Team/MOSS-Image').doGenerate({
+      prompt: 'a fox',
+      n: 1,
+      size: undefined,
+      aspectRatio: undefined,
+      seed: undefined,
+      files: undefined,
+      mask: undefined,
+      providerOptions: {}
+    })
+
+    expect(fetch.mock.calls[0][0]).toBe(expectedURL)
+  })
+
   it('builds the SiliconFlow body with snake_case + image_size + batch_size and parses images[]', async () => {
     const imageUrl = 'https://siliconflow.cdn.example/out.png'
     const fetch = vi.fn().mockResolvedValue(
@@ -115,7 +149,7 @@ describe('createSiliconProvider', () => {
       providerOptions: {}
     })
 
-    expect(fetch.mock.calls[0][0]).toBe('https://api.siliconflow.cn/v1/images/generations')
+    expect(fetch.mock.calls[0][0]).toBe('https://api.siliconflow.com/v1/images/generations')
     const sent = JSON.parse((fetch.mock.calls[0][1] as RequestInit).body as string)
     expect(sent).toEqual({
       model: 'OpenMOSS-Team/MOSS-Image',

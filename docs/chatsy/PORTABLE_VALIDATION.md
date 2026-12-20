@@ -160,6 +160,50 @@ Metodología: ZIP final extraído con 7-Zip en `…\portable-val-021\CHATSY STUD
   PID 4; el fallo de watcher `workspace.file_changed` y los symlinks EPERM son ajenos a los
   cambios de v0.2.1 y quedan documentados.
 
+### A.5 Hotfix SiliconFlow Global/China (2026-12-20)
+
+- **Configuración por defecto:** `silicon` (SiliconFlow) apunta a
+  `https://api.siliconflow.com` exacto, sin `/v1`, para `openai-chat-completions` y
+  `anthropic-messages`. La resolución de configuración añade `/v1` una única vez en chat,
+  embeddings, Anthropic Messages, imágenes y en `GET /v1/models`; no se produce `/v1/v1`.
+- **Regional China opcional:** `silicon-cn` (SiliconFlow CN, `presetProviderId: 'silicon'`)
+  conserva `https://api.siliconflow.cn/v1`, Anthropic `https://api.siliconflow.cn` y los
+  enlaces `.cn`, con los mismos 59 modelos/contratos de razonamiento que Global. El icono y el
+  panel de facturación funcionan en ambos presets.
+- **Enlaces internacionales:** API keys `https://cloud.siliconflow.com/account/ak`, docs
+  `https://docs.siliconflow.com/`, modelos `https://cloud.siliconflow.com/models`, web
+  `https://www.siliconflow.com`; recarga/facturación
+  `https://cloud.siliconflow.com/expensebill` y `https://cloud.siliconflow.com/bills`.
+  `MainWindowService` mantiene los popups de facturación de ambos dominios con
+  `sandbox: true`; mini app y `.env.example` usan el equivalente internacional.
+- **Autenticación/persistencia:** sin cambios en el formato de claves ni en el flujo de
+  autenticación (API key manual, `Authorization: Bearer`). Las claves, modelos y endpoints
+  personalizados existentes se preservan; el seeding insert-only añade `silicon-cn` sin tocar
+  `silicon`, y las instalaciones nuevas usan el host internacional. Overrides personalizados
+  (incluido `#` para omitir versión) siguen ganando al preset.
+- **Imágenes:** `SiliconExtension` acepta el alias `silicon-cn` y ambos endpoints conservan
+  el transporte `SiliconImageModel` y `providerOptions.silicon`. La compatibilidad de
+  routing/transporte está cubierta por pruebas; **la validación real de generación de imágenes
+  queda PENDING — OWNER ACTION REQUIRED**.
+- **Validación real de sincronización de catálogo:** **PASS** según addendum del propietario:
+  al cambiar la dirección API a `https://api.siliconflow.com` sin `/v1` y conservar la misma
+  API key, el catálogo de modelos se recuperó correctamente. No se registraron ni compartieron
+  credenciales.
+- **Pruebas/checks ejecutados:** `typecheck:node` y `typecheck:web` OK; `test:provider-registry`
+  47 archivos/**708 passed**; lote main `config`, `listModels`, `siliconProvider`,
+  `ProviderService.readMerge` 4 archivos/**368 passed** (incluye `siliconProvider.test.ts`
+  10/10 tras la normalización de raíces regionales); renderer `oauth` y
+  `providerSpecificSettingsRegistry` 2 archivos/**27 passed**; `MainWindowService` **158
+  passed**; UI icons **53 passed**; `generate-system-provider-ids` **2 passed**; checks
+  `chatsy:i18n:check` (7,822 claves renderer/425 main), `chatsy:providers:check` (71
+  proveedores/44 OpenAI-compatible) y `chatsy:branding:check` (46/19) OK. La verificación
+  ampliada de `AiService` fuera del alcance del hotfix mostró 2 fallos ajenos al cambio
+  (locale español en mensaje esperado en inglés y `image/webp` vs `image/png` en compresión);
+  no pertenecen a SiliconFlow y no se modificaron.
+- **Alcance:** no se tocaron otros proveedores, autenticación, bóveda ni artefactos históricos;
+  el ZIP v0.2.1 existente en `dist/` es el artefacto previo a este hotfix y no se regeneró en
+  esta pasada.
+
 ---
 
 ## Histórico v0.2.0 — Validación y evidencia

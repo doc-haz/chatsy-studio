@@ -2937,3 +2937,132 @@ describe('providerToAiSdkConfig — builder dispatch matrix', () => {
     })
   })
 })
+
+describe('SiliconFlow regional endpoints', () => {
+  const loader = new RegistryLoader({
+    models: 'packages/provider-registry/data/models.json',
+    providers: 'packages/provider-registry/data/providers.json',
+    providerModels: 'packages/provider-registry/data/provider-models.json'
+  })
+
+  const providerFor = (id: 'silicon' | 'silicon-cn', customChatBaseUrl?: string) => {
+    const preset = loader.findProvider(id)
+    if (!preset) throw new Error(`Missing provider preset: ${id}`)
+    return makeProvider({
+      id,
+      presetProviderId: preset.presetProviderId,
+      name: preset.name,
+      defaultChatEndpoint: preset.defaultChatEndpoint ?? undefined,
+      endpointConfigs: customChatBaseUrl
+        ? {
+            ...preset.endpointConfigs,
+            [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]: {
+              ...preset.endpointConfigs?.[ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS],
+              baseUrl: customChatBaseUrl
+            }
+          }
+        : preset.endpointConfigs
+    })
+  }
+
+  const endpointCases = [
+    ['silicon', 'https://api.siliconflow.com/v1'],
+    ['silicon-cn', 'https://api.siliconflow.cn/v1']
+  ] as const
+
+  it('keeps the Global default source root free of /v1', () => {
+    const preset = loader.findProvider('silicon')
+    expect(preset?.endpointConfigs?.[ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]?.baseUrl).toBe(
+      'https://api.siliconflow.com'
+    )
+    expect(preset?.endpointConfigs?.[ENDPOINT_TYPE.ANTHROPIC_MESSAGES]?.baseUrl).toBe('https://api.siliconflow.com')
+  })
+
+  it.each(endpointCases)(
+    'formats %s chat, embedding and anthropic endpoints with exactly one /v1 and keeps auth',
+    async (providerId, expectedBaseUrl) => {
+      const provider = providerFor(providerId)
+      const chatModel = makeModel({
+        providerId,
+        endpointTypes: [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]
+      })
+      const { config: chatConfig, credentialReceipt } = await resolveProviderAiSdkConfig(provider, chatModel)
+      const chatSettings = chatConfig.providerSettings as Record<string, unknown>
+
+      expect(chatConfig.providerId).toBe('openai-compatible')
+      expect(chatSettings.baseURL).toBe(expectedBaseUrl)
+      expect(chatSettings.baseURL).not.toContain('/v1/v1')
+      expect(chatSettings.apiKey).toBe('sk-test-key')
+      expect(chatSettings.name).toBe(providerId)
+      expect(credentialReceipt).toEqual({
+        attribution: 'explicit',
+        id: 'test-key',
+        masked: 'sk-t****-key'
+      })
+      expect(resolveApiKeyMock).toHaveBeenCalledWith(providerId, undefined)
+
+      const embeddingModel = makeModel({
+        providerId,
+        endpointTypes: [ENDPOINT_TYPE.OPENAI_EMBEDDINGS]
+      })
+      const embeddingConfig = await providerToAiSdkConfig(provider, embeddingModel)
+      expect((embeddingConfig.providerSettings as Record<string, unknown>).baseURL).toBe(expectedBaseUrl)
+
+      const anthropicModel = makeModel({
+        providerId,
+        endpointTypes: [ENDPOINT_TYPE.ANTHROPIC_MESSAGES]
+      })
+      const anthropicConfig = await providerToAiSdkConfig(provider, anthropicModel)
+      const anthropicSettings = anthropicConfig.providerSettings as Record<string, unknown>
+      expect(anthropicConfig.providerId).toBe('anthropic')
+      expect(anthropicSettings.baseURL).toBe(expectedBaseUrl)
+      expect(anthropicSettings.apiKey).toBe('sk-test-key')
+    }
+  )
+
+  it.each(endpointCases)(
+    'keeps %s image generation on the SiliconFlow extension with its own endpoint and key',
+    async (providerId, expectedBaseUrl) => {
+      const provider = providerFor(providerId)
+      const imageModel = makeModel({
+        providerId,
+        apiModelId: 'Kwai-Kolors/Kolors',
+        capabilities: [MODEL_CAPABILITY.IMAGE_GENERATION]
+      })
+
+      const { config, credentialReceipt } = await resolveProviderAiSdkConfig(provider, imageModel)
+      const settings = config.providerSettings as Record<string, unknown>
+
+      expect(config.providerId).toBe('silicon')
+      expect(settings.baseURL).toBe(expectedBaseUrl)
+      expect(settings.baseURL).not.toContain('/v1/v1')
+      expect(settings.apiKey).toBe('sk-test-key')
+      expect(credentialReceipt).toMatchObject({ attribution: 'explicit', id: 'test-key' })
+      expect(resolveApiKeyMock).toHaveBeenCalledWith(providerId, undefined)
+    }
+  )
+
+  it.each([
+    ['silicon', 'https://proxy.example.com/global', 'https://proxy.example.com/global/v1'],
+    ['silicon-cn', 'https://proxy-cn.example.com/custom', 'https://proxy-cn.example.com/custom/v1'],
+    ['silicon', 'https://proxy.example.com/no-version#', 'https://proxy.example.com/no-version'],
+    ['silicon-cn', 'https://proxy-cn.example.com/no-version#', 'https://proxy-cn.example.com/no-version']
+  ] as const)(
+    'preserves a custom %s endpoint override without falling back to a regional default',
+    async (providerId, customBaseUrl, expectedBaseUrl) => {
+      const provider = providerFor(providerId, customBaseUrl)
+      const chatModel = makeModel({
+        providerId,
+        endpointTypes: [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]
+      })
+
+      const config = await providerToAiSdkConfig(provider, chatModel)
+      const settings = config.providerSettings as Record<string, unknown>
+
+      expect(settings.baseURL).toBe(expectedBaseUrl)
+      expect(settings.baseURL).not.toBe(
+        providerId === 'silicon' ? 'https://api.siliconflow.com/v1' : 'https://api.siliconflow.cn/v1'
+      )
+    }
+  )
+})

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+
 import type * as AiSdkProviderUtils from '@ai-sdk/provider-utils'
 import { mockMainLoggerService } from '@test-mocks/MainLoggerService'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -178,6 +180,53 @@ describe('AIHubMix model list response', () => {
 
     expect(response.data).toHaveLength(1)
     expect(response.data[0]).toMatchObject({ model_id: 'media-model', pricing: null })
+  })
+})
+
+describe('listModels — SiliconFlow regional endpoints', () => {
+  const registryProviders = JSON.parse(
+    readFileSync(new URL('../../../../../packages/provider-registry/data/providers.json', import.meta.url), 'utf8')
+  ) as {
+    providers: Array<{
+      id: string
+      name: string
+      presetProviderId?: string
+      defaultChatEndpoint?: EndpointType
+      endpointConfigs: NonNullable<ReturnType<typeof makeProvider>['endpointConfigs']>
+    }>
+  }
+
+  it.each([
+    ['silicon', 'https://api.siliconflow.com/v1/models'],
+    ['silicon-cn', 'https://api.siliconflow.cn/v1/models']
+  ] as const)('syncs %s through exactly one /v1 with the configured Bearer key', async (providerId, expectedUrl) => {
+    const preset = registryProviders.providers.find(({ id }) => id === providerId)
+    if (!preset) throw new Error(`Missing provider preset: ${providerId}`)
+    const provider = makeProvider({
+      id: providerId,
+      presetProviderId: preset.presetProviderId,
+      name: preset.name,
+      defaultChatEndpoint: preset.defaultChatEndpoint,
+      endpointConfigs: preset.endpointConfigs
+    })
+    aiSdkGetFromApiMock.mockResolvedValueOnce({
+      value: {
+        data: [{ id: 'deepseek-ai/DeepSeek-V3.1', name: 'DeepSeek V3.1', owned_by: providerId }]
+      }
+    })
+
+    const { models } = await listModels(provider, undefined, { throwOnError: true })
+    const request = aiSdkGetFromApiMock.mock.calls[0][0]
+
+    expect(request.url).toBe(expectedUrl)
+    expect(request.url).not.toContain('/v1/v1')
+    expect(new Headers(request.headers).get('authorization')).toBe('Bearer AIza-secret-key')
+    expect(models).toHaveLength(1)
+    expect(models[0]).toMatchObject({
+      providerId,
+      apiModelId: 'deepseek-ai/DeepSeek-V3.1',
+      ownedBy: providerId
+    })
   })
 })
 

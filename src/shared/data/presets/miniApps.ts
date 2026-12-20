@@ -46,7 +46,7 @@ export const PRESETS_MINI_APPS: MiniAppPreset[] = [
   {
     id: 'silicon',
     name: 'SiliconFlow',
-    url: 'https://cloud.siliconflow.cn/playground/chat',
+    url: 'https://cloud.siliconflow.com/playground/chat',
     logo: 'silicon',
     supportedRegions: ['CN', 'Global']
   },
