@@ -8,7 +8,12 @@ import {
   type UpdateAsset,
   type UpdateManifest
 } from '@shared/updater/contracts'
-import { channelDescriptorFileName, evaluateUpgradeRules, type UpdateChannel } from '@shared/updater/versions'
+import {
+  channelDescriptorFileName,
+  compareReleaseVersions,
+  evaluateUpgradeRules,
+  type UpdateChannel
+} from '@shared/updater/versions'
 
 import {
   descriptorUrlForChannel,
@@ -35,6 +40,9 @@ export interface UpdateCandidate {
   readonly descriptorSha256: string
   readonly manifestSha256: string
   readonly manifestBytes: Buffer
+  readonly manifestSignatureBytes: Buffer
+  readonly descriptorBytes: Buffer
+  readonly descriptorSignatureBytes: Buffer
   readonly descriptorUrl: string
 }
 
@@ -44,6 +52,8 @@ export interface CheckForUpdateInput {
   readonly config: UpdaterFeedConfig
   readonly http: UpdaterHttpClient
   readonly platform?: UpdaterPlatformTarget
+  /** Confirmed healthy watermark persisted in state.json; engine always supplies it. */
+  readonly maxHealthyVersion?: string
 }
 
 function companionSignatureUrl(fileUrl: string): string {
@@ -111,6 +121,16 @@ export async function checkForUpdate(input: CheckForUpdateInput): Promise<Update
       `Descriptor channel ${descriptor.channel} does not match requested channel ${input.channel}`
     )
   }
+  // Enforce updater protocol compatibility from the signed descriptor before
+  // consuming/fetching the manifest or offering a candidate.
+  if (descriptor.minimumUpdaterVersion !== undefined) {
+    if (compareReleaseVersions(input.currentVersion, descriptor.minimumUpdaterVersion) < 0) {
+      throw new UpdaterError(
+        'MINIMUM_UPDATER_VERSION_UNMET',
+        `Installed updater ${input.currentVersion} is older than required minimumUpdaterVersion ${descriptor.minimumUpdaterVersion}`
+      )
+    }
+  }
   assertBasenameMatches(descriptor.manifestUrl, descriptor.manifestFile, 'MANIFEST_INVALID')
   assertBasenameMatches(descriptor.manifestSignatureUrl, `${descriptor.manifestFile}.sig.json`, 'MANIFEST_INVALID')
   const manifestResponse = await input.http.fetchBytes(descriptor.manifestUrl, {
@@ -149,12 +169,13 @@ export async function checkForUpdate(input: CheckForUpdateInput): Promise<Update
     currentVersion: input.currentVersion,
     candidateVersion: manifest.version,
     channel: input.channel,
-    minimumVersion: manifest.minimumVersion
+    minimumVersion: manifest.minimumVersion,
+    ...(input.maxHealthyVersion !== undefined ? { maxHealthyVersion: input.maxHealthyVersion } : {})
   })
   if (!decision.allowed) {
     if (decision.reason === 'already_current') return null
     throw new UpdaterError(
-      'UPGRADE_FORBIDDEN',
+      decision.reason === 'replay_forbidden' ? 'REPLAY_FORBIDDEN' : 'UPGRADE_FORBIDDEN',
       `Upgrade ${input.currentVersion} -> ${manifest.version} (${input.channel}) rejected: ${decision.reason}`
     )
   }
@@ -169,6 +190,9 @@ export async function checkForUpdate(input: CheckForUpdateInput): Promise<Update
     descriptorSha256: hashBufferHex(descriptorResponse.bytes, 'sha256'),
     manifestSha256: manifestVerification.sha256,
     manifestBytes: manifestResponse.bytes,
+    manifestSignatureBytes: manifestSigResponse.bytes,
+    descriptorBytes: descriptorResponse.bytes,
+    descriptorSignatureBytes: descriptorSigResponse.bytes,
     descriptorUrl: descriptorResponse.finalUrl
   }
 }

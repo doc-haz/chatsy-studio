@@ -113,7 +113,12 @@ function generate(args) {
     manifestFile,
     manifestUrl,
     manifestSignatureUrl,
-    publishedAt: new Date().toISOString()
+    publishedAt: new Date().toISOString(),
+    ...(args['minimum-updater-version']
+      ? {
+          minimumUpdaterVersion: assertValidReleaseVersion(args['minimum-updater-version'], '--minimum-updater-version')
+        }
+      : {})
   }
   const { publicKey, privateKey } = generateKeyPairSync('ed25519')
   const publicKeyPem = publicKey.export({ type: 'spki', format: 'pem' }).toString()

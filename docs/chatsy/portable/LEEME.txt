@@ -1,4 +1,4 @@
-CHATSY STUDIO 0.3.0 — ALWAYS PORTABLE (Windows x64)
+CHATSY STUDIO 0.3.1 — ALWAYS PORTABLE (Windows x64)
 
 Esta distribución es un ZIP portable autocontenido. No hay instalador NSIS, no hay
 autoextraíble (SFX), no se escribe en el Registro de Windows, no requiere permisos de
@@ -73,14 +73,16 @@ CATÁLOGOS REMOTOS Y RED
 - El núcleo de la aplicación arranca y funciona sin conexión. No hay telemetría, no hay
   comprobación automática de actualizaciones y no se envían datos salvo a los
   proveedores que el usuario configure o a los catálogos que consienta cargar.
-- El Native Updater v0.3.0 está deshabilitado por defecto (`CHATSY_APP_UPDATES_ENABLED=false`):
-  no hace comprobaciones automáticas ni autoinstalación. Si el propietario lo habilita en el
-  futuro, solo usará HTTPS público de GitHub Releases con manifiestos firmados y respaldo
-  automático; la actualización actual sigue siendo manual desde un ZIP verificado.
+- El Native Updater v0.3.1 está deshabilitado por defecto (`CHATSY_APP_UPDATES_ENABLED=false`):
+  no hace comprobaciones automáticas ni autoinstalación y no lee claves, feed ni activación de
+  variables de entorno. Si el propietario lo habilita en el futuro, solo usará HTTPS público de
+  GitHub Releases con manifiestos Ed25519 firmados, respaldo integral verificado de chatsy-data,
+  estado anti-replay durable y rollback verificable; la actualización actual sigue siendo manual
+  desde un ZIP verificado.
 
 SEGURIDAD Y NORTON
 - Los artefactos Windows x64 no están firmados con Authenticode (NotSigned). Verifica
-  SHA-256 y SHA-512 con los archivos SHA256SUMS-0.3.0.txt / SHA512SUMS-0.3.0.txt antes
+  SHA-256 y SHA-512 con los archivos SHA256SUMS-0.3.1.txt / SHA512SUMS-0.3.1.txt antes
   de ejecutar.
 - La detección previa IDP.HELU.PSD11 de Norton sobre el portable 0.1.2 (SFX) está
   documentada en docs/NORTON_DETECTIONS.md. Esta versión usa un ZIP con win-unpacked sin

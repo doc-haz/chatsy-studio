@@ -167,7 +167,6 @@ describe('AboutSettings native updater panel', () => {
   const baseState = {
     schemaVersion: 1,
     enabled: true,
-    testMode: true,
     currentVersion: '0.3.0',
     platform: 'windows',
     arch: 'x64',

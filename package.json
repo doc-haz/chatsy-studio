@@ -1,6 +1,6 @@
 {
   "name": "chatsy-studio",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "description": "Estación de trabajo de inteligencia artificial local y en la nube para CHATSY STUDIO.",
   "homepage": "https://github.com/doc-haz/chatsy-studio",
@@ -47,6 +47,7 @@
     "chatsy:i18n:check": "node scripts/chatsy/check-es-mx-i18n.mjs",
     "chatsy:portable:build": "node scripts/chatsy/check-version-consistency.mjs && pnpm build && node scripts/chatsy/build-portable-zip.mjs",
     "chatsy:providers:check": "node scripts/chatsy/check-providers.mjs",
+    "chatsy:version:check": "node scripts/chatsy/check-version-consistency.mjs",
     "check": "node scripts/validation/run.mjs",
     "check:all": "pnpm check --all",
     "check:case-collisions": "tsx scripts/check-case-sensitive-collisions.ts",
@@ -140,8 +141,7 @@
     "website-docs:build": "node scripts/websiteDocs/render.mjs build",
     "website-docs:check": "node scripts/websiteDocs/render.mjs check",
     "website-docs:dev": "node scripts/websiteDocs/render.mjs dev",
-    "website-docs:sync": "node scripts/websiteDocs/sync.mjs",
-    "chatsy:version:check": "node scripts/chatsy/check-version-consistency.mjs"
+    "website-docs:sync": "node scripts/websiteDocs/sync.mjs"
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "0.3.350",

@@ -132,8 +132,8 @@ export function atomicWriteFileDurable(filePath: string, data: Buffer | string, 
   const directory = path.dirname(path.resolve(filePath))
   ensureSafeDirectory(directory)
   const existing = assertNotSymlink(path.resolve(filePath))
-  if (existing && !existing.isFile()) {
-    throw new UpdaterError('UNSAFE_PATH', `Expected a regular file at ${filePath}`)
+  if (existing && (!existing.isFile() || existing.nlink > 1)) {
+    throw new UpdaterError('UNSAFE_PATH', `Expected an unlinked regular file at ${filePath}`)
   }
   const tmpPath = `${filePath}.tmp-${process.pid}-${randomBytes(4).toString('hex')}`
   let fd: number | null = null
@@ -185,6 +185,9 @@ export function readJsonFileOrNull<T>(filePath: string): T | null {
   if (!stats) return null
   if (stats.isSymbolicLink()) {
     throw new UpdaterError('UNSAFE_PATH', `Symlink or reparse point is not allowed: ${path.basename(filePath)}`)
+  }
+  if (stats.isFile() && stats.nlink > 1) {
+    throw new UpdaterError('UNSAFE_PATH', `Hardlink is not allowed: ${path.basename(filePath)}`)
   }
   if (!stats.isFile()) return null
   try {
@@ -239,6 +242,9 @@ export function listRegularFilesNoFollow(root: string): string[] {
       if (stats.isDirectory()) {
         visit(full, relative)
       } else if (stats.isFile()) {
+        if (stats.nlink > 1) {
+          throw new UpdaterError('UNSAFE_PATH', `Hardlink found in tree: ${relative}`)
+        }
         files.push(validateRelativePath(relative))
       } else {
         throw new UpdaterError('UNSAFE_PATH', `Unsupported special file in tree: ${relative}`)

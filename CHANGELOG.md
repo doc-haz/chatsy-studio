@@ -1,5 +1,117 @@
 # CHATSY STUDIO — Changelog
 
+## 0.3.1 — 2026-12-20
+
+> Candidato interno en la rama `chatsy-development` para reauditoría focalizada de DIESEL (MISIÓN
+> 015-B) y aceptación del propietario; no autoriza activación del actualizador ni distribución
+> pública. Corrige íntegramente POS-015-01..04 de `DIESEL_AUDIT_V030.md` sobre la base v0.3.0
+> `5b120c7c79e3aed70f9af864ff71168fb2162ba5`. `CHATSY_APP_UPDATES_ENABLED=false`; sin claves
+> productivas, workflows ni push.
+> Artefacto final: `dist/CHATSY-STUDIO-0.3.1-win-x64-portable.zip` (**449,495,914 bytes**;
+> SHA-256 `6ca5684d2feab61e9eab0f40638df201b1dea92ecd569ecbef82b403e37fdc66`; SHA-512
+> `77463ee59e43d32135a6b47129e8facda3e7a46c361ff9f6ecb5e3f442f99e4e01161feb402e413a247fae76c56136dcfbe1a7008a28ff7aecc763c9ed4bf618`).
+> Históricos v0.1.2..v0.3.0 intactos; sin release público.
+
+### POS-015-01 — Respaldo integral y rollback completo
+
+- `createDataBackup` reemplaza las cinco raíces por un respaldo schema v2 de todo `chatsy-data`
+  excluyendo solo `updates/`, `backups/`, `recovery/`, `temp/` y `crashDumps/`. Incluye archivos y
+  directorios desconocidos, archivos de nivel superior, directorios vacíos, `mode`, `mtimeMs`,
+  tamaños/SHA-256, `sqliteFiles` y resumen; rechaza symlinks/reparse points, hardlinks (`nlink>1`),
+  especiales y cambios de origen durante la copia. El snapshot se realiza tras cierre coordinado
+  (`--wait-pid` + lock) e incluye SQLite/WAL/SHM.
+- `verifyDataBackup` valida schema, identidad de transacción, inventario exacto de archivos y
+  directorios, enlaces, tamaños, hashes, modos y SHA-256 del manifiesto (`backupManifestSha256` en
+  journal) antes de operar. El espacio se planifica con el árbol completo; el respaldo se realiza
+  siempre antes de cada swap.
+- `restoreDataBackup` cuarentena todas las entradas actuales no excluidas en
+  `chatsy-data/recovery/<transactionId>/` (sufijo único ante colisión), restaura directorios/archivos
+  con copia verificada y metadatos, y verifica el árbol restaurado completo (conteos, tamaños,
+  SHA-256, modos). Fase `rolling-back` persiste `recoveryPath`/`dataQuarantineComplete` para
+  recuperación idempotente; el respaldo permanece. Regresiones: datos desconocidos, modificaciones,
+  eliminaciones, creaciones, directorio vacío, WAL/SHM, archivo bloqueado (`FileShare.None`), hardlink
+  en datos, rollback repetido y fault injection.
+
+### POS-015-02 — Frontera de confianza de producción
+
+- Eliminadas de `config.ts`, `PortableUpdateService`, estado/IPC/UI y helper las variables
+  `CHATSY_UPDATER_DEV_TEST`, `CHATSY_UPDATER_TEST_FEED_BASE_URL` y
+  `CHATSY_UPDATER_TEST_PUBLIC_KEY_PEM_BASE64`, el campo `testMode` y `isUpdaterTestMode`.
+  `isNativeUpdaterRuntimeEnabled(compiledFlag)` solo respeta el flag compilado
+  (`CHATSY_APP_UPDATES_ENABLED=false`); `PINNED_RELEASE_PUBLIC_KEYS` queda fijado en código (vacío).
+- El helper renderizado embebe la autoridad JSON explícita; en producción es vacía y todo apply falla
+  cerrado. El arnés aislado inyecta claves Ed25519 sintéticas efímeras explícitamente; el CLI no
+  acepta flags/variables de failpoint, feed o clave.
+- `app.asar` oficial: 0 apariciones de marcadores de prueba/overrides; lanzamiento oficial con
+  entorno malicioso sin transacción, helper, staging ni contacto con feed alternativo; estado local
+  normal sin `testMode`.
+
+### POS-015-03 — Anti-replay durable
+
+- Nuevo `src/main/updater/state.ts`: `chatsy-data/updates/state.json` atómico con `currentVersion`,
+  `maxHealthyVersion` monótono, canal, última transacción/fase e identidad de release saludable
+  (hashes de manifiesto/artefacto y key ids). Se actualiza solo tras health check válido; rollback
+  conserva el agua y permite reintento del candidato fallido.
+- `minimumUpdaterVersion` del descriptor firmado se aplica contra la versión real antes de pedir el
+  manifiesto y se revalida antes de descargar/instalar y en el helper. Replay sobre
+  `maxHealthyVersion` y downgrade se rechazan (`REPLAY_FORBIDDEN`/`UPGRADE_FORBIDDEN`); estado
+  ausente/corrupto/versión desconocida falla cerrado (`STATE_MISSING`/`STATE_CORRUPT`); estado
+  corrupto se cuarentena al reescribirse solo en commit/rollback.
+- Transiciones de canal explícitas `dev < beta/rc < stable`; cambio de canal con confirmación solo
+  permite candidatos más nuevos. Modelo de amenazas y límites frente a manipulación local
+  privilegiada documentados en `DIESEL_UPDATER_FINDINGS_RESOLUTION.md` §3.4.
+
+### POS-015-04 — Helper y TOCTOU
+
+- El helper reautentica con su autoridad embebida las firmas Ed25519 del descriptor/manifiesto
+  (`staging/<tx>/authority/`), valida sus esquemas, enlaza journal ↔ manifiesto ↔ estado durable,
+  verifica tamaño/SHA-256/SHA-512 del paquete y compara cada archivo extraído byte a byte contra las
+  entradas descomprimidas del ZIP firmado (CRC-32, tamaño y SHA-256), sin confiar en el
+  `SHA256SUMS.txt` mutable. El inventario del swap se deriva de esas entradas autenticadas.
+- `writeHelperBundle`/`verifyHelperBundle` validan por SHA-256 (nunca por tamaño) el ejecutable y el
+  script, rechazan hardlinks/symlinks/reparse points y sustituciones del mismo tamaño; el helper
+  revalida cada archivo justo antes de moverlo. `fs.ts`/`plan.ts`/helper rechazan `nlink>1` y enlaces
+  en inventarios, árboles, staging y respaldos.
+- Regresiones: matriz de 13 mutaciones (archivo+checksum coordinados, descriptor/manifiesto/firma,
+  journal, paquete, hardlinks, junctions/symlinks de authority/extracted), autoridad no autorizada y
+  revocada, helper sustituido mismo tamaño/script/hardlink, sonda `readInventory`/
+  `verifyInventoryMatchesTree`, TOCTOU de motor con archivo+`SHA256SUMS.txt`.
+
+### Tooling, versión y documentación
+
+- Versión `0.3.1` en `package.json`, `CHATSY_VERSION`, `product-manifest.json`, `release-history.json`
+  (notas bilingües), `electron-builder.yml`, `IDENTITY.md` y documentación portable vigente;
+  `updater-simulation.mjs` acepta `--minimum-updater-version`; `DIESEL_UPDATER_FINDINGS_RESOLUTION.md`,
+  `RELEASE_V031.md`, `NATIVE_UPDATER_IMPLEMENTATION.md`, `NATIVE_UPDATER_VALIDATION.md`,
+  `PORTABLE_VALIDATION.md`, `PRIVACY.md`, `SECURITY.md`, `PORTABLE_ARCHITECTURE.md`,
+  `PORTABLE_UPDATE_GUIDE.md`, `CREDENTIAL_VAULT.md`, `NORTON_DETECTIONS.md`, `LEEME.txt` y
+  `README-PORTABLE.txt` actualizados; diagnóstico `provider-local-account`/«Cuenta local
+  predeterminada» preservado.
+
+### Verificación v0.3.1
+
+- **Build/checks:** `pnpm chatsy:portable:build` exit 0; `check-chatsy-artifacts` OK (20,498 entradas
+  en `app.asar`, 432 licencias/avisos, 4,555 texto, 1,400 checksums, 14 marcadores ausentes);
+  `typecheck:node`/`typecheck:web` exit 0; `oxlint --deny-warnings` y `oxfmt --check` OK;
+  `git diff --check` OK; `chatsy:version:check` OK (`0.3.1`); `chatsy:i18n:check` OK (7,859/425);
+  `chatsy:branding:check` OK (46/19); `chatsy:providers:check` OK; `build:builtin-knowledge:check` OK.
+- **Pruebas:** alcance misión **190 passed, 0 failed** (18 archivos): main updater 10 archivos **98
+  passed**; shared updater 2 **21**; scripts hardening 2 **8**; renderer About+doctor 2 **29**;
+  main doctor provider + IPC app 2 **34**. Fallos preexistentes reproducidos sin ocultar:
+  `chromiumFlags.test.ts` 11 passed/1 failed (Linux Wayland, archivos idénticos a base) y
+  `AiService.test.ts` 220 passed/2 failed (expectativas de idioma históricas).
+- **Validación dinámica Windows x64:** `validate-native-updater-031.mjs` **PASS, 51 aserciones, 0
+  fallos**; `native-updater-validation.json` SHA-256
+  `328d609c50bcc2bab6e687868db50e3ab5a6291d7c8b545fbf2f700dca5e6de9`; subreporte dinámico PASS 26
+  aserciones; actualización real aislada v0.3.0→v0.3.1, fault injection swap/rollback, rollback
+  completo con cuarentena, reintento, health check empaquetado (tx
+  `853764ac-40f6-422e-a13d-ddd5d9e79688`), inventarios completos, entorno malicioso, 0 marcadores
+  prohibidos, fixture simulado sin clave privada, 0 procesos residuales. Evidencia:
+  `C:\Users\doc_haz\AppData\Local\Temp\opencode\portable-val-031\evidence\`.
+- **Pendientes preservados:** clave(s) Ed25519 de producción y feed aprobado, Authenticode A-02,
+  Linux real C-01/TAR.GZ, USB/SSD físico, cambio de letra de unidad, segunda PC/VM/Norton limpio,
+  proveedores reales, revisión legal N-07 y riesgos heredados; el actualizador sigue deshabilitado.
+
 ## 0.3.0 — 2026-12-20
 
 > Candidato interno en la rama `chatsy-development` para auditoría independiente de DIESEL y

@@ -1,135 +1,129 @@
-# CHATSY STUDIO v0.3.0 — Validación del Native Updater
+# CHATSY STUDIO v0.3.1 — Validación del Native Updater (MISIÓN 015-B)
 
 - **Fecha:** 2026-12-20.
 - **Entorno:** Windows 11 Pro x64 (`10.0.26300`), Node `v26.15.1`, pnpm `12.6.0`, git `2.56.1`.
-- **Base:** v0.2.4 (`223be735082e0280b364bd12d42679bc1210cabc`).
-- **Alcance:** validación interna Windows x64; el actualizador permanece deshabilitado en
-  distribución (`CHATSY_APP_UPDATES_ENABLED=false`) y no se declara soporte Linux estable.
+- **Base:** v0.3.0 (`5b120c7c79e3aed70f9af864ff71168fb2162ba5`), sobre v0.2.4 (`223be735082e0280b364bd12d42679bc1210cabc`).
+- **Auditoría origen:** `C:\Azuara\CHATSY_AUDITS\DIESEL_AUDIT_V030.md` (POS-015-01..04).
+- **Alcance:** validación interna Windows x64; el actualizador permanece deshabilitado en distribución (`CHATSY_APP_UPDATES_ENABLED=false`), sin claves productivas y sin declarar soporte Linux estable.
 
-## 1. Pruebas automatizadas
+## 1. Pruebas automatizadas y checks
 
 - **Typecheck:** `pnpm typecheck:node` exit 0; `pnpm typecheck:web` exit 0.
-- **Lint/formato:** `oxlint --deny-warnings` exit 0 y `oxfmt --check` OK sobre 54
-  archivos modificados/nuevos (updater, UI, doctor, scripts); `git diff --check` sin errores.
-- **Checks:** `chatsy:version:check` OK (`0.3.0`, stable, package/constants/manifest/history/
-  builder/identity); `chatsy:i18n:check` OK (7,859 claves renderer y 425 main, UTF-8 estricto);
-  `chatsy:branding:check` OK (46 assets/19 recursos); `chatsy:providers:check` OK (71
-  proveedores/44 OpenAI-compatible); `build:builtin-knowledge:check` OK;
-  `check-chatsy-artifacts` OK (20,498 entradas en `app.asar`, 432 licencias/avisos, 4,555
-  archivos de texto, 1,400 checksums, 14 marcadores prohibidos ausentes).
-- **Suites finales (sin solapes):**
-  - **main afectado (24 archivos): 339 passed, 1 failed (340).** El único fallo es
-    **preexistente y ajeno**: `src/main/core/preboot/__tests__/chromiumFlags.test.ts`
-    («Linux Wayland» espera una llamada individual `enable-features, GlobalShortcutsPortal`
-    mientras la implementación agrega la lista combinada; ambos archivos son idénticos a la
-    base `223be735082e…` y no fueron tocados por la misión). Excluyendo ese archivo:
-    **23 archivos, 328 passed, 0 failed**. Incluye los **7 archivos del updater: 78 passed**,
-    doctor `provider.test.ts` 22 passed, preboot, `app.test.ts` y `AppUpdaterService*`.
-  - **shared updater (2 archivos):** `versions.test.ts` 4 + `contracts.test.ts` 17 =
-    **21 passed**.
-  - **scripts hardening (2 archivos):** `chatsy-014c-hardening` 3 +
-    `chatsy-015-updater-hardening` 5 = **8 passed**.
-  - **renderer (2 archivos):** `AboutSettings.test.tsx` 11 (incluye 2 nuevos del panel Native
-    Updater) + `useDoctorController.test.tsx` 18 = **29 passed**.
-  - **Total:** **397 passed** y el único fallo preexistente de `chromiumFlags`; sin ese archivo
-    ajeno, **386 passed, 0 failed** en el alcance de la misión.
+- **Lint/formato:** `oxlint --deny-warnings` exit 0; `oxfmt --check` OK sobre 33 archivos propios; `git diff --check` exit 0.
+- **Checks:** `chatsy:version:check` OK (`0.3.1`, stable, package/constants/manifest/history/builder/identity); `chatsy:i18n:check` OK (7,859 claves renderer y 425 main, UTF-8 estricto); `chatsy:branding:check` OK (46 assets/19 recursos); `chatsy:providers:check` OK; `build:builtin-knowledge:check` OK; `check-chatsy-artifacts` OK (20,498 entradas en `app.asar`, 432 licencias/avisos, 4,555 archivos de texto, 1,400 checksums, 14 marcadores prohibidos ausentes).
+- **Suites ejecutadas en esta misión (sin solapes):**
+  - **main `src/main/updater/__tests__` (10 archivos):** **98 passed, 0 failed**. Incluye las suites oficiales previas ampliadas (`archive`, `engine`, `feed`, `health`, `helperTransaction`, `network`, `plan`) y las nuevas `state.test.ts`, `hardening.test.ts` y `productionBoundary.test.ts`.
+  - **shared `src/shared/updater/__tests__` (2 archivos):** **21 passed, 0 failed** (`versions` con orden `dev<beta/rc<stable` y replay; `contracts`).
+  - **scripts hardening (2 archivos):** **8 passed, 0 failed** (`chatsy-014c-hardening`, `chatsy-015-updater-hardening`).
+  - **renderer AboutSettings + useDoctorController (2 archivos):** **29 passed, 0 failed** (11 + 18).
+  - **main doctor `provider.test.ts` + IPC `app.test.ts` (2 archivos):** **34 passed, 0 failed** (22 + 12).
+  - **Total alcance de la misión:** **190 passed, 0 failed** (18 archivos).
+- **Fallos históricos preexistentes (reproducidos, no ocultados):**
+  - `src/main/core/preboot/__tests__/chromiumFlags.test.ts`: **11 passed, 1 failed** (Linux Wayland espera llamada individual `enable-features, GlobalShortcutsPortal` vs. lista combinada; archivos idénticos a la base v0.3.0/v0.2.4).
+  - `src/main/ai/__tests__/AiService.test.ts`: **220 passed, 2 failed** (expectativas en inglés frente a mensajes localizados; deuda histórica documentada desde misiones anteriores).
 
-## 2. Matriz de fallos y recuperación
+## 2. Matriz de cierre POS-015-01..04
 
-| Escenario | Evidencia automatizada | Resultado |
+| Hallazgo | Regresiones independientes | Resultado |
 |---|---|---|
-| Firmas Ed25519 | `signature-feed`/`feed.test.ts`: manifiesto/descriptor manipulados, clave privada incorrecta, sobre inválido, `keyId` desconocido y revocado | PASS |
-| Manifiesto/descriptor | `contracts.test.ts`: schema estricto, canal/versión incoherentes, URL HTTP, credenciales en URL, asset incorrecto, duplicados, build metadata; `feed.test.ts`: downgrade, `minimumVersion`, versión no coincidente, canal erróneo | PASS |
-| Descarga/hashes | `network.test.ts`: HTTPS obligatorio, redirecciones inseguras/excesivas, límites de tamaño, progreso, cancelación, reanudación con `Range`, `Content-Range` inválido; `feed.test.ts`: tamaño/SHA-256/SHA-512; `engine.test.ts`: artefacto corrupto | PASS |
-| Espacio insuficiente | `plan.test.ts`: fórmula exacta 15%, umbral y `assertEnoughSpace`; `engine.test.ts`: falla antes de descargar sin escribir staging | PASS |
-| Paquetes maliciosos | `archive.test.ts`: path traversal, absolutos, unidades, nombres reservados, symlinks, hardlinks, cifrado, duplicados, CRC corrupto, límites; TAR.GZ traversal/symlinks/enlaces duros/truncado; layout y `SHA256SUMS.txt` | PASS |
-| Preparación UI/servicio | `engine.test.ts`: check→download→extracción→validación→staging→TOCTOU→awaiting-restart; `discardStaged`; canal con confirmación; opt-in auto-check; deshabilitado | PASS |
-| Actualización correcta | `engine.test.ts` + `helper-transaction.test.ts`: swap, conservación de `chatsy-data`/archivos desconocidos, limpieza de obsoletos, salud `ok` y commit | PASS |
-| Interrupción en cada fase | `helper-transaction.test.ts` failpoints en backup, swap, rollback de app y restauración de datos; `health.test.ts` fases pre-swap/swap/rolling-back; rollback idempotente | PASS |
-| Fallo de arranque / rollback | `helper-transaction.test.ts`: nueva versión sale con código 1, marcador `failed`, timeout de salud sin matar; rollback automático y relanzamiento de versión anterior | PASS |
-| Migraciones y vault | `plan.test.ts`: detección SQLite/journals; `helper-transaction.test.ts`: backup verificado, restauración con copia de recuperación y vault cifrado preservado/restaurado; `engine.test.ts`: migración pendiente fuerza respaldo | PASS |
-| Cambio de ruta portable | `helper-transaction.test.ts`: raíz movida a ruta Unicode/espacios antes de aplicar; journal sin rutas absolutas | PASS |
-| Concurrencia | `helper-transaction.test.ts`: lock exclusivo rechaza segundo apply (`UPDATER_BUSY`) | PASS |
-| Versión/artefactos | `scripts/__tests__/chatsy-015-updater-hardening.test.ts`: SemVer beta/rc/dev, nombres ZIP, consistencia de versión, hook CHATSY-only | PASS |
-| Linux (compatibilidad estática/fixtures) | `archive.test.ts` TAR.GZ/PAX/permisos; `versions.test.ts` nombres Linux; **no validación Linux real (C-01)** | PARCIAL/PENDIENTE |
+| **POS-015-01** Respaldo integral/rollback | `helperTransaction.test.ts`: `user-files`, `user-notes`, `exports`, `unknown-top-level`, `empty-user-dir`, modos, cuarentena completa, rollback repetido; `hardening.test.ts`: modificaciones/eliminaciones/creaciones, cuarentena con contenido nuevo, WAL/SHM (`better-sqlite3`) restaurado, archivo bloqueado (`FileShare.None`) aborta antes de swap, hardlink en datos aborta; `plan.test.ts`: medición completa; dinámico: v0.3.0→v0.3.1 con datos sembrados | **PASS** |
+| **POS-015-02** Frontera de confianza | `productionBoundary.test.ts`: entorno malicioso no cambia habilitación/feed/claves; mapa fijado vacío; fuentes sin marcadores; helper por defecto con autoridad vacía; inyección explícita de prueba; `app.asar` oficial sin `CHATSY_UPDATER_DEV_TEST`/URLs/clave de prueba/`chatsy-dev-test`/`CHATSY_UPDATER_`; lanzamiento oficial con entorno malicioso sin transacción/helper/staging ni feed alternativo | **PASS** |
+| **POS-015-03** Anti-replay durable | `state.test.ts`: siembra limpia, bloqueo con historial/corrupto, commit/rollback, cuarentena, `minimumUpdaterVersion=99.0.0`, replay, canales; `feed.test.ts`: rechazo antes de pedir manifiesto, replay; `engine.test.ts`: estado corrupto/ausente falla cerrado sin HTTP, replay, cambio de agua antes de instalar, descriptor futuro; `helperTransaction`/`hardening`: commit/rollback/retry; dinámico: rollback conserva `maxHealthyVersion=0.3.0`, reintento y commit a 0.3.1 | **PASS** |
+| **POS-015-04** Helper/TOCTOU/hardlinks | `hardening.test.ts`: matriz de 13 mutaciones (archivo+`SHA256SUMS.txt` coordinados, descriptor/manifiesto/firma, journal, paquete, hardlink en autoridad/extraído/árbol/datos, junction/symlink de `authority`/`extracted`), autoridad no autorizada/revocada, helper sustituido mismo tamaño/script/hardlink, `readInventory`/`verifyInventoryMatchesTree` rechazan `nlink>1`, recuperación idempotente; `engine.test.ts`: archivo+checksum coordinados; dinámico: helper CLI autentica y aplica el fixture firmado; fault injection | **PASS** |
 
 ## 3. Entorno local de releases simuladas
 
-`scripts/chatsy/updater-simulation.mjs` genera manifiesto y descriptor firmados con una clave
-Ed25519 sintética efímera (la clave privada no se guarda) para un ZIP real, y permite verificar
-firmas/hashes con `verify`. Las pruebas de `src/main/updater/__tests__/fixtures.ts` construyen
-paquetes ZIP/TAR.GZ y respuestas HTTPS simuladas con las mismas reglas de contrato.
+`scripts/chatsy/updater-simulation.mjs` genera descriptor/manifiesto firmados con clave Ed25519
+sintética efímera (no persiste la privada) y verifica firmas/tamaños/SHA-256/SHA-512. En la validación
+dinámica se generó y verificó el fixture `0.3.2-dev.1` (canal dev) con `--minimum-updater-version 0.3.0`
+sobre el ZIP oficial v0.3.1: 6 archivos (`release-info.json` con `testOnly:true`, `test-public-key.pem`,
+manifiesto/descriptor y sus `.sig.json`), sin clave privada ni `PRIVATE KEY` en los archivos. Las pruebas
+unitarias usan el mismo modelo de fixtures en memoria (`createTestKeys`, `createTestRelease`).
 
-## 4. Validación dinámica Windows x64 sobre artefactos reales
+## 4. Validación dinámica Windows x64
 
-- **Artefacto validado:** `dist/CHATSY-STUDIO-0.3.0-win-x64-portable.zip`,
-  **449,460,167 bytes**, SHA-256
-  `f3b1bd37fbf9681a0a42c296c96904b66240783d954c9cae31ed6283184891ef` (coincide con
-  `SHA256SUMS-0.3.0.txt` y el reporte), SHA-512
-  `4fb192e81d1bf1f3d620e3ada531e5431b7af108cdc40383dcb68469d55cff24ae41971e02773125b9cd121c3c2ee5b2764208cf459548aa8293adcb0e21a18a`.
-- **Validador:** `portable-tools/validate-native-updater-030.mjs`;
-  evidencia en `C:\Users\doc_haz\AppData\Local\Temp\opencode\portable-val-030\evidence\`.
-  Reporte `native-updater-validation.json` **PASS, 49 aserciones, 0 fallos**, SHA-256
-  `b40cf6727175951871ab01533303c32edcc44cf15a898c7a729c659db0790f6f` (coincide con
-  `native-updater-validation.sha256.txt`).
-- **Contenido del ZIP:** extracción 7-Zip con **1,401 archivos / 1,115,603,566 bytes**;
-  `SHA256SUMS.txt` interno con 1,400 entradas; `app.asar` con 20,498 entradas y 279 JS en
-  `out/main`; `package.json` interno `chatsy-studio` `0.3.0` `AGPL-3.0-or-later`; sin
-  `chatsy-data` preexistente ni `resources/app-update.yml`. Los 9 documentos empaquetados
-  (6 de `docs/`, `LEEME.txt`, `README-PORTABLE.txt`, `THIRD_PARTY_NOTICES.md`) coinciden
-  byte a byte con el repositorio. `app.asar` contiene los marcadores del updater y del panel
-  (`chatsy-update-health-check=`, `chatsy-channel-`, `nativeUpdater`, etc.), 22 apariciones
-  de `provider-local-account`/`Cuenta local predeterminada` y **0** de
-  `Cuenta de Cherry`/`provider-cherry-account` en `out/renderer|main`.
-- **Arranque limpio 0.3.0:** la app empaquetada arranca desde una ruta con espacios/Unicode
-  (`CHATSY STUDIO 0.3.0 - Ñandú 🚀`), completa onboarding («Continuar sin configurar»),
-  muestra la UI principal, crea `chatsy-data/` dentro de la raíz portable (DB SQLite, logs,
-  config), no crea transacción de actualización y cierra limpio por CDP
-  (`forcedClose=false`). Sin residuos fuera de la raíz en el entorno aislado.
-- **Health check preboot:** con una transacción `awaiting-first-boot` (`tx-health-030-0001`)
-  y directorios sintéticos de rollback/staging, el lanzamiento empaquetado con
-  `--chatsy-update-health-check=<tx>` escribe
-  `chatsy-data/updates/health/<tx>.json` (`status=ok`, versión `0.3.0`), marca el journal
-  `committed` y elimina rollback/staging; la app permanece operativa y cierra limpia.
-- **Swap real 0.2.4 → 0.3.0:** raíz extraída del ZIP histórico v0.2.4 con datos sintéticos
-  (nota Unicode, `vault.json`, `boot.json`, log) y archivo desconocido del usuario; paquete
-  v0.3.0 extraído en `chatsy-data/updates/staging/<tx>/extracted`; transacción con
-  `requiresDataBackup=true`; helper real invocado con Node (equivalente a la copia externa
-  del helper). Resultado: `status=swapped`, **1,401 archivos antiguos movidos a rollback y
-  1,401 nuevos instalados**, `resources/app.asar` y `SHA256SUMS.txt` de la raíz coinciden con
-  el paquete v0.3.0, `LEEME.txt` actualizado, rollback conserva asar/checksums v0.2.4,
-  archivo desconocido intacto, `chatsy-data/` preservado byte a byte, journal en
-  `awaiting-first-boot` con `backupPath` relativo y sin rutas absolutas, respaldo automático
-  completo con manifiesto y 4 entradas verificadas por hash.
-- **Rollback y restauración de datos:** tras el swap se modificó la nota de usuario y se
-  creó un archivo nuevo; con marcador de salud `failed`, el helper `recover` devolvió
-  `status=rolled-back`, restauró la app v0.2.4 (asar/checksums idénticos), restauró los
-  datos previos, eliminó el archivo nuevo, preservó el archivo desconocido y creó
-  `chatsy-data/recovery/tx-update-030-0001-…` con el contenido de la versión nueva; el
-  journal quedó `rolled-back`.
-- **Actualización real + commit:** segundo `apply` real, lanzamiento de la app empaquetada
-  v0.3.0 con `--chatsy-update-health-check=tx-update-030-0002`: marcador `ok`, journal
-  `committed`, rollback/staging eliminados (incluido `app.asar` antiguo gracias a
-  `original-fs`), nota y respaldo conservados, onboarding/UI principal completados y cierre
-  limpio. **No quedaron procesos `CHATSY STUDIO.exe`.**
-- **Entorno simulado de releases:** `scripts/chatsy/updater-simulation.mjs generate` con el
-  ZIP v0.3.0 produjo un fixture `0.3.1-dev.1` (canal `dev`) con manifiesto, descriptor y
-  firmas Ed25519 desacopladas; `verify` confirmó firmas y tamaño/SHA-256/SHA-512 del ZIP; no
-  se persistió ninguna clave privada (solo `test-public-key.pem` y `release-info.json` con
-  `testOnly:true`).
-- **Históricos y límites:** SHA-256 del ZIP v0.2.4 permaneció
-  `9278a21a1184e6f3d83e69db2df2ae270e05dd9e1d5ebd65b253e197edcab2ad`; el ejecutable
-  empaquetado sigue `NotSigned` (A-02).
+### 4.1 Artefacto y escaneo
 
-## 4. Limitaciones y pendientes
+- **Artefacto:** `dist/CHATSY-STUDIO-0.3.1-win-x64-portable.zip`, **449,495,914 bytes**,
+  SHA-256 `6ca5684d2feab61e9eab0f40638df201b1dea92ecd569ecbef82b403e37fdc66`,
+  SHA-512 `77463ee59e43d32135a6b47129e8facda3e7a46c361ff9f6ecb5e3f442f99e4e01161feb402e413a247fae76c56136dcfbe1a7008a28ff7aecc763c9ed4bf618`;
+  coincidente con `SHA256SUMS-0.3.1.txt`/`SHA512SUMS-0.3.1.txt`.
+- **Integridad:** extracción 7-Zip en ruta Unicode/espacios: **1,401 archivos / 1,115,796,706 bytes**;
+  `SHA256SUMS.txt` interno con 1,400 entradas y **1,400/1,400** hashes verificados; 9 documentos
+  empaquetados coincidentes byte a byte con el repositorio; sin `chatsy-data` ni `app-update.yml`.
+- **`app.asar`:** 20,498 entradas, 279 JS en `out/main`, `package.json` interno
+  `chatsy-studio` `0.3.1` `AGPL-3.0-or-later`; 0 apariciones de `CHATSY_UPDATER_DEV_TEST`,
+  `CHATSY_UPDATER_TEST_FEED_BASE_URL`, `CHATSY_UPDATER_TEST_PUBLIC_KEY_PEM_BASE64`,
+  `chatsy-dev-test`, `isUpdaterTestMode` y `CHATSY_UPDATER_`; marcadores funcionales del updater
+  presentes; `provider-local-account`/«Cuenta local predeterminada» presentes y 0 de
+  `provider-cherry-account`/`Cuenta de Cherry` en `out/renderer|main`.
+- **Históricos:** v0.3.0 SHA-256 `f3b1bd37fbf9681a0a42c296c96904b66240783d954c9cae31ed6283184891ef` y
+  v0.2.4 SHA-256 `9278a21a1184e6f3d83e69db2df2ae270e05dd9e1d5ebd65b253e197edcab2ad` intactos.
 
-- **Producción:** no hay clave Ed25519 real, feed público ni certificado Authenticode; el
-  actualizador no debe habilitarse hasta provisión del propietario y autorización expresa.
-- **A-02:** el ejecutable v0.3.0 sigue `NotSigned`; Stable permanece bloqueado.
-- **Linux real:** TAR.GZ y reglas de plataforma están implementados y probados con fixtures,
-  pero no se ejecutó validación dinámica Linux (C-01) ni se declara soporte.
-- **Campo:** USB/SSD físico, cambio real de letra de unidad entre PCs, segunda PC/VM limpia,
-  Norton en entorno limpio y proveedores reales quedan pendientes.
-- **Helper:** se probó con el helper real en Windows x64 sobre el paquete v0.3.0 y raíces
-  portables sintéticas; la copia del ejecutable para `ELECTRON_RUN_AS_NODE` y su tamaño están
-  contemplados en el preflight de espacio.
+### 4.2 Lanzamiento oficial con variables maliciosas
+
+La app empaquetada v0.3.1 se lanzó desde la extracción limpia con
+`CHATSY_UPDATER_DEV_TEST=1`, `CHATSY_UPDATER_TEST_FEED_BASE_URL=https://attacker.invalid/feed` y
+`CHATSY_UPDATER_TEST_PUBLIC_KEY_PEM_BASE64` de atacante: completó onboarding y UI principal, creó
+`chatsy-data/updates/state.json` normal (`currentVersion=maxHealthyVersion=0.3.1`, sin `testMode`),
+no creó `transaction.json`, `helper/` ni `staging/`, no contactó el feed alternativo y cerró limpio
+(`forcedClose=false`).
+
+### 4.3 Flujo transaccional aislado v0.3.0 → v0.3.1
+
+Arnés aislado (`portable-tools/dynamic-update-031.ts`) con motor real, `UpdaterHttpClient` alimentado
+desde el ZIP oficial v0.3.1, autoridad Ed25519 sintética efímera y helper CLI renderizado con esa
+autoridad (misma lógica de inyección que `writeHelperBundle`). El verificador Authenticode se inyectó
+como `valid` únicamente para ejercitar la ruta Stable porque A-02 sigue `NotSigned`; el reporte lo marca
+`authenticodeSimulated: true`.
+
+- **Escenario 1 — fault injection y recuperación:** `swap-old-mid` interrumpe el swap (`FAILPOINT`,
+  journal `swapping`); `rollback-app-mid` interrumpe la recuperación (`FAILPOINT`, journal
+  `rolling-back`); `recover` reanudado completa `rolled-back`, restaura la app v0.3.0 y los datos
+  completos, y conserva `maxHealthyVersion=0.3.0`.
+- **Escenario 2 — swap y rollback con datos modificados:** helper CLI autentica el manifiesto firmado,
+  verifica el árbol extraído contra el ZIP, crea respaldo v2 integral (15 archivos sembrados en el
+  arnés, manifiesto con modos/directorios/exclusiones) y aplica swap: la app coincide con la extracción
+  oficial v0.3.1 y `chatsy-data` queda byte a byte igual; journal `awaiting-first-boot` relativo sin
+  rutas absolutas; `backupManifestSha256` verificado. La versión nueva simulada modifica
+  `user-files/important.txt`, elimina `user-notes/journal.md`, crea `exports/new-export.txt` y
+  `brand-new-unknown-dir/created.txt`, modifica `unknown-top-level/keepsake.txt` y elimina
+  `empty-user-dir`. Con salud `failed`, `recover` restaura app v0.3.0 y datos byte a byte, conserva el
+  contenido de la versión fallida en `recovery/<tx>/` y mantiene el respaldo; estado `rolled-back` con
+  `maxHealthyVersion=0.3.0`.
+- **Escenario 3 — reintento y commit empaquetado:** nuevo check/download/install y helper CLI aplican
+  v0.3.1 (app idéntica a la extracción oficial, datos preservados, respaldo verificado) y dejan
+  `awaiting-first-boot`. La app empaquetada v0.3.1 se lanza con `--chatsy-update-health-check=<tx>`:
+  escribe marcador `ok` (tx `853764ac-40f6-422e-a13d-ddd5d9e79688`, versión 0.3.1), confirma
+  `committed`, actualiza `state.json` a `currentVersion=maxHealthyVersion=0.3.1`, elimina
+  rollback/staging y helper, conserva el respaldo y los datos de usuario (incluida la fila SQLite
+  sembrada), coincide con el árbol oficial y cierra limpio. Sin procesos residuales.
+
+### 4.4 Evidencia reproducible
+
+- **Validador:** `C:\Users\doc_haz\AppData\Local\Temp\opencode\portable-tools\validate-native-updater-031.mjs`
+  (SHA-256 `fb5b9d050fbd8a13340077df9e35e123cc7625d35dc57461ddc55775c5661c86`).
+- **Arnés:** `C:\Users\doc_haz\AppData\Local\Temp\opencode\portable-tools\dynamic-update-031.ts`
+  (SHA-256 `9141829482cfa4b9efd357b41aee07981c2bae131a57a889b3fac8aba5f067f7`); copia en evidencia
+  `dynamic-update-031-harness.ts.txt`.
+- **Reporte final:** `C:\Users\doc_haz\AppData\Local\Temp\opencode\portable-val-031\evidence\native-updater-validation.json`
+  — **PASS, 51 aserciones, 0 fallos**, SHA-256
+  `328d609c50bcc2bab6e687868db50e3ab5a6291d7c8b545fbf2f700dca5e6de9` (coincide con
+  `native-updater-validation.sha256.txt`); incluye el subreporte `dynamic-update-031.json`
+  (**PASS, 26 aserciones, 0 fallos**) y logs de lanzamiento/cierre.
+- **Build:** `pnpm chatsy:portable:build` exit 0; log
+  `C:\Users\doc_haz\AppData\Local\Temp\opencode\portable-build-031.log`.
+
+## 5. Limitaciones y pendientes
+
+- **Producción:** sin clave Ed25519 real ni feed público aprobado; `PINNED_RELEASE_PUBLIC_KEYS` vacío;
+  cualquier apply en el binario oficial falla cerrado hasta provisión del propietario.
+- **A-02:** ejecutable `NotSigned`; Stable permanece bloqueado en producción; la validación dinámica usa
+  verificador Authenticode simulado marcado en evidencia.
+- **Linux real (C-01):** TAR.GZ y reglas de plataforma tienen cobertura de fixtures; la
+  reautenticación del helper para TAR.GZ/POSIX y la validación real Linux quedan pendientes y no se
+  declara soporte.
+- **Campo:** USB/SSD físico, cambio real de letra de unidad, segunda PC/VM limpia, Norton en entorno
+  limpio, proveedores reales y revisión legal N-07 siguen pendientes.
+- **Riesgo residual TOCTOU:** ventana mínima entre el último hash y el rename/uso ante un atacante local
+  con escritura concurrente; documentada en `DIESEL_UPDATER_FINDINGS_RESOLUTION.md` §4.4.

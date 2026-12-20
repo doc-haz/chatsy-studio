@@ -13,7 +13,9 @@ export interface UpdaterPaths {
   readonly recoveryDir: string
   readonly configDir: string
   readonly transactionFile: string
+  readonly stateFile: string
   readonly lockFile: string
+  readonly helperLog: string
   readonly settingsFile: string
 }
 
@@ -35,7 +37,9 @@ export function getUpdaterPaths(root: string): UpdaterPaths {
     recoveryDir: path.join(dataRoot, 'recovery'),
     configDir: path.join(dataRoot, 'config'),
     transactionFile: path.join(updatesDir, 'transaction.json'),
+    stateFile: path.join(updatesDir, 'state.json'),
     lockFile: path.join(updatesDir, 'updater.lock'),
+    helperLog: path.join(updatesDir, 'helper.log'),
     settingsFile: path.join(dataRoot, 'config', 'updater-settings.json')
   }
 }

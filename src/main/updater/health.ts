@@ -13,6 +13,7 @@ import {
   writeTransaction
 } from './journal'
 import { getUpdaterPaths } from './paths'
+import { recordCommittedTransaction } from './state'
 
 const logger = loggerService.withContext('UpdaterHealth')
 
@@ -132,6 +133,9 @@ export function completeUpdaterHealthCheck(
   }
   writeHealthRecord(root, health)
   if (input.status !== 'ok') return { transaction, health }
+  // Durable healthy watermark and release identity are written only after the
+  // new version passed bootstrap + IPC health.
+  recordCommittedTransaction(root, transaction)
   const { error: _error, ...withoutError } = transaction
   void _error
   const committed: UpdaterTransactionRecord = {

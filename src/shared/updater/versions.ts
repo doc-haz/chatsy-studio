@@ -56,8 +56,11 @@ function comparePrerelease(
   if (!left && !right) return 0
   if (!left) return 1
   if (!right) return -1
-  // SemVer 2.0: prerelease identifiers are compared lexically; beta < dev < rc.
-  if (left.kind !== right.kind) return left.kind < right.kind ? -1 : 1
+  // Explicit channel ladder: dev < beta/rc < stable. beta/rc share the beta channel.
+  const rank = (kind: 'beta' | 'rc' | 'dev'): number => (kind === 'dev' ? 0 : kind === 'beta' ? 1 : 2)
+  const leftRank = rank(left.kind)
+  const rightRank = rank(right.kind)
+  if (leftRank !== rightRank) return leftRank < rightRank ? -1 : 1
   if (left.number === right.number) return 0
   return left.number < right.number ? -1 : 1
 }
@@ -80,6 +83,7 @@ export type UpgradeDecision =
         | 'invalid_version'
         | 'channel_mismatch'
         | 'downgrade_forbidden'
+        | 'replay_forbidden'
         | 'already_current'
         | 'minimum_version_unmet'
     }
@@ -89,10 +93,12 @@ export interface UpgradeRulesInput {
   readonly candidateVersion: string
   readonly channel: UpdateChannel
   readonly minimumVersion?: string
+  /** Highest version already confirmed healthy by a completed health check. */
+  readonly maxHealthyVersion?: string
 }
 
 export function evaluateUpgradeRules(input: UpgradeRulesInput): UpgradeDecision {
-  const { currentVersion, candidateVersion, channel, minimumVersion } = input
+  const { currentVersion, candidateVersion, channel, minimumVersion, maxHealthyVersion } = input
   if (!parseReleaseVersion(currentVersion) || !parseReleaseVersion(candidateVersion)) {
     return { allowed: false, reason: 'invalid_version' }
   }
@@ -102,6 +108,13 @@ export function evaluateUpgradeRules(input: UpgradeRulesInput): UpgradeDecision 
   const comparison = compareReleaseVersions(candidateVersion, currentVersion)
   if (comparison < 0) return { allowed: false, reason: 'downgrade_forbidden' }
   if (comparison === 0) return { allowed: false, reason: 'already_current' }
+  if (maxHealthyVersion !== undefined) {
+    if (!parseReleaseVersion(maxHealthyVersion)) return { allowed: false, reason: 'invalid_version' }
+    // Reject replay of any release at or below the confirmed healthy watermark.
+    if (compareReleaseVersions(candidateVersion, maxHealthyVersion) <= 0) {
+      return { allowed: false, reason: 'replay_forbidden' }
+    }
+  }
   if (minimumVersion !== undefined) {
     if (!parseReleaseVersion(minimumVersion)) return { allowed: false, reason: 'invalid_version' }
     if (compareReleaseVersions(currentVersion, minimumVersion) < 0) {

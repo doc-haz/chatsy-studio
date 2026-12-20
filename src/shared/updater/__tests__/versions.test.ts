@@ -50,6 +50,8 @@ describe('release versions and channels', () => {
   it('compares SemVer with prerelease ordering', () => {
     expect(compareReleaseVersions('0.3.0-beta.1', '0.3.0-beta.2')).toBeLessThan(0)
     expect(compareReleaseVersions('0.3.0-beta.2', '0.3.0-rc.1')).toBeLessThan(0)
+    expect(compareReleaseVersions('0.3.0-dev.1', '0.3.0-beta.1')).toBeLessThan(0)
+    expect(compareReleaseVersions('0.3.0-beta.1', '0.3.0-dev.9')).toBeGreaterThan(0)
     expect(compareReleaseVersions('0.3.0-rc.1', '0.3.0')).toBeLessThan(0)
     expect(compareReleaseVersions('0.3.0', '0.2.9')).toBeGreaterThan(0)
     expect(compareReleaseVersions('0.3.0-dev.1', '0.3.0-dev.2')).toBeLessThan(0)
@@ -93,5 +95,29 @@ describe('release versions and channels', () => {
       allowed: false,
       reason: 'invalid_version'
     })
+    expect(
+      evaluateUpgradeRules({
+        currentVersion: '0.2.4',
+        candidateVersion: '0.3.0',
+        channel: 'stable',
+        maxHealthyVersion: '0.3.0'
+      })
+    ).toEqual({ allowed: false, reason: 'replay_forbidden' })
+    expect(
+      evaluateUpgradeRules({
+        currentVersion: '0.2.4',
+        candidateVersion: '0.3.1',
+        channel: 'stable',
+        maxHealthyVersion: '0.3.0'
+      })
+    ).toEqual({ allowed: true })
+    expect(
+      evaluateUpgradeRules({
+        currentVersion: '0.2.4',
+        candidateVersion: '0.3.0',
+        channel: 'stable',
+        maxHealthyVersion: 'invalid'
+      })
+    ).toEqual({ allowed: false, reason: 'invalid_version' })
   })
 })

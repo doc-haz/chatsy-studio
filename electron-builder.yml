@@ -248,20 +248,22 @@ artifactBuildCompleted: scripts/packaging/artifact-build-completed.js
 releaseInfo:
   releaseNotes: |
     <!--LANG:en-->
-    CHATSY STUDIO 0.3.0 - Native Updater engineering and portable validation
+    CHATSY STUDIO 0.3.1 - Native Updater security and transactional hardening
 
-    - Native Updater (internal candidate, disabled by default): portable update engine with SemVer and Stable/Beta/Dev channel rules, GitHub Releases HTTPS feed discovery, detached Ed25519 verification of channel descriptors and update manifests, size/SHA-256/SHA-512/Authenticode checks, resumable downloads with progress/cancel, isolated staging, strict path validation and safe ZIP/TAR.GZ extraction.
-    - Transactional install: helper copied outside the replaced application tree, persistent validated journal, verified automatic chatsy-data backups before data migrations, same-volume idempotent swap, boot health marker, automatic rollback with recovery copy, obsolete-file cleanup and drive-letter/Unicode-path independence.
-    - Interface and gates: Native Updater panel integrated in About settings; automatic checks require explicit opt-in and default to off; CHATSY_APP_UPDATES_ENABLED remains false in distribution artifacts; controlled tests use CHATSY_UPDATER_DEV_TEST with synthetic Ed25519 keys only. Production keys and Authenticode signing remain owner-provisioned prerequisites.
-    - Build tooling: portable ZIP accepts SemVer prerelease channels (beta/rc/dev); chatsy:version:check verifies release metadata; CHATSY-only Authenticode hook supports PFX/HSM environment variables without secrets in logs or artifacts.
-    - Upgrade: chatsy-data/ stays intact; keep using the manual portable procedure (close 0.3.0, verify hashes, extract to a new folder and preserve chatsy-data). Native self-update remains disabled until owner approval, production keys, Authenticode and field validation close. Historical artifacts are untouched; artifacts remain unsigned (Authenticode NotSigned); Linux validation remains pending.
+    - POS-015-01 full data backup and rollback: every chatsy-data entry except updater-owned updates/recovery, backups, temp and crashDumps is copied and verified (unknown files and directories, modes, mtimes, SQLite db/WAL/SHM) into a schema v2 manifest; rollback quarantines the failed version's complete data set under chatsy-data/recovery/<tx>, restores and byte-verifies the previous tree, and aborts before installation changes when the backup cannot be guaranteed.
+    - POS-015-02 production trust boundary: removed CHATSY_UPDATER_DEV_TEST and test feed/public-key environment overrides from the distributable runtime and UI state. Trust authority is compiled/pinned (empty until owner-provisioned keys); isolated harnesses inject ephemeral synthetic keys explicitly. CHATSY_APP_UPDATES_ENABLED remains false.
+    - POS-015-03 persistent anti-replay: atomic chatsy-data/updates/state.json records currentVersion, monotonic maxHealthyVersion, channel, last transaction and healthy release identity; the watermark advances only after a verified health check. minimumUpdaterVersion is enforced before fetching the manifest and again before download/install; replay/downgrade is rejected; Stable/Beta/Dev transitions are explicit (dev < beta/rc < stable); corrupt or missing state fails closed while legitimate rollback recovery remains available and keeps the watermark.
+    - POS-015-04 helper and TOCTOU hardening: the external helper revalidates the signed Ed25519 descriptor/manifest from staging with embedded authority, binds journal fields and durable state, authenticates package size/SHA-256/SHA-512, and compares the extracted tree byte-for-byte with the signed ZIP instead of trusting mutable SHA256SUMS.txt. Hardlinks, symlinks/reparse points and same-size or hardlinked helper substitutions are rejected by SHA-256 verification.
+    - Validation: added regressions for the full backup/rollback set, lock/symlink/hardlink/tamper/failpoint cases, state transitions and helper integrity, plus isolated dynamic v0.3.0 -> v0.3.1 validation with fault injection and official-package authority scans.
+    - Upgrade/gates: continue using the manual portable procedure (close the app, verify hashes, extract into a new folder and preserve chatsy-data). Artifacts remain unsigned (Authenticode NotSigned); production keys/feed approval, Linux real validation, physical USB/another PC/clean VM and legal review remain pending. Historical artifacts untouched; no push or public release.
 
     <!--LANG:zh-CN-->
-    CHATSY STUDIO 0.3.0 - 原生更新器工程与便携验证
+    CHATSY STUDIO 0.3.1 - 原生更新器安全与事务加固
 
-    - 原生更新器（内部候选，默认禁用）：便携更新引擎支持 SemVer 与 Stable/Beta/Dev 通道规则、GitHub Releases HTTPS 通道发现、通道描述符与更新清单的分离式 Ed25519 校验、大小/SHA-256/SHA-512/Authenticode 校验、带进度/取消的可恢复下载、隔离暂存、严格路径校验以及安全的 ZIP/TAR.GZ 解压。
-    - 事务式安装：辅助程序复制到被替换应用树之外，使用带校验的持久日志、数据迁移前自动创建并验证 chatsy-data 备份、同卷幂等交换、启动健康检查标记、自动回滚及恢复副本、过期文件清理，并保持盘符/Unicode 路径无关。
-    - 界面与门控：“关于”设置中集成原生更新面板；自动检查需要显式选择加入且默认关闭；分发制品中 CHATSY_APP_UPDATES_ENABLED 保持 false；受控测试仅通过 CHATSY_UPDATER_DEV_TEST 使用合成 Ed25519 密钥。生产密钥与 Authenticode 签名仍由所有者提供。
-    - 构建工具：便携 ZIP 接受 SemVer 预发布通道（beta/rc/dev）；chatsy:version:check 校验发布元数据；仅使用 CHATSY 变量名的 Authenticode 钩子支持 PFX/HSM 环境变量，不在日志或制品中泄露机密。
-    - 升级：chatsy-data/ 保持不变；继续使用人工便携流程（关闭 0.3.0、校验哈希、解压到新文件夹并保留 chatsy-data）。在所有者批准、生产密钥、Authenticode 与现场验证完成前，原生自更新保持禁用。历史制品不变；制品仍未签名（Authenticode NotSigned）；Linux 验证仍待完成。
+    - POS-015-01 完整数据备份与回滚：除更新器自有的 updates/recovery、backups、temp 与 crashDumps 外，chatsy-data 中的全部条目（未知文件与目录、权限、修改时间、SQLite 数据库/WAL/SHM）均复制并校验到 schema v2 清单；回滚将失败版本的完整数据隔离到 chatsy-data/recovery/<tx>，恢复并逐字节校验旧数据树；无法保证备份时在修改安装前中止。
+    - POS-015-02 生产信任边界：从分发运行时与界面状态中移除 CHATSY_UPDATER_DEV_TEST 及测试 feed/公钥环境变量覆盖。信任根在编译/构造时固定（所有者提供真实密钥前为空）；隔离测试工具显式注入临时合成密钥。CHATSY_APP_UPDATES_ENABLED 保持 false。
+    - POS-015-03 持久抗重放：原子写入 chatsy-data/updates/state.json 记录 currentVersion、单调递增的 maxHealthyVersion、通道、最后事务与健康发布身份；水位仅在通过健康检查后推进。minimumUpdaterVersion 在读取清单前及下载/安装前强制执行；拒绝重放/降级；明确 Stable/Beta/Dev 迁移（dev < beta/rc < stable）；状态丢失或损坏时默认拒绝更新，同时保留合法回滚恢复与历史水位。
+    - POS-015-04 辅助程序与 TOCTOU 加固：外部辅助程序使用内嵌授权重新验证暂存区中 Ed25519 签名描述符/清单，绑定日志字段与持久状态，校验包大小/SHA-256/SHA-512，并将解压树与已签名 ZIP 逐字节比对，不再信任可变的 SHA256SUMS.txt。硬链接、符号链接/重解析点以及等大小或硬链接的辅助程序替换均被 SHA-256 校验拒绝。
+    - 验证：新增完整备份/回滚、锁定文件/符号链接/硬链接/篡改/故障注入、状态迁移与辅助程序完整性回归；并执行隔离的 v0.3.0 -> v0.3.1 动态验证及官方包权威扫描。
+    - 升级/门控：继续使用人工便携流程（关闭应用、校验哈希、解压到新文件夹并保留 chatsy-data）。制品仍未签名（Authenticode NotSigned）；生产密钥/feed 批准、Linux 真实验证、物理 USB/另一台电脑/干净虚拟机与法律审查仍待完成。历史制品不变；无推送或公开发布。
     <!--LANG:END-->

@@ -140,6 +140,13 @@ describe('updater preboot inspection and health transaction', () => {
     expect(result.transaction?.phase).toBe('committed')
     expect(readTransaction(root)?.phase).toBe('committed')
     expect(readHealthRecord(root, tx.transactionId)).toMatchObject({ status: 'ok', version: '0.3.0' })
+    const state = JSON.parse(fs.readFileSync(getUpdaterPaths(root).stateFile, 'utf8')) as Record<string, unknown>
+    expect(state).toMatchObject({
+      currentVersion: '0.3.0',
+      maxHealthyVersion: '0.3.0',
+      lastTransactionId: tx.transactionId,
+      lastTransactionPhase: 'committed'
+    })
     expect(fs.existsSync(rollbackDir)).toBe(false)
     expect(fs.existsSync(stagingDir)).toBe(false)
   })
@@ -159,6 +166,7 @@ describe('updater preboot inspection and health transaction', () => {
     expect(result.transaction?.phase).toBe('awaiting-first-boot')
     expect(readTransaction(root)?.phase).toBe('awaiting-first-boot')
     expect(readHealthRecord(root, tx.transactionId)).toMatchObject({ status: 'failed', detail: 'simulated crash' })
+    expect(fs.existsSync(getUpdaterPaths(root).stateFile)).toBe(false)
     expect(fs.existsSync(rollbackDir)).toBe(true)
   })
 })

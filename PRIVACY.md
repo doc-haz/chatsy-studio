@@ -1,8 +1,8 @@
-# CHATSY STUDIO — Privacidad (v0.3.0)
+# CHATSY STUDIO — Privacidad (v0.3.1)
 
 **Actualizado:** 2026-12-20
 
-Este documento describe el tratamiento de datos en CHATSY STUDIO v0.3.0, un derivado
+Este documento describe el tratamiento de datos en CHATSY STUDIO v0.3.1, un derivado
 independiente basado en Cherry Studio 2.2.8 (atribución conservada). Sustituye a la
 política heredada de Cherry Studio en la raíz del repositorio. No es asesoría legal.
 
@@ -101,7 +101,7 @@ contener rutas, texto de usuario o metadatos; revísalos antes de compartirlos y
 logs crudos con secretos. Los sidecars `.*-audit.json` de rotación conservan rutas locales y hashes
 de archivos (no credenciales) y deben tratarse también como metadatos sensibles.
 
-En v0.3.0, SiliconFlow usa por defecto el host global `https://api.siliconflow.com` (la
+En v0.3.1 (comportamiento heredado de v0.3.0), SiliconFlow usa por defecto el host global `https://api.siliconflow.com` (la
 variante regional `silicon-cn` usa `https://api.siliconflow.cn` solo si el usuario la
 configura y usa). Las capacidades de modelos se extraen de las respuestas `/models` de los
 proveedores ya configurados, sin destinos adicionales. Las solicitudes a proveedores
@@ -110,12 +110,14 @@ canónicos de OpenRouter envían la identidad de aplicación CHATSY STUDIO
 CHATSY STUDIO` y `X-Title` de compatibilidad); CHATSY HOME y proveedores personalizados no
 reciben esa atribución automática. No se añadió telemetría ni rastreo.
 
-### Actualizador nativo (v0.3.0)
+### Actualizador nativo (v0.3.1)
 
 El actualizador nativo está **deshabilitado por defecto** en los artefactos de distribución
-(`CHATSY_APP_UPDATES_ENABLED=false`) y solo se habilita en pruebas controladas con
-`CHATSY_UPDATER_DEV_TEST=1` y claves sintéticas. Cuando se habilite con autorización del
-propietario:
+(`CHATSY_APP_UPDATES_ENABLED=false`). El binario distribuible no lee activación, feed ni
+claves del updater desde variables de entorno; la autoridad de confianza está fijada en
+código (vacía hasta que el propietario provisione claves Ed25519 reales) y las pruebas
+dinámicas se ejecutan en arneses aislados con claves sintéticas efímeras. Cuando se habilite
+con autorización del propietario:
 
 - Solo consulta y descarga por HTTPS desde URLs públicas de GitHub Releases configuradas en
   el canal; rechaza HTTP, credenciales embebidas, `file:` y redirecciones inseguras. No
@@ -124,13 +126,16 @@ propietario:
   no envía identificadores de usuario, datos de conversaciones ni telemetría. Como cualquier
   descarga HTTPS, el servidor público puede observar la IP y hora de la consulta.
 - Verifica firmas Ed25519 desacopladas del descriptor y del manifiesto, tamaño, SHA-256,
-  SHA-512 y Authenticode del ejecutable extraído antes de preparar la instalación.
+  SHA-512 y Authenticode del ejecutable extraído antes de preparar la instalación. El helper
+  reautentica de nuevo el descriptor/manifiesto, el paquete y el árbol extraído contra el ZIP
+  firmado antes de instalar, y registra el estado anti-replay `updates/state.json`.
 - Descarga y extrae en `chatsy-data/updates/staging/` (misma unidad que la raíz portable);
-  los respaldos automáticos previos a migraciones se guardan en
-  `chatsy-data/backups/pre-update/` y las copias de recuperación en
-  `chatsy-data/recovery/`. Los respaldos incluyen `profile/`, `home/`, `config/`,
-  `credentials/` (vault cifrado tal cual, sin descifrar), `logs/` y excluyen `updates/`,
-  `temp/` y `crashDumps/`.
+  antes de cada swap crea un respaldo integral verificado de `chatsy-data` en
+  `chatsy-data/backups/pre-update/` (excluye solo `updates/`, `backups/`, `recovery/`,
+  `temp/` y `crashDumps/`; incluye archivos/directorios desconocidos, modos, mtimes y
+  SQLite/WAL/SHM con la app cerrada) y las copias de recuperación en
+  `chatsy-data/recovery/<transactionId>/`. El respaldo contiene también
+  `credentials/` (vault cifrado tal cual, sin descifrar).
 - No hay comprobaciones automáticas salvo opt-in explícito; el valor por defecto es
   `autoCheck=false` y el auto-ajuste al salir permanece deshabilitado. La UI de Acerca de
   muestra versión, canal, notas, tamaño, firma y estado del respaldo.
@@ -155,16 +160,17 @@ propietario:
   compartirlos. La redacción por campos y patrones reconocidos es una mejor esfuerzo, no una
   garantía absoluta ni DLP.
 - Los artefactos Windows x64 no están firmados Authenticode; verifica SHA-256/SHA-512.
-- v0.3.0 fue validado en copia local Windows x64 con perfil aislado y rutas Unicode/espacios:
-  arranque limpio, transacción de salud preboot, actualización real v0.2.4→v0.3.0 con helper
-  transaccional (`chatsy-data` preservado byte a byte, archivo desconocido intacto, respaldo
-  automático verificado), rollback con restauración de datos y copia de recuperación, commit
-  real con limpieza de rollback/staging y cierre limpio. El actualizador nativo permanece
-  deshabilitado por defecto (`CHATSY_APP_UPDATES_ENABLED=false`) y sin feed/clave de
-  producción; la evidencia está en `docs/chatsy/NATIVE_UPDATER_VALIDATION.md` y
-  `docs/chatsy/RELEASE_V030.md`. El replay de herramientas no reenvía metadatos superiores
-  arbitrarios, rutas ni nombres de archivo de media ilegible y conserva `structuredContent`
-  como carga de negocio del servidor. Las cuarentenas de restauración
+- v0.3.1 fue validado en copia local Windows x64 con perfil aislado y rutas Unicode/espacios:
+  arranque limpio, transacción de salud preboot, actualización dinámica aislada v0.3.0→v0.3.1
+  con helper transaccional (`chatsy-data` preservado byte a byte, archivos desconocidos
+  intactos, respaldo integral verificado), rollback con restauración completa de datos y
+  copia de recuperación, commit real con limpieza de rollback/staging y cierre limpio. El
+  actualizador nativo permanece deshabilitado por defecto (`CHATSY_APP_UPDATES_ENABLED=false`),
+  sin feed/clave de producción ni autoridad de prueba en el binario oficial; la evidencia está
+  en `docs/chatsy/NATIVE_UPDATER_VALIDATION.md`, `docs/chatsy/RELEASE_V031.md` y
+  `docs/chatsy/DIESEL_UPDATER_FINDINGS_RESOLUTION.md`. El replay de herramientas no reenvía
+  metadatos superiores arbitrarios, rutas ni nombres de archivo de media ilegible y conserva
+  `structuredContent` como carga de negocio del servidor. Las cuarentenas de restauración
   (`restore-staging.corrupt-<epoch>`) pueden contener datos sensibles y no se borran solas
   hasta Reset App Data. No se ha realizado validación en Linux, USB físico, otra PC o VM
   limpia; ver `docs/chatsy/PORTABLE_VALIDATION.md`.

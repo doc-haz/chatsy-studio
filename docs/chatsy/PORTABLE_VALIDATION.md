@@ -1,5 +1,74 @@
 # CHATSY STUDIO — Validación portable y evidencia
 
+## v0.3.1 «ALWAYS PORTABLE» — Native Updater security & transactional hardening (2026-12-20)
+
+> Entorno: Windows 11 Pro x64 (10.0.26300), Node 26.15.1, pnpm 12.6.0, git 2.56.1.
+> Base v0.3.0: `5b120c7c79e3aed70f9af864ff71168fb2162ba5`; misión 015-B
+> (`DIESEL_AUDIT_V030.md` POS-015-01..04). Candidato interno; sin push ni release público;
+> `CHATSY_APP_UPDATES_ENABLED=false`. Informes: `RELEASE_V031.md`,
+> `DIESEL_UPDATER_FINDINGS_RESOLUTION.md`, `NATIVE_UPDATER_IMPLEMENTATION.md`,
+> `NATIVE_UPDATER_VALIDATION.md`. Evidencia:
+> `C:\Users\doc_haz\AppData\Local\Temp\opencode\portable-val-031\evidence\`.
+
+### B.1 Artefacto final e integridad
+
+- `dist/CHATSY-STUDIO-0.3.1-win-x64-portable.zip` — **449,495,914 bytes**.
+  - SHA-256: `6ca5684d2feab61e9eab0f40638df201b1dea92ecd569ecbef82b403e37fdc66`
+  - SHA-512: `77463ee59e43d32135a6b47129e8facda3e7a46c361ff9f6ecb5e3f442f99e4e01161feb402e413a247fae76c56136dcfbe1a7008a28ff7aecc763c9ed4bf618`
+- `SHA256SUMS-0.3.1.txt` y `SHA512SUMS-0.3.1.txt` coincidentes. Extracción 7-Zip:
+  **1,401 archivos / 1,115,796,706 bytes**; `SHA256SUMS.txt` interno 1,400/1,400 hashes
+  verificados; `app.asar` 20,498 entradas / 279 JS en `out/main`; `package.json` interno
+  `chatsy-studio` `0.3.1` `AGPL-3.0-or-later`; 9 documentos empaquetados coincidentes byte a byte
+  con el repositorio; sin `chatsy-data` preexistente ni `resources/app-update.yml`.
+- **Históricos intactos:** v0.3.0 SHA-256
+  `f3b1bd37fbf9681a0a42c296c96904b66240783d954c9cae31ed6283184891ef` y v0.2.4 SHA-256
+  `9278a21a1184e6f3d83e69db2df2ae270e05dd9e1d5ebd65b253e197edcab2ad`; resto v0.1.2..v0.2.3 sin
+  cambios.
+
+### B.2 Construcción, checks y pruebas
+
+- `pnpm chatsy:portable:build` **exit 0**; `check-chatsy-artifacts` **OK** (20,498 entradas, 432
+  licencias/avisos, 4,555 archivos de texto, 1,400 checksums, 14 marcadores prohibidos ausentes);
+  `chatsy:version:check` OK (`0.3.1`); `chatsy:i18n:check` OK (7,859/425);
+  `chatsy:branding:check` OK (46/19); `chatsy:providers:check` OK;
+  `build:builtin-knowledge:check` OK; `typecheck:node`/`typecheck:web` exit 0;
+  `oxlint --deny-warnings` y `oxfmt --check` OK (33 archivos propios); `git diff --check` OK.
+- **Pruebas del alcance:** **190 passed, 0 failed** (18 archivos): main updater 10 archivos **98
+  passed**; shared updater 2 **21 passed**; scripts hardening 2 **8 passed**; renderer
+  AboutSettings + useDoctorController 2 **29 passed**; doctor provider + IPC app 2 **34 passed**.
+- **Fallos históricos preexistentes reproducidos:** `chromiumFlags.test.ts` **11 passed, 1 failed**
+  (Linux Wayland; archivos idénticos a la base) y `AiService.test.ts` **220 passed, 2 failed**
+  (expectativas en inglés vs. mensajes localizados); no se ocultaron ni modificaron.
+
+### B.3 Validación dinámica Windows x64
+
+- `portable-tools/validate-native-updater-031.mjs`: **PASS, 51 aserciones, 0 fallos**; reporte
+  `native-updater-validation.json` SHA-256
+  `328d609c50bcc2bab6e687868db50e3ab5a6291d7c8b545fbf2f700dca5e6de9` (coincide con
+  `native-updater-validation.sha256.txt`); subreporte dinámico **PASS, 26 aserciones, 0 fallos**.
+- **Entorno malicioso sobre app oficial:** arranque con `CHATSY_UPDATER_DEV_TEST=1`, feed y clave
+  pública de atacante; onboarding/UI operativos, `state.json` normal 0.3.1 sin `testMode`, sin
+  transacción/helper/staging, sin mención al feed alternativo; cierre limpio. `app.asar` con 0
+  marcadores `CHATSY_UPDATER_DEV_TEST`, `CHATSY_UPDATER_TEST_FEED_BASE_URL`,
+  `CHATSY_UPDATER_TEST_PUBLIC_KEY_PEM_BASE64`, `chatsy-dev-test`, `isUpdaterTestMode`,
+  `CHATSY_UPDATER_`; `provider-local-account`/«Cuenta local predeterminada» conservado y 0
+  `provider-cherry-account`/`Cuenta de Cherry`.
+- **Fault injection y rollback:** `swap-old-mid` interrumpe el swap y `rollback-app-mid` la
+  recuperación; `recover` reanudado restaura app v0.3.0 y datos completos; segundo apply real
+  v0.3.0→v0.3.1 autentica el manifiesto Ed25519 y el ZIP oficial, crea respaldo v2 completo (15
+  archivos sembrados, modos, directorios, exclusiones), conserva `chatsy-data` byte a byte; la
+  versión fallida modifica/elimina/crea datos y, con salud `failed`, el rollback restaura todo byte a
+  byte y conserva los cambios nuevos en `recovery/<tx>/`; respaldo intacto.
+- **Reintento y health commit empaquetado:** tercer apply real deja `awaiting-first-boot`; la app
+  empaquetada v0.3.1 con `--chatsy-update-health-check=<tx>` escribe marcador `ok`, confirma
+  `committed`, avanza `state.json` a `currentVersion=maxHealthyVersion=0.3.1`, limpia
+  rollback/staging/helper, conserva respaldo y datos de usuario (incluida fila SQLite), coincide con
+  el árbol oficial y cierra limpio (tx `853764ac-40f6-422e-a13d-ddd5d9e79688`). Sin procesos
+  residuales. Fixture simulado `0.3.2-dev.1` generado/verificado sin clave privada persistida.
+- **Límites preservados:** A-02 `NotSigned` (el arnés usa verificador Authenticode simulado marcado
+  `authenticodeSimulated:true`), clave/feed de producción, Linux real C-01, USB/SSD físico, cambio de
+  letra de unidad, segunda PC/VM/Norton limpio, proveedores reales y revisión legal N-07.
+
 ## v0.3.0 «ALWAYS PORTABLE» — Native Updater y validación portable (2026-12-20)
 
 > Entorno: Windows 11 Pro x64 (10.0.26300), Node 26.15.1, pnpm 12.6.0, git 2.56.1.

@@ -138,7 +138,6 @@ export function PortableUpdaterPanel({ theme }: { readonly theme: ThemeMode }) {
         <p className="text-sm text-muted-foreground">{t('settings.about.nativeUpdater.disabled')}</p>
       ) : (
         <>
-          {state.testMode && <p className="text-xs text-warning">{t('settings.about.nativeUpdater.testMode')}</p>}
           {state.recoveryRequired && (
             <p className="text-sm text-destructive">{t('settings.about.nativeUpdater.recoveryRequired')}</p>
           )}

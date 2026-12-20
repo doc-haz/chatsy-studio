@@ -37,11 +37,44 @@ export interface UpdaterTransactionRecord {
   readonly artifactSha256: string
   readonly artifactSha512: string
   readonly manifestSha256: string
+  readonly descriptorSha256?: string
+  readonly descriptorKeyId?: string
+  readonly manifestKeyId?: string
   readonly requiresDataBackup: boolean
   readonly pendingDataMigrations: boolean
   readonly migrationStarted: boolean
   readonly backupPath?: string
+  readonly backupManifestSha256?: string
+  readonly recoveryPath?: string
+  readonly dataQuarantineComplete?: boolean
   readonly error?: UpdaterErrorPayload
+}
+
+/**
+ * Durable anti-replay and release-identity watermark. Persisted atomically at
+ * `chatsy-data/updates/state.json`; written only after a verified healthy
+ * startup (or rollback bookkeeping) so failed candidates can be retried.
+ */
+export interface UpdaterStateReleaseIdentity {
+  readonly version: string
+  readonly channel: UpdateChannel
+  readonly transactionId: string
+  readonly manifestSha256: string
+  readonly artifactSha256: string
+  readonly descriptorKeyId?: string
+  readonly manifestKeyId?: string
+}
+
+export interface UpdaterStateRecord {
+  readonly schemaVersion: 1
+  readonly currentVersion: string
+  readonly maxHealthyVersion: string
+  readonly channel: UpdateChannel
+  readonly lastTransactionId: string | null
+  readonly lastTransactionPhase: 'committed' | 'rolled-back' | 'recovery-required' | null
+  readonly lastHealthyAt: string
+  readonly updatedAt: string
+  readonly lastHealthyRelease: UpdaterStateReleaseIdentity | null
 }
 
 export interface UpdaterSettingsRecord {
@@ -87,7 +120,6 @@ export interface NativeUpdaterPendingTransaction {
 export interface NativeUpdaterState {
   readonly schemaVersion: 1
   readonly enabled: boolean
-  readonly testMode: boolean
   readonly currentVersion: string
   readonly platform: string
   readonly arch: string

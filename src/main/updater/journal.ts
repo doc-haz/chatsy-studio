@@ -32,10 +32,22 @@ const transactionSchema = z
     artifactSha256: z.string().regex(/^[a-f0-9]{64}$/),
     artifactSha512: z.string().regex(/^[a-f0-9]{128}$/),
     manifestSha256: z.string().regex(/^[a-f0-9]{64}$/),
+    descriptorSha256: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+    descriptorKeyId: z.string().min(1).max(128).optional(),
+    manifestKeyId: z.string().min(1).max(128).optional(),
     requiresDataBackup: z.boolean(),
     pendingDataMigrations: z.boolean(),
     migrationStarted: z.boolean(),
     backupPath: z.string().min(1).optional(),
+    backupManifestSha256: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+    recoveryPath: z.string().min(1).optional(),
+    dataQuarantineComplete: z.boolean().optional(),
     error: z
       .strictObject({
         code: z.string().min(1).max(80),
@@ -44,11 +56,13 @@ const transactionSchema = z
       .optional()
   })
   .superRefine((value, context) => {
-    if (value.backupPath) {
+    for (const field of ['backupPath', 'recoveryPath'] as const) {
+      const candidate = value[field]
+      if (!candidate) continue
       try {
-        validateRelativePath(value.backupPath)
+        validateRelativePath(candidate)
       } catch {
-        context.addIssue({ code: 'custom', path: ['backupPath'], message: 'backupPath must be relative and safe' })
+        context.addIssue({ code: 'custom', path: [field], message: `${field} must be relative and safe` })
       }
     }
     if (value.artifactName.includes('/') || value.artifactName.includes('\\') || value.artifactName.includes('..')) {
@@ -74,6 +88,9 @@ export function createTransactionRecord(input: {
   readonly artifactSha256: string
   readonly artifactSha512: string
   readonly manifestSha256: string
+  readonly descriptorSha256?: string
+  readonly descriptorKeyId?: string
+  readonly manifestKeyId?: string
   readonly requiresDataBackup: boolean
   readonly pendingDataMigrations: boolean
   readonly phase?: UpdaterTransactionPhase
@@ -93,6 +110,9 @@ export function createTransactionRecord(input: {
     artifactSha256: input.artifactSha256,
     artifactSha512: input.artifactSha512,
     manifestSha256: input.manifestSha256,
+    ...(input.descriptorSha256 ? { descriptorSha256: input.descriptorSha256 } : {}),
+    ...(input.descriptorKeyId ? { descriptorKeyId: input.descriptorKeyId } : {}),
+    ...(input.manifestKeyId ? { manifestKeyId: input.manifestKeyId } : {}),
     requiresDataBackup: input.requiresDataBackup,
     pendingDataMigrations: input.pendingDataMigrations,
     migrationStarted: false
@@ -123,7 +143,15 @@ export function updateTransaction(
   patch: Partial<
     Pick<
       UpdaterTransactionRecord,
-      'phase' | 'backupPath' | 'migrationStarted' | 'requiresDataBackup' | 'pendingDataMigrations' | 'error'
+      | 'phase'
+      | 'backupPath'
+      | 'backupManifestSha256'
+      | 'recoveryPath'
+      | 'dataQuarantineComplete'
+      | 'migrationStarted'
+      | 'requiresDataBackup'
+      | 'pendingDataMigrations'
+      | 'error'
     >
   >
 ): UpdaterTransactionRecord {

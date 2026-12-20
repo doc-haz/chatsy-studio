@@ -256,6 +256,7 @@ export interface TestReleaseOptions {
   readonly baseUrl?: string
   readonly requiresDataBackup?: boolean
   readonly minimumVersion?: string
+  readonly minimumUpdaterVersion?: string
   readonly notesUrl?: string
   readonly packageFiles?: Map<string, Buffer>
   readonly overrideManifest?: (manifest: Record<string, unknown>) => Record<string, unknown>
@@ -334,7 +335,8 @@ export function createTestRelease(options: TestReleaseOptions): TestReleaseFixtu
     manifestFile,
     manifestUrl,
     manifestSignatureUrl: manifestSigUrl,
-    publishedAt: '2026-12-20T12:00:00.000Z'
+    publishedAt: '2026-12-20T12:00:00.000Z',
+    ...(options.minimumUpdaterVersion ? { minimumUpdaterVersion: options.minimumUpdaterVersion } : {})
   }
   const descriptorBytes = Buffer.from(`${JSON.stringify(descriptor, null, 2)}\n`, 'utf8')
   const keyId = options.keyId ?? TEST_KEY_ID
@@ -373,6 +375,16 @@ export function createTestRelease(options: TestReleaseOptions): TestReleaseFixtu
     manifestSigUrl,
     artifactUrl: assetUrl,
     keys
+  }
+}
+
+export function authorityForRelease(fixture: TestReleaseFixture): {
+  readonly publicKeys: Readonly<Record<string, string>>
+  readonly revokedKeyIds: readonly string[]
+} {
+  return {
+    publicKeys: { [TEST_KEY_ID]: fixture.keys.publicKeyPem },
+    revokedKeyIds: []
   }
 }
 

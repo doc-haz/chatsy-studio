@@ -1,13 +1,13 @@
-# CHATSY STUDIO v0.3.0 — Arquitectura portable (`ALWAYS PORTABLE`)
+# CHATSY STUDIO v0.3.1 — Arquitectura portable (`ALWAYS PORTABLE`)
 
-> Estado: arquitectura introducida en v0.2.0, vigente en v0.2.1, v0.2.2, v0.2.3 y v0.3.0, y empaquetada
+> Estado: arquitectura introducida en v0.2.0, vigente en v0.2.1, v0.2.2, v0.2.3, v0.2.4, v0.3.0 y v0.3.1, y empaquetada
 > como ZIP portable Windows x64. La validación en USB físico, otra PC Windows y Linux x64
 > sigue pendiente; ver `PORTABLE_VALIDATION.md`.
 
 ## 1. Objetivo y contrato de distribución
 
 - La distribución oficial de Windows x64 es un único ZIP portable autocontenido:
-  `CHATSY-STUDIO-0.3.0-win-x64-portable.zip`.
+  `CHATSY-STUDIO-0.3.1-win-x64-portable.zip`.
 - No se genera instalador NSIS ni autoextraíble (SFX) de 7z/NSIS. El ZIP contiene
   directamente el árbol `win-unpacked` de Electron más el marcador portable y la
   documentación.
@@ -17,7 +17,7 @@
   directos, no se requieren permisos de administrador y no hay actualizaciones
   automáticas (`CHATSY_APP_UPDATES_ENABLED = false`).
 - Los artefactos históricos v0.1.2, v0.2.0, v0.2.1, v0.2.2 y v0.2.3 de `dist/` no se sobrescriben al
-  empaquetar: el build v0.3.0 usa `.portable-build/` como salida intermedia y solo agrega el
+  empaquetar: el build v0.3.1 usa `.portable-build/` como salida intermedia y solo agrega el
   ZIP y sus checksums versionados a `dist/`.
 
 ## 2. Detección del modo portable
@@ -50,7 +50,7 @@ se conserva `CS_DEV_PROFILE_ROOT`/perfil de desarrollo.
 ## 3. Layout de la carpeta portable
 
 ```
-CHATSY-STUDIO-0.3.0-win-x64-portable/
+CHATSY-STUDIO-0.3.1-win-x64-portable/
 ├─ CHATSY STUDIO.exe
 ├─ chatsy-portable.json
 ├─ LEEME.txt
@@ -177,35 +177,43 @@ pnpm chatsy:artifacts:check
 4. Genera `SHA256SUMS.txt` interno para todos los archivos del árbol.
 5. Ejecuta `scripts/chatsy/check-chatsy-artifacts.mjs --unpacked .portable-build/win-unpacked`
    **antes** de escribir en `dist/`; valida la versión dinámica de `package.json`
-   (`0.3.0` en este candidato), marcadores prohibidos, ausencia de recursos heredados,
+   (`0.3.1` en este candidato), marcadores prohibidos, ausencia de recursos heredados,
    licencias de Electron/Chromium/dependencias y la integridad de `SHA256SUMS.txt`.
-6. Crea `dist/CHATSY-STUDIO-0.3.0-win-x64-portable.zip` (raíz del ZIP = contenido de
-   `win-unpacked`), `dist/SHA256SUMS-0.3.0.txt` y `dist/SHA512SUMS-0.3.0.txt` calculando
-   ambos hashes en streaming, sin tocar los artefactos históricos v0.1.2, v0.2.0, v0.2.1 ni v0.2.2 ni v0.2.3.
-   Si falla la creación del ZIP/checksums, elimina solo las salidas parciales de 0.3.0.
+6. Crea `dist/CHATSY-STUDIO-0.3.1-win-x64-portable.zip` (raíz del ZIP = contenido de
+   `win-unpacked`), `dist/SHA256SUMS-0.3.1.txt` y `dist/SHA512SUMS-0.3.1.txt` calculando
+   ambos hashes en streaming, sin tocar los artefactos históricos v0.1.2..v0.3.0.
+   Si falla la creación del ZIP/checksums, elimina solo las salidas parciales de 0.3.1.
 
 ## 8. Actualización y conservación de `chatsy-data`
 
-Para actualizar (por ejemplo 0.2.3 → 0.3.0) se cierra la app, se verifica y extrae el ZIP
+Para actualizar (por ejemplo 0.3.0 → 0.3.1) se cierra la app, se verifica y extrae el ZIP
 nuevo en una carpeta nueva y se copia `chatsy-data/` existente junto al nuevo ejecutable
 —o se reemplazan solo los archivos de la aplicación manteniendo `chatsy-data/`— antes de
 arrancar. El procedimiento completo, con rollback y comprobaciones, está en
-`PORTABLE_UPDATE_GUIDE.md`; v0.3.0 conserva conversaciones, asistentes importados,
+`PORTABLE_UPDATE_GUIDE.md`; v0.3.1 conserva conversaciones, asistentes importados,
 credenciales/vault, Skills, MCP, bases de conocimiento, ajustes y archivos de usuario sin
 cambiar el layout portable ni el formato del vault.
 
-### Actualizador nativo (v0.3.0)
+### Actualizador nativo (v0.3.1)
 
-v0.3.0 incorpora el Native Updater en `src/main/updater/` y un helper transaccional copiado a
-`chatsy-data/updates/helper/` antes de reemplazar el árbol. El servicio permanece detrás de
-`CHATSY_APP_UPDATES_ENABLED=false`; en distribución no se activa la UI operativa, no hay
-comprobaciones automáticas y la actualización sigue siendo manual. El motor verifica
-descriptor/manifiesto firmados con Ed25519, tamaño/SHA-256/SHA-512/Authenticode, extrae en
-staging aislado con validación de rutas/symlinks, crea respaldo verificado antes de
-migraciones, aplica un intercambio idempotente en el mismo volumen y confirma solo tras un
-arranque saludable; si falla, restaura la app y los datos con copia de recuperación. El
-journal usa solo rutas relativas, por lo que mover la carpeta o cambiar la letra de unidad
-antes de aplicar no rompe la transacción. La guía de operación permanece vigente.
+v0.3.0 incorporó el Native Updater en `src/main/updater/` y un helper transaccional copiado a
+`chatsy-data/updates/helper/` antes de reemplazar el árbol; v0.3.1 corrige los cuatro BLOCKER de
+DIESEL sin activar el servicio (`CHATSY_APP_UPDATES_ENABLED=false`). En distribución no se activa
+la UI operativa, no hay comprobaciones automáticas ni mecanismos de prueba por variables de
+entorno; la actualización sigue siendo manual. El motor verifica descriptor/manifiesto firmados
+con Ed25519, tamaño/SHA-256/SHA-512/Authenticode, extrae en staging aislado con validación de
+rutas/symlinks y reautentica el paquete antes de instalar. Antes de cualquier swap crea un
+respaldo integral y verificado de `chatsy-data` (salvo `updates/`, `backups/`, `recovery/`,
+`temp/` y `crashDumps/`, incluyendo archivos/directorios desconocidos, modos, mtimes y SQLite
+WAL/SHM) y confirma el commit solo tras un arranque saludable; el estado durable
+`updates/state.json` registra `maxHealthyVersion` y la identidad saludable, bloquea replay y
+downgrade, y aplica `minimumUpdaterVersion`. En rollback, el estado de la versión fallida se
+conserva íntegro en `chatsy-data/recovery/<transactionId>/` y el árbol previo se restaura y
+verifica byte a byte. El helper valida el helper copiado (SHA-256, sin hardlinks/enlaces) y
+rechaza staging manipulado, `SHA256SUMS.txt` mutable, symlinks/reparse points, hardlinks y
+paquetes o firmas alterados. El journal usa solo rutas relativas, por lo que mover la carpeta o
+cambiar la letra de unidad antes de aplicar no rompe la transacción. La guía de operación
+permanece vigente.
 
 ## 9. Límites conocidos y pendientes de portabilidad
 

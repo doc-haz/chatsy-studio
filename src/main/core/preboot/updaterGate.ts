@@ -9,6 +9,7 @@ import {
   pendingHealthTransactionId
 } from '@main/updater/health'
 import { spawnUpdaterHelperDetached } from '@main/updater/helper'
+import { confirmHealthyInstallation } from '@main/updater/state'
 
 const logger = loggerService.withContext('UpdaterPrebootGate')
 let pendingHealthTransaction: string | null = null
@@ -77,17 +78,31 @@ export async function runUpdaterPrebootGate(): Promise<'handled' | 'continue'> {
 export async function completeUpdaterStartupHealth(): Promise<void> {
   if (!PORTABLE_PATHS) return
   const transactionId = pendingHealthTransaction ?? pendingHealthTransactionId(PORTABLE_PATHS.root, app.getVersion())
-  if (!transactionId) return
+  if (transactionId) {
+    try {
+      completeUpdaterHealthCheck(PORTABLE_PATHS.root, {
+        transactionId,
+        version: app.getVersion(),
+        status: 'ok'
+      })
+      pendingHealthTransaction = null
+      logger.info('Native Updater health marker written', { transactionId })
+    } catch (error) {
+      logger.error('Failed to write Native Updater health marker', error as Error)
+    }
+  }
   try {
-    completeUpdaterHealthCheck(PORTABLE_PATHS.root, {
-      transactionId,
-      version: app.getVersion(),
-      status: 'ok'
-    })
-    pendingHealthTransaction = null
-    logger.info('Native Updater health marker written', { transactionId })
+    // Seed a fresh install's watermark or confirm an ordinary healthy launch.
+    // Missing state with history or corrupt state stays untouched and fail-closed.
+    const confirmation = confirmHealthyInstallation(PORTABLE_PATHS.root, app.getVersion())
+    if (confirmation.action === 'blocked-missing-with-history' || confirmation.action === 'blocked-corrupt') {
+      logger.warn('Native Updater anti-replay state unavailable; updates will fail closed', {
+        action: confirmation.action,
+        reason: confirmation.reason
+      })
+    }
   } catch (error) {
-    logger.error('Failed to write Native Updater health marker', error as Error)
+    logger.error('Failed to reconcile Native Updater healthy state', error as Error)
   }
 }
 

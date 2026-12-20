@@ -56,7 +56,6 @@ export const nativeUpdaterProgressSchema = progressSchema
 export const nativeUpdaterStateSchema = z.strictObject({
   schemaVersion: z.literal(1),
   enabled: z.boolean(),
-  testMode: z.boolean(),
   currentVersion: z.string().min(1),
   platform: z.string().min(1),
   arch: z.string().min(1),

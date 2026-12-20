@@ -8,9 +8,9 @@ import { BaseService, DependsOn, Injectable, Phase, ServicePhase } from '@main/c
 import { PORTABLE_PATHS } from '@main/core/paths/constants'
 import { WindowType } from '@main/core/window/types'
 import { defaultAuthenticodeVerifier } from '@main/updater/authenticode'
-import { isNativeUpdaterRuntimeEnabled, isUpdaterTestMode, resolveUpdaterFeedConfig } from '@main/updater/config'
+import { isNativeUpdaterRuntimeEnabled } from '@main/updater/config'
 import { PortableUpdaterEngine } from '@main/updater/engine'
-import { spawnUpdaterHelperDetached, writeHelperBundle } from '@main/updater/helper'
+import { spawnUpdaterHelperDetached, writeHelperBundle, type HelperAuthority } from '@main/updater/helper'
 import { UpdaterHttpClient } from '@main/updater/network'
 import type { NativeUpdaterProgress, NativeUpdaterState, UpdaterSettingsRecord } from '@shared/updater/types'
 import type { UpdateChannel } from '@shared/updater/versions'
@@ -26,6 +26,7 @@ export class PortableUpdateService extends BaseService {
   private engine: PortableUpdaterEngine | null = null
   private autoCheckTimer: NodeJS.Timeout | null = null
   private helperLaunchRegistered = false
+  private helperAuthority: HelperAuthority | undefined
 
   protected onInit(): void {
     try {
@@ -34,30 +35,27 @@ export class PortableUpdateService extends BaseService {
         logger.info('Native Updater disabled: non-portable deployment')
         return
       }
-      const enabled = isNativeUpdaterRuntimeEnabled(process.env, CHATSY_APP_UPDATES_ENABLED)
-      const testMode = isUpdaterTestMode(process.env)
+      const enabled = isNativeUpdaterRuntimeEnabled(CHATSY_APP_UPDATES_ENABLED)
       const helperBytesEstimate = fs.statSync(process.execPath).size + 64 * 1024
       this.engine = new PortableUpdaterEngine({
         root: portableRoot,
         currentVersion: app.getVersion(),
         enabled,
-        testMode,
         helperBytesEstimate,
         requireFullPortableLayout: true,
-        feedConfigProvider: () => resolveUpdaterFeedConfig(process.env),
         http: new UpdaterHttpClient({
           fetchImpl: (url, init) => net.fetch(url, init)
         }),
         authenticodeVerifier: defaultAuthenticodeVerifier,
-        prepareHelperBundle: (root) => {
-          writeHelperBundle(root)
+        prepareHelperBundle: (root, _transactionId, authority) => {
+          this.helperAuthority = authority
+          writeHelperBundle(root, { authority })
         },
         onStateChange: (state) => this.broadcastState(state),
         onProgress: (progress) => this.broadcastProgress(progress)
       })
       logger.info('Native Updater engine initialized', {
         enabled,
-        testMode,
         channel: this.engine.getSettings().channel
       })
     } catch (error) {
@@ -82,7 +80,6 @@ export class PortableUpdateService extends BaseService {
     return {
       schemaVersion: 1,
       enabled: false,
-      testMode: isUpdaterTestMode(process.env),
       currentVersion: app.getVersion(),
       platform: process.platform === 'win32' ? 'windows' : process.platform === 'linux' ? 'linux' : process.platform,
       arch: process.arch,
@@ -180,7 +177,8 @@ export class PortableUpdateService extends BaseService {
           spawnUpdaterHelperDetached(root, {
             mode: 'apply',
             transactionId,
-            waitPid: process.pid
+            waitPid: process.pid,
+            authority: this.helperAuthority
           })
         } catch (error) {
           logger.error('Failed to spawn Native Updater helper', error as Error)

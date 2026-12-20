@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import path from 'node:path'
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
@@ -249,6 +250,136 @@ export function inspectZipArchive(zipPath: string, options: ArchiveExtractOption
     directories: directory.entries.length - files,
     totalUncompressedBytes: directory.entries.reduce((sum, entry) => sum + entry.uncompressedSize, 0)
   }
+}
+
+async function hashZipEntryData(
+  zipPath: string,
+  fd: number,
+  entry: ZipCentralEntry,
+  centralDirectoryOffset: number,
+  fileSize: number
+): Promise<string> {
+  if (entry.isDirectory) return createHashForEntry().digest('hex')
+  const dataStart = readLocalEntryDataStart(fd, entry)
+  const dataEnd = dataStart + entry.compressedSize
+  if (dataEnd > fileSize || dataStart > centralDirectoryOffset) {
+    throw new UpdaterError('ARCHIVE_INVALID', `ZIP entry data out of bounds: ${entry.relativePath}`)
+  }
+  const hash = createHashForEntry()
+  let bytes = 0
+  let crc = 0xffffffff
+  const consume = (chunk: Buffer): void => {
+    bytes += chunk.length
+    if (bytes > entry.uncompressedSize) {
+      throw new UpdaterError('ARCHIVE_CORRUPT', 'ZIP entry expands beyond declared size')
+    }
+    crc = crc32Update(crc, chunk)
+    hash.update(chunk)
+  }
+  if (entry.compressionMethod === 0) {
+    if (entry.compressedSize !== entry.uncompressedSize) {
+      throw new UpdaterError('ARCHIVE_INVALID', `Stored ZIP entry size mismatch: ${entry.relativePath}`)
+    }
+    if (entry.compressedSize > 0) {
+      const buffer = Buffer.allocUnsafe(1024 * 1024)
+      let position = dataStart
+      while (position < dataEnd) {
+        const toRead = Math.min(buffer.length, dataEnd - position)
+        const read = fs.readSync(fd, buffer, 0, toRead, position)
+        if (read <= 0) throw new UpdaterError('ARCHIVE_CORRUPT', `Unexpected EOF in ZIP: ${entry.relativePath}`)
+        consume(buffer.subarray(0, read))
+        position += read
+      }
+    }
+  } else if (entry.compressedSize === 0) {
+    if (entry.uncompressedSize !== 0 || entry.crc32 >>> 0 !== 0) {
+      throw new UpdaterError('ARCHIVE_CORRUPT', `Empty deflate entry is invalid: ${entry.relativePath}`)
+    }
+  } else {
+    const source = fs.createReadStream(zipPath, { start: dataStart, end: dataEnd - 1, autoClose: true })
+    const inflate = zlib.createInflateRaw()
+    source.on('error', (error) => inflate.destroy(error))
+    source.pipe(inflate)
+    for await (const chunk of inflate) {
+      consume(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk))
+    }
+  }
+  if (bytes !== entry.uncompressedSize) {
+    throw new UpdaterError('ARCHIVE_CORRUPT', `ZIP entry size does not match central directory: ${entry.relativePath}`)
+  }
+  if ((crc ^ 0xffffffff) >>> 0 !== entry.crc32 >>> 0) {
+    throw new UpdaterError('ARCHIVE_CORRUPT', `ZIP entry CRC-32 mismatch: ${entry.relativePath}`)
+  }
+  return hash.digest('hex')
+}
+
+function createHashForEntry() {
+  return createHash('sha256')
+}
+
+/**
+ * Cryptographically binds an already-extracted directory tree to the exact
+ * bytes of a ZIP verified against the signed manifest. It never trusts the
+ * mutable `SHA256SUMS.txt` inside the extracted tree as a root of trust.
+ */
+export async function verifyExtractedTreeMatchesZip(
+  zipPath: string,
+  extractedRoot: string,
+  options: ArchiveExtractOptions = {}
+): Promise<{ readonly files: number; readonly totalBytes: number; readonly inventory: Map<string, string> }> {
+  const resolvedRoot = path.resolve(extractedRoot)
+  const rootStats = fs.lstatSync(resolvedRoot)
+  if (!rootStats.isDirectory() || rootStats.isSymbolicLink()) {
+    throw new UpdaterError('PACKAGE_INVALID', 'Extracted package root is not a regular directory')
+  }
+  const directory = readZipCentralDirectory(zipPath, options)
+  const zipFiles = new Map<string, ZipCentralEntry>()
+  for (const entry of directory.entries) {
+    if (!entry.isDirectory) zipFiles.set(entry.relativePath, entry)
+  }
+  const treeFiles = listRegularFilesNoFollow(resolvedRoot)
+  const treeSet = new Set(treeFiles)
+  if (treeSet.size !== zipFiles.size) {
+    throw new UpdaterError(
+      'PACKAGE_INVALID',
+      `Extracted tree file count ${treeSet.size} does not match authenticated ZIP ${zipFiles.size}`
+    )
+  }
+  for (const file of treeFiles) {
+    if (!zipFiles.has(file)) {
+      throw new UpdaterError('PACKAGE_INVALID', `Unlisted file in extracted package: ${file}`)
+    }
+    const stats = fs.lstatSync(path.join(resolvedRoot, ...file.split('/')))
+    if (!stats.isFile() || stats.isSymbolicLink() || stats.nlink > 1) {
+      throw new UpdaterError('PACKAGE_INVALID', `Unsafe file type in extracted package: ${file}`)
+    }
+  }
+  const fd = fs.openSync(zipPath, 'r')
+  const inventory = new Map<string, string>()
+  let totalBytes = 0
+  try {
+    const fileSize = fs.fstatSync(fd).size
+    for (const [relative, entry] of zipFiles) {
+      const expectedHash = await hashZipEntryData(zipPath, fd, entry, directory.centralDirectoryOffset, fileSize)
+      const target = resolveUnderRoot(resolvedRoot, relative)
+      const stats = fs.lstatSync(target)
+      if (!stats.isFile() || stats.isSymbolicLink() || stats.nlink > 1) {
+        throw new UpdaterError('PACKAGE_INVALID', `Unsafe file in extracted package: ${relative}`)
+      }
+      if (stats.size !== entry.uncompressedSize) {
+        throw new UpdaterError('HASH_MISMATCH', `Extracted file size differs from authenticated ZIP: ${relative}`)
+      }
+      const actualHash = hashFileHex(target, 'sha256')
+      if (actualHash !== expectedHash) {
+        throw new UpdaterError('HASH_MISMATCH', `Extracted file content differs from authenticated ZIP: ${relative}`)
+      }
+      inventory.set(relative, expectedHash)
+      totalBytes += entry.uncompressedSize
+    }
+  } finally {
+    fs.closeSync(fd)
+  }
+  return { files: inventory.size, totalBytes, inventory }
 }
 
 function readLocalEntryDataStart(fd: number, entry: ZipCentralEntry): number {
@@ -769,8 +900,8 @@ export function verifyInternalChecksumFile(
     }
     const filePath = resolveUnderRoot(resolvedRoot, relative)
     const stats = fs.lstatSync(filePath)
-    if (!stats.isFile() || stats.isSymbolicLink()) {
-      throw new UpdaterError('PACKAGE_INVALID', `Package entry is not a regular file: ${relative}`)
+    if (!stats.isFile() || stats.isSymbolicLink() || stats.nlink > 1) {
+      throw new UpdaterError('PACKAGE_INVALID', `Package entry is not an unlinked regular file: ${relative}`)
     }
     totalBytes += stats.size
     if (totalBytes > maxTotalBytes) throw new UpdaterError('ARCHIVE_TOO_LARGE', 'Package exceeds size limit')

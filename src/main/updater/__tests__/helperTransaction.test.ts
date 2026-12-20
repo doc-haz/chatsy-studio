@@ -7,6 +7,8 @@ import path from 'node:path'
 
 import { afterEach, describe, expect, it } from 'vitest'
 
+import { channelForVersion } from '@shared/updater/versions'
+
 import {
   createTransactionRecord,
   readHealthRecord,
@@ -15,7 +17,20 @@ import {
   writeTransaction
 } from '../journal'
 import { getUpdaterPaths, transactionRollbackDir, transactionStagingDir } from '../paths'
-import { checksumFileContent, packageFiles, writePackageTree } from './fixtures'
+import { writeUpdaterState } from '../state'
+import {
+  TEST_KEY_ID,
+  createTestRelease,
+  packageFiles,
+  sha256Hex,
+  writePackageTree,
+  type TestReleaseFixture
+} from './fixtures'
+
+interface HelperAuthorityInput {
+  readonly publicKeys: Readonly<Record<string, string>>
+  readonly revokedKeyIds: readonly string[]
+}
 
 interface HelperModule {
   runApply(options: Record<string, unknown>): Promise<{ status: string; transaction?: Record<string, unknown> }>
@@ -26,13 +41,26 @@ interface HelperModule {
     options: Record<string, unknown>
   ): { transaction: Record<string, unknown> }
   createDataBackup(root: string, transaction: Record<string, unknown>, options?: Record<string, unknown>): unknown
-  verifyDataBackup(root: string, backupPath: string): { complete: boolean; entries: unknown[] }
+  verifyDataBackup(
+    root: string,
+    backupPath: string,
+    options?: Record<string, unknown>
+  ): { complete: boolean; entries: unknown[]; directories: unknown[]; schemaVersion: number }
   acquireLockSync(lockFile: string, options?: { waitMs?: number }): { release(): void }
   updaterPaths(root: string): Record<string, string>
 }
 
 const require = createRequire(import.meta.url)
-const helper = require('../helper/apply-update.cjs') as HelperModule
+const rawHelper = require('../helper/apply-update.cjs') as HelperModule
+const helperAuthorities = new Map<string, HelperAuthorityInput>()
+const helper: HelperModule = {
+  ...rawHelper,
+  runApply: (options) =>
+    rawHelper.runApply({
+      authority: helperAuthorities.get(String(options.transactionId)),
+      ...options
+    })
+}
 const tempDirs: string[] = []
 
 afterEach(() => {
@@ -55,6 +83,8 @@ interface TreeFixture {
   readonly transaction: ReturnType<typeof createTransactionRecord>
   readonly oldFiles: Map<string, Buffer>
   readonly oldData: Map<string, string>
+  readonly release: TestReleaseFixture
+  readonly authority: HelperAuthorityInput
 }
 
 function setupTree(
@@ -78,36 +108,116 @@ function setupTree(
     ['profile/Data/Notes/nota.txt', 'nota vieja'],
     ['config/updater-settings.json', '{"schemaVersion":1,"channel":"stable","autoCheck":false}'],
     ['credentials/vault.json', 'encrypted-vault-old'],
-    ['logs/app.log', 'old log']
+    ['logs/app.log', 'old log'],
+    ['user-files/important.txt', 'ORIGINAL-USER-FILE'],
+    ['user-notes/journal.md', 'ORIGINAL-USER-NOTE'],
+    ['exports/report.md', 'ORIGINAL-EXPORT'],
+    ['unknown-top-level/keepsake.txt', 'ORIGINAL-UNKNOWN-USER-DATA']
   ])
   for (const [relative, content] of oldData) {
     const target = path.join(root, 'chatsy-data', ...relative.split('/'))
     fs.mkdirSync(path.dirname(target), { recursive: true })
     fs.writeFileSync(target, content, 'utf8')
   }
+  fs.mkdirSync(path.join(root, 'chatsy-data', 'empty-user-dir'), { recursive: true })
 
-  const newFiles = packageFiles(options.version ?? '0.3.0')
+  const version = options.version ?? '0.3.0'
+  const channel = options.channel ?? 'stable'
+  const newFiles = packageFiles(version)
   newFiles.set('new-feature.txt', Buffer.from('new-only', 'utf8'))
-  const newTree = new Map(newFiles)
-  newTree.set('SHA256SUMS.txt', checksumFileContent(newTree))
-
+  const release = createTestRelease({
+    version,
+    channel,
+    packageFiles: newFiles,
+    requiresDataBackup: options.requiresDataBackup ?? false
+  })
+  const manifest = release.manifest as {
+    assets: Array<{ name: string; size: number; sha256: string; sha512: string }>
+  }
+  const asset = manifest.assets[0]
+  const fromVersion = options.currentVersion ?? '0.2.4'
   const transaction = createTransactionRecord({
-    fromVersion: options.currentVersion ?? '0.2.4',
-    toVersion: options.version ?? '0.3.0',
-    channel: options.channel ?? 'stable',
-    artifactName: 'CHATSY-STUDIO-0.3.0-win-x64-portable.zip',
-    artifactSize: 1234,
-    artifactSha256: 'a'.repeat(64),
-    artifactSha512: 'b'.repeat(128),
-    manifestSha256: 'c'.repeat(64),
-    requiresDataBackup: options.requiresDataBackup ?? false,
+    fromVersion,
+    toVersion: version,
+    channel,
+    artifactName: asset.name,
+    artifactSize: asset.size,
+    artifactSha256: asset.sha256,
+    artifactSha512: asset.sha512,
+    manifestSha256: sha256Hex(release.manifestBytes),
+    descriptorSha256: sha256Hex(release.descriptorBytes),
+    descriptorKeyId: TEST_KEY_ID,
+    manifestKeyId: TEST_KEY_ID,
+    requiresDataBackup: true,
     pendingDataMigrations: false,
     phase: 'awaiting-restart'
   })
   const staging = transactionStagingDir(root, transaction.transactionId)
-  writePackageTree(path.join(staging, 'extracted'), newTree, { withChecksums: false })
+  const extracted = path.join(staging, 'extracted')
+  writePackageTree(extracted, newFiles, { withChecksums: true })
+  const download = path.join(staging, 'download')
+  fs.mkdirSync(download, { recursive: true })
+  fs.writeFileSync(path.join(download, asset.name), release.zipBytes)
+  const authorityDir = path.join(staging, 'authority')
+  fs.mkdirSync(authorityDir, { recursive: true })
+  fs.writeFileSync(path.join(authorityDir, 'descriptor.json'), release.descriptorBytes)
+  fs.writeFileSync(path.join(authorityDir, 'descriptor.sig.json'), release.descriptorSigBytes)
+  fs.writeFileSync(path.join(authorityDir, 'manifest.json'), release.manifestBytes)
+  fs.writeFileSync(path.join(authorityDir, 'manifest.sig.json'), release.manifestSigBytes)
+  writeUpdaterState(root, {
+    schemaVersion: 1,
+    currentVersion: fromVersion,
+    maxHealthyVersion: fromVersion,
+    channel: channelForVersion(fromVersion) ?? 'stable',
+    lastTransactionId: null,
+    lastTransactionPhase: null,
+    lastHealthyAt: '2026-12-20T12:00:00.000Z',
+    updatedAt: '2026-12-20T12:00:00.000Z',
+    lastHealthyRelease: null
+  })
+  const authority: HelperAuthorityInput = {
+    publicKeys: { [TEST_KEY_ID]: release.keys.publicKeyPem },
+    revokedKeyIds: []
+  }
+  helperAuthorities.set(transaction.transactionId, authority)
   writeTransaction(root, transaction)
-  return { root, transaction, oldFiles, oldData }
+  return { root, transaction, oldFiles, oldData, release, authority }
+}
+
+function restageRelease(fixture: TreeFixture, release: TestReleaseFixture, files: Map<string, Buffer>): void {
+  const staging = transactionStagingDir(fixture.root, fixture.transaction.transactionId)
+  fs.rmSync(staging, { recursive: true, force: true })
+  const manifest = release.manifest as {
+    assets: Array<{ name: string; size: number; sha256: string; sha512: string }>
+  }
+  const asset = manifest.assets[0]
+  writePackageTree(path.join(staging, 'extracted'), files, { withChecksums: true })
+  const download = path.join(staging, 'download')
+  fs.mkdirSync(download, { recursive: true })
+  fs.writeFileSync(path.join(download, asset.name), release.zipBytes)
+  const authorityDir = path.join(staging, 'authority')
+  fs.mkdirSync(authorityDir, { recursive: true })
+  fs.writeFileSync(path.join(authorityDir, 'descriptor.json'), release.descriptorBytes)
+  fs.writeFileSync(path.join(authorityDir, 'descriptor.sig.json'), release.descriptorSigBytes)
+  fs.writeFileSync(path.join(authorityDir, 'manifest.json'), release.manifestBytes)
+  fs.writeFileSync(path.join(authorityDir, 'manifest.sig.json'), release.manifestSigBytes)
+  const current = readTransaction(fixture.root)
+  if (!current) throw new Error('missing transaction')
+  writeTransaction(fixture.root, {
+    ...current,
+    artifactName: asset.name,
+    artifactSize: asset.size,
+    artifactSha256: asset.sha256,
+    artifactSha512: asset.sha512,
+    manifestSha256: sha256Hex(release.manifestBytes),
+    descriptorSha256: sha256Hex(release.descriptorBytes),
+    descriptorKeyId: TEST_KEY_ID,
+    manifestKeyId: TEST_KEY_ID
+  })
+  helperAuthorities.set(current.transactionId, {
+    publicKeys: { [TEST_KEY_ID]: release.keys.publicKeyPem },
+    revokedKeyIds: []
+  })
 }
 
 function readTreeSnapshot(root: string, exclude: string[] = []): Map<string, string> {
@@ -130,20 +240,23 @@ function readTreeSnapshot(root: string, exclude: string[] = []): Map<string, str
 function dataSnapshot(root: string): Map<string, string> {
   const snapshot = new Map<string, string>()
   const dataRoot = path.join(root, 'chatsy-data')
-  const roots = ['profile', 'home', 'config', 'credentials', 'logs']
-  for (const name of roots) {
-    const directory = path.join(dataRoot, name)
-    if (!fs.existsSync(directory)) continue
-    const visit = (current: string, prefix: string): void => {
-      for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
-        const full = path.join(current, entry.name)
-        const relative = `${prefix}/${entry.name}`
-        if (entry.isDirectory()) visit(full, relative)
-        else if (entry.isFile()) snapshot.set(relative, fs.readFileSync(full, 'utf8'))
+  const excluded = new Set(['updates', 'backups', 'recovery', 'temp', 'crashDumps'])
+  const visit = (current: string, prefix: string): void => {
+    for (const entry of fs.readdirSync(current, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      if (!prefix && excluded.has(entry.name)) continue
+      const full = path.join(current, entry.name)
+      const relative = prefix ? `${prefix}/${entry.name}` : entry.name
+      if (entry.isDirectory()) {
+        snapshot.set(`${relative}/`, '<dir>')
+        visit(full, relative)
+      } else if (entry.isFile()) {
+        snapshot.set(relative, fs.readFileSync(full, 'utf8'))
+      } else {
+        snapshot.set(relative, '<special>')
       }
     }
-    visit(directory, name)
   }
+  if (fs.existsSync(dataRoot)) visit(dataRoot, '')
   return snapshot
 }
 
@@ -199,6 +312,15 @@ describe('transactional helper: swap, commit, rollback and data safety', () => {
     expect(fs.readFileSync(path.join(fixture.root, 'LEEME.txt'), 'utf8')).toContain('0.3.0')
     expect(fs.existsSync(path.join(fixture.root, 'user-created.txt'))).toBe(true)
     expect(dataSnapshot(fixture.root)).toEqual(beforeData)
+    const committedState = JSON.parse(
+      fs.readFileSync(path.join(fixture.root, 'chatsy-data', 'updates', 'state.json'), 'utf8')
+    ) as Record<string, unknown>
+    expect(committedState).toMatchObject({
+      currentVersion: '0.3.0',
+      maxHealthyVersion: '0.3.0',
+      lastTransactionId: fixture.transaction.transactionId,
+      lastTransactionPhase: 'committed'
+    })
   })
 
   it('rolls back automatically when health is missing/failed, restoring old tree and removing new files', async () => {
@@ -240,15 +362,40 @@ describe('transactional helper: swap, commit, rollback and data safety', () => {
     expect(verifiedBackup.entries.length).toBeGreaterThan(0)
     const backupManifest = JSON.parse(
       fs.readFileSync(path.join(fixture.root, ...backupPath.split('/'), 'backup-manifest.json'), 'utf8')
-    ) as { entries: Array<{ relative: string; sha256: string; size: number }> }
+    ) as {
+      schemaVersion: number
+      entries: Array<{ relative: string; sha256: string; size: number; mode: number }>
+      directories: Array<{ relative: string; mode: number }>
+    }
+    expect(backupManifest.schemaVersion).toBe(2)
     expect(backupManifest.entries.some((entry) => entry.relative === 'profile/Data/cherrystudio.sqlite')).toBe(true)
+    for (const expected of [
+      'user-files/important.txt',
+      'user-notes/journal.md',
+      'exports/report.md',
+      'unknown-top-level/keepsake.txt'
+    ]) {
+      const entry = backupManifest.entries.find((candidate) => candidate.relative === expected)
+      expect(entry, expected).toBeTruthy()
+      expect(typeof entry!.mode).toBe('number')
+    }
+    expect(backupManifest.directories.some((entry) => entry.relative === 'empty-user-dir')).toBe(true)
 
-    // Simulate the new version migrating data, then failing health.
+    // Simulate the new version modifying, deleting and creating user data, then failing health.
     fs.writeFileSync(
       path.join(fixture.root, 'chatsy-data', 'profile', 'Data', 'cherrystudio.sqlite'),
       'db-new-migrated'
     )
     fs.writeFileSync(path.join(fixture.root, 'chatsy-data', 'profile', 'Data', 'migrated-only.txt'), 'new')
+    fs.writeFileSync(
+      path.join(fixture.root, 'chatsy-data', 'user-files', 'important.txt'),
+      'NEW-VERSION-CHANGED-USER-FILE'
+    )
+    fs.rmSync(path.join(fixture.root, 'chatsy-data', 'user-notes', 'journal.md'), { force: true })
+    fs.writeFileSync(path.join(fixture.root, 'chatsy-data', 'exports', 'new-export.txt'), 'NEW-EXPORT')
+    fs.writeFileSync(path.join(fixture.root, 'chatsy-data', 'unknown-top-level', 'keepsake.txt'), 'NEW-UNKNOWN-CHANGED')
+    fs.mkdirSync(path.join(fixture.root, 'chatsy-data', 'new-unknown-dir'), { recursive: true })
+    fs.writeFileSync(path.join(fixture.root, 'chatsy-data', 'new-unknown-dir', 'file.txt'), 'NEW-UNKNOWN-FILE')
     writeHealthRecord(fixture.root, {
       schemaVersion: 1,
       transactionId: fixture.transaction.transactionId,
@@ -266,24 +413,40 @@ describe('transactional helper: swap, commit, rollback and data safety', () => {
     expect(recoveryDirs.length).toBe(1)
     const recoveredDataFile = path.join(recoveryRoot, recoveryDirs[0], 'profile', 'Data', 'cherrystudio.sqlite')
     expect(fs.readFileSync(recoveredDataFile, 'utf8')).toBe('db-new-migrated')
+    expect(fs.readFileSync(path.join(recoveryRoot, recoveryDirs[0], 'user-files', 'important.txt'), 'utf8')).toBe(
+      'NEW-VERSION-CHANGED-USER-FILE'
+    )
+    expect(fs.readFileSync(path.join(recoveryRoot, recoveryDirs[0], 'exports', 'new-export.txt'), 'utf8')).toBe(
+      'NEW-EXPORT'
+    )
+    expect(fs.readFileSync(path.join(recoveryRoot, recoveryDirs[0], 'new-unknown-dir', 'file.txt'), 'utf8')).toBe(
+      'NEW-UNKNOWN-FILE'
+    )
     // Backup remains available for the user after rollback.
     expect(fs.existsSync(path.join(fixture.root, ...backupPath.split('/'), 'backup-manifest.json'))).toBe(true)
+    const rolledBackState = JSON.parse(
+      fs.readFileSync(path.join(fixture.root, 'chatsy-data', 'updates', 'state.json'), 'utf8')
+    ) as Record<string, unknown>
+    expect(rolledBackState).toMatchObject({
+      currentVersion: '0.2.4',
+      maxHealthyVersion: '0.2.4',
+      lastTransactionPhase: 'rolled-back'
+    })
   })
 
   it('aborts on collision with an unknown user file and leaves the tree untouched', async () => {
     const fixture = setupTree()
-    const extracted = path.join(transactionStagingDir(fixture.root, fixture.transaction.transactionId), 'extracted')
     const newFiles = packageFiles('0.3.0')
     newFiles.set('user-created.txt', Buffer.from('overwrite attempt', 'utf8'))
-    const tree = new Map(newFiles)
-    tree.set('SHA256SUMS.txt', checksumFileContent(tree))
-    fs.rmSync(extracted, { recursive: true, force: true })
-    writePackageTree(extracted, tree, { withChecksums: false })
+    const release = createTestRelease({ version: '0.3.0', channel: 'stable', packageFiles: newFiles })
+    restageRelease(fixture, release, newFiles)
     const before = readTreeSnapshot(fixture.root, ['chatsy-data'])
+    const beforeData = dataSnapshot(fixture.root)
     await expect(
       helper.runApply({ root: fixture.root, transactionId: fixture.transaction.transactionId, launch: false })
     ).rejects.toMatchObject({ code: 'TRANSACTION_CONFLICT' })
     expect(readTreeSnapshot(fixture.root, ['chatsy-data'])).toEqual(before)
+    expect(dataSnapshot(fixture.root)).toEqual(beforeData)
     expect(fs.readFileSync(path.join(fixture.root, 'user-created.txt'), 'utf8')).toBe('do not touch me')
     expect(readTransaction(fixture.root)?.phase).toBe('failed')
   })

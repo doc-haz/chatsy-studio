@@ -9,11 +9,13 @@ import { PortableUpdaterEngine } from '../engine'
 import { readTransaction } from '../journal'
 import { UpdaterHttpClient } from '../network'
 import { getUpdaterPaths, transactionStagingDir } from '../paths'
+import { writeUpdaterState } from '../state'
 import {
   TEST_BASE_URL,
   TEST_KEY_ID,
   createTestRelease,
   packageFiles,
+  sha256Hex,
   writePackageTree,
   type TestReleaseFixture
 } from './fixtures'
@@ -26,6 +28,17 @@ function makeRoot(): string {
   tempDirs.push(directory)
   fs.mkdirSync(path.join(directory, 'chatsy-data', 'profile', 'Data'), { recursive: true })
   fs.writeFileSync(path.join(directory, 'chatsy-data', 'profile', 'Data', 'cherrystudio.sqlite'), 'db-old')
+  writeUpdaterState(directory, {
+    schemaVersion: 1,
+    currentVersion: '0.2.4',
+    maxHealthyVersion: '0.2.4',
+    channel: 'stable',
+    lastTransactionId: null,
+    lastTransactionPhase: null,
+    lastHealthyAt: '2026-12-20T12:00:00.000Z',
+    updatedAt: '2026-12-20T12:00:00.000Z',
+    lastHealthyRelease: null
+  })
   writePackageTree(directory, packageFiles('0.2.4'))
   return directory
 }
@@ -57,8 +70,7 @@ function configFor(fixture: TestReleaseFixture): UpdaterFeedConfig {
   return {
     baseUrl: TEST_BASE_URL,
     publicKeys: { [TEST_KEY_ID]: fixture.keys.publicKeyPem },
-    revokedKeyIds: new Set<string>(),
-    testMode: true
+    revokedKeyIds: new Set<string>()
   }
 }
 
@@ -71,7 +83,6 @@ function createEngine(
     root,
     currentVersion: '0.2.4',
     enabled: true,
-    testMode: true,
     platform: 'win32',
     arch: 'x64',
     feedConfigProvider: () => configFor(fixture),
@@ -98,7 +109,6 @@ describe('PortableUpdaterEngine end-to-end state machine', () => {
     })
     expect(engine.getState()).toMatchObject({
       enabled: true,
-      testMode: true,
       phase: 'idle',
       channel: 'stable',
       autoCheck: false,
@@ -122,7 +132,7 @@ describe('PortableUpdaterEngine end-to-end state machine', () => {
     expect(staged.downloadProgress).toMatchObject({ percent: 100 })
     expect(progress.at(-1)).toBe(fixture.zipBytes.length)
     const transaction = readTransaction(root)
-    expect(transaction).toMatchObject({ phase: 'staged', toVersion: '0.3.0', requiresDataBackup: false })
+    expect(transaction).toMatchObject({ phase: 'staged', toVersion: '0.3.0', requiresDataBackup: true })
     const stagingDir = transactionStagingDir(root, transaction!.transactionId)
     expect(fs.existsSync(path.join(stagingDir, 'download', 'CHATSY-STUDIO-0.3.0-win-x64-portable.zip'))).toBe(true)
     expect(fs.existsSync(path.join(stagingDir, 'extracted', 'resources', 'app.asar'))).toBe(true)
@@ -132,11 +142,97 @@ describe('PortableUpdaterEngine end-to-end state machine', () => {
 
     const install = await engine.installUpdate()
     expect(install.started).toBe(true)
-    expect(prepareHelperBundle).toHaveBeenCalledWith(root, transaction!.transactionId)
+    expect(prepareHelperBundle).toHaveBeenCalledWith(root, transaction!.transactionId, {
+      publicKeys: { [TEST_KEY_ID]: fixture.keys.publicKeyPem },
+      revokedKeyIds: []
+    })
     expect(readTransaction(root)?.phase).toBe('awaiting-restart')
     expect(install.state.phase).toBe('awaiting-restart')
     expect(states).toContain('checking')
     expect(states).toContain('downloading')
+    const authorityDir = path.join(transactionStagingDir(root, transaction!.transactionId), 'authority')
+    for (const name of ['descriptor.json', 'descriptor.sig.json', 'manifest.json', 'manifest.sig.json']) {
+      expect(fs.existsSync(path.join(authorityDir, name))).toBe(true)
+    }
+  })
+
+  it('fails closed on missing or corrupt anti-replay state before any feed request', async () => {
+    const root = makeRoot()
+    const stateFile = path.join(root, 'chatsy-data', 'updates', 'state.json')
+    fs.writeFileSync(stateFile, '{broken', 'utf8')
+    const requests: string[] = []
+    const fixture = createTestRelease({ version: '0.3.0', channel: 'stable' })
+    const engine = createEngine(root, fixture, {
+      http: new UpdaterHttpClient({
+        fetchImpl: async (url) => {
+          requests.push(url)
+          return new Response('must not be requested', { status: 500 })
+        }
+      })
+    })
+    const corrupt = await engine.checkForUpdates()
+    expect(corrupt.lastError?.code).toBe('STATE_CORRUPT')
+    expect(requests).toEqual([])
+
+    fs.rmSync(stateFile, { force: true })
+    const missing = await engine.checkForUpdates()
+    expect(missing.lastError?.code).toBe('STATE_MISSING')
+    expect(requests).toEqual([])
+  })
+
+  it('rejects replay at the confirmed healthy watermark before download', async () => {
+    const root = makeRoot()
+    const stateFile = path.join(root, 'chatsy-data', 'updates', 'state.json')
+    const fixture = createTestRelease({ version: '0.3.0', channel: 'stable' })
+    // Found an older app tree with state recording that 0.3.0 already committed healthy.
+    fs.writeFileSync(
+      stateFile,
+      JSON.stringify({
+        schemaVersion: 1,
+        currentVersion: '0.3.0',
+        maxHealthyVersion: '0.3.0',
+        channel: 'stable',
+        lastTransactionId: null,
+        lastTransactionPhase: 'committed',
+        lastHealthyAt: '2026-12-20T12:00:00.000Z',
+        updatedAt: '2026-12-20T12:00:00.000Z',
+        lastHealthyRelease: null
+      }),
+      'utf8'
+    )
+    const engine = createEngine(root, fixture)
+    const state = await engine.checkForUpdates()
+    expect(state.phase).toBe('idle')
+    expect(state.lastError?.code).toBe('REPLAY_FORBIDDEN')
+  })
+
+  it('re-enforces state before install if the healthy watermark changes after staging', async () => {
+    const root = makeRoot()
+    const fixture = createTestRelease({ version: '0.3.0', channel: 'stable' })
+    const prepareHelperBundle = vi.fn()
+    const engine = createEngine(root, fixture, { prepareHelperBundle })
+    await engine.checkForUpdates()
+    await engine.downloadUpdate('0.3.0')
+    const stateFile = path.join(root, 'chatsy-data', 'updates', 'state.json')
+    const state = JSON.parse(fs.readFileSync(stateFile, 'utf8')) as Record<string, unknown>
+    fs.writeFileSync(
+      stateFile,
+      JSON.stringify({ ...state, currentVersion: '0.3.0', maxHealthyVersion: '0.3.0' }),
+      'utf8'
+    )
+    const install = await engine.installUpdate()
+    expect(install.started).toBe(false)
+    expect(install.state.lastError?.code).toBe('REPLAY_FORBIDDEN')
+    expect(prepareHelperBundle).not.toHaveBeenCalled()
+    expect(readTransaction(root)?.phase).toBe('failed')
+  })
+
+  it('rejects a signed release whose descriptor requires a newer updater', async () => {
+    const root = makeRoot()
+    const fixture = createTestRelease({ version: '0.3.1', channel: 'stable', minimumUpdaterVersion: '99.0.0' })
+    const engine = createEngine(root, fixture)
+    const state = await engine.checkForUpdates()
+    expect(state.lastError?.code).toBe('MINIMUM_UPDATER_VERSION_UNMET')
   })
 
   it('rejects tampered signed manifest before any download starts', async () => {
@@ -229,6 +325,29 @@ describe('PortableUpdaterEngine end-to-end state machine', () => {
     expect(readTransaction(root)?.phase).toBe('failed')
   })
 
+  it('rejects coordinated extracted file + local SHA256SUMS modification before install', async () => {
+    const root = makeRoot()
+    const fixture = createTestRelease({ version: '0.3.0', channel: 'stable' })
+    const engine = createEngine(root, fixture)
+    await engine.checkForUpdates()
+    await engine.downloadUpdate('0.3.0')
+    const transaction = readTransaction(root)!
+    const extracted = path.join(transactionStagingDir(root, transaction.transactionId), 'extracted')
+    const tamperedContent = `${fs.readFileSync(path.join(extracted, 'LEEME.txt'), 'utf8')}tampered`
+    fs.writeFileSync(path.join(extracted, 'LEEME.txt'), tamperedContent, 'utf8')
+    const sumsPath = path.join(extracted, 'SHA256SUMS.txt')
+    const updatedSums = fs
+      .readFileSync(sumsPath, 'utf8')
+      .split(/\r?\n/)
+      .map((line) => (line.endsWith('  LEEME.txt') ? `${sha256Hex(tamperedContent)}  LEEME.txt` : line))
+      .join('\n')
+    fs.writeFileSync(sumsPath, updatedSums, 'utf8')
+    const result = await engine.installUpdate()
+    expect(result.started).toBe(false)
+    expect(result.state.lastError?.code).toBe('HASH_MISMATCH')
+    expect(readTransaction(root)?.phase).toBe('failed')
+  })
+
   it('enforces channel confirmation, persistence, auto-check opt-in and downgrade rejection', async () => {
     const root = makeRoot()
     const fixture = createTestRelease({ version: '0.3.0', channel: 'beta' })
@@ -271,7 +390,7 @@ describe('PortableUpdaterEngine end-to-end state machine', () => {
   it('refuses action when disabled and allows discarding a staged update', async () => {
     const root = makeRoot()
     const fixture = createTestRelease({ version: '0.3.0', channel: 'stable' })
-    const disabled = createEngine(root, fixture, { enabled: false, testMode: false })
+    const disabled = createEngine(root, fixture, { enabled: false })
     expect((await disabled.checkForUpdates()).lastError?.code).toBe('UPDATER_DISABLED')
 
     const engine = createEngine(root, fixture)

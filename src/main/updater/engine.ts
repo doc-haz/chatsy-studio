@@ -15,7 +15,8 @@ import {
   extractTarGzSafely,
   extractZipSafely,
   inspectZipArchive,
-  validateExtractedPackage
+  validateExtractedPackage,
+  verifyExtractedTreeMatchesZip
 } from './archive'
 import type { AuthenticodeVerifier } from './authenticode'
 import { verifyExtractedExecutableAuthenticode } from './authenticode'
@@ -25,9 +26,10 @@ import {
   type UpdaterFeedConfig,
   type UpdaterPlatformTarget
 } from './config'
-import { isUpdaterError, toErrorPayload, toUpdaterError, type UpdaterErrorCode } from './errors'
+import { UpdaterError, isUpdaterError, toErrorPayload, toUpdaterError, type UpdaterErrorCode } from './errors'
 import { verifyArtifactFile, checkForUpdate, type UpdateCandidate } from './feed'
 import {
+  atomicWriteFileDurable,
   ensureSafeDirectory,
   getFreeBytes,
   hashBufferHex,
@@ -35,6 +37,7 @@ import {
   removeTreeNoFollow,
   validateRelativePath
 } from './fs'
+import type { HelperAuthority } from './helper'
 import { readChecksumInventory } from './inventory'
 import { createTransactionRecord, readTransaction, updateTransaction, writeTransaction } from './journal'
 import { UpdaterHttpClient, type DownloadProgress } from './network'
@@ -48,13 +51,13 @@ import {
   planUpdateSpace
 } from './plan'
 import { loadUpdaterSettings, saveUpdaterSettings } from './settings'
+import { assertCandidateAgainstState, requireUpdaterState } from './state'
 import fs from './updaterFs'
 
 export interface PortableUpdaterEngineOptions {
   readonly root: string
   readonly currentVersion: string
   readonly enabled: boolean
-  readonly testMode: boolean
   readonly platform?: NodeJS.Platform
   readonly arch?: string
   readonly feedConfigProvider?: () => UpdaterFeedConfig
@@ -63,7 +66,7 @@ export interface PortableUpdaterEngineOptions {
   readonly helperBytesEstimate?: number
   readonly requireFullPortableLayout?: boolean
   readonly freeBytesProvider?: () => number | null
-  readonly prepareHelperBundle?: (root: string, transactionId: string) => void
+  readonly prepareHelperBundle?: (root: string, transactionId: string, authority: HelperAuthority) => void
   readonly onStateChange?: (state: NativeUpdaterState) => void
   readonly onProgress?: (progress: NativeUpdaterProgress) => void
   readonly now?: () => Date
@@ -76,7 +79,6 @@ export class PortableUpdaterEngine {
   private readonly root: string
   private readonly currentVersion: string
   private readonly enabled: boolean
-  private readonly testMode: boolean
   private readonly target: UpdaterPlatformTarget
   private readonly http: UpdaterHttpClient
   private readonly now: () => Date
@@ -85,6 +87,7 @@ export class PortableUpdaterEngine {
   private settings: UpdaterSettingsRecord = DEFAULT_UPDATER_SETTINGS
   private status: EngineStatus = 'idle'
   private candidate: UpdateCandidate | null = null
+  private candidateAuthority: HelperAuthority | null = null
   private releaseSummary: NativeUpdaterReleaseSummary | null = null
   private lastError: { code: string; message: string } | null = null
   private lastCheckedAt: string | null = null
@@ -96,7 +99,6 @@ export class PortableUpdaterEngine {
     this.root = path.resolve(options.root)
     this.currentVersion = options.currentVersion
     this.enabled = options.enabled
-    this.testMode = options.testMode
     this.now = options.now ?? (() => new Date())
     this.platform = options.platform ?? process.platform
     this.target = resolvePlatformTarget(this.platform, options.arch ?? process.arch)
@@ -112,7 +114,21 @@ export class PortableUpdaterEngine {
 
   private feedConfig(): UpdaterFeedConfig {
     if (this.options.feedConfigProvider) return this.options.feedConfigProvider()
-    return resolveUpdaterFeedConfig(process.env)
+    return resolveUpdaterFeedConfig()
+  }
+
+  private writeAuthorityBundle(stagingDir: string, candidate: UpdateCandidate): void {
+    const authorityDir = path.join(stagingDir, 'authority')
+    ensureSafeDirectory(authorityDir)
+    const files: ReadonlyArray<readonly [string, Buffer]> = [
+      ['descriptor.json', candidate.descriptorBytes],
+      ['descriptor.sig.json', candidate.descriptorSignatureBytes],
+      ['manifest.json', candidate.manifestBytes],
+      ['manifest.sig.json', candidate.manifestSignatureBytes]
+    ]
+    for (const [name, bytes] of files) {
+      atomicWriteFileDurable(path.join(authorityDir, name), bytes, 0o600)
+    }
   }
 
   private readPendingTransactionSafe(): UpdaterTransactionRecord | null {
@@ -190,7 +206,6 @@ export class PortableUpdaterEngine {
     return {
       schemaVersion: 1,
       enabled: this.enabled,
-      testMode: this.testMode,
       currentVersion: this.currentVersion,
       platform: this.target.platform,
       arch: this.target.arch,
@@ -253,27 +268,44 @@ export class PortableUpdaterEngine {
     this.lastError = null
     this.emitState()
     try {
+      // Fail closed before network I/O if the anti-replay state is missing/corrupt.
+      const state = requireUpdaterState(this.root)
       const config = this.feedConfig()
       const candidate = await checkForUpdate({
         currentVersion: this.currentVersion,
         channel: this.settings.channel,
         config,
         http: this.http,
-        platform: this.target
+        platform: this.target,
+        maxHealthyVersion: state.maxHealthyVersion
       })
       this.lastCheckedAt = this.now().toISOString()
       if (!candidate) {
         this.candidate = null
+        this.candidateAuthority = null
         this.releaseSummary = null
         this.status = 'up-to-date'
         return this.emitState()
       }
+      assertCandidateAgainstState({
+        root: this.root,
+        currentVersion: this.currentVersion,
+        candidateVersion: candidate.manifest.version,
+        channel: this.settings.channel,
+        minimumUpdaterVersion: candidate.descriptor.minimumUpdaterVersion
+      })
       this.candidate = candidate
+      this.candidateAuthority = {
+        publicKeys: { ...config.publicKeys },
+        revokedKeyIds: [...config.revokedKeyIds]
+      }
       const label = PortableUpdaterEngine.initialAuthenticodeLabel(candidate.asset, this.target.platform)
       this.releaseSummary = this.releaseSummaryFor(candidate, label)
       this.status = 'available'
       return this.emitState()
     } catch (error) {
+      this.candidate = null
+      this.candidateAuthority = null
       this.status = 'idle'
       return this.catchError(error, 'FEED_INVALID')
     }
@@ -303,6 +335,7 @@ export class PortableUpdaterEngine {
       saveUpdaterSettings(this.root, next)
       this.settings = next
       this.candidate = null
+      this.candidateAuthority = null
       this.releaseSummary = null
       this.lastError = null
       this.status = 'idle'
@@ -334,8 +367,18 @@ export class PortableUpdaterEngine {
     }
     const paths = getUpdaterPaths(this.root)
     try {
+      assertCandidateAgainstState({
+        root: this.root,
+        currentVersion: this.currentVersion,
+        candidateVersion: candidate.manifest.version,
+        channel: this.settings.channel,
+        minimumUpdaterVersion: candidate.descriptor.minimumUpdaterVersion
+      })
+      if (!this.candidateAuthority) {
+        throw new UpdaterError('AUTH_INVALID', 'Verified release authority is unavailable for staging')
+      }
       // Conservative preflight before writing anything to staging: artifact +
-      // estimated extracted tree + rollback tree + optional backup + helper + 15%.
+      // estimated extracted tree + rollback tree + full verified backup + helper + 15%.
       const estimatedExtractedBytes =
         this.target.platform === 'windows' ? candidate.asset.size * 3 : candidate.asset.size * 4
       assertEnoughSpace(
@@ -343,7 +386,7 @@ export class PortableUpdaterEngine {
           artifactSize: candidate.asset.size,
           extractedBytes: estimatedExtractedBytes,
           rollbackBytes: this.measureCurrentAppBytes(),
-          backupBytes: candidate.manifest.requiresDataBackup ? measureBackupSourceBytes(paths.dataRoot) : 0,
+          backupBytes: measureBackupSourceBytes(paths.dataRoot),
           helperBytes: this.options.helperBytesEstimate ?? 0,
           freeBytes: this.freeBytesForUpdates()
         })
@@ -372,7 +415,11 @@ export class PortableUpdaterEngine {
         artifactSha256: candidate.asset.sha256,
         artifactSha512: candidate.asset.sha512,
         manifestSha256,
-        requiresDataBackup: candidate.manifest.requiresDataBackup,
+        descriptorSha256: candidate.descriptorSha256,
+        descriptorKeyId: candidate.descriptorKeyId,
+        manifestKeyId: candidate.manifestKeyId,
+        // Every update performs a full verified backup, independent of manifest hints.
+        requiresDataBackup: true,
         pendingDataMigrations: false
       })
       const stagingDir = transactionStagingDir(this.root, transaction.transactionId)
@@ -408,12 +455,11 @@ export class PortableUpdaterEngine {
         this.target.platform === 'windows'
           ? inspectZipArchive(artifactPath)
           : { totalUncompressedBytes: candidate.asset.size * 4 }
-      let backupRequired = candidate.manifest.requiresDataBackup
       const plan = planUpdateSpace({
         artifactSize: candidate.asset.size,
         extractedBytes: inspected.totalUncompressedBytes,
         rollbackBytes: this.measureCurrentAppBytes(),
-        backupBytes: backupRequired ? measureBackupSourceBytes(paths.dataRoot) : 0,
+        backupBytes: measureBackupSourceBytes(paths.dataRoot),
         helperBytes: this.options.helperBytesEstimate ?? 0,
         freeBytes: this.freeBytesForUpdates()
       })
@@ -438,27 +484,14 @@ export class PortableUpdaterEngine {
       try {
         migrationDetection = detectPendingDataMigrations(paths.dataRoot, extractedDir)
       } catch {
-        // Fail closed: if migration state cannot be inspected, require a verified backup.
+        // Fail closed: if migration state cannot be inspected, record pending
+        // migrations; the full verified backup is performed for every update.
         migrationDetection = { pending: true, reason: 'detection-failed' }
-      }
-      backupRequired = backupRequired || migrationDetection.pending
-      if (backupRequired && !candidate.manifest.requiresDataBackup) {
-        const usage = computeExtractedTreeUsage(extractedDir)
-        assertEnoughSpace(
-          planUpdateSpace({
-            artifactSize: 0,
-            extractedBytes: usage.bytes,
-            rollbackBytes: this.measureCurrentAppBytes(),
-            backupBytes: measureBackupSourceBytes(paths.dataRoot),
-            helperBytes: this.options.helperBytesEstimate ?? 0,
-            freeBytes: this.freeBytesForUpdates()
-          })
-        )
       }
       this.releaseSummary = this.releaseSummaryFor(candidate, authenticodeLabel)
       updateTransaction(this.root, transaction, {
         phase: 'staged',
-        requiresDataBackup: backupRequired,
+        requiresDataBackup: true,
         pendingDataMigrations: migrationDetection.pending
       })
       this.activeAbortController = null
@@ -518,6 +551,7 @@ export class PortableUpdaterEngine {
         fs.rmSync(getUpdaterPaths(this.root).transactionFile, { force: true })
       }
       this.candidate = null
+      this.candidateAuthority = null
       this.releaseSummary = null
       this.lastError = null
       this.lastCheckedAt = null
@@ -552,8 +586,22 @@ export class PortableUpdaterEngine {
     const extractedDir = path.join(stagingDir, 'extracted')
     const artifactPath = path.join(downloadDir, validateRelativePath(candidate.asset.name))
     try {
+      assertCandidateAgainstState({
+        root: this.root,
+        currentVersion: this.currentVersion,
+        candidateVersion: candidate.manifest.version,
+        channel: candidate.manifest.channel,
+        minimumUpdaterVersion: candidate.descriptor.minimumUpdaterVersion
+      })
+      const authority = this.candidateAuthority
+      if (!authority) {
+        throw new UpdaterError('AUTH_INVALID', 'Verified release authority is unavailable for install')
+      }
       // Re-verify before handing control to the helper (TOCTOU between stage and install).
       verifyArtifactFile(artifactPath, candidate.asset)
+      if (this.target.platform === 'windows') {
+        await verifyExtractedTreeMatchesZip(artifactPath, extractedDir)
+      }
       validateExtractedPackage(extractedDir, {
         platform: this.target.platform,
         requireFullPortableLayout: this.options.requireFullPortableLayout ?? true
@@ -566,7 +614,7 @@ export class PortableUpdaterEngine {
         verifier: this.authenticodeVerifier
       })
       const rollbackBytes = this.measureCurrentAppBytes()
-      const backupBytes = transaction.requiresDataBackup ? measureBackupSourceBytes(paths.dataRoot) : 0
+      const backupBytes = measureBackupSourceBytes(paths.dataRoot)
       const usage = computeExtractedTreeUsage(extractedDir)
       assertEnoughSpace(
         planUpdateSpace({
@@ -579,7 +627,8 @@ export class PortableUpdaterEngine {
         })
       )
       assertSameVolume(this.root, stagingDir)
-      this.options.prepareHelperBundle?.(this.root, transaction.transactionId)
+      this.writeAuthorityBundle(stagingDir, candidate)
+      this.options.prepareHelperBundle?.(this.root, transaction.transactionId, authority)
       this.releaseSummary = this.releaseSummaryFor(candidate, label)
       updateTransaction(this.root, transaction, { phase: 'awaiting-restart' })
       this.status = 'awaiting-restart'

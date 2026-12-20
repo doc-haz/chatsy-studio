@@ -9,6 +9,10 @@ import fs from './updaterFs'
 
 export const UPDATE_SPACE_MARGIN_RATIO = 0.15
 
+/** Top-level chatsy-data entries owned by the updater or transient, never backed up. */
+export const UPDATER_BACKUP_EXCLUDED_TOP_LEVEL = ['updates', 'backups', 'recovery', 'temp', 'crashDumps'] as const
+const EXCLUDED_SET = new Set<string>(UPDATER_BACKUP_EXCLUDED_TOP_LEVEL)
+
 export interface SpacePlanInput {
   readonly artifactSize: number
   readonly extractedBytes: number
@@ -77,10 +81,34 @@ export function measureDirectoryTreeBytes(directory: string): { readonly files: 
 }
 
 export function measureBackupSourceBytes(dataRoot: string): number {
-  return ['profile', 'home', 'config', 'credentials', 'logs'].reduce(
-    (sum, name) => sum + measureDirectoryTreeBytes(path.join(dataRoot, name)).bytes,
-    0
-  )
+  const rootStats = lstatOrNull(dataRoot)
+  if (!rootStats) return 0
+  if (rootStats.isSymbolicLink() || !rootStats.isDirectory()) {
+    throw new UpdaterError('UNSAFE_PATH', 'chatsy-data must be a real directory')
+  }
+  let bytes = 0
+  const visit = (directory: string, isTopLevel: boolean): void => {
+    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+      if (isTopLevel && EXCLUDED_SET.has(entry.name)) continue
+      const full = path.join(directory, entry.name)
+      const stats = fs.lstatSync(full)
+      if (stats.isSymbolicLink()) {
+        throw new UpdaterError('UNSAFE_PATH', `Symlink or reparse point in chatsy-data: ${entry.name}`)
+      }
+      if (stats.isDirectory()) {
+        visit(full, false)
+      } else if (stats.isFile()) {
+        if (stats.nlink > 1) {
+          throw new UpdaterError('UNSAFE_PATH', `Hardlink in chatsy-data is not supported: ${entry.name}`)
+        }
+        bytes += stats.size
+      } else {
+        throw new UpdaterError('UNSAFE_PATH', `Special file in chatsy-data: ${entry.name}`)
+      }
+    }
+  }
+  visit(dataRoot, true)
+  return bytes
 }
 
 export function measureAppInventoryBytes(root: string, inventoryRelatives: readonly string[]): number {

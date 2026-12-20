@@ -22,7 +22,6 @@ function configFor(fixture: TestReleaseFixture, overrides: Partial<UpdaterFeedCo
     baseUrl: TEST_BASE_URL,
     publicKeys: { [TEST_KEY_ID]: fixture.keys.publicKeyPem },
     revokedKeyIds: new Set<string>(),
-    testMode: true,
     ...overrides
   }
 }
@@ -247,6 +246,51 @@ describe('signed release feed verification', () => {
       code
     )
     expect(downloaded).toEqual([])
+  })
+
+  it('enforces minimumUpdaterVersion before fetching the manifest and rejects replay above watermark', async () => {
+    const fixture = createTestRelease({ version: '0.3.1', channel: 'stable', minimumUpdaterVersion: '99.0.0' })
+    const requested: string[] = []
+    const client = new UpdaterHttpClient({
+      fetchImpl: async (url) => {
+        requested.push(url)
+        const body = fixture.responses.get(url)
+        return body ? new Response(new Uint8Array(body), { status: 200 }) : new Response('missing', { status: 404 })
+      }
+    })
+    await expectCode(
+      checkForUpdate({
+        currentVersion: '0.2.4',
+        channel: 'stable',
+        config: configFor(fixture),
+        http: client
+      }),
+      'MINIMUM_UPDATER_VERSION_UNMET'
+    )
+    expect(requested.some((url) => url === fixture.manifestUrl)).toBe(false)
+    expect(requested.some((url) => url.endsWith('.zip'))).toBe(false)
+
+    const replay = createTestRelease({ version: '0.3.1', channel: 'stable' })
+    await expectCode(
+      checkForUpdate({
+        currentVersion: '0.3.0',
+        channel: 'stable',
+        config: configFor(replay),
+        http: httpFor(replay),
+        maxHealthyVersion: '0.3.1'
+      }),
+      'REPLAY_FORBIDDEN'
+    )
+    // A newer candidate above the healthy watermark is still allowed.
+    await expect(
+      checkForUpdate({
+        currentVersion: '0.3.0',
+        channel: 'stable',
+        config: configFor(replay),
+        http: httpFor(replay),
+        maxHealthyVersion: '0.3.0'
+      }).then((candidate) => candidate?.manifest.version)
+    ).resolves.toBe('0.3.1')
   })
 
   it('rejects unknown and revoked signing keys', async () => {
