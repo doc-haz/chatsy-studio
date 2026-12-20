@@ -107,7 +107,7 @@
   completo con cuarentena, reintento, health check empaquetado (tx
   `853764ac-40f6-422e-a13d-ddd5d9e79688`), inventarios completos, entorno malicioso, 0 marcadores
   prohibidos, fixture simulado sin clave privada, 0 procesos residuales. Evidencia:
-  `C:\Users\doc_haz\AppData\Local\Temp\opencode\portable-val-031\evidence\`.
+  `%LOCALAPPDATA%\Temp\opencode\portable-val-031\evidence\`.
 - **Pendientes preservados:** clave(s) Ed25519 de producción y feed aprobado, Authenticode A-02,
   Linux real C-01/TAR.GZ, USB/SSD físico, cambio de letra de unidad, segunda PC/VM/Norton limpio,
   proveedores reales, revisión legal N-07 y riesgos heredados; el actualizador sigue deshabilitado.
@@ -190,7 +190,7 @@
 - **Evidencia y límites:** `docs/chatsy/RELEASE_V030.md`,
   `docs/chatsy/NATIVE_UPDATER_IMPLEMENTATION.md`,
   `docs/chatsy/NATIVE_UPDATER_VALIDATION.md` y
-  `C:\Users\doc_haz\AppData\Local\Temp\opencode\portable-val-030\evidence\`. Pendientes:
+  `%LOCALAPPDATA%\Temp\opencode\portable-val-030\evidence\`. Pendientes:
   clave Ed25519 de producción, feed público, Authenticode, Linux C-01 y campo. Sin push ni
   release público.
 
@@ -393,7 +393,7 @@
   cifrado/restore; conversación exacta y mensajes 2→4; 2 logs sin secretos): **PASS 106/106
   aserciones, 0 fallos**, 3 arranques con cierre limpio código 0 sin cierres forzados, sin red
   externa/proxy/errores. Evidencia en
-  `C:\Users\doc_haz\AppData\Local\Temp\opencode\portable-val-023\evidence\`.
+  `%LOCALAPPDATA%\Temp\opencode\portable-val-023\evidence\`.
 - **Históricos intactos:** v0.1.2, v0.2.0, v0.2.1 y v0.2.2 en `dist/` sin cambios (ZIP v0.2.2 y
   sus checksums revalidados: `MATCH_SHA256=true, MATCH_SHA512=true`). Los commits concurrentes
   de NOVA quedan separados del commit de EXTRA.
@@ -505,7 +505,7 @@
   (20,498 entradas asar, 432 licencias, 4,555 textos,
   1,400 hashes internos, 14 marcadores ausentes).
 - **Prueba real:** extracción limpia 0.2.2 + extracción limpia 0.2.1 con datos sembrados + actualización copiando chatsy-data (271 archivos idénticos byte a byte) a una extracción limpia 0.2.2: **PASS 99/99 aserciones**, 0 fallos, 3 arranques con cierre código 0 sin cierres forzados, sin hosts externos, conexiones TCP externas ni peticiones al proxy, sin errores de consola; el arranque actualizado mostró el diálogo normal de confirmación de salida por tarea en segundo plano y se confirmó «Interrumpir y salir» sin forzar el proceso. Evidencia en
-  `C:\Users\doc_haz\AppData\Local\Temp\opencode\portable-val-022\evidence\`.
+  `%LOCALAPPDATA%\Temp\opencode\portable-val-022\evidence\`.
 - **Históricos intactos:** v0.1.2, v0.2.0 y v0.2.1 en `dist/` sin cambios.
 
 ### Pendientes y acciones del propietario

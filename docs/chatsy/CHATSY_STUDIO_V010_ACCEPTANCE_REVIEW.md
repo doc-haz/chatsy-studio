@@ -6,7 +6,7 @@
 | Campo | Valor |
 |---|---|
 | Fecha | 2026-12-18 |
-| Repositorio | `C:\Azuara\Chatsy Studio` (rama `chatsy-development`) |
+| Repositorio | `<repo-checkout>` (rama `chatsy-development`) |
 | Commit revisado | `3dc433dbe7495e2e0c6b4af88a72d2f1bdbf0d00` (`3dc433dbe7`) |
 | Código funcional de los artefactos | `3567ed8fe8`; la diferencia `3567ed8fe8..3dc433dbe7` son sólo 2 documentos (`git diff --name-only` verificado) |
 | Base upstream local | `upstream/main` = `5b573a235d`; HEAD está adelante por los commits CHATSY y un merge de sync |
@@ -77,7 +77,7 @@
 | 7 | Recursos gráficos e icono oficial | ✅ Cumple | Maestra 1254×1254 + 46 assets/19 destinos validados; `chatsy:branding:check` OK; `build/icon.ico`/`icns` y assets empaquetados coinciden por hash; icono 32×32 extraído de setup/portable/unpacked coincide píxel a píxel (0/1024 diferencias) con `build/icons/32x32.png`; `app.asar` contiene marca CHATSY y chunk `es-mx`. |
 | 8 | Actualizaciones: impedir actualizaciones accidentales de Cherry | ⚠️ Parcial | Auto-updater bloqueado por `CHATSY_APP_UPDATES_ENABLED=false` y `electron-builder.yml` ya no tiene `publish` a `releases.cherry-ai.com`; `verifyUpdateCodeSignature:true`. Pero el binario conserva enlaces/UI a releases de CherryHQ, `RELEASE_HISTORY_URL`, puente legacy de Cherry Studio 2.2.2/1.9.12 y un `app-update.yml` generado hacia `doc-haz/chatsy-studio` (A-02). |
 | 9 | Revisar seguridad introducida/heredada | ⚠️ Parcial | Mejoras verificadas: telemetría/Sentry/Analytics desactivados, crash reporter local, redacción de claves sensibles en logs. Heredados documentados y no resueltos: credenciales de proveedor en SQLite en claro, secretos de cliente en renderer, CORS `origin:true`, deep links con broadcast por defecto, `safeStorage` Linux `basic_text` (A-05). |
-| 10 | Sin credenciales, secretos ni información privada en el repo | ✅ Sin secretos reales / ⚠️ higiene | Sin `.env` versionado ni claves reales; los patrones encontrados son fixtures/tests/URLs/DSN y client IDs upstream; `rg.exe` coincide con hash oficial. Sí hay rutas locales y nombre de usuario en documentación versionada (`doc_haz`, `C:\Azuara`, `C:\Users\...`) y un perfil de prueba en `dist/data` ignorado (M-07/B-01). |
+| 10 | Sin credenciales, secretos ni información privada en el repo | ✅ Sin secretos reales / ⚠️ higiene | Sin `.env` versionado ni claves reales; los patrones encontrados son fixtures/tests/URLs/DSN y client IDs upstream; `rg.exe` coincide con hash oficial. Sí hay rutas locales y nombre de usuario en documentación versionada (`doc_haz`, `<local-workspace>`, `C:\Users\...`) y un perfil de prueba en `dist/data` ignorado (M-07/B-01). |
 | 11 | Revisar artefactos empaquetados y hashes | ✅ Cumple | `SHA256SUMS.txt` coincide con hashes reales de setup/portable/blockmap/latest; `latest.yml` SHA-512 y tamaño coinciden con el setup; `latest.yml` UTF-8 válido con notas es-MX/zh-CN; artefactos generados desde `3567ed8fe8` (código idéntico a `3dc433dbe7`). |
 | 12 | Evaluar metadatos heredados (FileDescription y visuales) | ⚠️ Parcial | Sin icono heredado en artefactos; pero setup/portable muestran `FileDescription="A powerful AI assistant for producer."` y los tres ejecutables `CompanyName=support@cherry-ai.com` / `LegalCopyright=Copyright © 2026 support@cherry-ai.com`; `app.asar/package.json` conserva nombre/author/homepage/description de Cherry; Linux `maintainer: electronjs.org` (A-03). |
 | 13 | Revisar ausencia de firma Authenticode | ⚠️ Observación bloqueante para distribución | Setup, portable y `win-unpacked` = `NotSigned`, sin `SignerCertificate`. Impide confianza de publisher/SmartScreen, verificación de firma de actualizaciones y publicación profesional; NOVA lo documenta y no falsificó firma. |
@@ -194,7 +194,7 @@
 
 #### M-07 — Higiene de información local en documentación versionada
 
-- **Evidencia:** `docs/chatsy/NORTON_DETECTIONS.md:24-30,79` incluye `C:\Users\doc_haz\...` y rutas `C:\Azuara\...`; `CHATSY_STUDIO_BUILD_PROGRESS.md` incluye rutas locales del entorno. No se encontraron tokens, claves privadas reales ni contraseñas; los `-----BEGIN PRIVATE KEY-----` corresponden a fixtures/pruebas/parser de Vertex (no claves), y `support@cherry-ai.com` es el contacto upstream.
+- **Evidencia:** `docs/chatsy/NORTON_DETECTIONS.md:24-30,79` incluye `%USERPROFILE%\...` y rutas `<local-workspace>\...`; `CHATSY_STUDIO_BUILD_PROGRESS.md` incluye rutas locales del entorno. No se encontraron tokens, claves privadas reales ni contraseñas; los `-----BEGIN PRIVATE KEY-----` corresponden a fixtures/pruebas/parser de Vertex (no claves), y `support@cherry-ai.com` es el contacto upstream.
 - **Impacto:** privacidad/higiene si el repositorio se comparte o publica; no bloquea el build.
 - **Acción:** sanitizar rutas/usuarios locales en documentación pública y separar evidencia local del repo.
 

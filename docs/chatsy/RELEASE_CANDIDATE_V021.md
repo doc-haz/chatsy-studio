@@ -113,7 +113,7 @@ Verificado tras el empaquetado:
   carpeta movida con persistencia, Norton activo sin bloqueo observado, y **UNICODE-001**:
   bienvenida/gate/vault/chat en español sin corrupción, texto de aceptación exacto en UI,
   streaming SSE fragmentado, SQLite, exportación Markdown y reapertura.
-- Evidencia en `C:\Users\doc_haz\AppData\Local\Temp\opencode\portable-val-021\evidence\`
+- Evidencia en `%LOCALAPPDATA%\Temp\opencode\portable-val-021\evidence\`
   (`validation-report.json`, `netlog-*.json`, capturas PNG).
 
 ## 6. Riesgos residuales y pendientes

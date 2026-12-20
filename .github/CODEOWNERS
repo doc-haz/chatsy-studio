@@ -1,5 +1,5 @@
-# CHATSY STUDIO CODEOWNERS (draft for repository renovation).
-# Owner account pending confirmation; upstream CherryHQ usernames must not be used.
+# CHATSY STUDIO CODEOWNERS
+# Official repository owner account: @doc-haz. Upstream CherryHQ usernames must not be used.
 * @doc-haz
 
 /.github/ @doc-haz

@@ -1,22 +1,20 @@
 # CHATSY STUDIO — Features and capability matrix
 
-**Snapshot date:** 2026-12-20. **Baseline:** repository HEAD `c56b5f6bf9`
-(`release(chatsy): v0.2.2 portable consolidation of hotfixes`), the consolidated evidence in
-[`docs/chatsy/RELEASE_V022.md`](docs/chatsy/RELEASE_V022.md) and
-[`docs/chatsy/PORTABLE_VALIDATION.md`](docs/chatsy/PORTABLE_VALIDATION.md), and code inspection
-against the read-only pre-release intelligence report
-([`docs/planning/NOVA_PRE_RELEASE_INTELLIGENCE.md`](docs/planning/NOVA_PRE_RELEASE_INTELLIGENCE.md)).
-This matrix is documentation work: no new builds, tests, live provider calls or credentials were
-used to produce it; validation evidence is the documented repository evidence, and pending items
-are not declared done.
+**Snapshot date:** 2026-12-20. **Baseline:** CHATSY STUDIO v0.3.1 (source commit `b5393e94f1`,
+Native Updater security and transactional hardening) and its evidence in
+[`docs/chatsy/RELEASE_V031.md`](docs/chatsy/RELEASE_V031.md),
+[`docs/chatsy/NATIVE_UPDATER_IMPLEMENTATION.md`](docs/chatsy/NATIVE_UPDATER_IMPLEMENTATION.md),
+[`docs/chatsy/NATIVE_UPDATER_VALIDATION.md`](docs/chatsy/NATIVE_UPDATER_VALIDATION.md) and
+[`docs/chatsy/PORTABLE_VALIDATION.md`](docs/chatsy/PORTABLE_VALIDATION.md). Earlier evidence
+(v0.2.0–v0.3.0) remains documented in its release reports in `docs/chatsy/`.
 
 This document separates **design principles** ([docs/PRINCIPLES.md](docs/PRINCIPLES.md)), verified
 capabilities, and future objectives ([ROADMAP.md](ROADMAP.md)). A capability labeled “verified” is
 present in code and supported by repository tests/docs; it does **not** mean live validation with
-real provider credentials, external hardware, a second PC, a clean VM or Linux hardware has been
-completed. Those pending validations are listed in
+real provider credentials, external hardware, a second PC, a clean VM, formal legal review or Linux
+hardware has been completed. Those pending validations are listed in
 [`docs/chatsy/PORTABLE_VALIDATION.md`](docs/chatsy/PORTABLE_VALIDATION.md) and
-[`docs/chatsy/RELEASE_V022.md`](docs/chatsy/RELEASE_V022.md).
+[`docs/chatsy/RELEASE_V031.md`](docs/chatsy/RELEASE_V031.md).
 
 ## Status legend
 
@@ -34,7 +32,8 @@ The official principles are **ALWAYS PORTABLE**, **ALWAYS UPDATED**, **ALWAYS YO
 FIRST**, **PRIVACY FIRST**, **MULTI-MODEL**, **NO VENDOR LOCK-IN** and **NO MANDATORY
 SUBSCRIPTIONS**. Their honest current meaning is documented in
 [docs/PRINCIPLES.md](docs/PRINCIPLES.md). In particular, “ALWAYS UPDATED” is a design goal: the
-Native Updater is **not available today** and update checks are disabled.
+Native Updater foundation is implemented in v0.3.0/v0.3.1 but production activation is **disabled**
+(`CHATSY_APP_UPDATES_ENABLED = false`); manual checksum-verified updates remain the supported path.
 
 ## Capability matrix
 
@@ -44,7 +43,7 @@ Native Updater is **not available today** and update checks are disabled.
 |---|---|---|---|---|
 | 1 | Multi-model chat core (streaming, tools, reasoning, context, attachments) | **Verified** | `src/main/ai/` (provider, stream manager, AI SDK runtime, context build, tools); test suites under `src/main/**/__tests__`; Command Code session hotfix in v0.2.1 | Live validation with the owner's real provider credentials is pending |
 | 2 | AI provider registry and custom providers | **Verified** | `pnpm chatsy:providers:check` reported OK with **71 providers, 44 OpenAI-compatible**; OpenAI Chat Completions/Responses, Anthropic Messages, Google Generate Content and image endpoints; local ACP presets Command Code and OpenCode | Command Code ships **0** bundled models (fetch official `/models` or add manually); OpenCode ships 67; live validation pending |
-| 3 | Remote models and metadata | **Verified** | Provider model layer and official catalog data; committed v0.2.2 fix detects capabilities/modalities from official provider metadata and preserves manual overrides | Real quality/performance depends on provider and user credentials; live validation pending |
+| 3 | Remote models and metadata | **Verified** | Provider model layer and official catalog data; v0.2.2 detects capabilities/modalities from official provider metadata and preserves manual overrides | Real quality/performance depends on provider and user credentials; live validation pending |
 | 4 | Local models and local inference | **Partial** | Local providers in the registry: Ollama, LM Studio, OpenVINO Model Server (`ovms`), oMLX, Rapid-MLX, GPUStack; `src/main/ai/localModel/` (acquisition, catalog, installation, runtime); ASR, embeddings, OCR and TTS via `onnxruntime-node`, `@huggingface/transformers`, `sherpa-onnx-node`, `tesseract.js`; `sqlite-vec`; llama.cpp via OpenAI-compatible endpoint | ONNX/sherpa native binaries are downloaded on first use (not bundled); no real local-model inference validation in the 2026-12-20 snapshot |
 | 5 | Assistants | **Verified** | `Assistant` entity and schemas (`AssistantSchema`, `ImportAssistantSchema`), resource catalog, JSON import/export (`assistantTransfer.ts`, `/assistants:import`), built-in **CHATSY Assistant**, **CHATSY Doctor**, **CHATSY Support** under `resources/builtin-agents/`, personal profile and avatar | Default model is assigned after import; knowledge bases/MCP are assigned separately |
 | 6 | Agent Skills | **Verified** | `src/main/ai/skills/SkillService.ts` (`SKILL.md`, install/activate/export, plugin-backed), `skills:check`/`skills:sync`; 6 built-in skills (cherry-browser, cherry-computer, cherry-tool-guide, find-skills, office-transform, skill-creator) and 11 `code-mate-*` skills under `resources/code-cli-skills/` | Marketplace remote catalogs are disabled by default and require explicit consent; remote validation pending |
@@ -60,46 +59,49 @@ Native Updater is **not available today** and update checks are disabled.
 
 | # | Capability | Status | Evidence in the repository | Limits / pending |
 |---|---|---|---|---|
-| 13 | CHATSY visual branding | **Verified** | `resources/chatsy-branding/` master + reproducible generator + manifest of hashes; `pnpm chatsy:branding:check` (46 generated resources / 19 destinations in the last recorded validation). Repository presentation now includes official-derived banner/social preview and five real validation captures in `docs/assets/` (see [docs/VISUAL_IDENTITY.md](docs/VISUAL_IDENTITY.md), [docs/assets/screenshots/README.md](docs/assets/screenshots/README.md)) | Higher-quality real marketing captures for providers, Skills/MCP and knowledge views are still pending owner-provided captures; never fabricate them |
-| 14 | ALWAYS PORTABLE distribution | **Verified** | v0.2.2 consolidated evidence: self-contained ZIP, data in `chatsy-data/`, no Registry/admin/auto-updates; **99/99 assertions, 3 launches**, update `0.2.1 → 0.2.2` preserving **271 `chatsy-data` files byte-identical**, ZIP **449,380,456 bytes** with SHA-256/SHA-512 recorded in [docs/chatsy/RELEASE_V022.md](docs/chatsy/RELEASE_V022.md); historical artifacts **1,401 files / 1,400 internal hashes intact** | Still pending: Authenticode signing (A-02), clean VM/second PC, physical USB/SSD, Linux (C-01), formal legal review (N-07) and live provider validation; v0.2.2 is not publicly published |
+| 13 | CHATSY visual branding | **Verified** | `resources/chatsy-branding/` master + reproducible generator + manifest of hashes; `pnpm chatsy:branding:check` (46 generated resources / 19 destinations in the last recorded validation). Repository presentation includes official-derived banner/logo/social preview and five real validation captures in `docs/assets/` (see [docs/VISUAL_IDENTITY.md](docs/VISUAL_IDENTITY.md), [docs/assets/screenshots/README.md](docs/assets/screenshots/README.md)) | Higher-quality real marketing captures for providers, Skills/MCP and knowledge views are still pending owner-provided captures; never fabricate them. GitHub Social preview/avatar upload is pending owner action |
+| 14 | ALWAYS PORTABLE distribution | **Verified** | v0.3.1 evidence: self-contained ZIP, data in `chatsy-data/`, no Registry/admin; **190/190 targeted tests**, **isolated dynamic validation 51/51 assertions** including `0.3.0 → 0.3.1`, full backup, rollback/quarantine and preboot health check; ZIP **449,495,914 bytes** with SHA-256/SHA-512 recorded in [docs/chatsy/RELEASE_V031.md](docs/chatsy/RELEASE_V031.md); historical artifacts **1,401 files / 1,400 internal hashes intact** | Still pending: Authenticode signing (A-02), clean VM/second PC, physical USB/SSD, Linux real hardware (C-01), formal legal review (N-07) and live provider validation; v0.3.1 is a pre-release candidate with a draft release only |
 | 15 | Credential vault | **Verified** | AES-256-GCM + scrypt (`N=32768`, `r=8`, `p=1`), manual lock, non-destructive migration, encrypted backups with independent password, KDF limits (64 MiB budget) | Does **not** encrypt conversations, attachments, notes, knowledge bases or the full SQLite database; see [docs/chatsy/CREDENTIAL_VAULT.md](docs/chatsy/CREDENTIAL_VAULT.md) |
 | 16 | API gateway, remote access and remote protocol | **Verified** | `src/main/features/apiGateway` (HTTP + Pi Durable), `packages/remote-protocol` and `remote-transport`, device connections; v0.2.x audits | Residual risks: gateway CORS, unknown deep-link broadcast, client secrets in renderer (A-06/B-01/B-02); see [docs/chatsy/SECURITY.md](docs/chatsy/SECURITY.md) |
+| 18 | Native Updater foundation (v0.3.0/v0.3.1) | **Implemented / disabled by default** | `src/shared/updater/*` (SemVer/channels/contracts), `src/main/updater/*` (config pinned in code, Ed25519 verification, HTTPS network client, feed order with `minimumUpdaterVersion`, Authenticode check, ZIP/TAR.GZ secure extractor, durable `state.json` anti-replay, transactional engine, external helper with reauthentication, full backup/rollback/quarantine, preboot health gate); `chatsy:version:check` and SemVer pre-release support in `build-portable-zip.mjs`; DIESEL v0.3.1 re-audit closed POS-015-01..04; 190/190 targeted tests and 51/51 dynamic assertions | **Not activated:** `CHATSY_APP_UPDATES_ENABLED = false`; `PINNED_RELEASE_PUBLIC_KEYS` empty; no production feed, Ed25519 key pair, Authenticode certificate/custody, public channel descriptor or field validation. Manual checksum-verified portable update remains the supported path. See [docs/chatsy/PRODUCTION_UPDATER_ACTIVATION_PLAN.md](docs/chatsy/PRODUCTION_UPDATER_ACTIVATION_PLAN.md) |
 
 ### Pending / future / out of scope
 
 | # | Capability | Status | Current situation |
 |---|---|---|---|
-| 18 | Cherry Flash | **Pending** | `docs/chatsy/CHERRY_FLASH_FEASIBILITY.md` says technically viable, authorization pending. Not integrated; do not present it as available. |
-| 19 | Native Updater / automatic updates | **Pending / disabled** | `CHATSY_APP_UPDATES_ENABLED = false`; `AppUpdaterService` gated; `publish: []`; `RELEASE_HISTORY_URL` is an `.invalid` placeholder; `dev-app-update.yml` points to `127.0.0.1:3378`; no feed/signing/channel active. The supported path is manual, checksum-verified portable update. |
+| 19 | Cherry Flash | **Pending** | `docs/chatsy/CHERRY_FLASH_FEASIBILITY.md` says technically viable, authorization pending. Not integrated; do not present it as available. |
 | 20 | Profile Manager (multi-profile management) | **Pending** | Existing primitives only: `ProfileService` (personal profile/avatar), personal profile fields, `UserProfileEditor`, `CS_DEV_PROFILE_ROOT`, `chatsy-data/profile` layout, `userDataRelocation` (disabled in portable). No create/switch/export/import multi-profile manager. |
-| 21 | Linux x64 support | **Partial / validation pending (C-01)** | `electron-builder.yml` declares AppImage/deb/rpm targets; `docs/chatsy/LINUX_VALIDATION_ROG_ALLY_X.md` is pending real execution; `docs/dev/contrib/linux-packaging.md` describes packaging; **no Linux artifacts or runtime evidence**. TAR.GZ is not configured today. Linux is not supported yet. See [docs/user/linux.md](docs/user/linux.md). |
-| 22 | CHATSY CI/CD and GitHub Releases | **Prepared locally / not active** | Four CHATSY workflows integrated in `.github/workflows/` with least-privilege permissions, SHA-pinned actions and Draft-only release behavior: `chatsy-ci.yml`, `chatsy-linux.yml`, `chatsy-release.yml`, `chatsy-upstream-watch.yml`; **not active** until owner authorization and remote push. The 25 inherited upstream workflows still exist and must be disabled/archived before push (see [docs/chatsy/WORKFLOW_AUDIT_NOVA.md](docs/chatsy/WORKFLOW_AUDIT_NOVA.md)) | No GitHub Release has been published; secrets/environments (`chatsy-release`, optional public-distribution), owner variables and signing keys are not provisioned; no automatic publication |
+| 21 | Linux x64 support | **Partial / validation pending (C-01)** | `electron-builder.yml` declares AppImage/deb/rpm targets; `docs/chatsy/LINUX_VALIDATION_ROG_ALLY_X.md` is pending real execution; `docs/dev/contrib/linux-packaging.md` describes packaging; **no Linux artifacts or runtime evidence**. TAR.GZ is not configured today and updater Linux/POSIX validation is pending. Linux is not supported yet. See [docs/user/linux.md](docs/user/linux.md). |
+| 22 | CHATSY CI/CD and GitHub Releases | **Present / inactive (Actions disabled)** | The official repository is public and GitHub Actions is **disabled** at repository level. Four CHATSY workflows are integrated in `.github/workflows/` with least-privilege permissions, SHA-pinned actions and Draft-only release behavior: `chatsy-ci.yml`, `chatsy-linux.yml`, `chatsy-release.yml`, `chatsy-upstream-watch.yml`; **not active**. The 25 inherited upstream workflows are quarantined in `.github/workflows-disabled/upstream/` (SHA-256 verified; see [docs/chatsy/DISABLED_WORKFLOWS_INVENTORY.md](docs/chatsy/DISABLED_WORKFLOWS_INVENTORY.md)). No tags or public releases exist; v0.3.1 is a prepared **draft** pre-release. Environments/secrets (`chatsy-release`), owner variables and signing keys are not provisioned. |
 | 23 | macOS | **Out of scope** | Inherited dmg/zip targets remain in `electron-builder.yml` (`notarize: false`), but CHATSY documentation prioritizes Windows x64 and Linux x64. Do not present macOS as supported. |
-| 24 | Mobile | **Out of scope (separate repository)** | Android branding resources exist under `resources/chatsy-branding/generated/android/`; [docs/chatsy/IDENTITY.md](docs/chatsy/IDENTITY.md) assigns Mobile integration to a separate mission. Not part of CHATSY STUDIO desktop. |
-| 25 | Repository documentation renovation | **Integrated locally (MISSION 013); pending owner push/activation** | Bilingual README/guides, FEATURES, ROADMAP, QUICKSTART, SECURITY, CONTRIBUTING, LICENSES, PRIVACY EN, PROVIDERS, templates, official-derived visual assets, real captures, workflow audit, upstream audit 001 and Native Updater spec integrated in local commits (see [docs/chatsy/REPOSITORY_REVAMP_NOVA.md](docs/chatsy/REPOSITORY_REVAMP_NOVA.md)) | Owner authorization required before push/publication; legal/signing environments pending; historical reports/licenses preserved |
+| 24 | Mobile / Android | **Out of scope here — separate mobile project pending development** | Android branding resources exist under `resources/chatsy-branding/generated/android/`; [docs/chatsy/IDENTITY.md](docs/chatsy/IDENTITY.md) assigns Mobile integration to a separate repository/mission. No Android app is built or distributed from this desktop repository; Android is pending development. |
+| 25 | Repository documentation renovation and official launch | **Completed and published (MISSION 017)** | Bilingual README/guides, FEATURES, ROADMAP, QUICKSTART, SECURITY, CONTRIBUTING, LICENSES, PRIVACY EN/ES, PROVIDERS, templates, official-derived visual assets, real captures, workflow audit, upstream audit 001 and Native Updater spec/implementation implemented. MISSION 017 renewed the official repository presentation, synchronized the v0.3.1 source to `main`, prepared the draft pre-release and created the launch report ([docs/chatsy/OFFICIAL_REPOSITORY_LAUNCH.md](docs/chatsy/OFFICIAL_REPOSITORY_LAUNCH.md)) | Remaining owner gates: legal review N-07, Authenticode A-02, Ed25519 production keys/custody, physical/Linux validation, social preview/avatar manual upload and activation of workflows/releases only with explicit authorization |
 
-## Explicit non-claims for v0.2.2
+## Explicit non-claims for v0.3.1
 
-- No CHATSY STUDIO public release exists yet (v0.2.2 is a consolidated candidate; no push/publication).
+- v0.3.1 is a **pre-release candidate** with a **draft** release only; no stable or public release, tag or published artifact exists yet.
 - Windows x64 artifacts are **unsigned** (`Authenticode NotSigned`) until A-02 is closed.
+- The Native Updater foundation is **disabled** in distribution (`CHATSY_APP_UPDATES_ENABLED = false`); production automatic updates, keys, feed and channel descriptors are not active.
 - The credential vault is not full-profile encryption.
-- Automatic updates and Native Updater are not available.
-- File logs redact sensitive key names but free-text credential masking is not yet hardened (R-01 in [docs/chatsy/UPSTREAM_AUDIT_001.md](docs/chatsy/UPSTREAM_AUDIT_001.md)); avoid sharing raw logs.
+- File logs redact sensitive keys and recognized credential patterns (best-effort, not DLP; see R-01/R-02 status in [docs/chatsy/UPSTREAM_AUDIT_001.md](docs/chatsy/UPSTREAM_AUDIT_001.md)); avoid sharing raw logs.
 - Linux x64 is not validated or supported.
+- Android is a separate mobile project pending development; it is not distributed here.
 - Profile Manager is not implemented.
 - Cherry Flash is not integrated.
-- CHATSY Intelligence Monitor and video generation are **post-v1.0.0 backlog** items; they are not
-  part of v1.0.0 and are not implemented.
+- CHATSY Intelligence Monitor and video generation are **post-v1.0.0 backlog** items; they are not part of v1.0.0 and are not implemented.
+- Formal legal review (N-07) remains pending.
 
 ## See also
 
 - [PROVIDERS.md](PROVIDERS.md) — verified provider inventory and local/custom provider notes
 - [ROADMAP.md](ROADMAP.md) — frozen v1.0.0 scope and post-v1.0.0 backlog
 - [docs/PRINCIPLES.md](docs/PRINCIPLES.md) — principles vs verified features vs future objectives
-- [SECURITY.md](SECURITY.md) — security policy and known limits
+- [SECURITY.md](SECURITY.md) · [SECURITY.es.md](SECURITY.es.md) — security policy and known limits
 - [docs/chatsy/PORTABLE_VALIDATION.md](docs/chatsy/PORTABLE_VALIDATION.md) — validation evidence and pending items
-- [docs/chatsy/RELEASE_V022.md](docs/chatsy/RELEASE_V022.md) — v0.2.2 release, update and checksum evidence
+- [docs/chatsy/RELEASE_V031.md](docs/chatsy/RELEASE_V031.md) — v0.3.1 release, validation and checksum evidence
+- [docs/chatsy/NATIVE_UPDATER_SPEC.md](docs/chatsy/NATIVE_UPDATER_SPEC.md) — Native Updater contracts
+- [docs/chatsy/NATIVE_UPDATER_IMPLEMENTATION.md](docs/chatsy/NATIVE_UPDATER_IMPLEMENTATION.md) · [docs/chatsy/NATIVE_UPDATER_VALIDATION.md](docs/chatsy/NATIVE_UPDATER_VALIDATION.md) — implementation report and validation evidence
+- [docs/chatsy/PRODUCTION_UPDATER_ACTIVATION_PLAN.md](docs/chatsy/PRODUCTION_UPDATER_ACTIVATION_PLAN.md) — v0.3.2 production activation plan and owner decisions
+- [docs/chatsy/OFFICIAL_REPOSITORY_LAUNCH.md](docs/chatsy/OFFICIAL_REPOSITORY_LAUNCH.md) — MISSION 017 repository launch report
 - [docs/chatsy/UPSTREAM_AUDIT_001.md](docs/chatsy/UPSTREAM_AUDIT_001.md) — upstream intelligence audit
-- [docs/chatsy/NATIVE_UPDATER_SPEC.md](docs/chatsy/NATIVE_UPDATER_SPEC.md) — Native Updater contracts (pending implementation)
 - [docs/chatsy/REPOSITORY_REVAMP_NOVA.md](docs/chatsy/REPOSITORY_REVAMP_NOVA.md) — MISSION 013 repository report
-- [docs/planning/NOVA_PRE_RELEASE_INTELLIGENCE.md](docs/planning/NOVA_PRE_RELEASE_INTELLIGENCE.md) — source intelligence report

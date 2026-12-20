@@ -134,7 +134,7 @@ Se mantienen `ALWAYS PORTABLE`, `appId`, `chatsy://`, `chatsy-data/`, vault, bra
   (coincide con `validation-report.sha256.txt`). Tres lanzamientos del `.exe` empaquetado con
   código 0 y cierre limpio: `fresh-024` 18.5 s, `source-023` 41.4 s, `updated-024` 29.0 s; sin
   errores de consola; solo tráfico loopback (`127.0.0.1`, puertos 9 y 18141), sin peticiones
-  externas. Evidencia en `C:\Users\doc_haz\AppData\Local\Temp\opencode\portable-val-024\evidence\`.
+  externas. Evidencia en `%LOCALAPPDATA%\Temp\opencode\portable-val-024\evidence\`.
 - **Perfil limpio 0.2.4:** `isPackaged=true`, `isPortable=true`, defaults de privacidad intactos
   (`remote_catalogs=false`, `data_collection=false`, `auto_update=false`,
   `notification.center.official=false`, `spell_check=false`), vault sin inicializar, sin residuos

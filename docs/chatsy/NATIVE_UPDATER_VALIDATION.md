@@ -3,7 +3,7 @@
 - **Fecha:** 2026-12-20.
 - **Entorno:** Windows 11 Pro x64 (`10.0.26300`), Node `v26.15.1`, pnpm `12.6.0`, git `2.56.1`.
 - **Base:** v0.3.0 (`5b120c7c79e3aed70f9af864ff71168fb2162ba5`), sobre v0.2.4 (`223be735082e0280b364bd12d42679bc1210cabc`).
-- **Auditoría origen:** `C:\Azuara\CHATSY_AUDITS\DIESEL_AUDIT_V030.md` (POS-015-01..04).
+- **Auditoría origen:** `CHATSY_AUDITS\DIESEL_AUDIT_V030.md` (POS-015-01..04).
 - **Alcance:** validación interna Windows x64; el actualizador permanece deshabilitado en distribución (`CHATSY_APP_UPDATES_ENABLED=false`), sin claves productivas y sin declarar soporte Linux estable.
 
 ## 1. Pruebas automatizadas y checks
@@ -101,18 +101,18 @@ como `valid` únicamente para ejercitar la ruta Stable porque A-02 sigue `NotSig
 
 ### 4.4 Evidencia reproducible
 
-- **Validador:** `C:\Users\doc_haz\AppData\Local\Temp\opencode\portable-tools\validate-native-updater-031.mjs`
+- **Validador:** `%LOCALAPPDATA%\Temp\opencode\portable-tools\validate-native-updater-031.mjs`
   (SHA-256 `fb5b9d050fbd8a13340077df9e35e123cc7625d35dc57461ddc55775c5661c86`).
-- **Arnés:** `C:\Users\doc_haz\AppData\Local\Temp\opencode\portable-tools\dynamic-update-031.ts`
+- **Arnés:** `%LOCALAPPDATA%\Temp\opencode\portable-tools\dynamic-update-031.ts`
   (SHA-256 `9141829482cfa4b9efd357b41aee07981c2bae131a57a889b3fac8aba5f067f7`); copia en evidencia
   `dynamic-update-031-harness.ts.txt`.
-- **Reporte final:** `C:\Users\doc_haz\AppData\Local\Temp\opencode\portable-val-031\evidence\native-updater-validation.json`
+- **Reporte final:** `%LOCALAPPDATA%\Temp\opencode\portable-val-031\evidence\native-updater-validation.json`
   — **PASS, 51 aserciones, 0 fallos**, SHA-256
   `328d609c50bcc2bab6e687868db50e3ab5a6291d7c8b545fbf2f700dca5e6de9` (coincide con
   `native-updater-validation.sha256.txt`); incluye el subreporte `dynamic-update-031.json`
   (**PASS, 26 aserciones, 0 fallos**) y logs de lanzamiento/cierre.
 - **Build:** `pnpm chatsy:portable:build` exit 0; log
-  `C:\Users\doc_haz\AppData\Local\Temp\opencode\portable-build-031.log`.
+  `%LOCALAPPDATA%\Temp\opencode\portable-build-031.log`.
 
 ## 5. Limitaciones y pendientes
 

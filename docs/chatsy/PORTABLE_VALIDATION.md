@@ -8,7 +8,7 @@
 > `CHATSY_APP_UPDATES_ENABLED=false`. Informes: `RELEASE_V031.md`,
 > `DIESEL_UPDATER_FINDINGS_RESOLUTION.md`, `NATIVE_UPDATER_IMPLEMENTATION.md`,
 > `NATIVE_UPDATER_VALIDATION.md`. Evidencia:
-> `C:\Users\doc_haz\AppData\Local\Temp\opencode\portable-val-031\evidence\`.
+> `%LOCALAPPDATA%\Temp\opencode\portable-val-031\evidence\`.
 
 ### B.1 Artefacto final e integridad
 
@@ -77,7 +77,7 @@
 > release público. `CHATSY_APP_UPDATES_ENABLED=false`.
 > Informes: `RELEASE_V030.md`, `NATIVE_UPDATER_IMPLEMENTATION.md`,
 > `NATIVE_UPDATER_VALIDATION.md`. Evidencia:
-> `C:\Users\doc_haz\AppData\Local\Temp\opencode\portable-val-030\evidence\`
+> `%LOCALAPPDATA%\Temp\opencode\portable-val-030\evidence\`
 > (`native-updater-validation.json`, `.sha256.txt`, `stdout-*.log`, `stderr-*.log`,
 > `close-*.json`, `simulated-release/`).
 
@@ -154,7 +154,7 @@
 > concurrentes de NOVA permanecen separados. Candidato interno para reauditoría dirigida de DIESEL y
 > aceptación del propietario; sin push ni release público. Informe completo:
 > `docs/chatsy/RELEASE_V024.md`; cierre de hallazgos: `docs/chatsy/DIESEL_FINDINGS_RESOLUTION.md`.
-> Evidencia: `C:\Users\doc_haz\AppData\Local\Temp\opencode\portable-val-024\evidence\`
+> Evidencia: `%LOCALAPPDATA%\Temp\opencode\portable-val-024\evidence\`
 > (`validation-report.json`, `validation-report.sha256.txt`, `pre-update-manifest.json`,
 > `post-update-manifest.json`, `updated-manifest-delta.json`, `netlog-*.json`, `fresh-welcome.png`,
 > `fresh-main.png`, `source-023-chat.png`, `updated-chat.png`, `stdout-*.log`, `stderr-*.log`).
@@ -262,7 +262,7 @@
 > integrados en la rama permanecen separados del commit de MISSION 014-A. Candidato interno para
 > auditoría independiente de DIESEL y aceptación del propietario; sin push ni release público.
 > Informe completo: `docs/chatsy/RELEASE_V023.md`; matriz: `docs/chatsy/UPSTREAM_ADOPTION_MATRIX.md`.
-> Evidencia: `C:\Users\doc_haz\AppData\Local\Temp\opencode\portable-val-023\evidence\`
+> Evidencia: `%LOCALAPPDATA%\Temp\opencode\portable-val-023\evidence\`
 > (`validation-report.json`, `netlog-*.json`, `fresh-welcome.png`, `fresh-main.png`,
 > `source-021-chat.png`, `updated-chat.png`, `stdout-*.log`, `stderr-*.log`).
 
@@ -406,7 +406,7 @@
 > sobre `2c137360f4` (v0.2.1). Candidato interno para auditoría independiente de NOVA y
 > aceptación del propietario; sin push ni release público. Informe completo:
 > `docs/chatsy/RELEASE_V022.md`. Evidencia:
-> `C:\Users\doc_haz\AppData\Local\Temp\opencode\portable-val-022\evidence\`
+> `%LOCALAPPDATA%\Temp\opencode\portable-val-022\evidence\`
 > (`validation-report.json`, `netlog-*.json`, `fresh-welcome.png`, `fresh-main.png`,
 > `source-021-chat.png`, `updated-chat.png`, `stdout-*.log`, `stderr-*.log`).
 
@@ -541,7 +541,7 @@
 > Entorno: Windows 11 Pro x64 (10.0.26300), Node 26.15.0, pnpm 12.6.0, git 2.56.1.
 > Rama: `chatsy-development`, base `9a3021e5d7` (MISIÓN 009). Candidato interno para
 > auditoría independiente de NOVA y aceptación del propietario; sin push ni release público.
-> La evidencia completa está en `C:\Users\doc_haz\AppData\Local\Temp\opencode\portable-val-021\evidence\`
+> La evidencia completa está en `%LOCALAPPDATA%\Temp\opencode\portable-val-021\evidence\`
 > (`validation-report.json`, `netlog-*.json`, `*-chat.png`, `extensions-consent.png`,
 > `vault-panel.png`, `export-menu.png`, `welcome.png`).
 
@@ -909,7 +909,7 @@ Metodología: ZIP final extraído con 7-Zip en `…\portable-val-021\CHATSY STUD
 
 ## 3. Validación en vivo del ZIP portable
 
-Evidencia en `C:\Users\doc_haz\AppData\Local\Temp\opencode\portable-val\evidence\`
+Evidencia en `%LOCALAPPDATA%\Temp\opencode\portable-val\evidence\`
 (fuera del repositorio): `validation-report.json`, `netlog-first.json`,
 `netlog-second.json`, `netlog-moved.json`, `stdout-*.log`, `stderr-*.log`,
 `welcome.png`, `main.png`, `extensions-consent.png`.

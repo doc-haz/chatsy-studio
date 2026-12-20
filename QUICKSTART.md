@@ -1,41 +1,44 @@
 # CHATSY STUDIO — Quick Start
 
-**Status: v0.2.2 consolidated candidate — not yet publicly published.** This guide covers the
-Windows x64 portable distribution. Linux x64 is **not supported yet** (validation C-01 pending).
-macOS and mobile are out of scope.
+**Status: v0.3.1 pre-release candidate — draft release only; not a stable public release.** This guide
+covers the Windows x64 portable distribution. Linux x64 is **not supported yet** (validation C-01
+pending). Android is a separate mobile project **pending development** and is not distributed from
+this desktop repository. macOS is out of scope.
 
 ## Windows x64 (portable ZIP)
 
 ### 1. Obtain the official files
 
 Use the official CHATSY STUDIO distribution channel designated by the owner. For this release line
-(`0.2.2`), the Windows x64 distribution consists of:
+(`0.3.1`), the Windows x64 distribution consists of:
 
-- `CHATSY-STUDIO-0.2.2-win-x64-portable.zip` — **449,380,456 bytes**
-- `SHA256SUMS-0.2.2.txt` — external SHA-256 checksum
-- `SHA512SUMS-0.2.2.txt` — external SHA-512 checksum
+- `CHATSY-STUDIO-0.3.1-win-x64-portable.zip` — **449,495,914 bytes**
+- `SHA256SUMS-0.3.1.txt` — external SHA-256 checksum
+- `SHA512SUMS-0.3.1.txt` — external SHA-512 checksum
 
 Verified hashes for the ZIP (also recorded in
-[docs/chatsy/RELEASE_V022.md](docs/chatsy/RELEASE_V022.md)):
+[docs/chatsy/RELEASE_V031.md](docs/chatsy/RELEASE_V031.md)):
 
-- SHA-256: `dd16b8b1cca93fecffec68f060dcd14b99f9894a1d1ca719bdde6d18e57c4eb0`
-- SHA-512: `38f312f67a8e7b2575415db0cac4e72df0d0ff607be83157b770b99b800342c91ac97c7ebca0b2a50f3f9287fe17da6625f687f37d1592483f26d06319f69aa2`
+- SHA-256: `6ca5684d2feab61e9eab0f40638df201b1dea92ecd569ecbef82b403e37fdc66`
+- SHA-512: `77463ee59e43d32135a6b47129e8facda3e7a46c361ff9f6ecb5e3f442f99e4e01161feb402e413a247fae76c56136dcfbe1a7008a28ff7aecc763c9ed4bf618`
 
-Do not use a ZIP from a third party. Historical artifacts from v0.1.2, v0.2.0 and v0.2.1/0.2.2 are
-kept intact in the development `dist/` folder (1,401 files / 1,400 internal hashes verified) and are
-not mixed with a new release.
+Do not use a ZIP from a third party. The v0.3.1 release is a **pre-release draft** pending
+distribution gates (legal review N-07, physical validation, production updater keys/feed and
+Authenticode A-02); no stable release is published. Historical artifacts from v0.1.2 through
+v0.3.1 are kept intact in the development `dist/` folder (1,401 files / 1,400 internal hashes
+verified) and are not mixed with a new release.
 
 ### 2. Verify SHA-256 and SHA-512 before running
 
 In PowerShell, from the folder containing the downloaded files:
 
 ```powershell
-Get-FileHash .\CHATSY-STUDIO-0.2.2-win-x64-portable.zip -Algorithm SHA256
-Get-FileHash .\CHATSY-STUDIO-0.2.2-win-x64-portable.zip -Algorithm SHA512
+Get-FileHash .\CHATSY-STUDIO-0.3.1-win-x64-portable.zip -Algorithm SHA256
+Get-FileHash .\CHATSY-STUDIO-0.3.1-win-x64-portable.zip -Algorithm SHA512
 ```
 
-Both values must match the corresponding lines in `SHA256SUMS-0.2.2.txt` and
-`SHA512SUMS-0.2.2.txt` **from the same source**. If a value does not match, stop and do not extract
+Both values must match the corresponding lines in `SHA256SUMS-0.3.1.txt` and
+`SHA512SUMS-0.3.1.txt` **from the same source**. If a value does not match, stop and do not extract
 or run the file.
 
 The extracted folder contains `SHA256SUMS.txt` with 1,400 internal entries. Optional integrity check
@@ -69,7 +72,7 @@ All persistent data stays inside the portable folder:
 | `home/` | Portable `CHERRY_HOME` (tool configuration and repositories) |
 | `config/` | Boot configuration, MCP, Copilot and other settings |
 | `credentials/` | Encrypted credential vault (`vault.json`) and encrypted `backups/` |
-| `logs/` | Local logs (may contain paths or metadata; free-text credential masking is pending R-01; review before sharing) |
+| `logs/` | Local logs (may contain paths or metadata; redaction is best-effort, not DLP — review before sharing) |
 | `temp/` | Application temporary files |
 | `backups/` | Local user-created backups |
 | `crashDumps/` | Local crash dumps (never uploaded automatically) |
@@ -93,11 +96,22 @@ the credential vault.
 - See [docs/chatsy/CREDENTIAL_VAULT.md](docs/chatsy/CREDENTIAL_VAULT.md) for the complete scope and
   recovery rules.
 
-### 6. Safe update (manual; no auto-update)
+### 6. Safe update (manual; Native Updater disabled)
 
-Automatic updates are disabled. The v0.2.2 consolidated evidence verified a real update from v0.2.1
-to v0.2.2 preserving **271 `chatsy-data` files byte-identical** (99/99 assertions total, 3 launches).
-To update to a newer version while keeping your data:
+The Native Updater foundation is implemented in v0.3.1 but **disabled** in distribution
+(`CHATSY_APP_UPDATES_ENABLED=false`): it performs no automatic checks, no auto-install, and the
+distributable binary does not read enablement, feed or keys from environment variables. Production
+activation requires owner authorization, Ed25519 production keys, a public feed, Authenticode and
+field validation (see
+[docs/chatsy/PRODUCTION_UPDATER_ACTIVATION_PLAN.md](docs/chatsy/PRODUCTION_UPDATER_ACTIVATION_PLAN.md)).
+The supported update path is manual and checksum-verified.
+
+v0.3.1 isolated dynamic validation exercised a real `0.3.0 → 0.3.1` update with the transactional
+helper, verified full `chatsy-data` backup, rollback with recovery quarantine, durable anti-replay
+state and preboot health check (51/51 assertions; see
+[docs/chatsy/RELEASE_V031.md](docs/chatsy/RELEASE_V031.md)). Earlier v0.2.2 evidence preserved 271
+`chatsy-data` files byte-identical on `0.2.1 → 0.2.2`. To update to a newer version while keeping
+your data:
 
 1. Close CHATSY STUDIO completely and confirm no `CHATSY STUDIO.exe` process remains.
 2. Make a rollback copy of the whole portable folder (or at least `chatsy-data/`). If another
@@ -142,19 +156,23 @@ enabled and report the case as `BLOCKED` with the artifact hash and details.
 ### 9. Current limitations and pending validations
 
 - Unsigned artifacts (Authenticode signing `A-02` is pending).
+- Native Updater implemented but disabled (`CHATSY_APP_UPDATES_ENABLED=false`); production keys,
+  feed, Authenticode and field validation are pending. No automatic updates are available.
 - Live validation with real provider credentials, OpenRouter identity confirmation, real SiliconFlow
   image generation, clean VM/second-PC validation and physical USB/SSD validation remain pending.
-- No automatic updates and no Native Updater yet (specification prepared for MISSION 014).
 - No Profile Manager yet.
 - Linux x64 has no validated support yet (C-01 pending).
-- File logs redact sensitive key names, but free-text credential masking hardening (R-01) is pending;
-  review logs before sharing them.
+- Android is a separate mobile project pending development; no Android artifacts are distributed
+  from this desktop repository.
+- File logs redact sensitive keys and recognized credential patterns (best-effort, not DLP); review
+  logs before sharing them.
 
 ## Linux x64 (planned; validation pending)
 
 **Linux x64 is not supported yet.** The repository declares AppImage, deb and rpm targets;
 TAR.GZ is planned, and real validation on Ubuntu x64 hardware (C-01) is pending. No official Linux
-artifacts have been validated or released.
+artifacts have been validated or released. The repository is public, but GitHub Actions is disabled
+and the Linux workflow remains inactive.
 
 If you are a builder or validator, see [docs/user/linux.md](docs/user/linux.md) for the full
 validation procedure and requirements:
@@ -173,3 +191,10 @@ complete.
   [docs/user/windows-portable.es.md](docs/user/windows-portable.es.md)
 - [docs/user/linux.md](docs/user/linux.md) / [docs/user/linux.es.md](docs/user/linux.es.md)
 - [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md) — release channels and integrity/publication policy
+- [docs/chatsy/RELEASE_V031.md](docs/chatsy/RELEASE_V031.md) — evidence for v0.3.1
+- [docs/chatsy/RELEASE_V031_PRELIMINARY_NOTES.md](docs/chatsy/RELEASE_V031_PRELIMINARY_NOTES.md) —
+  pre-release draft notes, portable instructions, corresponding source and known limitations
+- [docs/chatsy/OFFICIAL_REPOSITORY_LAUNCH.md](docs/chatsy/OFFICIAL_REPOSITORY_LAUNCH.md) —
+  repository launch report and publication checklist
+- [docs/chatsy/PRODUCTION_UPDATER_ACTIVATION_PLAN.md](docs/chatsy/PRODUCTION_UPDATER_ACTIVATION_PLAN.md) —
+  planned production updater activation (v0.3.2)

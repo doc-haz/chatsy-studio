@@ -258,7 +258,7 @@ en `PORTABLE_VALIDATION.md` §A.2 y `CHATSY_STUDIO_BUILD_PROGRESS.md` (MISIÓN 0
   `.chatsy-studio`/`ChatsyStudio` y único archivo fuera del árbol portable:
   `AppData/Local/Microsoft/Windows/PowerShell/StartupProfileData-NonInteractive`.
   Norton activo, sin bloqueo observado en este entorno. Evidencia en
-  `C:\Users\doc_haz\AppData\Local\Temp\opencode\portable-val-021\evidence\`.
+  `%LOCALAPPDATA%\Temp\opencode\portable-val-021\evidence\`.
 
 ## 6. Hallazgos y clasificación final
 

@@ -21,13 +21,13 @@ Actividad reportada:
 | Ruta | Tipo | Estado |
 |---|---|---|
 | `C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe` | Proceso | Finalizado |
-| `C:\Azuara\Chatsy Studio\resources\binaries\win32-x64\rg.exe` | Proceso | Finalizado |
-| `C:\Users\doc_haz\AppData\Local\Temp\__PSSCRIPTPOLICYTEST_TLFGCQ2U.HCV.PS1` | Archivo | Eliminado |
+| `resources\binaries\win32-x64\rg.exe` | Proceso | Finalizado |
+| `%LOCALAPPDATA%\Temp\__PSSCRIPTPOLICYTEST_TLFGCQ2U.HCV.PS1` | Archivo | Eliminado |
 | Hash `14E086393D14A1FCF18F12BF8A154879` | Archivo | Eliminado |
 
 ### Ejecutable afectado, procedencia y versión
 
-- Ruta en el proyecto: `C:\Azuara\Chatsy Studio\resources\binaries\win32-x64\rg.exe`.
+- Ruta en el proyecto: `resources\binaries\win32-x64\rg.exe`.
 - Herramienta: **ripgrep** (`rg.exe`), buscador de texto de código abierto usado por la app y las pruebas.
 - Procedencia: descargado por `scripts/download-binaries.js` desde el release oficial de BurntSushi/ripgrep:
   `https://github.com/BurntSushi/ripgrep/releases/download/14.1.1/ripgrep-14.1.1-x86_64-pc-windows-msvc.zip`.
@@ -76,7 +76,7 @@ Resultado: **íntegro y idéntico a la distribución oficial de ripgrep 14.1.1**
 
 - No es necesario desactivar Norton; si vuelve a aparecer, revisar el detalle completo de la alerta para confirmar la línea de comandos.
 - Si Norton pusiera en cuarentena `rg.exe`, restaurarlo o regenerarlo con `pnpm download:binaries` (con Node 26 en PATH) y volver a verificar el SHA-256 contra `f162b54de2adfc72d78adb1dbada2dedda111ae0a5e2f6e9500f4f909664c5d2` / el ZIP oficial.
-- Si el propietario decide autorizar una exclusión, debe ser específica para `C:\Azuara\Chatsy Studio\resources\binaries\win32-x64\rg.exe` o la carpeta de binarios del proyecto, nunca para PowerShell ni para toda la carpeta temporal; esta acción no se ejecuta automáticamente.
+- Si el propietario decide autorizar una exclusión, debe ser específica para `resources\binaries\win32-x64\rg.exe` o la carpeta de binarios del proyecto, nunca para PowerShell ni para toda la carpeta temporal; esta acción no se ejecuta automáticamente.
 - Las tareas no afectadas por la detección continúan; las pruebas y builds que requieran `rg.exe` pueden reintentarse cuando Norton termine la reparación.
 
 ## 2026-12-19 — IDP.HELU.PSD11: bloqueo del portable SFX v0.1.2

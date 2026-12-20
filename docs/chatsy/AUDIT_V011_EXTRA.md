@@ -6,7 +6,7 @@
 | Campo | Valor |
 |---|---|
 | Fecha | 2026-12-19 |
-| Repositorio | `C:\Azuara\Chatsy Studio` |
+| Repositorio | `<repo-checkout>` |
 | Rama | `chatsy-development` |
 | Commit revisado | `41f07b3fe4c19803ee899b312f731cae632a918d` (`41f07b3fe4`) |
 | Línea base | `3dc433dbe7495e2e0c6b4af88a72d2f1bdbf0d00` (v0.1.0) |

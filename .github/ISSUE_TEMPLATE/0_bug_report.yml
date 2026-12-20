@@ -10,11 +10,12 @@ body:
 
         **Do not open public issues for security vulnerabilities.** Report them privately via
         [GitHub Security Advisories](https://github.com/doc-haz/chatsy-studio/security/advisories/new)
-        as described in [SECURITY.md](https://github.com/doc-haz/chatsy-studio/blob/chatsy-development/SECURITY.md).
+        as described in [SECURITY.md](https://github.com/doc-haz/chatsy-studio/blob/main/SECURITY.md).
 
         Never include API keys, tokens, passwords, personal data, unreviewed logs or `chatsy-data` folders.
-        This project is currently a pre-release / internal candidate; check the known limitations in
-        README/FEATURES/ROADMAP before filing.
+        This project is currently a pre-release candidate (v0.3.1; Windows x64 only; Linux validation
+        pending; Android is a separate mobile project pending development). Check the known
+        limitations in README/FEATURES/ROADMAP before filing.
 
   - type: checkboxes
     id: checklist
@@ -41,6 +42,7 @@ body:
         - Windows 10/11 x64 (built from source)
         - Linux x64 (not validated/supported yet)
         - macOS (out of scope)
+        - Android (separate mobile project — pending development; not distributed from this repository)
         - Other
     validations:
       required: true
@@ -49,8 +51,8 @@ body:
     id: version
     attributes:
       label: CHATSY STUDIO version
-      description: The version shown in the app or package.json (for example 0.2.2 candidate)
-      placeholder: "0.2.2 candidate"
+      description: The version shown in the app or package.json (for example 0.3.1 pre-release candidate)
+      placeholder: "0.3.1 pre-release candidate"
     validations:
       required: true
 
@@ -59,7 +61,7 @@ body:
     attributes:
       label: Artifact details
       description: If you used a packaged build, provide the ZIP filename and its SHA-256 (never upload the profile or keys). If built from source, provide the commit hash.
-      placeholder: "CHATSY-STUDIO-0.2.2-win-x64-portable.zip — SHA-256: <paste hash> / commit: <hash>"
+      placeholder: "CHATSY-STUDIO-0.3.1-win-x64-portable.zip — SHA-256: <paste hash> / commit: <hash>"
 
   - type: textarea
     id: description

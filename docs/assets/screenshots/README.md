@@ -1,8 +1,9 @@
 # CHATSY STUDIO — Real application screenshots
 
-**Status: five real captures are integrated in `docs/assets/screenshots/`.** They are unedited copies
-of CHATSY STUDIO validation evidence (clean/test profiles, no personal data). No placeholder,
-mockup, composited or fabricated image is allowed. Additional higher-quality captures for providers,
+**Status: five real captures are integrated in `docs/assets/screenshots/` and published in the
+official repository (MISSION 017).** They are unedited copies of CHATSY STUDIO validation evidence
+(clean/test profiles, no personal data). No placeholder, mockup, composited or fabricated image is
+allowed. Additional higher-quality captures (including real v0.3.1 captures) for providers,
 knowledge/RAG, Skills/MCP and settings remain pending owner-provided real captures.
 
 ## Rules
@@ -28,10 +29,13 @@ knowledge/RAG, Skills/MCP and settings remain pending owner-provided real captur
 | `05-remote-catalog-consent.png` | `portable-val-021/evidence/extensions-consent.png` | v0.2.1 | 2026-12-20 | Isolated local Windows x64 portable validation; remote catalog consent screen, no keys or personal data | 1735 × 1028 | 86,531 | `92f3ff7452830439d005a98a68bdf3c88ef781e5a2c8bfbc7659f561ccb43756` |
 
 Provenance note: files from v0.2.1 validation evidence are labelled as such in README captions and
-this table; they are not presented as v0.2.2 builds. v0.2.2 additions are labelled v0.2.2. Evidence
-source directories were the validation runs recorded in
-[`../../chatsy/PORTABLE_VALIDATION.md`](../../chatsy/PORTABLE_VALIDATION.md) and
-[`../../chatsy/RELEASE_V022.md`](../../chatsy/RELEASE_V022.md).
+this table; they are not presented as v0.2.2 or v0.3.1 builds. v0.2.2 additions are labelled
+v0.2.2. Evidence source directories were local validation evidence (outside the repository) recorded
+in [`../../chatsy/PORTABLE_VALIDATION.md`](../../chatsy/PORTABLE_VALIDATION.md) and
+[`../../chatsy/RELEASE_V022.md`](../../chatsy/RELEASE_V022.md). No v0.3.1 captures are included yet;
+the v0.3.1 validation evidence is recorded in
+[`../../chatsy/NATIVE_UPDATER_VALIDATION.md`](../../chatsy/NATIVE_UPDATER_VALIDATION.md) and
+[`../../chatsy/RELEASE_V031.md`](../../chatsy/RELEASE_V031.md).
 
 ## Desired additional captures (owner-provided, pending)
 
@@ -44,6 +48,7 @@ required for the current page:
 | `07-knowledge-rag.png` | Knowledge base / RAG | Test knowledge base with sample documents and local index state | Pending owner-provided real capture |
 | `08-skills-mcp.png` | Skills and MCP servers | Built-in CHATSY skills and a sample MCP server with test config; no secrets | Pending owner-provided real capture |
 | `09-settings-es-mx.png` (optional) | Settings / localization | Spanish (Mexico) UI and portable/vault settings | Pending owner-provided real capture |
+| v0.3.1 captures (optional) | Real v0.3.1 build | Unedited capture from a real v0.3.1 run with clean/test profile; record version/commit/provenance | Pending owner-provided real capture |
 
 ## Technical specification for future captures
 
@@ -53,7 +58,8 @@ required for the current page:
 - No retouching or composited UI; include the build's real UI version string if visible.
 - Record build version/commit, capture date, environment, test profile state and SHA-256 before
   adding.
-- Owner approval is required before public push; do not claim validation results from a screenshot.
+- Owner approval is required before adding/replacing public captures; do not claim validation
+  results from a screenshot.
 
 ## Usage and verification
 

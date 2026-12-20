@@ -32,6 +32,7 @@ body:
         - Windows 10/11 x64 (built from source)
         - Linux x64 (not validated/supported yet)
         - macOS (out of scope)
+        - Android (separate mobile project — pending development; not distributed from this repository)
         - Other
         - Not applicable
     validations:
@@ -42,7 +43,7 @@ body:
     attributes:
       label: CHATSY STUDIO version
       description: Version you are using, if applicable
-      placeholder: "0.2.2 candidate"
+      placeholder: "0.3.1 pre-release candidate"
 
   - type: textarea
     id: issue

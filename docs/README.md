@@ -1,25 +1,32 @@
 # Documentation
 
-This index describes the documentation available in the CHATSY STUDIO repository. The professional
-repository renovation prepared in MISSION 013 is **integrated locally**; remote push/publication and
-workflow activation await owner authorization. MISSION 013-C adds the repository release-readiness,
-signing/key management, first-push checklist, disabled-workflow inventory and owner-blocker matrix;
-the 25 inherited upstream workflows are quarantined locally under `.github/workflows-disabled/upstream/`.
-See [chatsy/REPOSITORY_RELEASE_READINESS.md](chatsy/REPOSITORY_RELEASE_READINESS.md),
+This index describes the documentation available in the CHATSY STUDIO repository. The official
+repository is public (`https://github.com/doc-haz/chatsy-studio`) and MISSION 017 renewed its
+presentation and synchronized the v0.3.1 source to `main`; GitHub Actions is **disabled** at
+repository level and workflows remain inactive. MISSION 013 provided the repository renovation,
+release-readiness, signing/key management, first-push checklist, disabled-workflow inventory and
+owner-blocker matrix; the 25 inherited upstream workflows are quarantined under
+`.github/workflows-disabled/upstream/`.
+
+See [chatsy/OFFICIAL_REPOSITORY_LAUNCH.md](chatsy/OFFICIAL_REPOSITORY_LAUNCH.md) (MISSION 017
+launch report, publication checklist, remote evidence and owner decision matrix),
+[chatsy/RELEASE_V031.md](chatsy/RELEASE_V031.md),
+[chatsy/PRODUCTION_UPDATER_ACTIVATION_PLAN.md](chatsy/PRODUCTION_UPDATER_ACTIVATION_PLAN.md),
+[chatsy/REPOSITORY_RELEASE_READINESS.md](chatsy/REPOSITORY_RELEASE_READINESS.md),
 [chatsy/REPOSITORY_REVAMP_NOVA.md](chatsy/REPOSITORY_REVAMP_NOVA.md) and
 [ROADMAP.md](../ROADMAP.md).
 
 ## Repository-level documents
 
-- [README.md](../README.md) (English) and [README.es.md](../README.es.md) (español de México) — project overview, status, distribution, principles and navigation.
+- [README.md](../README.md) (English) and [README.es.md](../README.es.md) (español de México) — project overview, v0.3.1 status, distribution, principles and navigation.
 - [FEATURES.md](../FEATURES.md) — capability matrix by honest status (verified / partial / experimental / pending).
 - [PROVIDERS.md](../PROVIDERS.md) — verified provider registry inventory and local/custom provider notes.
 - [ROADMAP.md](../ROADMAP.md) — frozen v1.0.0 scope, release conditions and post-v1.0.0 backlog.
-- [QUICKSTART.md](../QUICKSTART.md) (English) and [QUICKSTART.es.md](../QUICKSTART.es.md) (español de México) — Windows portable quick start and Linux status.
+- [QUICKSTART.md](../QUICKSTART.md) (English) and [QUICKSTART.es.md](../QUICKSTART.es.md) (español de México) — Windows portable quick start and Linux/Android status.
 - [SECURITY.md](../SECURITY.md) (English) and [SECURITY.es.md](../SECURITY.es.md) (español de México) — security policy, supported versions, vulnerability reporting and limits.
-- [PRIVACY.md](../PRIVACY.md) (español) and [PRIVACY.en.md](../PRIVACY.en.md) (English) — privacy policy.
-- [CONTRIBUTING.md](../CONTRIBUTING.md) — CHATSY contribution workflow and required checks.
-- [LICENSES.md](../LICENSES.md) — license map and third-party attributions.
+- [PRIVACY.md](../PRIVACY.md) (español) and [PRIVACY.en.md](../PRIVACY.en.md) (English) — privacy policy (v0.3.1).
+- [CONTRIBUTING.md](../CONTRIBUTING.md) and [CONTRIBUTING.zh.md](../CONTRIBUTING.zh.md) — CHATSY contribution workflow and required checks.
+- [LICENSES.md](../LICENSES.md) — license map, corresponding-source statement and third-party attributions.
 - [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) — third-party notices summary.
 - [CHANGELOG.md](../CHANGELOG.md) — release history.
 - [CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md) — community expectations.
@@ -34,38 +41,43 @@ See [chatsy/REPOSITORY_RELEASE_READINESS.md](chatsy/REPOSITORY_RELEASE_READINESS
 - [VISUAL_IDENTITY.md](VISUAL_IDENTITY.md) — official visual identity rules, README layout, asset locations, dimensions and badge policy.
 - [assets/README.md](assets/README.md) — asset manifest with hashes and provenance/prohibition rules; includes official-derived banner, social preview, logo and real captures.
 - [assets/screenshots/README.md](assets/screenshots/README.md) — real CHATSY screenshot provenance (five integrated captures) and pending owner-provided captures.
-- `assets/banner.png`, `assets/social-preview.png`, `assets/icon-256.png` — integrated presentation assets derived exclusively from official CHATSY branding.
+- `assets/banner.png`, `assets/social-preview.png`, `assets/icon-256.png` — integrated presentation assets derived exclusively from official CHATSY branding (Social preview/avatar manual upload pending owner).
 - `resources/chatsy-branding/README.md` — internal branding generator and destinations (frozen master unchanged).
 
 ## Distribution, release and upstream watch
 
 - [DISTRIBUTION.md](DISTRIBUTION.md) — publication strategy, checksums, signing, secrets protection, Stable/Beta/Dev channels, public distribution without private credentials and update-manifest policy.
-- [release/update-manifest.schema.json](release/update-manifest.schema.json) and [release/update-manifest.template.json](release/update-manifest.template.json) — v1 manifest contract for the future Native Updater (not consumed by the app today).
+- [release/update-manifest.schema.json](release/update-manifest.schema.json) and [release/update-manifest.template.json](release/update-manifest.template.json) — v1 manifest contract for the Native Updater (not consumed by the app today).
 - [UPSTREAM_POLICY.md](UPSTREAM_POLICY.md) — permanent upstream watch policy, ADOPT/ADAPT/DEFER/REJECT/INVESTIGATE/ALREADY FIXED classification and integration controls.
 - [UPSTREAM_TRACKER.md](UPSTREAM_TRACKER.md) — upstream reference version/commit, latest observed release and watch log.
 - [chatsy/UPSTREAM_AUDIT_001.md](chatsy/UPSTREAM_AUDIT_001.md) — independent audit of upstream v2.2.9, requested PRs, QA/security issues and recommendations for EXTRA.
+- [chatsy/UPSTREAM_ADOPTION_MATRIX.md](chatsy/UPSTREAM_ADOPTION_MATRIX.md) — selective upstream adoption matrix (v0.2.3/v0.2.4).
 - [planning/NOVA_PRE_RELEASE_INTELLIGENCE.md](planning/NOVA_PRE_RELEASE_INTELLIGENCE.md) — MISSION 013-A pre-release intelligence report (historical baseline).
 
 ## CHATSY internal documentation
 
+- [chatsy/OFFICIAL_REPOSITORY_LAUNCH.md](chatsy/OFFICIAL_REPOSITORY_LAUNCH.md) — MISSION 017 official repository launch report, publication checklist, remote evidence and owner decision matrix.
+- [chatsy/PRODUCTION_UPDATER_ACTIVATION_PLAN.md](chatsy/PRODUCTION_UPDATER_ACTIVATION_PLAN.md) — planned v0.3.2 production updater activation: keys, custody, signing, channels, Authenticode and owner decisions.
+- [chatsy/RELEASE_V031.md](chatsy/RELEASE_V031.md) and [chatsy/RELEASE_V031_PRELIMINARY_NOTES.md](chatsy/RELEASE_V031_PRELIMINARY_NOTES.md) — v0.3.1 release evidence and draft pre-release notes.
 - [chatsy/IDENTITY.md](chatsy/IDENTITY.md) — product identity, appId, protocol, portable paths and es-MX defaults.
 - [chatsy/PORTABLE_ARCHITECTURE.md](chatsy/PORTABLE_ARCHITECTURE.md) — ALWAYS PORTABLE architecture and paths.
 - [chatsy/PORTABLE_UPDATE_GUIDE.md](chatsy/PORTABLE_UPDATE_GUIDE.md) — move, update, back up and recover the portable distribution.
 - [chatsy/CREDENTIAL_VAULT.md](chatsy/CREDENTIAL_VAULT.md) — encrypted credential vault design and scope.
-- [chatsy/SECURITY.md](chatsy/SECURITY.md) — technical controls and residual risks.
+- [chatsy/SECURITY.md](chatsy/SECURITY.md) — technical controls and residual risks (v0.3.1).
 - [chatsy/PORTABLE_VALIDATION.md](chatsy/PORTABLE_VALIDATION.md) — portable validation evidence and pending items.
-- [chatsy/RELEASE_V022.md](chatsy/RELEASE_V022.md) — v0.2.2 release, validation and update report.
+- [chatsy/RELEASE_V022.md](chatsy/RELEASE_V022.md) — v0.2.2 release, validation and update report (historical evidence).
 - [chatsy/NORTON_DETECTIONS.md](chatsy/NORTON_DETECTIONS.md) — recorded Norton detections and procedure.
 - [chatsy/LINUX_VALIDATION_ROG_ALLY_X.md](chatsy/LINUX_VALIDATION_ROG_ALLY_X.md) — Linux x64 validation procedure (pending execution).
 - [chatsy/NATIVE_UPDATER_SPEC.md](chatsy/NATIVE_UPDATER_SPEC.md) — Native Updater infrastructure, contracts, signing/SemVer resolution, transaction/backup/rollback and acceptance criteria.
-- [chatsy/MISSION_014_EXTRA.md](chatsy/MISSION_014_EXTRA.md) — implementation brief for EXTRA (Native Updater; waiting owner authorization).
+- [chatsy/NATIVE_UPDATER_IMPLEMENTATION.md](chatsy/NATIVE_UPDATER_IMPLEMENTATION.md) and [chatsy/NATIVE_UPDATER_VALIDATION.md](chatsy/NATIVE_UPDATER_VALIDATION.md) — v0.3.1 implementation report and validation evidence.
+- [chatsy/MISSION_014_EXTRA.md](chatsy/MISSION_014_EXTRA.md) — original implementation brief for EXTRA (historical; implementation delivered in v0.3.0/v0.3.1).
 - [chatsy/WORKFLOW_AUDIT_NOVA.md](chatsy/WORKFLOW_AUDIT_NOVA.md) — audit of 25 inherited workflows, secret/infra dependencies and CHATSY workflow controls; MISSION 013-C quarantine status.
-- [chatsy/DISABLED_WORKFLOWS_INVENTORY.md](chatsy/DISABLED_WORKFLOWS_INVENTORY.md) — inventory and SHA-256 of the 25 inherited workflows disabled locally under `.github/workflows-disabled/upstream/`.
+- [chatsy/DISABLED_WORKFLOWS_INVENTORY.md](chatsy/DISABLED_WORKFLOWS_INVENTORY.md) — inventory and SHA-256 of the 25 inherited workflows quarantined under `.github/workflows-disabled/upstream/`.
 - [chatsy/REPOSITORY_RELEASE_READINESS.md](chatsy/REPOSITORY_RELEASE_READINESS.md) — MISSION 013-C release-readiness report: workflow audit, advisories verification, DIESEL incorporation, legal/AGPL review, validations and blockers.
 - [chatsy/SIGNING_AND_KEY_MANAGEMENT.md](chatsy/SIGNING_AND_KEY_MANAGEMENT.md) — Ed25519 key generation/custody/rotation/revocation procedure, Authenticode alternatives/costs research (no services contracted), cryptographic separation.
-- [chatsy/FIRST_PUSH_CHECKLIST.md](chatsy/FIRST_PUSH_CHECKLIST.md) — safe initial public repository synchronization procedure; not executed, requires owner authorization.
-- [chatsy/OWNER_BLOCKERS_MATRIX.md](chatsy/OWNER_BLOCKERS_MATRIX.md) — blockers, owner decisions and status of upstream audit findings R-01..R-12.
-- [chatsy/MISSION_013C_CHECKPOINT_NOVA.md](chatsy/MISSION_013C_CHECKPOINT_NOVA.md) — per-block progress checkpoint for MISSION 013-C.
+- [chatsy/FIRST_PUSH_CHECKLIST.md](chatsy/FIRST_PUSH_CHECKLIST.md) — initial public repository synchronization procedure and its MISSION 017 execution record.
+- [chatsy/OWNER_BLOCKERS_MATRIX.md](chatsy/OWNER_BLOCKERS_MATRIX.md) — blockers, owner decisions and status of upstream audit findings R-01..R-12 (updated with MISSION 017 status).
+- [chatsy/MISSION_013C_CHECKPOINT_NOVA.md](chatsy/MISSION_013C_CHECKPOINT_NOVA.md) — per-block progress checkpoint for MISSION 013-C (historical).
 - [chatsy/REPOSITORY_REVAMP_NOVA.md](chatsy/REPOSITORY_REVAMP_NOVA.md) — MISSION 013 integration, validation results, commit hashes, verdicts and blockers.
 - [chatsy/portable/LEEME.txt](chatsy/portable/LEEME.txt) and [chatsy/portable/README-PORTABLE.txt](chatsy/portable/README-PORTABLE.txt) — user notices included in the portable ZIP.
 

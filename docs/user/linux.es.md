@@ -26,12 +26,15 @@ pendiente de ejecución real). Notas de empaquetado:
 | Validación GPU AMD/NVIDIA | **No validada** |
 | Evidencia `.desktop` / iconos / es-MX / protocolo | **No validada** |
 | Gateway/acceso remoto/anfitrión de agentes en Linux | **No validado** |
-| Workflow CI de Linux | Integrado localmente en `.github/workflows/chatsy-linux.yml` (acciones fijadas por SHA), **no activo** |
+| Workflow CI de Linux | Presente en `.github/workflows/chatsy-linux.yml` (acciones fijadas por SHA); GitHub Actions del repositorio está **deshabilitado** y el workflow **no está activo** |
 | Política de firma Linux/checksums | Pendiente de decisión del propietario; el contrato de manifiesto firmado será obligatorio cuando existan assets de updater/Linux |
+| Native Updater en Linux | El contrato admite `tar.gz` Linux; la ruta Windows x64 ZIP está validada; **la ruta Linux/POSIX TAR.GZ y durabilidad POSIX quedan pendientes de C-01 / DIESEL F-04**; actualizador productivo deshabilitado |
+| Android | Proyecto móvil separado **pendiente de desarrollo**; no se distribuye desde este repositorio de escritorio |
 
 Linux x64 tiene la misma prioridad de producto que Windows x64 en la dirección de plataformas de
 CHATSY STUDIO, pero prioridad no significa soporte: se declarará soportado solo cuando C-01 cierre
-con evidencia real.
+con evidencia real. El repositorio oficial es público, pero eso no cambia el estado de validación
+Linux y GitHub Actions permanece deshabilitado.
 
 ## 2. Distribución prevista (una vez validada)
 
@@ -67,10 +70,10 @@ checksums usará `sha256sum -c` contra el archivo de checksums publicado.
 No instales paquetes del sistema ni cambies configuraciones de la máquina sin autorización del
 propietario.
 
-- Node **26.15.0** (`>=26.15.0 <27`), pnpm **12.6.0** (`corepack enable`).
+- Node **26.15.1** (`.node-version`; engines `>=26.15.1 <27`), pnpm **12.6.0** (`corepack enable`).
 - Git, Python 3, `make`, `g++`, `pkg-config`, `curl`, `unzip`, `tar`, `rpm`, `rpm2cpio`, `cpio`.
 - `sqlite3` y `desktop-file-validate` (`desktop-file-utils`) para comprobar datos y `.desktop`.
-- Bibliotecas del pipeline: `rpm libglib2.0-dev libgdk-pixbuf-2.0-dev libevdev-dev libxtst-dev
+- Bibliotecas del pipeline: `rpm libglib2.0-dev libgdk-pixbuf2.0-dev libevdev-dev libxtst-dev
   libx11-dev libxfixes-dev libwayland-dev`.
 - Docker instalado y en ejecución: `beforePack` compila `external-app.node` dentro de
   `almalinux:8-minimal` con `gcc-toolset-11`. No omitas ni fuerces el empaquetado si falla.
@@ -84,13 +87,13 @@ Paquetes base sugeridos (ejecutar solo con autorización del propietario):
 sudo apt update
 sudo apt install -y git python3 make g++ pkg-config curl unzip tar rpm rpm2cpio cpio \
   sqlite3 desktop-file-utils \
-  libglib2.0-dev libgdk-pixbuf-2.0-dev libevdev-dev libxtst-dev libx11-dev libxfixes-dev libwayland-dev
+  libglib2.0-dev libgdk-pixbuf2.0-dev libevdev-dev libxtst-dev libx11-dev libxfixes-dev libwayland-dev
 ```
 
 Verificación rápida del entorno:
 
 ```bash
-node -v                      # v26.15.0
+node -v                      # v26.15.1
 corepack pnpm --version      # 12.6.0
 docker info >/dev/null && echo "Docker OK"
 echo "$XDG_SESSION_TYPE"     # x11 o wayland
@@ -141,9 +144,8 @@ Pruebas de ejecución requeridas (todas pendientes):
    `release-history.json` ni `@cherryinternal/accounts-portal`.
 4. Comprobar `dpkg-deb -f`, `rpm -qip`, extracción de AppImage (sin FUSE si hace falta) y metadatos
    del paquete; verificar `Maintainer: CHATSY STUDIO <noreply@chatsy.studio>`.
-5. Gateway/acceso remoto y anfitrión de agentes en Linux desde un cliente Windows/Android en
-   LAN/VPN confiable; reglas de firewall solo en redes confiables; sin exposición a redes no
-   confiables.
+5. Gateway/acceso remoto y anfitrión de agentes en Linux desde un cliente Windows en LAN/VPN
+   confiable; reglas de firewall solo en redes confiables; sin exposición a redes no confiables.
 6. Registrar evidencia en `$HOME/chatsy-evidence/` (distro/kernel, tipo de sesión, GPU/driver,
    versiones Node/pnpm, códigos de salida, tamaños y hashes de artefactos, evidencia de
    identidad/locale, logs limpios, resultados X11/Wayland, diferencias pendientes). **Cierra C-01
@@ -167,11 +169,15 @@ corepack pnpm test
 - La política de firma de artefactos/checksums Linux está pendiente; no declares paquetes firmados.
 - La distribución a usuarios nunca debe requerir credenciales del repositorio; ver
   [docs/DISTRIBUTION.md](../DISTRIBUTION.md).
-- Workflow CI Linux: `chatsy-linux.yml` está integrado localmente con acciones fijadas por SHA y **no
-  está activo**; no debe habilitarse antes de C-01 y la autorización del propietario.
-- El contrato del Native Updater para Linux (layout portable TAR.GZ) está definido en
-  [docs/chatsy/NATIVE_UPDATER_SPEC.md](../chatsy/NATIVE_UPDATER_SPEC.md); implementación pendiente de
-  MISIÓN 014 y C-01.
+- Workflow CI Linux: `chatsy-linux.yml` está presente con acciones fijadas por SHA, GitHub Actions
+  del repositorio está **deshabilitado** y el workflow **no está activo**; no debe habilitarse
+  antes de C-01 y la autorización del propietario.
+- El contrato del Native Updater para Linux (layout portable TAR.GZ, durabilidad POSIX, permisos y
+  política de symlinks) está definido en
+  [docs/chatsy/NATIVE_UPDATER_SPEC.md](../chatsy/NATIVE_UPDATER_SPEC.md); el motor está implementado
+  en v0.3.0/v0.3.1 pero la activación productiva está deshabilitada y la ruta Linux TAR.GZ/POSIX
+  sigue pendiente de C-01 y DIESEL F-04. Ver
+  [docs/chatsy/PRODUCTION_UPDATER_ACTIVATION_PLAN.md](../chatsy/PRODUCTION_UPDATER_ACTIVATION_PLAN.md).
 
 ## 6. Lo que no se debe afirmar
 
@@ -179,14 +185,18 @@ corepack pnpm test
 - No listes paquetes Linux como activos oficiales descargables hasta que estén construidos,
   validados y aprobados.
 - No uses `--appimage-extract-and-run` como solución silenciosa a la falta de validación.
-- No presentes macOS ni móvil como parte de este repositorio de escritorio.
+- No presentes macOS ni Android/móvil como parte de este repositorio de escritorio; Android es un
+  proyecto móvil separado pendiente de desarrollo.
 
 ## Documentos relacionados
 
 - [LINUX_VALIDATION_ROG_ALLY_X.md](../chatsy/LINUX_VALIDATION_ROG_ALLY_X.md)
 - [docs/dev/contrib/linux-packaging.md](../dev/contrib/linux-packaging.md)
 - [IDENTITY.md](../chatsy/IDENTITY.md)
-- [NATIVE_UPDATER_SPEC.md](../chatsy/NATIVE_UPDATER_SPEC.md)
+- [NATIVE_UPDATER_SPEC.md](../chatsy/NATIVE_UPDATER_SPEC.md) ·
+  [PRODUCTION_UPDATER_ACTIVATION_PLAN.md](../chatsy/PRODUCTION_UPDATER_ACTIVATION_PLAN.md)
+- [RELEASE_V031.md](../chatsy/RELEASE_V031.md) ·
+  [OFFICIAL_REPOSITORY_LAUNCH.md](../chatsy/OFFICIAL_REPOSITORY_LAUNCH.md)
 - [README.md](../../README.md) · [README.es.md](../../README.es.md)
 - [FEATURES.md](../../FEATURES.md) · [ROADMAP.md](../../ROADMAP.md)
 - [SECURITY.md](../../SECURITY.md)

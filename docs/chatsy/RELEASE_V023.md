@@ -7,7 +7,7 @@
 - **Versión:** `0.2.3` en `package.json`, `CHATSY_VERSION`, `product-manifest.json`, notas bilingües
   `electron-builder.yml` / `resources/cherry-studio/release-history.json` y documentación portable.
 - **Misión:** 014-A — consolidación selectiva de mejoras upstream de seguridad y fiabilidad
-  (auditoría fuente `C:\Azuara\CHATSY_AUDITS\DIESEL_UPSTREAM_AUDIT_001.md`, `CherryHQ/cherry-studio`
+  (auditoría fuente `CHATSY_AUDITS\DIESEL_UPSTREAM_AUDIT_001.md`, `CherryHQ/cherry-studio`
   `main` al corte `627e0aa00f391341f9a0c273075c18f36e9691e7`).
 - **Entorno de build/validación:** Windows 11 Pro x64 (10.0.26300), Node `v26.15.1`, pnpm `12.6.0`,
   git `2.56.1`, Electron empaquetado `45.2.2` (sin cambio).
@@ -176,7 +176,7 @@ en `docs/chatsy/UPSTREAM_ADOPTION_MATRIX.md`.
 
 - **Script y evidencia:** `portable-tools/validate-portable-023.mjs` — **PASS, 106/106
   aserciones, 0 fallos**. Evidencia:
-  `C:\Users\doc_haz\AppData\Local\Temp\opencode\portable-val-023\evidence\`
+  `%LOCALAPPDATA%\Temp\opencode\portable-val-023\evidence\`
   (`validation-report.json`, `netlog-*.json`, `fresh-welcome.png`, `fresh-main.png`,
   `source-021-chat.png`, `updated-chat.png`, `stdout-*.log`, `stderr-*.log`).
 - **Tres arranques controlados**, cierres limpios código 0 (`forcedClose=false`; duraciones

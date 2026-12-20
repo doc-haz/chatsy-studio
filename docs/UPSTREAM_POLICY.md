@@ -1,9 +1,11 @@
 # CHATSY STUDIO — Permanent Upstream Watch Policy
 
 **Responsible:** NOVA — Senior Software Architect, Integration Engineer & Security Auditor.
-**Status:** Permanent policy for the CHATSY STUDIO repository and planning. The automation
-(`.github/workflows/chatsy-upstream-watch.yml`) is **integrated locally with SHA-pinned actions but
-not active** until owner authorization and remote push.
+**Status:** Permanent policy for the CHATSY STUDIO repository and planning. The official repository
+is public (`https://github.com/doc-haz/chatsy-studio`, `main` updated in MISSION 017) and GitHub
+Actions is **disabled** at repository level; the automation
+(`.github/workflows/chatsy-upstream-watch.yml`) is present with SHA-pinned actions but **not
+active** until owner authorization and validation.
 **Date:** 2026-12-20.
 
 **Upstream watched:** <https://github.com/CherryHQ/cherry-studio>
@@ -29,7 +31,8 @@ to:
   work only.
 - Prioritize security fixes.
 - Preserve upstream licenses and attributions.
-- Propose automation through scheduled GitHub Actions.
+- Propose automation through scheduled GitHub Actions (activation subject to owner authorization;
+  Actions is currently disabled).
 - Generate reports **only when relevant upstream changes exist**.
 
 The scope covers public upstream releases, tags, commit history and publicly available security
@@ -70,13 +73,15 @@ and kept in code as `CHATSY_UPSTREAM_VERSION = '2.2.8'` in
 - Last recorded review: 2026-12-20, manual **audit 001** ([chatsy/UPSTREAM_AUDIT_001.md](chatsy/UPSTREAM_AUDIT_001.md)).
   It verified upstream release **v2.2.9** (tag `7ad25442d33eb358284edb2edba012f1143ef86c`,
   published 2026-12-20T03:50:04Z), the five requested PRs merged on `main` after/outside v2.2.9,
-  the four historical critical advisories and recent QA/stability reports. **No upstream code was
-  adopted and the reference remains 2.2.8**; the workflow remains not active. Earlier baseline:
-  [planning/NOVA_PRE_RELEASE_INTELLIGENCE.md](planning/NOVA_PRE_RELEASE_INTELLIGENCE.md).
+  the four historical critical advisories and recent QA/stability reports. Audit 001 adopted no
+  code at that time; v0.2.3 subsequently adopted 17 post-2.2.8 upstream commits selectively per
+  [chatsy/UPSTREAM_ADOPTION_MATRIX.md](chatsy/UPSTREAM_ADOPTION_MATRIX.md), and the reference
+  remains **2.2.8**. The workflow remains not active (repository Actions disabled). Earlier
+  baseline: [planning/NOVA_PRE_RELEASE_INTELLIGENCE.md](planning/NOVA_PRE_RELEASE_INTELLIGENCE.md).
 
 ## 4. Monitoring process
 
-### 4.1 Detection (scheduled automation, integrated locally but not active)
+### 4.1 Detection (scheduled automation, present but inactive)
 
 Workflow: [`.github/workflows/chatsy-upstream-watch.yml`](../.github/workflows/chatsy-upstream-watch.yml)
 
@@ -95,8 +100,10 @@ Workflow: [`.github/workflows/chatsy-upstream-watch.yml`](../.github/workflows/c
   (verified 2026-12-20), but repository security advisories may require token permissions the default
   `GITHUB_TOKEN` does not have; if the API is unavailable the report must state “manual check
   required” and never assume there are no advisories. The owner must validate
-  endpoints/permissions before activation. Manual check of the upstream advisories/releases page
-  remains a fallback. The 2026-12-20 audit 001 was performed manually with public GitHub metadata.
+  endpoints/permissions and enable Actions/workflow activation explicitly. Manual check of the
+  upstream advisories/releases page remains a fallback. The 2026-12-20 audit 001 was performed
+  manually with public GitHub metadata. Until then, upstream monitoring is performed manually by
+  NOVA.
 
 ### 4.2 Triage by NOVA
 
@@ -132,7 +139,7 @@ unchanged upstream state or routine noise. Reports must clearly separate **verif
 | **DEFER** | Valid upstream change but not needed/appropriate for the current frozen v1.0.0 scope; usually a new feature or non-critical improvement. | Record in the post-v1.0.0 backlog; revisit later |
 | **REJECT** | Conflicts with CHATSY principles/scope/security/portability/branding, depends on Cherry Cloud/CherryAI or unavailable infrastructure, or is not applicable. | Record the reason; do not integrate |
 | **INVESTIGATE** | Evidence is incomplete (e.g. open/unmerged upstream PR), CHATSY's code diverges materially, or deeper UX/security/applicability review is required before a final ADOPT/ADAPT/DEFER/REJECT decision. | Record open questions, evidence and next review trigger; no implementation without a later decision and owner approval |
-| **ALREADY FIXED** | CHATSY v0.2.2 already implements equivalent or newer behaviour (verified by code inspection/tests). | Record evidence; no action unless regression is found |
+| **ALREADY FIXED** | Current CHATSY STUDIO (v0.3.1) already implements equivalent or newer behaviour (verified by code inspection/tests). | Record evidence; no action unless regression is found |
 
 Every item must carry an explicit classification and rationale. **Security fixes are prioritized**:
 a security issue affecting CHATSY may be proposed to the current scope even if it originated from
@@ -147,9 +154,11 @@ For every candidate change, evaluate and document:
   default (`es-MX`, `agent.language`).
 - **ALWAYS PORTABLE:** keep `chatsy-data/` layout, `chatsy-portable.json` marker, no NSIS/SFX,
   no Registry/admin requirements, no hidden auto-update, write checks/64 MiB validation.
-- **Native Updater:** update checks remain disabled (`CHATSY_APP_UPDATES_ENABLED = false`); any
-  proposed updater change must be opt-in, signed/checksummed, preserve data/rollback, and not
-  auto-install on quit; no `.invalid` or Cherry domains.
+- **Native Updater:** update checks remain disabled (`CHATSY_APP_UPDATES_ENABLED = false`); the
+  engine is implemented in v0.3.0/v0.3.1 behind the disabled flag; any proposed updater change
+  must stay opt-in, signed/checksummed, preserve data/rollback, and not auto-install on quit; no
+  `.invalid` or Cherry domains; production activation follows
+  [chatsy/PRODUCTION_UPDATER_ACTIVATION_PLAN.md](chatsy/PRODUCTION_UPDATER_ACTIVATION_PLAN.md).
 - **Profile Manager:** avoid changes that conflict with pending multi-profile design, data
   relocation (disabled in portable) or isolation requirements; coordinate with owner definition.
 - **Linux compatibility:** avoid Windows-only workarounds; ensure changes can run on Linux x64 and
@@ -187,9 +196,10 @@ Each upstream watch report must include:
 
 ## 8. Automation governance
 
-- Workflow: `.github/workflows/chatsy-upstream-watch.yml` — **integrated locally, SHA-pinned actions,
-  not active**; activation requires owner authorization, validation of GitHub API
-  access/permissions and review of the generated issue/report behavior.
+- Workflow: `.github/workflows/chatsy-upstream-watch.yml` — present in the official repository with
+  SHA-pinned actions; **not active** because repository GitHub Actions is **disabled**. Activation
+  requires owner authorization, validation of GitHub API access/permissions and review of the
+  generated issue/report behavior.
 - Permissions: `contents: read`, `issues: write` only; no secrets beyond `GITHUB_TOKEN`; no code
   changes, PRs, merges, releases or workflow edits from the watch job.
 - Schedule: weekly + manual dispatch. Reports only on relevance.
@@ -202,8 +212,11 @@ Each upstream watch report must include:
 
 - [UPSTREAM_TRACKER.md](UPSTREAM_TRACKER.md) — upstream reference, latest observed release and watch log
 - [chatsy/UPSTREAM_AUDIT_001.md](chatsy/UPSTREAM_AUDIT_001.md) — upstream intelligence audit 001 (v2.2.9, five PRs, security findings)
+- [chatsy/UPSTREAM_ADOPTION_MATRIX.md](chatsy/UPSTREAM_ADOPTION_MATRIX.md) — selective upstream adoption matrix (v0.2.3/v0.2.4)
 - [chatsy/WORKFLOW_AUDIT_NOVA.md](chatsy/WORKFLOW_AUDIT_NOVA.md) — workflow/secret/infrastructure audit
-- [`.github/workflows/chatsy-upstream-watch.yml`](../.github/workflows/chatsy-upstream-watch.yml) — integrated watch automation (not active)
+- [chatsy/DISABLED_WORKFLOWS_INVENTORY.md](chatsy/DISABLED_WORKFLOWS_INVENTORY.md) — quarantined inherited workflow inventory and hashes
+- [chatsy/OFFICIAL_REPOSITORY_LAUNCH.md](chatsy/OFFICIAL_REPOSITORY_LAUNCH.md) — MISSION 017 repository launch report
+- [`.github/workflows/chatsy-upstream-watch.yml`](../.github/workflows/chatsy-upstream-watch.yml) — integrated watch automation (inactive; Actions disabled)
 - [ROADMAP.md](../ROADMAP.md) — frozen v1.0.0 scope and post-v1.0.0 backlog
 - [SECURITY.md](../SECURITY.md) — vulnerability reporting and coordinated disclosure
 - [LICENSES.md](../LICENSES.md) — license and attribution obligations

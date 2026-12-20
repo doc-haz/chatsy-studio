@@ -2,7 +2,7 @@
 
 - Fecha: 2026-12-17 (actualizado 2026-12-19)
 - Rama de desarrollo: `chatsy-development`
-- Repositorio: `C:\Azuara\Chatsy Studio` (Desktop)
+- Repositorio: `<repo-checkout>` (Desktop)
 - Prioridad de plataformas (enmienda): **Windows 11 x64 y Ubuntu Linux x64 a la misma prioridad desde v0.1.0**. Linux no se difiere. Ubuntu será el entorno principal de CHATSY HOME/servicios centrales. La validación Linux real queda pendiente (ver `docs/chatsy/LINUX_VALIDATION_ROG_ALLY_X.md`).
 - Reglas permanentes: no push, no releases, no modificar Mobile, no modificar CHATSY HOME, no MAGI, no memoria compartida, no ocultar errores.
 
@@ -15,7 +15,7 @@
 - Merge de sincronización: `b9fe53ec59` (`merge: sync upstream/main 5b573a235d into chatsy-development`), sin conflictos (`merge-tree` limpio previamente verificado).
   - 16 commits de upstream, 364 archivos, +35134/-7666; incluye refactor de `plugin-sdk`/`plugins/github`/`plugins/vcs`, cambios en `src/main`/`src/renderer`, migración SQLite `0062_slow_query_indexes.sql` y `pnpm-lock.yaml`.
 - Documentos de auditoría preservados en `docs/chatsy/`; `.commandcode/` excluido en `.git/info/exclude`.
-- Mobile (`C:\Azuara\Chatsy Studio Mobile`): sin cambios; `git fetch` previo mostró 0/0.
+- Mobile (`..\Chatsy Studio Mobile`): sin cambios; `git fetch` previo mostró 0/0.
 
 ## BLOQUE 1 — LÍNEA BASE (COMPLETADO)
 
@@ -37,7 +37,7 @@
   - Logs: `Bootstrap Summary` con **119 servicios en 1185 ms** (106 whenReady, 7 background), `Window created` para `main` (dev server `http://localhost:5173/windows/main/index.html`) y `subWindow`; sin errores fatales; advertencias normales de arranque (incluye auto-heal de proveedores `cherryai`/`cherryai-subscription` en perfil nuevo).
   - Proceso detenido correctamente al terminar la prueba; sin procesos `electron.exe` residuales.
 - [x] Errores encontrados y resolución:
-  1. **`dotenv -- electron-vite build` falla en Windows con ruta con espacio** (`Cannot find module 'C:\Azuara\electron-vite\bin\electron-vite.js'`): `dotenv-cli`/`cross-spawn` rompe el shim `.CMD` cuando la ruta del repo contiene espacios (`Chatsy Studio`).
+  1. **`dotenv -- electron-vite build` falla en Windows con ruta con espacio** (`Cannot find module '<local-workspace>\electron-vite\bin\electron-vite.js'`): `dotenv-cli`/`cross-spawn` rompe el shim `.CMD` cuando la ruta del repo contiene espacios (`Chatsy Studio`).
      - Resolución: nuevo wrapper cross-platform `scripts/chatsy/run-electron-vite.mjs` (carga `.env` con `dotenv` si existe, resuelve `electron-vite/bin/electron-vite.js` y lo lanza con `process.execPath` sin `.cmd`). Scripts `build`, `dev`, `dev:watch` y `debug` de `package.json` usan el wrapper. `pnpm build` verificado OK; `node scripts/chatsy/run-electron-vite.mjs --version` → `electron-vite/6.0.0 win32-x64 node-v26.15.0`.
   2. **`pnpm prepare:system-speech` falla** (`Visual Studio C++ x64 tools with ATL were not found`): VS 2022 Build Tools está instalado (MSVC 14.44.35207, C++ y Python 3.14 disponibles) pero falta el componente `Microsoft.VisualStudio.Component.VC.ATL`; el entorno no tiene permisos de administrador (`net session` → NOT_ADMIN) y no hay otra instalación de VS con ATL.
      - Impacto: el helper nativo SAPI `cherry-system-speech.exe` no se compila; la app inicia igualmente (el resto de funciones no depende de él). `pnpm dev` se detiene en `preview:system-speech` hasta instalar ATL.
@@ -541,7 +541,7 @@ Requisito de aceptación de v0.1.0 (no mejora futura):
   Sin `.chatsy-studio`/`ChatsyStudio` en perfil aislado; único archivo externo:
   `AppData/Local/Microsoft/Windows/PowerShell/StartupProfileData-NonInteractive`. Norton activo
   sin bloqueo observado en el entorno del propietario. Evidencia en
-  `C:\Users\doc_haz\AppData\Local\Temp\opencode\portable-val-021\evidence\`.
+  `%LOCALAPPDATA%\Temp\opencode\portable-val-021\evidence\`.
 
 ### Entregables
 
@@ -602,7 +602,7 @@ Requisito de aceptación de v0.1.0 (no mejora futura):
 - Pruebas dirigidas: main 8 archivos/511 passed; provider-registry 47/708; renderer 6/83;
   shared 1/63; scripts de empaquetado/i18n/manifiesto 3 archivos, 19 passed.
 - **Pruebas reales:** extracción limpia 0.2.2 + extracción limpia 0.2.1 con datos sembrados + actualización copiando chatsy-data (271 archivos idénticos byte a byte) a una extracción limpia 0.2.2: **PASS 99/99 aserciones**, 0 fallos, 3 arranques con cierre código 0 sin cierres forzados, sin hosts externos, conexiones TCP externas ni peticiones al proxy, sin errores de consola; el arranque actualizado mostró el diálogo normal de confirmación de salida por tarea en segundo plano y se confirmó «Interrumpir y salir» sin forzar el proceso. Evidencia en
-  `C:\Users\doc_haz\AppData\Local\Temp\opencode\portable-val-022\evidence\`.
+  `%LOCALAPPDATA%\Temp\opencode\portable-val-022\evidence\`.
 - **Veredicto final:** **PASS** en validaciones automatizadas y controladas; candidato interno v0.2.2 listo para aceptación del propietario y auditoría independiente; sin release pública.
 
 ### Pendientes preservados

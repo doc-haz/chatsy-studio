@@ -35,17 +35,20 @@ that upstream licenses, copyright notices and attributions are preserved. Sign y
   [docs/UPSTREAM_POLICY.md](docs/UPSTREAM_POLICY.md), be classified **ADOPT / ADAPT / DEFER / REJECT /
   INVESTIGATE / ALREADY FIXED**, preserve licenses and never be merged automatically. See the current
   findings in [docs/chatsy/UPSTREAM_AUDIT_001.md](docs/chatsy/UPSTREAM_AUDIT_001.md).
-- **Workflow/security governance.** The four `chatsy-*.yml` workflows are integrated locally but
-  **not active**; do not enable publication or run inherited upstream workflows that require
-  CherryHQ/infrastructure credentials. The 25 inherited workflows must be disabled/archived by the
-  owner before any remote push; see [docs/chatsy/WORKFLOW_AUDIT_NOVA.md](docs/chatsy/WORKFLOW_AUDIT_NOVA.md).
-  Do not push branches/tags, publish releases or change repository visibility without explicit owner
-  authorization.
+- **Workflow/security governance.** The official repository is public and GitHub Actions is
+  **disabled** at repository level. The four `chatsy-*.yml` workflows are present in
+  `.github/workflows/` but **not active**; do not enable publication or run inherited upstream
+  workflows. The 25 inherited workflows are quarantined under `.github/workflows-disabled/upstream/`
+  with verified SHA-256 hashes ([docs/chatsy/DISABLED_WORKFLOWS_INVENTORY.md](docs/chatsy/DISABLED_WORKFLOWS_INVENTORY.md));
+  do not move them back or re-enable them without explicit owner authorization. Never push tags,
+  publish releases, change repository settings/visibility or activate workflows without explicit
+  owner authorization. See [docs/chatsy/WORKFLOW_AUDIT_NOVA.md](docs/chatsy/WORKFLOW_AUDIT_NOVA.md)
+  and [docs/chatsy/OFFICIAL_REPOSITORY_LAUNCH.md](docs/chatsy/OFFICIAL_REPOSITORY_LAUNCH.md).
 - Follow [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) in all project spaces.
 
 ## Environment
 
-- Node **26.15.0** (`engines: >=26.15.0 <27`; see `.node-version`).
+- Node **26.15.1** (`engines: >=26.15.1 <27`; see `.node-version`).
 - pnpm **12.6.0** (pinned in `packageManager`; `corepack enable` is recommended).
 - Windows 11 x64 or Ubuntu Linux x64 for development. Linux packaging additionally requires Docker
   and system libraries; see
@@ -60,19 +63,20 @@ pnpm install --frozen-lockfile
 
 ## Branches and pull requests
 
-Proposed branch model (owner confirms repository settings):
+Repository branch model (current public state):
 
-- `chatsy-development` is the CHATSY integration branch for day-to-day work.
-- `main` is the promotion/stable branch; changes reach it only through owner-approved promotion.
-- Create topic branches from `chatsy-development` (for example `docs/...` or `fix/chatsy-...`) and
-  open pull requests **against `chatsy-development`**, unless the owner explicitly requests a
-  promotion PR to `main`.
+- `main` is the public default branch; changes reach it only through owner-approved commits or
+  pull requests.
+- Maintainers may use an integration/development branch (for example `chatsy-development`) when the
+  owner authorizes and publishes it; do not assume unpublished branches exist remotely.
+- Create topic branches from `main` (for example `docs/...` or `fix/chatsy-...`) and open pull
+  requests **against `main`**, unless the owner explicitly requests another target branch.
 - Do not force-push shared branches; do not merge your own PR without review; do not publish
   releases or push tags.
 - Keep changes focused and reviewable. Separate product changes, documentation and CI/CD changes
   into distinct commits/PRs. Do not mix unrelated refactors with fixes.
-- Avoid interfering with an in-progress consolidation branch owned by another contributor; unit
-  work must wait for the owner's coordination when needed.
+- Avoid interfering with another contributor's in-progress branch or worktree; coordinate with the
+  owner when needed.
 
 ## Required checks
 
@@ -89,6 +93,7 @@ git diff --check
 pnpm chatsy:branding:check
 pnpm chatsy:i18n:check
 pnpm chatsy:providers:check
+pnpm chatsy:version:check
 pnpm docs:check            # when docs changed
 ```
 
@@ -123,8 +128,10 @@ Notes:
   run `pnpm chatsy:i18n:check`.
 - **Providers:** do not add managed commercial defaults or hidden fallback routing; update
   validation notes and run `pnpm chatsy:providers:check`.
-- **Packaging/releases:** do not add secrets or publish artifacts; update manifests/checksums only
-  through approved workflows. See [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md).
+- **Packaging/releases:** do not add secrets or publish artifacts; GitHub Actions is disabled and
+  releases are prepared as **Draft** only through owner-approved procedures. Update
+  manifests/checksums only through approved processes. See [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md)
+  and [docs/chatsy/PRODUCTION_UPDATER_ACTIVATION_PLAN.md](docs/chatsy/PRODUCTION_UPDATER_ACTIVATION_PLAN.md).
 - **Upstream integrations:** include an audit summary with classification, impact on branding,
   ALWAYS PORTABLE, Native Updater, Profile Manager, Linux compatibility and license attribution, plus
   integration instructions for EXTRA (see [docs/UPSTREAM_POLICY.md](docs/UPSTREAM_POLICY.md)).
@@ -153,6 +160,7 @@ Notes:
 
 CHATSY STUDIO is distributed under **AGPL-3.0-or-later** (see [LICENSE](LICENSE)). Upstream Cherry
 Studio 2.2.8 attribution and third-party licenses are preserved in
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [LICENSES.md](LICENSES.md). Do not add
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [LICENSES.md](LICENSES.md). The public
+repository <https://github.com/doc-haz/chatsy-studio> provides the corresponding source. Do not add
 dependencies or assets with incompatible licenses or missing notices. Legal review **N-07** is
 pending; flag license questions to the owner.

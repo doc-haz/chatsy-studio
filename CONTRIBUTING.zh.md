@@ -15,12 +15,12 @@
 - **坚持 ALWAYS PORTABLE 与 PRIVACY FIRST。** 不要在官方发行版中加入安装器、注册表写入、全机路径、隐藏自动更新、遥测、静默网络调用或托管商业提供商回退。远程目录需要明确同意。
 - **不要扩大已冻结的 v1.0.0 范围。** 参见 [ROADMAP.md](ROADMAP.md)。除非所有者另行授权，新功能进入 post-v1.0.0 待办列表；必要的安全、稳定性或兼容性修复优先处理。
 - **上游变更必须审计。** 任何受 Cherry Studio 上游启发的变更都必须遵循 [docs/UPSTREAM_POLICY.md](docs/UPSTREAM_POLICY.md)，分类为 **ADOPT / ADAPT / DEFER / REJECT / INVESTIGATE / ALREADY FIXED**，保留许可证，并且绝不自动合并。参见最新结论 [docs/chatsy/UPSTREAM_AUDIT_001.md](docs/chatsy/UPSTREAM_AUDIT_001.md)。
-- **工作流/安全治理。** 四个 `chatsy-*.yml` 工作流已在本地集成但**尚未激活**；不要启用发布，也不要运行需要 CherryHQ/基础设施凭据的继承上游工作流。在任何远程推送前，所有者必须停用/归档 25 个继承工作流；参见 [docs/chatsy/WORKFLOW_AUDIT_NOVA.md](docs/chatsy/WORKFLOW_AUDIT_NOVA.md)。未经明确的所有者授权，不要推送分支/标签、发布版本或更改仓库可见性。
+- **工作流/安全治理。** 官方仓库是公开的，且仓库级 GitHub Actions **已禁用**。四个 `chatsy-*.yml` 工作流存在于 `.github/workflows/` 但**未激活**；不要启用发布，也不要运行继承的上游工作流。25 个继承工作流已隔离在 `.github/workflows-disabled/upstream/`，SHA-256 哈希已核验（见 [docs/chatsy/DISABLED_WORKFLOWS_INVENTORY.md](docs/chatsy/DISABLED_WORKFLOWS_INVENTORY.md)）；未经所有者明确授权，不得移回或重新启用，不得推送标签、发布版本、更改仓库设置/可见性或激活工作流。参见 [docs/chatsy/WORKFLOW_AUDIT_NOVA.md](docs/chatsy/WORKFLOW_AUDIT_NOVA.md) 与 [docs/chatsy/OFFICIAL_REPOSITORY_LAUNCH.md](docs/chatsy/OFFICIAL_REPOSITORY_LAUNCH.md)。
 - 在所有项目空间中遵守 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)。
 
 ## 环境
 
-- Node **26.15.0**（`engines: >=26.15.0 <27`；参见 `.node-version`）。
+- Node **26.15.1**（`engines: >=26.15.1 <27`；参见 `.node-version`）。
 - pnpm **12.6.0**（已在 `packageManager` 固定；建议执行 `corepack enable`）。
 - 开发使用 Windows 11 x64 或 Ubuntu Linux x64。Linux 打包还需要 Docker 和系统库；参见 [docs/dev/contrib/linux-packaging.md](docs/dev/contrib/linux-packaging.md) 与 [docs/chatsy/LINUX_VALIDATION_ROG_ALLY_X.md](docs/chatsy/LINUX_VALIDATION_ROG_ALLY_X.md)。
 - 未经所有者授权，不要安装系统软件包或更改机器防护设置。
@@ -32,14 +32,14 @@ pnpm install --frozen-lockfile
 
 ## 分支与 Pull Request
 
-提议的分支模型（仓库设置由所有者确认）：
+仓库分支模型（当前公开状态）：
 
-- `chatsy-development` 是 CHATSY 日常工作的集成分支。
-- `main` 是晋升/稳定分支；变更只能通过所有者批准的晋升进入。
-- 从 `chatsy-development` 创建主题分支（例如 `docs/...` 或 `fix/chatsy-...`），并**以 `chatsy-development` 为目标**创建 Pull Request，除非所有者明确要求向 `main` 提交晋升 PR。
+- `main` 是公开的默认分支；变更只能通过所有者批准的提交或 Pull Request 进入。
+- 维护者在获得所有者授权并发布时，可以使用集成分支/开发分支（例如 `chatsy-development`）；不要假定未发布的远程分支存在。
+- 从 `main` 创建主题分支（例如 `docs/...` 或 `fix/chatsy-...`），并**以 `main` 为目标**创建 Pull Request，除非所有者明确要求其他目标分支。
 - 不要强推共享分支；未经审查不要合并自己的 PR；不要发布版本或推送标签。
 - 保持变更聚焦且可审查。将产品变更、文档和 CI/CD 变更拆分为独立的提交/PR。不要把无关重构与修复混在一起。
-- 避免干扰其他贡献者正在进行的合并分支；必要时等待所有者协调后再开展本项工作。
+- 避免干扰其他贡献者正在进行的合并分支或工作树；必要时等待所有者协调后再开展本项工作。
 
 ## 必需检查
 
@@ -55,6 +55,7 @@ git diff --check
 pnpm chatsy:branding:check
 pnpm chatsy:i18n:check
 pnpm chatsy:providers:check
+pnpm chatsy:version:check
 pnpm docs:check            # when docs changed
 ```
 
@@ -78,7 +79,7 @@ pnpm test:e2e              # when applicable and authorized
 - **品牌：** 只能通过生成器脚本修改生成的资产；未经所有者批准绝不要修改母版。绝不要重新引入 Cherry 资产。
 - **i18n：** 新的西班牙语字符串必须保留 UTF-8/Unicode 完整性及 es-MX 术语；运行 `pnpm chatsy:i18n:check`。
 - **提供商：** 不要添加托管商业默认值或隐藏回退路由；更新验证说明并运行 `pnpm chatsy:providers:check`。
-- **打包/发布：** 不要添加机密或发布产物；仅通过已批准的工作流更新清单/校验和。参见 [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md)。
+- **打包/发布：** 不要添加机密或发布产物；GitHub Actions 已禁用，发布只能通过所有者批准的流程准备为**草稿（Draft）**。仅通过已批准流程更新清单/校验和。参见 [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md) 与 [docs/chatsy/PRODUCTION_UPDATER_ACTIVATION_PLAN.md](docs/chatsy/PRODUCTION_UPDATER_ACTIVATION_PLAN.md)。
 - **上游集成：** 附上审计摘要，包含分类、对品牌、ALWAYS PORTABLE、Native Updater、Profile Manager、Linux 兼容性和许可证署名的影响，以及给 EXTRA 的集成说明（参见 [docs/UPSTREAM_POLICY.md](docs/UPSTREAM_POLICY.md)）。
 
 ## 提交与 Pull Request
@@ -98,4 +99,4 @@ pnpm test:e2e              # when applicable and authorized
 
 ## 许可证与署名
 
-CHATSY STUDIO 以 **AGPL-3.0-or-later** 分发（参见 [LICENSE](LICENSE)）。上游 Cherry Studio 2.2.8 的署名及第三方许可证保留在 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 和 [LICENSES.md](LICENSES.md) 中。不要添加许可证不兼容或缺少声明的依赖或资产。法律审查 **N-07** 仍在等待中；许可证问题请提交给所有者。
+CHATSY STUDIO 以 **AGPL-3.0-or-later** 分发（参见 [LICENSE](LICENSE)）。上游 Cherry Studio 2.2.8 的署名及第三方许可证保留在 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 和 [LICENSES.md](LICENSES.md) 中。公开仓库 <https://github.com/doc-haz/chatsy-studio> 提供相应源代码。不要添加许可证不兼容或缺少声明的依赖或资产。法律审查 **N-07** 仍在等待中；许可证问题请提交给所有者。

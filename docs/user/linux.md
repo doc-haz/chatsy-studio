@@ -25,11 +25,15 @@ Validation procedure: [docs/chatsy/LINUX_VALIDATION_ROG_ALLY_X.md](../chatsy/LIN
 | GPU AMD/NVIDIA validation | **Not validated** |
 | `.desktop` / icon / es-MX / protocol evidence | **Not validated** |
 | Gateway/remote access/agent host on Linux | **Not validated** |
-| Linux CI workflow | Integrated locally in `.github/workflows/chatsy-linux.yml` (SHA-pinned), **not active** |
+| Linux CI workflow | Present in `.github/workflows/chatsy-linux.yml` (SHA-pinned); repository GitHub Actions is **disabled**, workflow **not active** |
 | Linux signing/checksum-signing policy | Pending owner decision; signed manifest contract required once updater/Linux assets exist |
+| Native Updater on Linux | Engine contract supports Linux `tar.gz`; Windows x64 ZIP path validated, **Linux/POSIX TAR.GZ path and POSIX durability pending C-01 / DIESEL F-04**; production updater disabled |
+| Android | Separate mobile project **pending development**; not distributed from this desktop repository |
 
 Linux x64 has the same product priority as Windows x64 in CHATSY STUDIO's platform direction, but
-priority does not mean support: it becomes supported only after C-01 closes with real evidence.
+priority does not mean support: it becomes supported only after C-01 closes with real evidence. The
+official repository is public, but that does not change the Linux validation status and GitHub
+Actions remains disabled.
 
 ## 2. Planned distribution (once validated)
 
@@ -64,7 +68,7 @@ the published checksum file.
 
 Do not install system packages or change machine settings without the owner's authorization.
 
-- Node **26.15.0** (`>=26.15.0 <27`), pnpm **12.6.0** (`corepack enable`).
+- Node **26.15.1** (`.node-version`; engines `>=26.15.1 <27`), pnpm **12.6.0** (`corepack enable`).
 - Git, Python 3, `make`, `g++`, `pkg-config`, `curl`, `unzip`, `tar`, `rpm`, `rpm2cpio`, `cpio`.
 - `sqlite3` and `desktop-file-validate` (`desktop-file-utils`) for data and `.desktop` checks.
 - Pipeline libraries: `rpm libglib2.0-dev libgdk-pixbuf-2.0-dev libevdev-dev libxtst-dev libx11-dev
@@ -81,13 +85,13 @@ Suggested base packages (run only with owner authorization):
 sudo apt update
 sudo apt install -y git python3 make g++ pkg-config curl unzip tar rpm rpm2cpio cpio \
   sqlite3 desktop-file-utils \
-  libglib2.0-dev libgdk-pixbuf-2.0-dev libevdev-dev libxtst-dev libx11-dev libxfixes-dev libwayland-dev
+  libglib2.0-dev libgdk-pixbuf2.0-dev libevdev-dev libxtst-dev libx11-dev libxfixes-dev libwayland-dev
 ```
 
 Quick environment check:
 
 ```bash
-node -v                      # v26.15.0
+node -v                      # v26.15.1
 corepack pnpm --version      # 12.6.0
 docker info >/dev/null && echo "Docker OK"
 echo "$XDG_SESSION_TYPE"     # x11 or wayland
@@ -136,7 +140,7 @@ Required runtime tests (all pending):
    `release-history.json` or `@cherryinternal/accounts-portal`.
 4. Check `dpkg-deb -f`, `rpm -qip`, AppImage extraction (without FUSE if needed) and package
    metadata; verify `Maintainer: CHATSY STUDIO <noreply@chatsy.studio>`.
-5. Gateway/remote access and agent host on Linux from a Windows/Android client on a trusted LAN/VPN;
+5. Gateway/remote access and agent host on Linux from a Windows client on a trusted LAN/VPN;
    firewall rules only on trusted networks; no exposure to untrusted networks.
 6. Record evidence in `$HOME/chatsy-evidence/` (distro/kernel, session type, GPU/driver, Node/pnpm
    versions, command exit codes, artifact sizes and hashes, identity/locale evidence, clean logs,
@@ -158,11 +162,14 @@ corepack pnpm test
 - Linux artifact signing/checksum-signing policy is pending; do not claim signed packages.
 - Distribution to users must never require repository credentials; see
   [docs/DISTRIBUTION.md](../DISTRIBUTION.md).
-- Linux CI workflow: `chatsy-linux.yml` is integrated locally with SHA-pinned actions and is **not
-  active**; it must not be enabled before C-01 and owner authorization.
-- Native Updater Linux contract (portable TAR.GZ layout) is defined in
-  [docs/chatsy/NATIVE_UPDATER_SPEC.md](../chatsy/NATIVE_UPDATER_SPEC.md); implementation is pending
-  MISSION 014 and C-01.
+- Linux CI workflow: `chatsy-linux.yml` is present with SHA-pinned actions, repository GitHub
+  Actions is **disabled**, and the workflow is **not active**; it must not be enabled before C-01
+  and owner authorization.
+- Native Updater Linux contract (portable TAR.GZ layout, POSIX durability, permissions and symlink
+  policy) is defined in [docs/chatsy/NATIVE_UPDATER_SPEC.md](../chatsy/NATIVE_UPDATER_SPEC.md);
+  the engine is implemented in v0.3.0/v0.3.1 but production activation is disabled and the Linux
+  TAR.GZ/POSIX path remains pending C-01 and DIESEL F-04. See
+  [docs/chatsy/PRODUCTION_UPDATER_ACTIVATION_PLAN.md](../chatsy/PRODUCTION_UPDATER_ACTIVATION_PLAN.md).
 
 ## 6. What not to claim
 
@@ -170,13 +177,18 @@ corepack pnpm test
 - Do not list Linux packages as downloadable official assets until they are built, validated and
   approved.
 - Do not use `--appimage-extract-and-run` as a silent workaround for missing validation.
-- Do not present macOS or mobile as part of this desktop repository.
+- Do not present macOS or Android/mobile as part of this desktop repository; Android is a separate
+  mobile project pending development.
 
 ## Related documents
 
 - [LINUX_VALIDATION_ROG_ALLY_X.md](../chatsy/LINUX_VALIDATION_ROG_ALLY_X.md)
 - [docs/dev/contrib/linux-packaging.md](../dev/contrib/linux-packaging.md)
 - [IDENTITY.md](../chatsy/IDENTITY.md)
+- [NATIVE_UPDATER_SPEC.md](../chatsy/NATIVE_UPDATER_SPEC.md) ·
+  [PRODUCTION_UPDATER_ACTIVATION_PLAN.md](../chatsy/PRODUCTION_UPDATER_ACTIVATION_PLAN.md)
+- [RELEASE_V031.md](../chatsy/RELEASE_V031.md) ·
+  [OFFICIAL_REPOSITORY_LAUNCH.md](../chatsy/OFFICIAL_REPOSITORY_LAUNCH.md)
 - [README.md](../../README.md) · [README.es.md](../../README.es.md)
 - [FEATURES.md](../../FEATURES.md) · [ROADMAP.md](../../ROADMAP.md)
 - [SECURITY.md](../../SECURITY.md)

@@ -6,7 +6,7 @@
 **Repositorio oficial:** <https://github.com/doc-haz/chatsy-studio>
 **Rama:** `chatsy-development`
 **Commit base verificado:** `c56b5f6bf9` (`release(chatsy): v0.2.2 portable consolidation of hotfixes`)
-**Staging revisado:** `C:\Azuara\CHATSY_REPOSITORY_STAGING` (39 archivos; manifiesto SHA-256 38/38 verificado al inicio)
+**Staging revisado:** `<local-workspace>\CHATSY_REPOSITORY_STAGING` (39 archivos; manifiesto SHA-256 38/38 verificado al inicio)
 
 ## Registro de avance por etapas
 
@@ -27,7 +27,7 @@ Al inicio de la misión se confirmó:
 
 - `git rev-parse HEAD` = `c56b5f6bf9`, rama `chatsy-development`.
 - `git status --short` solo mostraba `?? docs/planning/` (el informe 013-A aún sin incorporar).
-- `C:\Azuara\CHATSY_REPOSITORY_STAGING` contiene 39 archivos; el manifiesto `STAGING_MANIFEST.sha256` verificó 38/38 entradas correctas (el propio manifiesto no se incluye).
+- `<local-workspace>\CHATSY_REPOSITORY_STAGING` contiene 39 archivos; el manifiesto `STAGING_MANIFEST.sha256` verificó 38/38 entradas correctas (el propio manifiesto no se incluye).
 
 **Hallazgo operativo importante:** durante la misión aparecieron cambios **no producidos por NOVA** en el árbol de trabajo compartido (modificaciones concurrentes en `src/main/**`, `package.json`, `pnpm-lock.yaml`, `PRIVACY.md`, `THIRD_PARTY_NOTICES.md`, `docs/chatsy/IDENTITY.md`, `docs/chatsy/SECURITY.md`, entre otros; archivos no rastreados como `docs/chatsy/RELEASE_V023.md` y `docs/chatsy/UPSTREAM_ADOPTION_MATRIX.md`). Corresponden a trabajo concurrente de otro actor/EXTRA y **no fueron revisados, modificados ni incluidos** en los commits de esta misión. Los commits de NOVA se hicieron con rutas explícitas y quedaron aislados. Antes de cualquier push, el propietario/EXTRA debe reconciliar ese trabajo concurrente (incluido `PRIVACY.md` v0.2.3 frente a `PRIVACY.en.md` v0.2.2) y confirmar que no colisiona con los documentos integrados.
 

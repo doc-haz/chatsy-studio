@@ -3,7 +3,7 @@
 - **Fecha:** 2026-12-20.
 - **Rama:** `chatsy-development`.
 - **Commit base:** `c56b5f6bf95847653ad61431bbba9b88b3d5f35c` (v0.2.2).
-- **Fuente principal:** `C:\Azuara\CHATSY_AUDITS\DIESEL_UPSTREAM_AUDIT_001.md` (MISIÓN 012-B, DIESEL), verificada independientemente contra el espejo bare de solo lectura en `%TEMP%\CHATSY_AUDIT_012B_DIESEL_001\upstream.git` y el árbol activo.
+- **Fuente principal:** `CHATSY_AUDITS\DIESEL_UPSTREAM_AUDIT_001.md` (MISIÓN 012-B, DIESEL), verificada independientemente contra el espejo bare de solo lectura en `%TEMP%\CHATSY_AUDIT_012B_DIESEL_001\upstream.git` y el árbol activo.
 - **Referencias upstream:** `CherryHQ/cherry-studio` `main` al corte `627e0aa00f391341f9a0c273075c18f36e9691e7`; tag `v2.2.9` → `7ad25442d33eb358284edb2edba012f1143ef86c`; tag `v2.2.8` → `c7f224673d6e9e1e56344232308daee827d8091b`.
 - **Alcance:** adopción selectiva de 17 commits en 12 unidades (P1/P2/P3) + un commit test-only de soporte, sin merge de `main`, sin actualizar la versión upstream de referencia (`CHATSY_UPSTREAM_VERSION=2.2.8`) y sin cambios políticos, cosméticos ni funcionalidades nuevas.
 
@@ -89,7 +89,7 @@ Leyenda de decisión: **ADOPT** = parche exacto; **ADAPT** = lógica upstream co
   `chatsy-development` (desde `a998657622` hasta `413c84bd29` observado al cierre). EXTRA no tocó
   esos archivos ni los incluye en su commit; los archivos propios de EXTRA se limitan a la lista
   explícita de la misión. `UPSTREAM_AUDIT_001.md` de NOVA es un documento distinto de la fuente
-  primaria DIESEL en `C:\Azuara\CHATSY_AUDITS`.
+  primaria DIESEL en `CHATSY_AUDITS`.
 
 ## 5. Exclusiones explícitas (no adoptadas)
 
@@ -179,7 +179,7 @@ Leyenda de decisión: **ADOPT** = parche exacto; **ADAPT** = lógica upstream co
   conversación exacta sin U+FFFD); logs (2 archivos, 109,261 bytes) sin API key, contraseña
   maestra, contraseña de backup ni preferencia sensible en claro; sin hosts externos, conexiones
   TCP externas, peticiones al proxy ni errores de consola; sin escrituras fuera de `chatsy-data/`.
-  Evidencia: `C:\Users\doc_haz\AppData\Local\Temp\opencode\portable-val-023\evidence\`.
+  Evidencia: `%LOCALAPPDATA%\Temp\opencode\portable-val-023\evidence\`.
 
 ### 6.4 Coordinación y límites
 

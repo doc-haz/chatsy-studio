@@ -1,41 +1,44 @@
 # CHATSY STUDIO — Inicio rápido
 
-**Estado: candidato consolidado v0.2.2 — todavía no es una publicación pública.** Esta guía cubre la
-distribución portable Windows x64. Linux x64 **todavía no es compatible** (validación C-01
-pendiente). macOS y móvil están fuera del alcance.
+**Estado: candidato pre-release v0.3.1 — solo borrador de release; no es una versión estable publicada.**
+Esta guía cubre la distribución portable Windows x64. Linux x64 **todavía no es compatible**
+(validación C-01 pendiente). Android es un proyecto móvil separado **pendiente de desarrollo** y no
+se distribuye desde este repositorio de escritorio. macOS está fuera del alcance.
 
 ## Windows x64 (ZIP portable)
 
 ### 1. Obtén los archivos oficiales
 
 Usa el canal oficial de distribución de CHATSY STUDIO designado por el propietario. Para esta línea
-de versión (`0.2.2`), la distribución Windows x64 consiste en:
+de versión (`0.3.1`), la distribución Windows x64 consiste en:
 
-- `CHATSY-STUDIO-0.2.2-win-x64-portable.zip` — **449,380,456 bytes**
-- `SHA256SUMS-0.2.2.txt` — checksum SHA-256 externo
-- `SHA512SUMS-0.2.2.txt` — checksum SHA-512 externo
+- `CHATSY-STUDIO-0.3.1-win-x64-portable.zip` — **449,495,914 bytes**
+- `SHA256SUMS-0.3.1.txt` — checksum SHA-256 externo
+- `SHA512SUMS-0.3.1.txt` — checksum SHA-512 externo
 
 Hashes verificados del ZIP (también registrados en
-[docs/chatsy/RELEASE_V022.md](docs/chatsy/RELEASE_V022.md)):
+[docs/chatsy/RELEASE_V031.md](docs/chatsy/RELEASE_V031.md)):
 
-- SHA-256: `dd16b8b1cca93fecffec68f060dcd14b99f9894a1d1ca719bdde6d18e57c4eb0`
-- SHA-512: `38f312f67a8e7b2575415db0cac4e72df0d0ff607be83157b770b99b800342c91ac97c7ebca0b2a50f3f9287fe17da6625f687f37d1592483f26d06319f69aa2`
+- SHA-256: `6ca5684d2feab61e9eab0f40638df201b1dea92ecd569ecbef82b403e37fdc66`
+- SHA-512: `77463ee59e43d32135a6b47129e8facda3e7a46c361ff9f6ecb5e3f442f99e4e01161feb402e413a247fae76c56136dcfbe1a7008a28ff7aecc763c9ed4bf618`
 
-No uses un ZIP de terceros. Los artefactos históricos de v0.1.2, v0.2.0 y v0.2.1/0.2.2 se conservan
-intactos en la carpeta de desarrollo `dist/` (1,401 archivos / 1,400 hashes internos verificados) y
-no se mezclan con una nueva entrega.
+No uses un ZIP de terceros. La release v0.3.1 es un **borrador pre-release** pendiente de gates de
+distribución (revisión legal N-07, validación física, claves/feed de producción del updater y
+Authenticode A-02); no hay versión estable publicada. Los artefactos históricos de v0.1.2 a v0.3.1
+se conservan intactos en la carpeta de desarrollo `dist/` (1,401 archivos / 1,400 hashes internos
+verificados) y no se mezclan con una nueva entrega.
 
 ### 2. Verifica SHA-256 y SHA-512 antes de ejecutar
 
 En PowerShell, desde la carpeta que contiene los archivos descargados:
 
 ```powershell
-Get-FileHash .\CHATSY-STUDIO-0.2.2-win-x64-portable.zip -Algorithm SHA256
-Get-FileHash .\CHATSY-STUDIO-0.2.2-win-x64-portable.zip -Algorithm SHA512
+Get-FileHash .\CHATSY-STUDIO-0.3.1-win-x64-portable.zip -Algorithm SHA256
+Get-FileHash .\CHATSY-STUDIO-0.3.1-win-x64-portable.zip -Algorithm SHA512
 ```
 
-Ambos valores deben coincidir con las líneas correspondientes de `SHA256SUMS-0.2.2.txt` y
-`SHA512SUMS-0.2.2.txt` **de la misma fuente**. Si un valor no coincide, detente y no extraigas ni
+Ambos valores deben coincidir con las líneas correspondientes de `SHA256SUMS-0.3.1.txt` y
+`SHA512SUMS-0.3.1.txt` **de la misma fuente**. Si un valor no coincide, detente y no extraigas ni
 ejecutes el archivo.
 
 La carpeta extraída contiene `SHA256SUMS.txt` con 1,400 entradas internas. Verificación opcional de
@@ -69,7 +72,7 @@ Todos los datos persistentes permanecen dentro de la carpeta portable:
 | `home/` | `CHERRY_HOME` portable (configuración de herramientas y repositorios) |
 | `config/` | Configuración de arranque, MCP, Copilot y otros ajustes |
 | `credentials/` | Almacén cifrado (`vault.json`) y `backups/` cifrados |
-| `logs/` | Logs locales (pueden contener rutas o metadatos; el enmascarado de credenciales en texto libre está pendiente R-01; revisa antes de compartir) |
+| `logs/` | Logs locales (pueden contener rutas o metadatos; la redacción es mejor esfuerzo, no DLP; revisa antes de compartir) |
 | `temp/` | Archivos temporales de la aplicación |
 | `backups/` | Respaldos locales creados por el usuario |
 | `crashDumps/` | Volcados de fallos locales (nunca se suben automáticamente) |
@@ -93,12 +96,22 @@ cifradas por el almacén de credenciales.
 - Consulta [docs/chatsy/CREDENTIAL_VAULT.md](docs/chatsy/CREDENTIAL_VAULT.md) para el alcance
   completo y las reglas de recuperación.
 
-### 6. Actualización segura (manual; sin autoactualización)
+### 6. Actualización segura (manual; Native Updater deshabilitado)
 
-Las actualizaciones automáticas están desactivadas. La evidencia consolidada v0.2.2 verificó una
-actualización real de v0.2.1 a v0.2.2 conservando **271 archivos de `chatsy-data` idénticos byte a
-byte** (99/99 aserciones en total, 3 arranques). Para actualizar a una versión más nueva conservando
-tus datos:
+La base del Native Updater está implementada en v0.3.1 pero **deshabilitada** en distribución
+(`CHATSY_APP_UPDATES_ENABLED=false`): no hace comprobaciones automáticas ni autoinstalación, y el
+binario distribuible no lee habilitación, feed ni claves desde variables de entorno. La activación
+productiva requiere autorización del propietario, claves Ed25519 de producción, feed público,
+Authenticode y validación de campo (consulta
+[docs/chatsy/PRODUCTION_UPDATER_ACTIVATION_PLAN.md](docs/chatsy/PRODUCTION_UPDATER_ACTIVATION_PLAN.md)).
+La ruta soportada es la actualización manual verificada con checksums.
+
+La validación dinámica aislada v0.3.1 ejercitó una actualización real `0.3.0 → 0.3.1` con el helper
+transaccional, respaldo integral verificado de `chatsy-data`, rollback con cuarentena de
+recuperación, estado anti-replay durable y health check preboot (51/51 aserciones; ver
+[docs/chatsy/RELEASE_V031.md](docs/chatsy/RELEASE_V031.md)). La evidencia previa v0.2.2 conservó 271
+archivos de `chatsy-data` idénticos byte a byte en `0.2.1 → 0.2.2`. Para actualizar a una versión más
+nueva conservando tus datos:
 
 1. Cierra CHATSY STUDIO por completo y confirma que no quede ningún proceso `CHATSY STUDIO.exe`.
 2. Haz una copia de reversión de toda la carpeta portable (o al menos de `chatsy-data/`). Si otro
@@ -146,20 +159,24 @@ protección activa y reporta el caso como `BLOCKED` con el hash del artefacto y 
 ### 9. Limitaciones actuales y validaciones pendientes
 
 - Artefactos sin firma (la firma Authenticode `A-02` está pendiente).
+- Native Updater implementado pero deshabilitado (`CHATSY_APP_UPDATES_ENABLED=false`); claves, feed,
+  Authenticode y validación de campo de producción pendientes. No hay actualizaciones automáticas.
 - La validación en vivo con credenciales reales de proveedores, la confirmación de identidad
   OpenRouter, la generación real de imágenes de SiliconFlow, la validación en VM limpia/segunda PC y
   en USB/SSD físico siguen pendientes.
-- Sin actualizaciones automáticas ni Native Updater todavía (especificación preparada para MISIÓN 014).
 - Sin Profile Manager todavía.
 - Linux x64 aún no tiene soporte validado (C-01 pendiente).
-- Los logs de archivo redactan nombres de claves sensibles, pero el endurecimiento del enmascarado de
-  credenciales en texto libre (R-01) está pendiente; revisa los logs antes de compartirlos.
+- Android es un proyecto móvil separado pendiente de desarrollo; no se distribuyen artefactos Android
+  desde este repositorio de escritorio.
+- Los logs de archivo redactan claves sensibles y patrones de credenciales reconocidos (mejor
+  esfuerzo, no DLP); revisa los logs antes de compartirlos.
 
 ## Linux x64 (planificado; validación pendiente)
 
 **Linux x64 todavía no es compatible.** El repositorio declara objetivos AppImage, deb y rpm;
 TAR.GZ está planificado y la validación real en hardware Ubuntu x64 (C-01) está pendiente. No se han
-validado ni publicado artefactos Linux oficiales.
+validado ni publicado artefactos Linux oficiales. El repositorio es público, pero GitHub Actions está
+deshabilitado y el workflow de Linux permanece inactivo.
 
 Si eres constructor o validador, consulta [docs/user/linux.es.md](docs/user/linux.es.md) para el
 procedimiento completo y requisitos:
@@ -177,3 +194,11 @@ soporte Linux, no publiques paquetes ni declares validación hasta completar la 
   [docs/user/windows-portable.md](docs/user/windows-portable.md)
 - [docs/user/linux.es.md](docs/user/linux.es.md) / [docs/user/linux.md](docs/user/linux.md)
 - [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md) — canales, integridad y política de publicación
+- [docs/chatsy/RELEASE_V031.md](docs/chatsy/RELEASE_V031.md) — evidencia de v0.3.1
+- [docs/chatsy/RELEASE_V031_PRELIMINARY_NOTES.md](docs/chatsy/RELEASE_V031_PRELIMINARY_NOTES.md) —
+  notas del borrador pre-release, instrucciones portables, código fuente correspondiente y
+  limitaciones conocidas
+- [docs/chatsy/OFFICIAL_REPOSITORY_LAUNCH.md](docs/chatsy/OFFICIAL_REPOSITORY_LAUNCH.md) — informe
+  de lanzamiento del repositorio y checklist de publicación
+- [docs/chatsy/PRODUCTION_UPDATER_ACTIVATION_PLAN.md](docs/chatsy/PRODUCTION_UPDATER_ACTIVATION_PLAN.md) —
+  plan de activación productiva del Native Updater (v0.3.2)

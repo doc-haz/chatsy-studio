@@ -1,6 +1,6 @@
 # CHATSY STUDIO — Compatible Providers
 
-**Snapshot date:** 2026-12-20 · **Baseline:** CHATSY STUDIO v0.2.2 (commit `c56b5f6bf9`)
+**Snapshot date:** 2026-12-20 · **Baseline:** CHATSY STUDIO v0.3.1 (source commit `b5393e94f1`)
 
 This page lists the provider presets verified in the repository registry. It is not a claim of live
 validation with real credentials: see [FEATURES.md](FEATURES.md) and [SECURITY.md](SECURITY.md) for
@@ -11,12 +11,14 @@ the distinction between verified code and pending live validation.
 - Registry: `packages/provider-registry/data/providers.json` — **71 provider presets**.
 - `pnpm chatsy:providers:check` result: **71 providers; 44 OpenAI-compatible**; OpenAI,
   Command Code and OpenCode entries present; custom provider creation supports OpenAI-compatible
-  endpoints; Command Code and OpenCode ACP presets present.
+  endpoints; Command Code and OpenCode ACP presets present. The v0.3.1 release checks kept the same
+  registry inventory.
 - `packages/provider-registry/data/provider-models.json`: OpenCode Go = **67 models**;
   Command Code = **0 bundled remote models** (fetch the official `/models` list or
   add models manually).
-- Isolated v0.2.2 validation observed `GET /providers` returning **73 entries** because runtime
-  seeded/custom entries are included; the registry inventory above remains the 71 preset baseline.
+- The earlier isolated v0.2.2 validation observed `GET /providers` returning **73 entries** because
+  runtime seeded/custom entries are included; the registry inventory above remains the 71 preset
+  baseline.
 - The check used **no credentials and no network**. Live provider validation with owner credentials
   remains pending.
 
@@ -30,10 +32,10 @@ the distinction between verified code and pending live validation.
   through an OpenAI-compatible endpoint (not a separate preset).
 - Coding-agent / ACP presets include `commandcode` (Command Code) and `opencode` (OpenCode Go),
   with matching local agent presets in the local-agent runtime.
-- v0.2.2-specific changes: SiliconFlow uses the global endpoint `https://api.siliconflow.com` by
-  default (`silicon`); the China regional preset `silicon-cn` uses the regional host only when the
-  user configures and uses it. Model capabilities/modalities are detected from official provider
-  metadata with manual overrides preserved after catalog sync.
+- Inherited provider behavior (current in v0.3.1): SiliconFlow uses the global endpoint
+  `https://api.siliconflow.com` by default (`silicon`); the China regional preset `silicon-cn` uses
+  the regional host only when the user configures and uses it. Model capabilities/modalities are
+  detected from official provider metadata with manual overrides preserved after catalog sync.
 
 ## Registry presets (71)
 

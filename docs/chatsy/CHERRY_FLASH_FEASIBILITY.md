@@ -6,7 +6,7 @@
 | Campo | Valor |
 |---|---|
 | Fecha | 2026-12-19 |
-| Repositorio | `C:\Azuara\Chatsy Studio` |
+| Repositorio | `<repo-checkout>` |
 | Rama | `chatsy-development` |
 | HEAD revisado | `d3d663a1dd0f668cff32b27da4706026b00b59ba` (`d3d663a1dd`) |
 | Base de código v0.1.1 | `41f07b3fe4c19803ee899b312f731cae632a918d` (`41f07b3fe4`); `d3d663a1dd` solo añade `docs/chatsy/AUDIT_V011_EXTRA.md` |

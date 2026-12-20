@@ -28,7 +28,7 @@ What problem does it solve? What tradeoffs or alternatives were considered?
 - [ ] ALWAYS PORTABLE, LOCAL FIRST, PRIVACY FIRST, MULTI-MODEL and NO VENDOR LOCK-IN are preserved.
 - [ ] No telemetry, silent network calls, managed commercial fallbacks, auto-updates, installer/Registry writes or mandatory subscriptions were added.
 - [ ] Upstream licenses, copyright notices and attributions are preserved; no Cherry branding or screenshots are used as CHATSY identity.
-- [ ] If this change comes from Cherry Studio upstream: I followed `docs/UPSTREAM_POLICY.md`, classified it (ADOPT / ADAPT / DEFER / REJECT), assessed impact on branding/portability/Native Updater/Profile Manager/Linux and documented integration instructions.
+- [ ] If this change comes from Cherry Studio upstream: I followed `docs/UPSTREAM_POLICY.md`, classified it (ADOPT / ADAPT / DEFER / REJECT / INVESTIGATE / ALREADY FIXED), assessed impact on branding/portability/Native Updater/Profile Manager/Linux and documented integration instructions.
 
 ## Verification (actual evidence only)
 
@@ -49,6 +49,7 @@ List only commands/checks you actually ran and their observed result. Do not cla
 - [ ] `pnpm chatsy:branding:check` (if branding/assets touched)
 - [ ] `pnpm chatsy:i18n:check` (if strings/locales touched)
 - [ ] `pnpm chatsy:providers:check` (if providers touched)
+- [ ] `pnpm chatsy:version:check` (if version/release data touched)
 - [ ] `pnpm docs:check` (if docs touched)
 - [ ] `pnpm chatsy:artifacts:check` / portable build check (if packaging touched)
 
@@ -68,9 +69,9 @@ If this PR introduces breaking changes or requires user action, describe them an
 
 ## Checklist
 
-- [ ] PR targets `chatsy-development` unless this is an owner-approved promotion to `main`.
+- [ ] PR targets `main` (public default branch) unless the owner explicitly requests another target branch.
 - [ ] Commits are signed off (`git commit -s`, DCO `Signed-off-by:`).
 - [ ] No credentials, API keys, tokens, personal data, unreviewed logs or `chatsy-data` were included.
 - [ ] Documentation links are valid and updated where behavior changed.
 - [ ] Self-review completed; code follows existing repository conventions.
-- [ ] I did not force-push shared branches, publish releases, push tags or activate workflows without authorization.
+- [ ] I did not force-push shared branches, publish releases, push tags, change repository settings or activate workflows without authorization (GitHub Actions is currently disabled).

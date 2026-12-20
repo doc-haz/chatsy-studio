@@ -3,7 +3,7 @@
 - **Fecha:** 2026-12-20.
 - **Rama:** `chatsy-development`.
 - **Base:** v0.3.0, commit `5b120c7c79e3aed70f9af864ff71168fb2162ba5` (sobre v0.2.4 `223be735082e0280b364bd12d42679bc1210cabc`).
-- **Fuente obligatoria:** `C:\Azuara\CHATSY_AUDITS\DIESEL_AUDIT_V030.md` (MISIÓN 015-A), leída íntegramente y reproducida de forma independiente sobre copias desechables antes de modificar código.
+- **Fuente obligatoria:** `CHATSY_AUDITS\DIESEL_AUDIT_V030.md` (MISIÓN 015-A), leída íntegramente y reproducida de forma independiente sobre copias desechables antes de modificar código.
 - **Objetivo:** cerrar íntegramente los cuatro BLOCKER POS-015-01..04 sin ampliar alcance ni activar el actualizador, workflows o releases.
 - **Artefacto objetivo:** `dist/CHATSY-STUDIO-0.3.1-win-x64-portable.zip`.
 - **Estado de distribución:** `CHATSY_APP_UPDATES_ENABLED=false`, sin claves privadas productivas, sin push, sin publicación y con los históricos v0.1.2..v0.3.0 intactos.
@@ -295,12 +295,12 @@ de app y datos:
   de la app empaquetada (tx `853764ac-40f6-422e-a13d-ddd5d9e79688`, estado `0.3.1`); inventarios
   completos comparados; lanzamiento oficial con entorno malicioso; `app.asar` 20,498 entradas/279 JS
   con 0 marcadores prohibidos; fixture de release simulada `0.3.2-dev.1`; 0 procesos residuales.
-  Evidencia en `C:\Users\doc_haz\AppData\Local\Temp\opencode\portable-val-031\evidence\`.
+  Evidencia en `%LOCALAPPDATA%\Temp\opencode\portable-val-031\evidence\`.
 - **Fallos históricos preexistentes reproducidos y preservados:** `chromiumFlags.test.ts`
   **11 passed, 1 failed** (Linux Wayland; archivos idénticos a la base) y `AiService.test.ts`
   **220 passed, 2 failed** (expectativas en inglés frente a mensajes localizados; deuda histórica).
   No se ocultaron ni se deshabilitaron pruebas.
-- **Evidencias y checkpoints:** `C:\Users\doc_haz\AppData\Local\Temp\opencode\portable-val-031\evidence\`,
+- **Evidencias y checkpoints:** `%LOCALAPPDATA%\Temp\opencode\portable-val-031\evidence\`,
   `...\portable-tools\validate-native-updater-031.mjs`,
   `...\portable-tools\dynamic-update-031.ts` y checkpoints en `...\chatsy-015b-checkpoints\`.
   Commit local limpio sin push; históricos v0.1.2..v0.3.0 intactos.

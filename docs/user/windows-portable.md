@@ -1,11 +1,12 @@
 # CHATSY STUDIO — Windows x64 portable guide
 
-**Status:** v0.2.2 consolidated candidate (commit `c56b5f6bf9`; not publicly released).
-Windows x64 artifacts are currently **unsigned (Authenticode `NotSigned`)**. Verify hashes before
-running. Local validation evidence for v0.2.2: 3 launches, 99/99 assertions; update 0.2.1 → 0.2.2
-preserved 271 `chatsy-data` files byte-identical; historical artifacts intact (1,401 files / 1,400
-internal hashes). Live provider validation, clean VM/second PC and physical SSD/USB validation remain
-pending.
+**Status:** v0.3.1 pre-release candidate (source commit `b5393e94f1`; draft release only, not a
+stable public release). Windows x64 artifacts are currently **unsigned (Authenticode `NotSigned`)**.
+Verify hashes before running. Local validation evidence for v0.3.1: 190/190 targeted tests
+(18 files), isolated dynamic validation PASS (51/51 assertions) including `0.3.0 → 0.3.1` update,
+full verified `chatsy-data` backup, rollback with quarantine and preboot health check; historical
+artifacts intact (1,401 files / 1,400 internal hashes). Live provider validation, clean VM/second PC,
+physical SSD/USB validation, Linux x64 validation and formal legal review (N-07) remain pending.
 
 English guide. Versión en español: [windows-portable.es.md](windows-portable.es.md).
 Quick start: [QUICKSTART.md](../../QUICKSTART.md). Safe-update, backup and recovery reference:
@@ -18,16 +19,18 @@ shipped inside the portable ZIP as `LEEME.txt` and `README-PORTABLE.txt`
 - Windows 10/11 x64.
 - A writable local folder or USB drive with at least **64 MiB** free. No administrator rights, no
   installation and no Windows Registry entries are used.
-- Official distribution files for version `<version>` (current consolidated candidate: `0.2.2`):
+- Official distribution files for version `<version>` (current pre-release candidate: `0.3.1`):
   - `CHATSY-STUDIO-<version>-win-x64-portable.zip`
   - `SHA256SUMS-<version>.txt`
   - `SHA512SUMS-<version>.txt`
 - Obtain all three from the **same official distribution source**. Never run a ZIP from a third
-  party.
-- Verified v0.2.2 ZIP record: 449,380,456 bytes; SHA-256
-  `dd16b8c0f1f871f6d609b65cdc04f8e46b526c94c588a7a6d663cc48aea0b1dc`; SHA-512
-  `38f312f67a8e7b2575415db0cac4e72df0d0ff607be83157b770b99b800342c91ac97c7ebca0b2a50f3f9287fe17da6625f687f37d1592483f26d06319f69aa2`.
-  The published release checksum files remain the authoritative comparison target.
+  party. The v0.3.1 release is a **draft pre-release** pending distribution gates; no stable release
+  is published.
+- Verified v0.3.1 ZIP record: 449,495,914 bytes; SHA-256
+  `6ca5684d2feab61e9eab0f40638df201b1dea92ecd569ecbef82b403e37fdc66`; SHA-512
+  `77463ee59e43d32135a6b47129e8facda3e7a46c361ff9f6ecb5e3f442f99e4e01161feb402e413a247fae76c56136dcfbe1a7008a28ff7aecc763c9ed4bf618`.
+  The published release checksum files remain the authoritative comparison target. See
+  [docs/chatsy/RELEASE_V031.md](../chatsy/RELEASE_V031.md).
 
 ## 2. Verify the artifact before extracting
 
@@ -74,7 +77,7 @@ All persistent data stays inside the portable folder:
 | `chatsy-data/home/` | Portable `CHERRY_HOME` (tool configuration and repositories) |
 | `chatsy-data/config/` | Boot configuration, MCP, Copilot and other settings |
 | `chatsy-data/credentials/` | Encrypted vault (`vault.json`) and encrypted `backups/` |
-| `chatsy-data/logs/` | Local logs (may contain paths/metadata; free-text credential masking hardening R-01 is pending — review before sharing) |
+| `chatsy-data/logs/` | Local logs (may contain paths/metadata; redaction by fields/patterns is best-effort, not DLP — review before sharing) |
 | `chatsy-data/temp/` | Application temporary files |
 | `chatsy-data/backups/` | User-created local backups |
 | `chatsy-data/crashDumps/` | Local crash dumps (never uploaded automatically) |
@@ -98,11 +101,15 @@ SQLite database. Treat the portable folder and local backups as sensitive data. 
    token, remote-access identity, plugin secrets and explicitly sensitive preferences. It does
    **not** encrypt conversations, attachments, notes, knowledge bases or the whole SQLite database.
 
-## 6. Safe manual update (no auto-updates)
+## 6. Safe manual update (Native Updater implemented but disabled)
 
-Automatic updates are disabled (`CHATSY_APP_UPDATES_ENABLED = false`; no Native Updater yet). The
-validated procedure for moving from one portable version to another (for example v0.2.1 → v0.2.2)
-is:
+The Native Updater foundation is implemented in v0.3.1 but disabled in distribution
+(`CHATSY_APP_UPDATES_ENABLED = false`): it performs no automatic checks or auto-install and does not
+read enablement, feed or keys from environment variables. Production activation requires owner
+authorization, Ed25519 production keys, a public feed, Authenticode and field validation (see
+[PRODUCTION_UPDATER_ACTIVATION_PLAN.md](../chatsy/PRODUCTION_UPDATER_ACTIVATION_PLAN.md)). The
+validated manual procedure for moving from one portable version to another (for example
+`v0.3.0 → v0.3.1`) is:
 
 1. **Close the app completely** and check Task Manager for any remaining `CHATSY STUDIO.exe` or
    child processes.
@@ -112,7 +119,7 @@ is:
 3. **Verify the new ZIP checksums** (SHA-256 and SHA-512) against the new
    `SHA256SUMS-<version>.txt` and `SHA512SUMS-<version>.txt` from the same source. If they differ,
    stop.
-4. **Extract the entire new ZIP into a new, empty folder** (for example `CHATSY STUDIO 0.2.2`). Do
+4. **Extract the entire new ZIP into a new, empty folder** (for example `CHATSY STUDIO 0.3.1`). Do
    not extract it over the current folder and do not run from inside the ZIP.
 5. **Keep `chatsy-data/`:** with the app closed, copy your existing `chatsy-data/` folder (complete,
    including `profile`, `home`, `config`, `credentials`, `logs`, `backups`, etc.) next to the new
@@ -132,6 +139,14 @@ is:
    **There is no supported downgrade** once a newer version has migrated the SQLite database;
    rollback relies on the full backup.
 9. There is no auto-update or installer; keep the new ZIP and its checksum files for reference.
+10. **Native Updater status (v0.3.1):** the About UI exposes the native update panel, but the engine
+    stays disabled in official artifacts (`CHATSY_APP_UPDATES_ENABLED=false`). When activated in a
+    future owner-authorized version, it will use HTTPS-only public GitHub Releases, Ed25519-signed
+    descriptor/manifests, a verified full `chatsy-data` backup before swap, durable anti-replay
+    state and a helper that reauthenticates the signed ZIP before swapping. Details:
+    [NATIVE_UPDATER_IMPLEMENTATION.md](../chatsy/NATIVE_UPDATER_IMPLEMENTATION.md),
+    [RELEASE_V031.md](../chatsy/RELEASE_V031.md) and
+    [PRODUCTION_UPDATER_ACTIVATION_PLAN.md](../chatsy/PRODUCTION_UPDATER_ACTIVATION_PLAN.md).
 
 ## 7. Move to another folder, drive, USB or PC
 
@@ -145,7 +160,7 @@ is:
 5. References to external files you moved outside the portable folder (projects, external
    attachments, workspaces) may become stale; the profile, `chatsy-data`, vault and bundled binaries
    resolve inside the new folder.
-6. The official v0.2.2 distribution does not use `%APPDATA%\ChatsyStudio` or `~/.chatsy-studio`
+6. The official v0.3.1 distribution does not use `%APPDATA%\ChatsyStudio` or `~/.chatsy-studio`
    when the portable marker is present.
 
 Physical USB drives, a second Windows PC and a clean VM are still **pending validation** (see
@@ -176,9 +191,10 @@ Physical USB drives, a second Windows PC and a clean VM are still **pending vali
 
 - Do not disable Norton or create exclusions automatically.
 - The `IDP.HELU.PSD11` detection on the old 0.1.2 self-extracting portable is documented in
-  [NORTON_DETECTIONS.md](../chatsy/NORTON_DETECTIONS.md). v0.2.x uses a ZIP with `win-unpacked` and
-  no extraction to `%TEMP%`; controlled v0.2.0/v0.2.1 runs recorded no Norton block in the owner's
-  environment, but this is not a guarantee for other machines while artifacts remain unsigned.
+  [NORTON_DETECTIONS.md](../chatsy/NORTON_DETECTIONS.md). v0.2.x/v0.3.x use a ZIP with `win-unpacked`
+  and no extraction to `%TEMP%`; controlled v0.2.0/v0.2.1 runs recorded no Norton block in the
+  owner's environment, but this is not a guarantee for other machines while artifacts remain
+  unsigned.
 - If Norton or another antivirus blocks execution: **stop**, do not disable protection, do not create
   exclusions, and document the case as `BLOCKED` with capture, path and hashes.
 
@@ -190,11 +206,14 @@ uninstaller to clean. Export a backup first if you want to keep your data.
 ## 11. Current limitations
 
 - Windows x64 artifacts are **unsigned** (`Authenticode NotSigned`; blocker A-02).
-- **No automatic updates / no Native Updater**; update manually as in section 6.
+- **Native Updater implemented but disabled** (`CHATSY_APP_UPDATES_ENABLED=false`; no production
+  keys, feed or Authenticode); update manually as in section 6. No automatic updates are available.
 - **No Profile Manager** yet.
 - Live validation with real provider credentials, clean-VM/second-PC validation and physical
   USB/SSD validation remain pending.
-- **Linux x64 is not validated or supported yet**; macOS and mobile are out of scope.
+- **Linux x64 is not validated or supported yet** (C-01 pending); macOS is out of scope; Android is a
+  separate mobile project pending development and is not distributed from this desktop repository.
+- Log redaction by fields/patterns is best-effort, not DLP; review logs before sharing.
 - Residual security risks are listed in [SECURITY.md](../../SECURITY.md).
 
 ## Related documents
@@ -206,4 +225,8 @@ uninstaller to clean. Export a backup first if you want to keep your data.
 - [CREDENTIAL_VAULT.md](../chatsy/CREDENTIAL_VAULT.md)
 - [NORTON_DETECTIONS.md](../chatsy/NORTON_DETECTIONS.md)
 - [PORTABLE_VALIDATION.md](../chatsy/PORTABLE_VALIDATION.md)
+- [RELEASE_V031.md](../chatsy/RELEASE_V031.md) ·
+  [RELEASE_V031_PRELIMINARY_NOTES.md](../chatsy/RELEASE_V031_PRELIMINARY_NOTES.md)
+- [OFFICIAL_REPOSITORY_LAUNCH.md](../chatsy/OFFICIAL_REPOSITORY_LAUNCH.md) ·
+  [PRODUCTION_UPDATER_ACTIVATION_PLAN.md](../chatsy/PRODUCTION_UPDATER_ACTIVATION_PLAN.md)
 - [LEEME.txt](../chatsy/portable/LEEME.txt) · [README-PORTABLE.txt](../chatsy/portable/README-PORTABLE.txt)

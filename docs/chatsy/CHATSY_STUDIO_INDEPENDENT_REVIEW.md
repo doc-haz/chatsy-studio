@@ -7,7 +7,7 @@
 |---|---|
 | Fecha | 2026-12-17 |
 | Objeto revisado | `CHATSY_STUDIO_MASTER_AUDIT.md` (1.511 líneas, NOVA) |
-| Repositorios inspeccionados | `C:\Azuara\Chatsy Studio` (`doc-haz/chatsy-studio`), `C:\Azuara\Chatsy Studio Mobile` (`doc-haz/chatsy-studio-mobile`) |
+| Repositorios inspeccionados | `<repo-checkout>` (`doc-haz/chatsy-studio`), `..\Chatsy Studio Mobile` (`doc-haz/chatsy-studio-mobile`) |
 | Upstreams consultados | `CherryHQ/cherry-studio`, `CherryHQ/cherry-studio-app` (API pública de GitHub, solo lectura) |
 | Línea base local verificada | Desktop `21dd300ffb8b0ca9f59508b92a41bebb2a41225d` (`chatsy-development`) · Mobile `55e238f1bd75c49de3e4e4676b5a5d07a4e025ad` (`chatsy-development`) |
 | Estado del árbol local | Desktop: sin cambios rastreados, con no rastreados preexistentes `.commandcode/` y el propio documento de auditoría · Mobile: limpio |

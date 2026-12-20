@@ -135,7 +135,7 @@ Hashes recalculados y comparados contra `dist/SHA256SUMS.txt`:
 ### 3.5 Evidencia en vivo de EXTRA
 
 El directorio de evidencia referido en `PORTABLE_VALIDATION.md`
-(`C:\Users\doc_haz\AppData\Local\Temp\opencode\portable-val\`) sigue disponible fuera del
+(`%LOCALAPPDATA%\Temp\opencode\portable-val\`) sigue disponible fuera del
 repositorio. Se inspeccionó `evidence/validation-report.json` de forma selectiva:
 
 - `status: "PASS"`, `failures: 0`, `assertions: 91` (todas con `pass: true`), `launches: 3`.
@@ -225,7 +225,7 @@ pendiente como prueba del propietario.
 
 ### 4.5 Ausencia de dependencias del entorno del desarrollador
 
-- Búsqueda en `src`, `scripts/chatsy` y `packages/provider-registry` de `C:\Azuara`, `doc_haz`:
+- Búsqueda en `src`, `scripts/chatsy` y `packages/provider-registry` de `<local-workspace>`, `doc_haz`:
   0 coincidencias.
 - Las URLs visibles usan `src/shared/utils/chatsyLinks.ts` (repositorio/issues/releases/docs
   propios) y referencias upstream explícitas.

@@ -6,7 +6,7 @@
 | Campo | Valor |
 |---|---|
 | Fecha | 2026-12-19 |
-| Repositorio | `C:\Azuara\Chatsy Studio` |
+| Repositorio | `<repo-checkout>` |
 | Rama | `chatsy-development` |
 | Commit de referencia auditado | `3cf9134f2b8aa681e63d3acac7eeaa71185cf068` (`3cf9134f2b`) |
 | Línea base v0.1.1 | `41f07b3fe4c19803ee899b312f731cae632a918d` (`41f07b3fe4`); `d3d663a1dd` añadió `AUDIT_V011_EXTRA.md` |
@@ -167,7 +167,7 @@
 
 ### 6.1 Metodología
 
-- **Aislamiento:** perfiles en `C:\Users\doc_haz\AppData\Local\Temp\opencode\audit-v012\...` con `USERPROFILE`, `HOME`, `APPDATA`, `LOCALAPPDATA`, `TEMP`/`TMP` propios y directorios `AppData\Roaming`, `AppData\Local`, `AppData\Local\Temp` creados bajo ese `USERPROFILE` (necesario para que Electron resuelva `appData`). No se tocó el perfil real del propietario ni `dist/`.
+- **Aislamiento:** perfiles en `%LOCALAPPDATA%\Temp\opencode\audit-v012\...` con `USERPROFILE`, `HOME`, `APPDATA`, `LOCALAPPDATA`, `TEMP`/`TMP` propios y directorios `AppData\Roaming`, `AppData\Local`, `AppData\Local\Temp` creados bajo ese `USERPROFILE` (necesario para que Electron resuelva `appData`). No se tocó el perfil real del propietario ni `dist/`.
 - **Ejecución:** copia de `dist/win-unpacked` (SHA-256 de los archivos verificada contra el original) con `--remote-debugging-port`, `--log-net-log=<perfil>/netlog.json --net-log-capture-mode=Everything` y proxy local que devuelve 502.
 - **Primer pase (perfil nuevo, `live-new-profile`):** se pasó `--proxy-server`, pero `ProxyService.onReady` aplicó `app.proxy.mode='system'` y lo reemplazó; el tráfico de Extensions salió directo. Evidencia independiente: NetLog + `netstat` por árbol de procesos (poll ~0.9 s, árbol refrescado ~2.5 s). Duración observada **91.7 s** (95.7 s hasta cierre).
 - **Pases posteriores (proxy propio):** se sembró en el perfil aislado `app.proxy.mode='custom'` y `app.proxy.url='http://127.0.0.1:<puerto>'`; los logs de la app confirman `apply proxy: fixed_servers http://127.0.0.1:...` y el proxy local recibió los intentos (`CONNECT`), bloqueándolos con 502. `netstat` no registró conexiones externas directas.
@@ -422,7 +422,7 @@
 - **Cambios en el repositorio:** únicamente el archivo nuevo `docs/chatsy/AUDIT_V012_EXTRA.md` (sin cambios en código, configuración, `package.json`, `pnpm-lock.yaml` ni artefactos versionados).
 - **Artefactos oficiales:** `dist/` no fue modificado; los hashes SHA-256 de setup (`e75a910c…`), portable (`ddcbd9e3…`), blockmap (`46798050…`) y `latest.yml` (`374b2309…`) coinciden con `dist/SHA256SUMS.txt` al cierre. El hash del portable no cambió pese al bloqueo de Norton sobre la copia temporal.
 - **`out/`:** regenerado por el build de verificación; los 4,665 archivos tienen SHA-256 idéntico al estado previo (build reproducible bit a bit); no es un artefacto versionado.
-- **Temporales:** todos los perfiles, capturas, logs de pruebas, NetLogs, proxy y copias de extracción quedaron en `C:\Users\doc_haz\AppData\Local\Temp\opencode\audit-v012\` (fuera del repositorio). No se tocó el perfil real del propietario, CHATSY HOME, Mobile, MAGI ni Norton.
+- **Temporales:** todos los perfiles, capturas, logs de pruebas, NetLogs, proxy y copias de extracción quedaron en `%LOCALAPPDATA%\Temp\opencode\audit-v012\` (fuera del repositorio). No se tocó el perfil real del propietario, CHATSY HOME, Mobile, MAGI ni Norton.
 
 ---
 

@@ -3,7 +3,7 @@
 - **Fecha:** 2026-12-20.
 - **Rama:** `chatsy-development`.
 - **Base:** v0.3.0, commit `5b120c7c79e3aed70f9af864ff71168fb2162ba5` (sobre v0.2.4 `223be735082e0280b364bd12d42679bc1210cabc`).
-- **Misión:** 015-B — resolver los cuatro BLOCKER de `C:\Azuara\CHATSY_AUDITS\DIESEL_AUDIT_V030.md`.
+- **Misión:** 015-B — resolver los cuatro BLOCKER de `CHATSY_AUDITS\DIESEL_AUDIT_V030.md`.
 - **Estado:** candidato interno Windows x64 corregido y validado; **actualizador deshabilitado en distribución** (`CHATSY_APP_UPDATES_ENABLED=false`); sin push ni release público; históricos v0.1.2..v0.3.0 intactos.
 - **Informes:** `DIESEL_UPDATER_FINDINGS_RESOLUTION.md`, `NATIVE_UPDATER_IMPLEMENTATION.md`, `NATIVE_UPDATER_VALIDATION.md`, `PORTABLE_VALIDATION.md`, `CHANGELOG.md`.
 
@@ -55,7 +55,7 @@ El detalle completo de causa raíz, cambios, pruebas y límites está en
   `853764ac-40f6-422e-a13d-ddd5d9e79688`) que confirma `committed`, avanza
   `state.json` a `0.3.1`, limpia rollback/staging y conserva datos de usuario/SQLite; fixture simulado
   `0.3.2-dev.1` sin clave privada persistida; 0 procesos residuales. Evidencia en
-  `C:\Users\doc_haz\AppData\Local\Temp\opencode\portable-val-031\evidence\`.
+  `%LOCALAPPDATA%\Temp\opencode\portable-val-031\evidence\`.
 - **A-02 y límites de laboratorio:** el ejecutable oficial sigue `NotSigned`; el arnés dinámico inyecta
   un verificador Authenticode simulado para ejercitar la ruta Stable y lo marca
   (`authenticodeSimulated:true`). No sustituye la provisión de certificado real ni la validación de

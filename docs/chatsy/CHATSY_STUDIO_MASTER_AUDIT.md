@@ -7,8 +7,8 @@
 |---|---|
 | Autor | NOVA — Ingeniero Principal de Ejecución |
 | Fecha | 2026-12-17 |
-| Repositorio Desktop | `C:\Azuara\Chatsy Studio` — `https://github.com/doc-haz/chatsy-studio` |
-| Repositorio Mobile | `C:\Azuara\Chatsy Studio Mobile` — `https://github.com/doc-haz/chatsy-studio-mobile` |
+| Repositorio Desktop | `<repo-checkout>` — `https://github.com/doc-haz/chatsy-studio` |
+| Repositorio Mobile | `..\Chatsy Studio Mobile` — `https://github.com/doc-haz/chatsy-studio-mobile` |
 | Upstream Desktop | `https://github.com/CherryHQ/cherry-studio` |
 | Upstream Mobile | `https://github.com/CherryHQ/cherry-studio-app` |
 | Rama auditada (ambos) | `chatsy-development` |
@@ -20,7 +20,7 @@
 
 **Método:** lectura estática de código, configuración, documentación de referencia y estado Git de ambos forks. No se ejecutaron builds completos ni pruebas E2E; no hubo cambios de estado.
 
-**Limitación de entorno:** la verificación se ejecutó en Windows (`C:\Azuara\...`). El entorno Ubuntu (ROG Ally X) indicado como entorno principal de NOVA no estaba disponible en esta sesión; su verificación queda como tarea de la Fase 0/1. El análisis de disponibilidad de repositorios sí se realizó: ambos existen, tienen remotos `origin` (fork) y `upstream` correctos, y están exactamente sincronizados con `upstream/main` (0 commits de diferencia en ambos sentidos).
+**Limitación de entorno:** la verificación se ejecutó en Windows (`<local-workspace>\...`). El entorno Ubuntu (ROG Ally X) indicado como entorno principal de NOVA no estaba disponible en esta sesión; su verificación queda como tarea de la Fase 0/1. El análisis de disponibilidad de repositorios sí se realizó: ambos existen, tienen remotos `origin` (fork) y `upstream` correctos, y están exactamente sincronizados con `upstream/main` (0 commits de diferencia en ambos sentidos).
 
 ## Resumen ejecutivo
 

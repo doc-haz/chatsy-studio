@@ -138,7 +138,7 @@ y `Ñ`; perfil de entorno aislado (`USERPROFILE`, `HOME`, `APPDATA`, `LOCALAPPDA
 sin `CHATSY_PORTABLE_ROOT`; proxy trampa 502 en `127.0.0.1:18140`; proveedor OpenAI-compatible
 ficticio local en `http://127.0.0.1:18141/v1`; NetLog `Everything`, sondeo `netstat -ano -p tcp`
 del árbol de procesos y automatización CDP. Sin credenciales reales. Evidencia:
-`C:\Users\doc_haz\AppData\Local\Temp\opencode\portable-val-022\evidence\`
+`%LOCALAPPDATA%\Temp\opencode\portable-val-022\evidence\`
 (`validation-report.json`, `netlog-*.json`, `*-chat.png`, `fresh-welcome.png`, `fresh-main.png`).
 
 - **Script y resultado:** `portable-tools/validate-portable-022.mjs` — **PASS, 99/99

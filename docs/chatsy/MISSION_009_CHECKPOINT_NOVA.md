@@ -18,7 +18,7 @@
   0 discrepancias de tamaño, `SHA256SUMS.txt` interno idéntico (1,400 líneas).
 - `check-chatsy-artifacts.mjs --unpacked .portable-build/win-unpacked`: exit 0
   (20,498 entradas asar, 432 licencias, 4,555 textos, 1,400 hashes, 14 marcadores ausentes).
-- Sin rutas del desarrollador (`C:\Azuara`, `doc_haz`) en `src`, `scripts/chatsy`,
+- Sin rutas del desarrollador (`<local-workspace>`, `doc_haz`) en `src`, `scripts/chatsy`,
   `packages/provider-registry`.
 - HOTFIX-001 vs upstream `8d6f351` (PR #28652): paridad funcional exacta en 11 archivos;
   único extra local `conversationHeader.test.ts` (8 pruebas con reapertura SQLite).

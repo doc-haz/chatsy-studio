@@ -1,11 +1,13 @@
 # CHATSY STUDIO — Guía portable Windows x64
 
-**Estado:** candidato consolidado v0.2.2 (commit `c56b5f6bf9`; no es una release pública).
-Los artefactos Windows x64 están actualmente **sin firma (Authenticode `NotSigned`)**. Verifica los
-hashes antes de ejecutarlos. Evidencia local v0.2.2: 3 arranques, 99/99 aserciones; la actualización
-0.2.1 → 0.2.2 conservó 271 archivos de `chatsy-data` idénticos byte a byte; artefactos históricos
-intactos (1,401 archivos / 1,400 hashes internos). Validación en vivo de proveedores, VM/segunda PC y
-SSD/USB físicos: pendientes.
+**Estado:** candidato pre-release v0.3.1 (commit fuente `b5393e94f1`; solo borrador de release, no es
+una versión estable publicada). Los artefactos Windows x64 están actualmente **sin firma
+(Authenticode `NotSigned`)**. Verifica los hashes antes de ejecutarlos. Evidencia local v0.3.1:
+190/190 pruebas dirigidas (18 archivos), validación dinámica aislada PASS (51/51 aserciones)
+incluyendo actualización `0.3.0 → 0.3.1`, respaldo integral verificado de `chatsy-data`, rollback con
+cuarentena y health check preboot; artefactos históricos intactos (1,401 archivos / 1,400 hashes
+internos). Validación en vivo de proveedores, VM/segunda PC, SSD/USB físicos, Linux x64 y revisión
+legal formal (N-07): pendientes.
 
 Guía en español de México. English version: [windows-portable.md](windows-portable.md).
 Inicio rápido: [QUICKSTART.es.md](../../QUICKSTART.es.md). Referencia de actualización segura, respaldo y
@@ -18,16 +20,18 @@ mismas notas se incluyen dentro del ZIP portable como `LEEME.txt` y `README-PORT
 - Windows 10/11 x64.
 - Una carpeta local escribible o unidad USB con al menos **64 MiB** libres. No se requiere
   administrador, instalación ni escrituras en el Registro de Windows.
-- Archivos oficiales para la versión `<versión>` (candidato consolidado actual: `0.2.2`):
+- Archivos oficiales para la versión `<versión>` (candidato pre-release actual: `0.3.1`):
   - `CHATSY-STUDIO-<versión>-win-x64-portable.zip`
   - `SHA256SUMS-<versión>.txt`
   - `SHA512SUMS-<versión>.txt`
 - Obtén los tres archivos de la **misma fuente oficial de distribución**. Nunca ejecutes un ZIP de
-  un tercero.
-- Registro verificado del ZIP v0.2.2: 449,380,456 bytes; SHA-256
-  `dd16b8c0f1f871f6d609b65cdc04f8e46b526c94c588a7a6d663cc48aea0b1dc`; SHA-512
-  `38f312f67a8e7b2575415db0cac4e72df0d0ff607be83157b770b99b800342c91ac97c7ebca0b2a50f3f9287fe17da6625f687f37d1592483f26d06319f69aa2`.
-  Los archivos de checksums publicados con la release siguen siendo la referencia autoritativa.
+  un tercero. La release v0.3.1 es un **borrador pre-release** pendiente de gates de distribución;
+  no hay versión estable publicada.
+- Registro verificado del ZIP v0.3.1: 449,495,914 bytes; SHA-256
+  `6ca5684d2feab61e9eab0f40638df201b1dea92ecd569ecbef82b403e37fdc66`; SHA-512
+  `77463ee59e43d32135a6b47129e8facda3e7a46c361ff9f6ecb5e3f442f99e4e01161feb402e413a247fae76c56136dcfbe1a7008a28ff7aecc763c9ed4bf618`.
+  Los archivos de checksums publicados con la release siguen siendo la referencia autoritativa. Ver
+  [docs/chatsy/RELEASE_V031.md](../chatsy/RELEASE_V031.md).
 
 ## 2. Verifica el artefacto antes de extraer
 
@@ -75,7 +79,7 @@ Todo dato persistente queda dentro de la carpeta portable:
 | `chatsy-data/home/` | `CHERRY_HOME` portable (configuración de herramientas y repositorios) |
 | `chatsy-data/config/` | Configuración de arranque, MCP, Copilot y otros ajustes |
 | `chatsy-data/credentials/` | Almacén cifrado (`vault.json`) y `backups/` cifrados |
-| `chatsy-data/logs/` | Registros locales (pueden contener rutas o metadatos; el enmascarado de credenciales en texto libre R-01 está pendiente — revísalos antes de compartir) |
+| `chatsy-data/logs/` | Registros locales (pueden contener rutas o metadatos; la redacción por campos/patrones es mejor esfuerzo, no DLP — revísalos antes de compartir) |
 | `chatsy-data/temp/` | Archivos temporales de la aplicación |
 | `chatsy-data/backups/` | Respaldos locales creados por el usuario |
 | `chatsy-data/crashDumps/` | Volcados locales de fallos (sin subida automática) |
@@ -103,11 +107,15 @@ completa. Trata la carpeta portable y los respaldos locales como datos sensibles
    sensibles explícitas. **No** cifra conversaciones, adjuntos, notas, bases de conocimiento ni toda
    la base SQLite.
 
-## 6. Actualización manual segura (sin actualizaciones automáticas)
+## 6. Actualización manual segura (Native Updater implementado pero deshabilitado)
 
-Las actualizaciones automáticas están deshabilitadas (`CHATSY_APP_UPDATES_ENABLED = false`; aún no
-existe Native Updater). El procedimiento validado para pasar de una versión portable a otra (por
-ejemplo v0.2.1 → v0.2.2) es:
+La base del Native Updater está implementada en v0.3.1 pero deshabilitada en distribución
+(`CHATSY_APP_UPDATES_ENABLED = false`): no hace comprobaciones automáticas ni autoinstalación y no lee
+habilitación, feed ni claves desde variables de entorno. La activación productiva requiere
+autorización del propietario, claves Ed25519 de producción, feed público, Authenticode y validación
+de campo (ver [PRODUCTION_UPDATER_ACTIVATION_PLAN.md](../chatsy/PRODUCTION_UPDATER_ACTIVATION_PLAN.md)).
+El procedimiento manual validado para pasar de una versión portable a otra (por ejemplo
+`v0.3.0 → v0.3.1`) es:
 
 1. **Cierra la aplicación por completo** y comprueba en el Administrador de tareas que no quede
    ningún proceso `CHATSY STUDIO.exe` ni procesos hijos.
@@ -116,7 +124,7 @@ ejemplo v0.2.1 → v0.2.2) es:
    portable.
 3. **Verifica los hashes del ZIP nuevo** (SHA-256 y SHA-512) contra `SHA256SUMS-<versión>.txt` y
    `SHA512SUMS-<versión>.txt` de la misma fuente. Si no coinciden, detente.
-4. **Extrae TODO el ZIP nuevo en una carpeta nueva y vacía** (por ejemplo `CHATSY STUDIO 0.2.2`). No
+4. **Extrae TODO el ZIP nuevo en una carpeta nueva y vacía** (por ejemplo `CHATSY STUDIO 0.3.1`). No
    lo extraigas encima de la carpeta actual ni ejecutes desde dentro del ZIP.
 5. **Conserva `chatsy-data/`:** con la aplicación cerrada, copia tu carpeta `chatsy-data/` existente
    (completa, incluidas `profile`, `home`, `config`, `credentials`, `logs`, `backups`, etc.) junto al
@@ -137,6 +145,15 @@ ejemplo v0.2.1 → v0.2.2) es:
    downgrade soportado** una vez que una versión nueva migró la base SQLite; el rollback depende de
    tu respaldo completo.
 9. No hay autoactualización ni instalador; conserva el ZIP nuevo y sus checksums como referencia.
+10. **Estado del Native Updater (v0.3.1):** la UI de Acerca de muestra el panel de actualización
+    nativa, pero el motor permanece deshabilitado en los artefactos oficiales
+    (`CHATSY_APP_UPDATES_ENABLED=false`). Cuando se active en una versión futura autorizada por el
+    propietario, usará GitHub Releases público solo por HTTPS, descriptor/manifiestos firmados
+    Ed25519, respaldo integral verificado de `chatsy-data` antes del swap, estado anti-replay
+    durable y un helper que reautentica el ZIP firmado antes de intercambiar. Detalles:
+    [NATIVE_UPDATER_IMPLEMENTATION.md](../chatsy/NATIVE_UPDATER_IMPLEMENTATION.md),
+    [RELEASE_V031.md](../chatsy/RELEASE_V031.md) y
+    [PRODUCTION_UPDATER_ACTIVATION_PLAN.md](../chatsy/PRODUCTION_UPDATER_ACTIVATION_PLAN.md).
 
 ## 7. Mover a otra carpeta, unidad, USB u otra PC
 
@@ -150,7 +167,7 @@ ejemplo v0.2.1 → v0.2.2) es:
 5. Las referencias a archivos externos que hayas movido fuera de la carpeta portable (proyectos,
    adjuntos externos, workspaces) pueden quedar obsoletas; el perfil, `chatsy-data`, el almacén y los
    binarios integrados se resuelven dentro de la nueva carpeta.
-6. La distribución oficial v0.2.2 no usa `%APPDATA%\ChatsyStudio` ni `~/.chatsy-studio` cuando el
+6. La distribución oficial v0.3.1 no usa `%APPDATA%\ChatsyStudio` ni `~/.chatsy-studio` cuando el
    marcador portable está presente.
 
 Las pruebas en USB físico, en una segunda PC Windows y en una VM limpia siguen **pendientes de
@@ -182,10 +199,10 @@ validación** (ver [PORTABLE_VALIDATION.md](../chatsy/PORTABLE_VALIDATION.md)).
 
 - No desactives Norton ni crees exclusiones automáticamente.
 - La detección `IDP.HELU.PSD11` del antiguo autoextraíble 0.1.2 está documentada en
-  [NORTON_DETECTIONS.md](../chatsy/NORTON_DETECTIONS.md). v0.2.x usa un ZIP con `win-unpacked` sin
-  extracción a `%TEMP%`; las ejecuciones controladas v0.2.0/v0.2.1 no registraron bloqueo de Norton
-  en el entorno del propietario, pero eso no garantiza otros equipos mientras los artefactos sigan
-  sin firma.
+  [NORTON_DETECTIONS.md](../chatsy/NORTON_DETECTIONS.md). v0.2.x/v0.3.x usan un ZIP con `win-unpacked`
+  sin extracción a `%TEMP%`; las ejecuciones controladas v0.2.0/v0.2.1 no registraron bloqueo de
+  Norton en el entorno del propietario, pero eso no garantiza otros equipos mientras los artefactos
+  sigan sin firma.
 - Si Norton u otro antivirus bloquea la ejecución: **detente**, no desactives la protección, no
   crees exclusiones y documenta el caso como `BLOCKED` con captura, ruta y hashes.
 
@@ -197,22 +214,30 @@ desinstalador que limpiar. Exporta antes un respaldo si quieres conservar tus da
 ## 11. Limitaciones actuales
 
 - Artefactos Windows x64 **sin firma** (`Authenticode NotSigned`; bloqueador A-02).
-- **Sin actualizaciones automáticas / sin Native Updater**; actualiza manualmente como en la
-  sección 6. El contrato técnico está en `docs/chatsy/NATIVE_UPDATER_SPEC.md`, pero la implementación está pendiente (MISIÓN 014).
+- **Native Updater implementado pero deshabilitado** (`CHATSY_APP_UPDATES_ENABLED=false`; sin claves,
+  feed ni Authenticode de producción); actualiza manualmente como en la sección 6. No hay
+  actualizaciones automáticas.
 - **Sin Profile Manager** todavía.
 - Validación en vivo con credenciales reales de proveedores, validación en VM/segunda PC y
   validación en USB/SSD físicos: pendientes.
-- **Linux x64 no está validado ni soportado todavía**; macOS y móvil quedan fuera de alcance.
+- **Linux x64 no está validado ni soportado todavía** (C-01 pendiente); macOS queda fuera de alcance;
+  Android es un proyecto móvil separado pendiente de desarrollo y no se distribuye desde este
+  repositorio de escritorio.
+- La redacción de logs por campos/patrones es mejor esfuerzo, no DLP; revisa los logs antes de
+  compartirlos.
 - Los riesgos residuales de seguridad están en [SECURITY.md](../../SECURITY.md) (español: [SECURITY.es.md](../../SECURITY.es.md)).
-- Enmascarado de credenciales en texto libre dentro de logs (R-01): pendiente de decisión del propietario; revisa los logs antes de compartir.
 
 ## Documentos relacionados
 
-- [QUICKSTART.md](../../QUICKSTART.md)
+- [QUICKSTART.es.md](../../QUICKSTART.es.md)
 - [README.md](../../README.md) · [README.es.md](../../README.es.md)
 - [PORTABLE_UPDATE_GUIDE.md](../chatsy/PORTABLE_UPDATE_GUIDE.md)
 - [PORTABLE_ARCHITECTURE.md](../chatsy/PORTABLE_ARCHITECTURE.md)
 - [CREDENTIAL_VAULT.md](../chatsy/CREDENTIAL_VAULT.md)
 - [NORTON_DETECTIONS.md](../chatsy/NORTON_DETECTIONS.md)
 - [PORTABLE_VALIDATION.md](../chatsy/PORTABLE_VALIDATION.md)
+- [RELEASE_V031.md](../chatsy/RELEASE_V031.md) ·
+  [RELEASE_V031_PRELIMINARY_NOTES.md](../chatsy/RELEASE_V031_PRELIMINARY_NOTES.md)
+- [OFFICIAL_REPOSITORY_LAUNCH.md](../chatsy/OFFICIAL_REPOSITORY_LAUNCH.md) ·
+  [PRODUCTION_UPDATER_ACTIVATION_PLAN.md](../chatsy/PRODUCTION_UPDATER_ACTIVATION_PLAN.md)
 - [LEEME.txt](../chatsy/portable/LEEME.txt) · [README-PORTABLE.txt](../chatsy/portable/README-PORTABLE.txt)

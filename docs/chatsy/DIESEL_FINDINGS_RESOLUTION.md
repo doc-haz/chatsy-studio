@@ -3,7 +3,7 @@
 - **Fecha:** 2026-12-20.
 - **Rama:** `chatsy-development`.
 - **Commit base:** `1613bcacaca9bf541f174af0b0c2d4c436f34d72` (v0.2.3).
-- **Fuente obligatoria:** `C:\Azuara\CHATSY_AUDITS\DIESEL_AUDIT_V023.md` (MISIÓN 014-B), leída íntegramente.
+- **Fuente obligatoria:** `CHATSY_AUDITS\DIESEL_AUDIT_V023.md` (MISIÓN 014-B), leída íntegramente.
 - **Objetivo:** cerrar o acotar F-01..F-06 y la deuda de `AiService`, consolidar v0.2.4 y entregar
   evidencia reproducible para la reauditoría dirigida de DIESEL.
 - **Alcance preservado:** `ALWAYS PORTABLE`, `PRIVACY FIRST`, sin funciones nuevas, sin cambios de
@@ -136,10 +136,10 @@ modelo los verá por diseño. Los campos superiores no estándar ya no se envía
 - **Código productivo:** no se modificó código de producto por este incidente (no hay defecto
   reproducible demostrado).
 - **Evidencia preservada sin modificar:** original en
-  `C:\Users\doc_haz\AppData\Local\Temp\opencode\renderer-broader-023.log` (15,498 bytes, SHA-256
+  `%LOCALAPPDATA%\Temp\opencode\renderer-broader-023.log` (15,498 bytes, SHA-256
   `83d2e06aaa207f8ae327cc5d1b29d3c9b19741c76ba6060eb21d4fea9d4b82c3`, mtime 2026-12-20
   11:43:07 UTC); copia de preservación en
-  `C:\Users\doc_haz\AppData\Local\Temp\opencode\chatsy-014c-evidence\f03-renderer-incident\renderer-broader-023.log`.
+  `%LOCALAPPDATA%\Temp\opencode\chatsy-014c-evidence\f03-renderer-incident\renderer-broader-023.log`.
   Log de reintento preservado junto con SHA-256 `19710232c427ba97f953061bd8eb10cdb49c8271dd029ba6e6d21f308881fc66`.
   El original no fue editado ni borrado.
 - **Seguimiento si reaparece:** fijar `maxWorkers`/memoria en CI, capturar `$LASTEXITCODE` real,
@@ -287,8 +287,8 @@ una misión correctiva separada.
   `426f9e4bdd4325b10c239cf26b9958f766bb29c3b9a984e490cdac3cdf1862d5`; inventarios completos
   `pre-update-manifest.json` (48,667 bytes, SHA-256 `cf044ea4…`), `post-update-manifest.json`
   (50,294 bytes, `3ecdd9ae…`) y `updated-manifest-delta.json` (69,719 bytes, `3146812c…`) en
-  `C:\Users\doc_haz\AppData\Local\Temp\opencode\portable-val-024\evidence\`. Validador
-  `C:\Users\doc_haz\AppData\Local\Temp\opencode\portable-tools\validate-portable-024.mjs` (82,345 bytes, SHA-256
+  `%LOCALAPPDATA%\Temp\opencode\portable-val-024\evidence\`. Validador
+  `%LOCALAPPDATA%\Temp\opencode\portable-tools\validate-portable-024.mjs` (82,345 bytes, SHA-256
   `f4087670179684316f414d7b3ddf967208099ee22dbb452ee9054f55cfb7f292`).
 - **Evidencia preservada de intentos previos:** `chatsy-014c-evidence\f05-first-validator-attempt-report.json`
   (188,889 bytes, SHA-256 `8836440e…`) conserva el primer intento del validador v0.2.4 que falló
@@ -300,7 +300,7 @@ una misión correctiva separada.
   `19710232c427ba97f953061bd8eb10cdb49c8271dd029ba6e6d21f308881fc66`), copias sin modificar del
   original.
 - **Checkpoint recuperable:** parches y archivos nuevos guardados fuera del repo en
-  `C:\Users\doc_haz\AppData\Local\Temp\opencode\chatsy-014c-checkpoints\` (primer corte
+  `%LOCALAPPDATA%\Temp\opencode\chatsy-014c-checkpoints\` (primer corte
   `01-f01-f02-f04\tracked.patch`, 90,464 bytes, SHA-256 `6bf64997…`; el checkpoint final se añade
   antes del commit).
 - **Commit local:** sobre `1613bcacaca9bf541f174af0b0c2d4c436f34d72` en
