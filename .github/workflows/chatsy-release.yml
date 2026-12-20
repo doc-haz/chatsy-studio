@@ -9,8 +9,10 @@
 #   CHATSY_MANIFEST_SIGNING_KEY_PEM_BASE64.
 # - Stable releases are blocked unless owner-approved variables `CHATSY_SIGNING_ENABLED=true` (A-02
 #   Windows Authenticode) and `CHATSY_STABLE_RELEASE_READY=true` are set, plus manifest signing.
-#   A-02 target contract: scripts/packaging/win-sign.js must consume CHATSY_WIN_CERT_PFX_BASE64 /
-#   CHATSY_WIN_CERT_PASSWORD (owner-approved EXTRA work; no legacy CHERRY_CERT_* names).
+#   scripts/packaging/win-sign.js (v0.2.4) already consumes CHATSY_SIGNING_ENABLED=true with either
+#   PFX (`CHATSY_WIN_CERT_PFX_BASE64` + `CHATSY_WIN_CERT_PASSWORD`) or HSM (`CHATSY_WIN_CERT_PATH` +
+#   `CHATSY_WIN_CERT_KEY` + `CHATSY_WIN_CERT_CSP`); no legacy CHERRY_CERT_* names. HSM requires an
+#   owner-approved runner with the key container/CSP available; GitHub-hosted Windows runners use PFX.
 # - The current build-portable-zip.mjs accepts only stable numeric versions; pre-release tags are
 #   failed fast until the owner approves updating that script (docs/chatsy/NATIVE_UPDATER_SPEC.md §2.1).
 # - Users never receive repository credentials. Optional public distribution via a public releases
@@ -233,16 +235,19 @@ jobs:
         if: vars.CHATSY_SIGNING_ENABLED == 'true'
         shell: pwsh
         env:
-          WIN_SIGN: "1"
-          # Target CHATSY-owned signing contract (docs/chatsy/NATIVE_UPDATER_SPEC.md §3.2).
-          # EXTRA/MISSION 014 must update scripts/packaging/win-sign.js to consume these
-          # CHATSY_WIN_CERT_* variables (and the owner-approved PFX/HSM mode) before activation.
-          # Never use legacy CHERRY_CERT_* variables or CherryHQ secrets.
+          # scripts/packaging/win-sign.js v0.2.4 contract (docs/chatsy/SIGNING_AND_KEY_MANAGEMENT.md):
+          # CHATSY_SIGNING_ENABLED=true + PFX pair OR HSM triple. Never use CHERRY_CERT_* secrets.
+          CHATSY_SIGNING_ENABLED: "true"
           CHATSY_WIN_CERT_PFX_BASE64: ${{ secrets.CHATSY_WIN_CERT_PFX_BASE64 }}
           CHATSY_WIN_CERT_PASSWORD: ${{ secrets.CHATSY_WIN_CERT_PASSWORD }}
+          CHATSY_WIN_CERT_PATH: ${{ secrets.CHATSY_WIN_CERT_PATH }}
+          CHATSY_WIN_CERT_KEY: ${{ secrets.CHATSY_WIN_CERT_KEY }}
+          CHATSY_WIN_CERT_CSP: ${{ secrets.CHATSY_WIN_CERT_CSP }}
         run: |
-          if (-not $env:CHATSY_WIN_CERT_PFX_BASE64 -or -not $env:CHATSY_WIN_CERT_PASSWORD) {
-            throw "Signing is enabled but CHATSY_WIN_CERT_PFX_BASE64 / CHATSY_WIN_CERT_PASSWORD are missing from the protected environment."
+          $pfxReady = -not [string]::IsNullOrWhiteSpace($env:CHATSY_WIN_CERT_PFX_BASE64) -and -not [string]::IsNullOrWhiteSpace($env:CHATSY_WIN_CERT_PASSWORD)
+          $hsmReady = -not [string]::IsNullOrWhiteSpace($env:CHATSY_WIN_CERT_PATH) -and -not [string]::IsNullOrWhiteSpace($env:CHATSY_WIN_CERT_KEY) -and -not [string]::IsNullOrWhiteSpace($env:CHATSY_WIN_CERT_CSP)
+          if (-not $pfxReady -and -not $hsmReady) {
+            throw "Signing is enabled but neither CHATSY_WIN_CERT_PFX_BASE64/CHATSY_WIN_CERT_PASSWORD nor CHATSY_WIN_CERT_PATH/KEY/CSP are configured in the protected environment."
           }
           pnpm chatsy:portable:build
 

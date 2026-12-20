@@ -6,7 +6,10 @@ import { expect, it } from 'vitest'
 import { parse } from 'yaml'
 
 const workflow = parse(
-  readFileSync(path.resolve(import.meta.dirname, '../../.github/workflows/backport-release-fixes.yml'), 'utf8')
+  readFileSync(
+    path.resolve(import.meta.dirname, '../../.github/workflows-disabled/upstream/backport-release-fixes.yml'),
+    'utf8'
+  )
 )
 
 it('uses the trusted event checkout for merged fork hotfixes without disabling the fork guard', () => {

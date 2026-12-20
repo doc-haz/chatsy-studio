@@ -6,11 +6,11 @@ English | [中文](2026-11-13-release-build-performance.zh.md)
 
 ## Problem
 
-The [release workflow](../../../../.github/workflows/release.yml) builds Global and CN on each OS. Every job repeats the full typecheck and JS compilation through [root build scripts](../../../../package.json), then packages both architectures. Windows jobs share one persistent signing machine whose private key is on a USB token accessed through the Windows CSP. Adding runners does not add signing hardware.
+The [release workflow](../../../../.github/workflows-disabled/upstream/release.yml) builds Global and CN on each OS. Every job repeats the full typecheck and JS compilation through [root build scripts](../../../../package.json), then packages both architectures. Windows jobs share one persistent signing machine whose private key is on a USB token accessed through the Windows CSP. Adding runners does not add signing hardware.
 
 The [v2.2.1 run](https://github.com/CherryHQ/cherry-studio/actions/runs/43229565814) provides a diagnostic baseline: its two Windows jobs ran sequentially for about 61.5 minutes in total. Saving the CN pnpm store took 7.95 minutes and restoring it for Global took 6.58 minutes, while installation in each job took less than a minute. The Global macOS job spent about 11 minutes before Vite on typechecking, compared with about 2 minutes 45 seconds for the main, preload, and renderer Vite builds. These are observations from one run, not an estimated speedup. That run predates the current direct-to-COS upload flow; its archive-download delays are not evidence about the current transport.
 
-[T3 Code's release workflow](https://github.com/pingdotgg/t3code/blob/5f85768394f417f5bd098ca7fe4fc41ef07a7cda/.github/workflows/release.yml) separates one JS bundle from platform/architecture packaging. Cherry needs edition-specific bundles and must retain its USB signing chain. This decision owns release packaging optimization; the [CI and local validation proposal](2026-10-01-ci-and-local-validation.md) continues to own validation selection and scheduling.
+[T3 Code's release workflow](https://github.com/pingdotgg/t3code/blob/5f85768394f417f5bd098ca7fe4fc41ef07a7cda/.github/workflows-disabled/upstream/release.yml) separates one JS bundle from platform/architecture packaging. Cherry needs edition-specific bundles and must retain its USB signing chain. This decision owns release packaging optimization; the [CI and local validation proposal](2026-10-01-ci-and-local-validation.md) continues to own validation selection and scheduling.
 
 ## Proposal
 

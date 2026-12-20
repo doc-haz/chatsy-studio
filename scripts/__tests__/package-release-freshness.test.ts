@@ -7,7 +7,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
 
 const workflow = parse(
-  readFileSync(path.resolve(import.meta.dirname, '../../.github/workflows/release-packages.yml'), 'utf8')
+  readFileSync(
+    path.resolve(import.meta.dirname, '../../.github/workflows-disabled/upstream/release-packages.yml'),
+    'utf8'
+  )
 )
 const steps = workflow.jobs.release.steps
 let root: string

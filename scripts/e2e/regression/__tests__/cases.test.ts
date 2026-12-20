@@ -22,7 +22,7 @@ import {
 
 describe('regression execution plan', () => {
   it('prepares the isolated runtime before native fixtures can start any Electron instance', () => {
-    const workflow = parse(readFileSync(resolve('.github/workflows/e2e-regression-test.yml'), 'utf8'))
+    const workflow = parse(readFileSync(resolve('.github/workflows-disabled/upstream/e2e-regression-test.yml'), 'utf8'))
     const steps = workflow.jobs.test.steps as Array<{ run?: string }>
     const sign = steps.findIndex((step) => step.run?.includes('cli.ts prepare-mac-runtime'))
     const native = steps.findIndex((step) => step.run?.includes('nativeAdapters.test.ts'))
@@ -35,7 +35,9 @@ describe('regression execution plan', () => {
   it.each(['branch', 'tag'])(
     'signs macOS fixture runtime from the correct dependency tree for %s without replacing release installation',
     (mode) => {
-      const workflow = parse(readFileSync(resolve('.github/workflows/e2e-regression-test.yml'), 'utf8'))
+      const workflow = parse(
+        readFileSync(resolve('.github/workflows-disabled/upstream/e2e-regression-test.yml'), 'utf8')
+      )
       const sign = workflow.jobs.test.steps.find((step: { run?: string }) =>
         step.run?.includes('cli.ts prepare-mac-runtime')
       )
@@ -57,7 +59,7 @@ describe('regression execution plan', () => {
   )
 
   it('accepts comma-separated tasks while preserving full regression as the default', () => {
-    const workflow = parse(readFileSync(resolve('.github/workflows/e2e-regression-test.yml'), 'utf8'))
+    const workflow = parse(readFileSync(resolve('.github/workflows-disabled/upstream/e2e-regression-test.yml'), 'utf8'))
     const { suite, task } = workflow.on.workflow_dispatch.inputs
     expect(suite).toMatchObject({ type: 'choice', default: 'all', options: ['all', 'regression', 'smoke'] })
     expect(task.type).toBe('string')
@@ -65,7 +67,7 @@ describe('regression execution plan', () => {
   })
 
   it('caches only tool downloads and still installs and checks every tool on a cache hit', () => {
-    const workflow = parse(readFileSync(resolve('.github/workflows/e2e-regression-test.yml'), 'utf8'))
+    const workflow = parse(readFileSync(resolve('.github/workflows-disabled/upstream/e2e-regression-test.yml'), 'utf8'))
     const steps = workflow.jobs.test.steps
     const cacheIndex = steps.findIndex((step: { name: string }) => step.name === 'Cache code tool downloads')
     const installIndex = steps.findIndex((step: { name: string }) => step.name === 'Install code tools under test')
@@ -90,7 +92,7 @@ describe('regression execution plan', () => {
   })
 
   it('prepares the Windows registry PATH before launches that exercise OpenClaw', () => {
-    const workflow = parse(readFileSync(resolve('.github/workflows/e2e-regression-test.yml'), 'utf8'))
+    const workflow = parse(readFileSync(resolve('.github/workflows-disabled/upstream/e2e-regression-test.yml'), 'utf8'))
     const steps = workflow.jobs.test.steps as Array<{ name: string; if?: string }>
     const install = steps.findIndex(({ name }) => name === 'Install code tools under test')
     const verify = steps.findIndex(({ name }) => name === 'Verify OpenClaw on the Windows system PATH')
@@ -119,14 +121,14 @@ describe('regression execution plan', () => {
     { event_name: 'pull_request', ref_type: 'branch', ref: 'refs/pull/123/merge', allowed: false },
     { event_name: 'push', ref_type: 'branch', ref: 'refs/heads/main', allowed: false }
   ])('gates controller execution for $event_name on $ref', ({ allowed, ...github }) => {
-    const workflow = parse(readFileSync(resolve('.github/workflows/e2e-regression-test.yml'), 'utf8'))
+    const workflow = parse(readFileSync(resolve('.github/workflows-disabled/upstream/e2e-regression-test.yml'), 'utf8'))
     expect(Object.keys(workflow.on).sort()).toEqual(['schedule', 'workflow_dispatch'])
     expect(runInNewContext(workflow.jobs.resolve.if, { github })).toBe(allowed)
     expect(workflow.concurrency['cancel-in-progress']).toBe(false)
   })
 
   it('builds each platform once and restores that artifact before either suite can launch', () => {
-    const workflow = parse(readFileSync(resolve('.github/workflows/e2e-regression-test.yml'), 'utf8'))
+    const workflow = parse(readFileSync(resolve('.github/workflows-disabled/upstream/e2e-regression-test.yml'), 'utf8'))
     const { build, test, smoke } = workflow.jobs
     expect(build.strategy.matrix.include.map(({ platform }: { platform: string }) => platform)).toEqual([
       'macos',
@@ -164,7 +166,7 @@ describe('regression execution plan', () => {
     ['branch', 'all', 'failure', false, false],
     ['tag', 'all', 'skipped', true, false]
   ] as const)('schedules %s %s after build %s', (mode, suite, build, regression, smoke) => {
-    const workflow = parse(readFileSync(resolve('.github/workflows/e2e-regression-test.yml'), 'utf8'))
+    const workflow = parse(readFileSync(resolve('.github/workflows-disabled/upstream/e2e-regression-test.yml'), 'utf8'))
     const context = {
       cancelled: () => false,
       needs: {
@@ -227,7 +229,7 @@ describe('regression execution plan', () => {
   })
 
   it('prepares the MCP server package for both the module and focused MCP tasks', () => {
-    const workflow = parse(readFileSync(resolve('.github/workflows/e2e-regression-test.yml'), 'utf8'))
+    const workflow = parse(readFileSync(resolve('.github/workflows-disabled/upstream/e2e-regression-test.yml'), 'utf8'))
     const step = workflow.jobs.test.steps.find(
       (step: { name: string }) => step.name === 'Prepare Everything MCP package'
     )
@@ -238,7 +240,7 @@ describe('regression execution plan', () => {
   })
 
   it('keeps each manifest phase executable by the workflow', () => {
-    const workflow = parse(readFileSync(resolve('.github/workflows/e2e-regression-test.yml'), 'utf8'))
+    const workflow = parse(readFileSync(resolve('.github/workflows-disabled/upstream/e2e-regression-test.yml'), 'utf8'))
     const phases = workflow.jobs.test.steps
       .filter((step: { run?: string }) => step.run?.includes('cli.ts run-phase'))
       .map((step: { run: string }) => /--phase ([\w-]+)/.exec(step.run)?.[1])
@@ -318,7 +320,7 @@ it.each([
 })
 
 it('keeps failed phase steps visible while allowing later phases to run', () => {
-  const workflow = parse(readFileSync(resolve('.github/workflows/e2e-regression-test.yml'), 'utf8'))
+  const workflow = parse(readFileSync(resolve('.github/workflows-disabled/upstream/e2e-regression-test.yml'), 'utf8'))
   const phases = workflow.jobs.test.steps.filter((step: { name: string }) => step.name.startsWith('Phase -'))
   expect(phases.length).toBeGreaterThan(0)
   for (const phase of phases) {

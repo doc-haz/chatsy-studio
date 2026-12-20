@@ -9,7 +9,7 @@ import { parse } from 'yaml'
 import { getToolCacheInfo, getToolTargets } from '../release/prepare-tools'
 import { getReleaseTargets } from '../release/targets'
 
-const workflowRoot = path.resolve(import.meta.dirname, '../../.github/workflows')
+const workflowRoot = path.resolve(import.meta.dirname, '../../.github/workflows-disabled/upstream')
 
 describe('release tool preparation', () => {
   it('prepares all six declared targets while preserving Windows architecture order', () => {

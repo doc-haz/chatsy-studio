@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 
 import { parse } from 'yaml'
 
-const WORKFLOW = '.github/workflows/e2e-regression-test.yml'
+const WORKFLOW = '.github/workflows-disabled/upstream/e2e-regression-test.yml'
 // The claiming client (qa_release_e2e.py) matches a run whose title ends with "[op:<id>]".
 // This literal is the contract: change it only together with that client.
 const RUN_NAME =

@@ -1,20 +1,20 @@
 ---
 description: Maintainer runbook for preparing, validating, hotfixing, publishing, and synchronizing release branches
 sources:
-  - .github/workflows/nightly-build.yml
-  - .github/workflows/auto-release-build.yml
-  - .github/workflows/prepare-release.yml
-  - .github/workflows/preview-release.yml
-  - .github/workflows/release.yml
-  - .github/workflows/release-target.yml
-  - .github/workflows/deploy-release-sync-scf.yml
+  - .github/workflows-disabled/upstream/nightly-build.yml
+  - .github/workflows-disabled/upstream/auto-release-build.yml
+  - .github/workflows-disabled/upstream/prepare-release.yml
+  - .github/workflows-disabled/upstream/preview-release.yml
+  - .github/workflows-disabled/upstream/release.yml
+  - .github/workflows-disabled/upstream/release-target.yml
+  - .github/workflows-disabled/upstream/deploy-release-sync-scf.yml
   - scripts/release/release-cos.py
   - scripts/release/gitcode-scf.py
   - scripts/release/sync-gitcode.sh
   - scripts/release/validate-release-state.js
-  - .github/workflows/backport-release-fixes.yml
-  - .github/workflows/post-release.yml
-  - .github/workflows/ci.yml
+  - .github/workflows-disabled/upstream/backport-release-fixes.yml
+  - .github/workflows-disabled/upstream/post-release.yml
+  - .github/workflows-disabled/upstream/ci.yml
   - .agents/skills/prepare-release/SKILL.md
   - scripts/release/js-bundle.js
   - scripts/release/js-bundle-cache.js

@@ -83,7 +83,7 @@ describe('release performance', () => {
   })
 
   it('exports real finalizer file sizes as one valid GitHub output line', () => {
-    const workflow = parse(readFileSync('.github/workflows/release.yml', 'utf8'))
+    const workflow = parse(readFileSync('.github/workflows-disabled/upstream/release.yml', 'utf8'))
     const step = workflow.jobs['finalize-build'].steps.find((entry) => entry.id === 'inventory')
     const script = step.run.match(/node <<'NODE'\n([\s\S]*?)\nNODE/)[1]
     const root = mkdtempSync(path.join(tmpdir(), 'release-size-output-'))

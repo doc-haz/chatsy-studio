@@ -5,7 +5,10 @@ import { parse } from 'yaml'
 
 // Catch dispatch regressions that run a matrix, drop queued requests, or lose the verdict.
 it('dispatches one validated platform and retains the machine-readable verdict and evidence', () => {
-  const source = readFileSync(resolve(__dirname, '../../../../.github/workflows/qa-ondemand.yml'), 'utf8')
+  const source = readFileSync(
+    resolve(__dirname, '../../../../.github/workflows-disabled/upstream/qa-ondemand.yml'),
+    'utf8'
+  )
   const workflow = parse(source)
   expect(workflow.env.TZ).toBe('Asia/Shanghai')
   expect(workflow.on.workflow_dispatch.inputs.profile).toMatchObject({
@@ -35,7 +38,7 @@ it('dispatches one validated platform and retains the machine-readable verdict a
 })
 
 it('keeps unrelated workflow diagnostics blocking the CI gate', () => {
-  const ci = parse(readFileSync(resolve(__dirname, '../../../../.github/workflows/ci.yml'), 'utf8'))
+  const ci = parse(readFileSync(resolve(__dirname, '../../../../.github/workflows-disabled/upstream/ci.yml'), 'utf8'))
   const lint = ci.jobs.changes.steps.find((step: { name?: string }) => step.name === 'Lint GitHub Actions workflows')
   expect(lint.run).toContain('actionlint" -color')
   expect(lint.run).not.toContain('-ignore')

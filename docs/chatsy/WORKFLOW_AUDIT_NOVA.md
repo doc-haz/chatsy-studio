@@ -4,6 +4,7 @@
 **Fecha:** 2026-12-20
 **Alcance:** `.github/workflows/` del repositorio local `chatsy-development`, commit base `c56b5f6bf9`
 **Aviso:** la misión citaba 23 workflows heredados; el directorio contiene **25 archivos heredados**. Tras la integración de MISSION 013 se añadieron 4 workflows CHATSY propios, para un total de **29 archivos**. **Ningún workflow fue ejecutado, activado ni desactivado en remoto por NOVA.** No se accedió a secretos ni a infraestructura de CherryHQ.
+**Actualización MISIÓN 013-C (2026-12-20):** los **25 workflows heredados fueron deshabilitados localmente** mediante `git mv` a `.github/workflows-disabled/upstream/` (contenido preservado; sin push). `.github/workflows/` conserva solo los 4 workflows CHATSY propios, **inactivos/no ejecutados**. Ver [`DISABLED_WORKFLOWS_INVENTORY.md`](DISABLED_WORKFLOWS_INVENTORY.md) para inventario, rutas y hashes SHA-256.
 
 ## 1. Resumen de riesgo
 
@@ -15,6 +16,7 @@
 - **Runners/infra:** un runner **self-hosted** `["self-hosted", "windows-signing"]` en `release-target.yml`; Docker/QEMU en `nightly-build.yml`, `preview-release.yml`, `release-target.yml`; despliegue Tencent SCF (`deploy-release-sync-scf.yml`); sincronización con website/GitCode/Feishu/Sentry/npm; firma Windows HSM y notarización Apple.
 - **Disparadores peligrosos:** 2 workflows con `pull_request_target` (`backport-release-fixes.yml`, `ci-cancel-closed-pr.yml`), 5 con `workflow_run`/`repository_dispatch`/API write, varios `schedule` con permisos de escritura (`auto-update-catalog`, `nightly-build`, `sync-legacy-os`, `sync-website-docs`), y `release`/`push` con publicación automática (`release-packages`, `snapshot`, `post-release`, `sync-registry-data`).
 - **Recomendación obligatoria antes de cualquier push remoto:** el propietario debe **deshabilitar/archivar los 25 workflows heredados en GitHub Actions** (o eliminarlos en una decisión separada) antes de subir `chatsy-development`/`main`, y **no** configurar secretos de CherryHQ en el repo CHATSY. Los workflows CHATSY nuevos no dependen de ninguno de esos secretos; solo los suyos (pendientes de provisión en environments protegidos).
+- **Ejecutado localmente en MISIÓN 013-C:** los 25 heredados ya están fuera de `.github/workflows/` en `.github/workflows-disabled/upstream/`; antes del primer push remoto el propietario debe confirmar que no los reactiva ni pulsa "Enable workflow" en GitHub. El inventario y las reglas de reactivación están en [`DISABLED_WORKFLOWS_INVENTORY.md`](DISABLED_WORKFLOWS_INVENTORY.md).
 
 ## 2. Matriz de auditoría de los 25 workflows heredados
 
@@ -55,7 +57,7 @@
 | `chatsy-ci.yml` | `pull_request` (chatsy-development/main), `push` chatsy-development, `workflow_dispatch` | `contents: read` | Ninguno; `GITHUB_TOKEN` implícito solo lectura | Sin `pull_request_target`; `persist-credentials: false`; instalación `--frozen-lockfile`; validaciones separadas + tests Ubuntu + build portable Windows; sube artefacto, no publica |
 | `chatsy-linux.yml` | Solo `workflow_dispatch` | `contents: read` | Ninguno | Manual; construye/valida Linux x64 y empaqueta targets solicitados; checksums y artifact; **no publica**; marcado no validado hasta C-01 |
 | `chatsy-release.yml` | Solo `workflow_dispatch` (`tag`, `channel`, `draft` obligatorio true, `requires_data_backup`, `download_base_url` opcional) | Top `contents: read`; job publish `contents: write` | `environment: chatsy-release`; secreto de firma Ed25519 y PFX solo en entorno protegido; `GITHUB_TOKEN` del job | Acciones fijadas por SHA; falla si `draft=false`; preflight de versión/canal/consistencia; bloquea tag/release existente; exige firma Ed25519 del manifiesto (`CHATSY_MANIFEST_SIGNING_ENABLED`, `CHATSY_MANIFEST_KEY_ID`, clave pública `docs/release/chatsy-release-public-key.pem` y secreto en `chatsy-release`); bloquea Stable sin `CHATSY_SIGNING_ENABLED` + `CHATSY_STABLE_RELEASE_READY`; bloquea prerelease hasta soporte SemVer; genera checksums verificados, manifiesto v1 con `requiresDataBackup`/URL HTTPS y `.sig.json` verificado; crea **Draft Release** únicamente (publicación final manual); no usa tokens privados de usuario/repositorio |
-| `chatsy-upstream-watch.yml` | `schedule` semanal + `workflow_dispatch` | `contents: read`, `issues: write` | Solo `GITHUB_TOKEN`; sin credenciales externas | Solo lee upstream público y abre issue de informe cuando hay novedad; no hace commits, PRs ni merges; limitación conocida: API de security advisories puede no estar accesible con el token y requiere verificación/manual fallback |
+| `chatsy-upstream-watch.yml` | `schedule` semanal + `workflow_dispatch` | `contents: read`, `issues: write` | Solo `GITHUB_TOKEN`; sin credenciales externas | Solo lee upstream público y abre issue de informe cuando hay novedad; no hace commits, PRs ni merges; API de advisories verificada públicamente 2026-12-20 (HTTP 200 sin auth, 4 GHSA); fallback público sin auth implementado en el workflow y verificación manual en https://github.com/CherryHQ/cherry-studio/security/advisories como último recurso |
 
 ### 3.1 Aprobación manual, publicación controlada y permisos mínimos
 
@@ -73,3 +75,9 @@
 4. Validar YAML/actionlint, revisar las acciones ya fijadas por SHA y hacer una prueba controlada sin publicación cuando el propietario active el primer workflow.
 5. Revisar y aprobar `docs/chatsy/UPSTREAM_AUDIT_001.md`; no habilitar merges automáticos upstream.
 6. Confirmar que `chatsy-release.yml` y el manifiesto cumplen el contrato v1 de `NATIVE_UPDATER_SPEC.md` (firma Ed25519, `requiresDataBackup`, URLs HTTPS) antes de cualquier release.
+
+## 5. Estado local tras MISIÓN 013-C
+
+- **25 workflows heredados deshabilitados localmente:** movidos con `git mv` a `.github/workflows-disabled/upstream/`; el contenido no se editó y se conserva en el historial Git. Inventario: [`DISABLED_WORKFLOWS_INVENTORY.md`](DISABLED_WORKFLOWS_INVENTORY.md).
+- **4 workflows CHATSY propios:** permanecen en `.github/workflows/` (`chatsy-ci.yml`, `chatsy-linux.yml`, `chatsy-release.yml`, `chatsy-upstream-watch.yml`) sin ser ejecutados ni activados; no hubo push. Ver [`REPOSITORY_RELEASE_READINESS.md`](REPOSITORY_RELEASE_READINESS.md) y [`FIRST_PUSH_CHECKLIST.md`](FIRST_PUSH_CHECKLIST.md).
+- **Sin cambios remotos:** no se modificó visibilidad, secretos, environments, branch protection ni workflows en GitHub.

@@ -8,8 +8,8 @@ import { parse } from 'yaml'
 
 import { createPlan } from '../validation/plan.mjs'
 
-const workflow = parse(readFileSync('.github/workflows/ci.yml', 'utf8'))
-const repairWorkflow = parse(readFileSync('.github/workflows/nightly-ci-repair.yml', 'utf8'))
+const workflow = parse(readFileSync('.github/workflows-disabled/upstream/ci.yml', 'utf8'))
+const repairWorkflow = parse(readFileSync('.github/workflows-disabled/upstream/nightly-ci-repair.yml', 'utf8'))
 const verify = (gate: string, jobs: unknown, steps?: unknown, event = 'push') =>
   spawnSync(process.execPath, ['scripts/validation/verify.mjs', gate], {
     env: {

@@ -225,7 +225,7 @@ describe('changeset release policy', () => {
       ['ci.yml', 'basic-checks'],
       ['release-packages.yml', 'release']
     ]) {
-      const workflow = parse(readFileSync(path.join(repo, '.github/workflows', file), 'utf8'))
+      const workflow = parse(readFileSync(path.join(repo, '.github/workflows-disabled/upstream', file), 'utf8'))
       const steps = workflow.jobs[job].steps
       const guardIndex = steps.findIndex((step: { run?: string }) => step.run?.includes('pnpm changeset:check'))
       expect(guardIndex).toBeGreaterThanOrEqual(0)

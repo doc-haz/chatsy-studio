@@ -14,7 +14,7 @@ CI 和本地 coding agent 花费时间检查无关代码，但各自维护的任
 
 ### Scope and sampling
 
-源码基线为 `3942cd2f700082745a80b94a78f3667db2d81887`，查询时与 main 一致。来源包括 [CI](../../../../.github/workflows/ci.yml)、[根脚本](../../../../package.json)、[Vitest 项目](../../../../vitest.config.ts)、[workspace 配置](../../../../pnpm-workspace.yaml)及 [Git hooks](../../../../.pre-commit-config.yaml)。
+源码基线为 `3942cd2f700082745a80b94a78f3667db2d81887`，查询时与 main 一致。来源包括 [CI](../../../../.github/workflows-disabled/upstream/ci.yml)、[根脚本](../../../../package.json)、[Vitest 项目](../../../../vitest.config.ts)、[workspace 配置](../../../../pnpm-workspace.yaml)及 [Git hooks](../../../../.pre-commit-config.yaml)。
 
 从调研时获取的最近 100 次 CI 中，选取最近 30 次成功运行。创建时间范围为 2026-09-30 09:48:38–15:55:38 UTC，即 Asia/Shanghai 17:48:38–23:55:38，其中 PR 20 次、push 10 次。job 和 step 耗时来自 GitHub Actions 最近一次 attempt 的时间戳；失败、取消和未完成运行不计入耗时统计。这是当日基线，不是长期基准，也不代表本机性能。
 
@@ -60,7 +60,7 @@ CI 和本地 coding agent 花费时间检查无关代码，但各自维护的任
 | --- | --- |
 | 根 `test` | 包含 UI 和 preload，但未枚举 remote package 测试 |
 | 根 `ci:test-check` | 包含 remote package，但遗漏 UI 和 preload 项目命令 |
-| 主 CI 与 remote package | 没有 remote-protocol、remote-transport 的 filter 或根 Vitest project；独立测试另在 [package 发布工作流](../../../../.github/workflows/release-packages.yml)中运行 |
+| 主 CI 与 remote package | 没有 remote-protocol、remote-transport 的 filter 或根 Vitest project；独立测试另在 [package 发布工作流](../../../../.github/workflows-disabled/upstream/release-packages.yml)中运行 |
 | dsh-bridge | 有独立测试，但没有对应的主 CI filter/project |
 | ai-sdk-provider | 改动会触发 aiCore/main/renderer，但 aiCore 项目只收集 `packages/aiCore/**`，provider 自身测试未被选择 |
 

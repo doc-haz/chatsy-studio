@@ -2,10 +2,13 @@
 # Permanent upstream watch per docs/UPSTREAM_POLICY.md. Reads public upstream metadata only and
 # opens a report issue when relevant; it never merges, pushes, edits code/docs or modifies the tracker.
 # Activation requirements:
-# - Owner authorization and action pinning by full commit SHA.
-# - Validate GitHub API access for releases, compare and security advisories (advisory API may
-#   require permissions unavailable to GITHUB_TOKEN; manual check remains the fallback and reports
-#   must state "manual check required" instead of assuming none).
+# - Owner authorization; actions are already pinned to full commit SHAs verified 2026-12-20.
+# - Releases/compare use GITHUB_TOKEN. Security advisories: verified 2026-12-20 that the public
+#   endpoint `GET /repos/CherryHQ/cherry-studio/security-advisories?state=published` returns HTTP
+#   200 unauthenticated (4 published GHSA records). GITHUB_TOKEN may lack `security_events`; the
+#   job therefore retries the public endpoint without auth via curl. If both fail, reports must
+#   state "API unavailable — manual check required" instead of assuming none. Manual fallback:
+#   https://github.com/CherryHQ/cherry-studio/security/advisories
 # - Scheduled runs only in the official CHATSY repository.
 name: CHATSY Upstream Watch
 
@@ -80,8 +83,17 @@ jobs:
 
           ADVISORIES_STATUS=ok
           if ! gh api "repos/${UPSTREAM_REPO}/security-advisories?state=published&per_page=100" > upstream-report/advisories.json 2>upstream-report/advisories.err; then
-            ADVISORIES_STATUS=unavailable
-            echo '[]' > upstream-report/advisories.json
+            echo "Authenticated advisory API call failed; retrying public unauthenticated endpoint." >&2
+            if curl -fsSL --max-time 30 \
+              -H "Accept: application/vnd.github+json" \
+              -H "User-Agent: chatsy-upstream-watch" \
+              "https://api.github.com/repos/${UPSTREAM_REPO}/security-advisories?state=published&per_page=100" \
+              > upstream-report/advisories.json 2>>upstream-report/advisories.err; then
+              ADVISORIES_STATUS=ok-public
+            else
+              ADVISORIES_STATUS=unavailable
+              echo '[]' > upstream-report/advisories.json
+            fi
           fi
 
           git ls-remote --tags --refs "https://github.com/${UPSTREAM_REPO}.git" > upstream-report/tags.txt
@@ -153,11 +165,17 @@ jobs:
             .sort((a, b) => compareVersions(b.parsed, a.parsed))
 
           let advisories = []
+          let advisoriesParsed = false
           try {
             const parsed = JSON.parse(fs.readFileSync('upstream-report/advisories.json', 'utf8'))
-            if (Array.isArray(parsed)) advisories = parsed
+            if (Array.isArray(parsed)) {
+              advisories = parsed
+              advisoriesParsed = true
+            }
           } catch {}
-          const advisoriesAvailable = process.env.ADVISORIES_STATUS === 'ok'
+          const advisoriesAvailable =
+            (process.env.ADVISORIES_STATUS === 'ok' || process.env.ADVISORIES_STATUS === 'ok-public') && advisoriesParsed
+          const advisoriesStatus = advisoriesAvailable ? process.env.ADVISORIES_STATUS : 'unavailable'
 
           let compareData = {}
           try {
@@ -192,7 +210,7 @@ jobs:
             `Latest upstream release: ${latestRelease?.tag_name || 'none'}`,
             `Newer semver tags: ${newerTags.slice(0, 10).map((entry) => entry.tag).join(', ') || 'none'}`,
             `Releases API: ${process.env.RELEASES_STATUS}`,
-            `Security advisories API: ${process.env.ADVISORIES_STATUS} (count ${advisories.length}; unavailable means manual check required)`,
+            `Security advisories API: ${advisoriesStatus} (count ${advisories.length}; unavailable means manual check required)`,
             `Compare API: ${process.env.COMPARE_STATUS} (commits: ${commitTotal === null ? 'unknown' : commitTotal})`,
             `Report relevant: ${relevant}${force ? ' (forced)' : ''}`
           ].join('\n')
@@ -249,7 +267,7 @@ jobs:
             lines.push('## Triage (NOVA)')
             lines.push('')
             lines.push(
-              'Classify every item as **ADOPT / ADAPT / DEFER / REJECT**. Prioritize security fixes. v1.0.0 scope is frozen; new features go to the post-v1.0.0 backlog unless the owner approves a necessary security/stability/compatibility fix.'
+              'Classify every item as **ADOPT / ADAPT / DEFER / REJECT / INVESTIGATE / ALREADY FIXED**. Prioritize security fixes. v1.0.0 scope is frozen; new features go to the post-v1.0.0 backlog unless the owner approves a necessary security/stability/compatibility fix.'
             )
             lines.push('')
             lines.push(

@@ -295,14 +295,19 @@ describe('GitCode sync recovery', () => {
 })
 
 it('gates mirroring on publication and keeps CN files out of the GitHub upload directory', () => {
-  const workflow = parse(readFileSync(path.resolve(import.meta.dirname, '../../.github/workflows/release.yml'), 'utf8'))
+  const workflow = parse(
+    readFileSync(path.resolve(import.meta.dirname, '../../.github/workflows-disabled/upstream/release.yml'), 'utf8')
+  )
   const sync = workflow.jobs['sync-to-gitcode']
   expect(sync.needs).toContain('publish')
   expect(sync.if).toContain("needs.publish.result == 'success'")
   expect(sync.if).toContain("inputs.mode == 'sync-only'")
   expect(workflow.jobs.notify.if).toContain("!(inputs.mode == 'sync-only' && inputs.dry_run)")
   const target = parse(
-    readFileSync(path.resolve(import.meta.dirname, '../../.github/workflows/release-target.yml'), 'utf8')
+    readFileSync(
+      path.resolve(import.meta.dirname, '../../.github/workflows-disabled/upstream/release-target.yml'),
+      'utf8'
+    )
   )
   expect(target.jobs.package['runs-on']).toContain('windows-signing')
   const windows = target.jobs.package.steps.find((step: { name: string }) => step.name === 'Build Windows')
@@ -315,7 +320,9 @@ it('gates mirroring on publication and keeps CN files out of the GitHub upload d
 })
 
 describe('release failure notifications', () => {
-  const workflow = parse(readFileSync(path.resolve(import.meta.dirname, '../../.github/workflows/release.yml'), 'utf8'))
+  const workflow = parse(
+    readFileSync(path.resolve(import.meta.dirname, '../../.github/workflows-disabled/upstream/release.yml'), 'utf8')
+  )
   const notify = workflow.jobs.notify
   const stages = ['prepare', 'release', 'finalize-build', 'approve', 'publish', 'sync-to-gitcode']
 
@@ -345,7 +352,9 @@ describe('release failure notifications', () => {
 })
 
 describe('trusted release selection', () => {
-  const workflow = parse(readFileSync(path.resolve(import.meta.dirname, '../../.github/workflows/release.yml'), 'utf8'))
+  const workflow = parse(
+    readFileSync(path.resolve(import.meta.dirname, '../../.github/workflows-disabled/upstream/release.yml'), 'utf8')
+  )
   const selection = workflow.jobs.prepare.steps.find(
     (step: { name: string }) => step.name === 'Validate release selection'
   )

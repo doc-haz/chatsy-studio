@@ -14,7 +14,7 @@ The proposed direction is to share task definitions and change classification be
 
 ### Scope and sampling
 
-The source baseline is commit `3942cd2f700082745a80b94a78f3667db2d81887`, matching main when queried. Sources include [CI](../../../../.github/workflows/ci.yml), [root scripts](../../../../package.json), [Vitest projects](../../../../vitest.config.ts), [workspace configuration](../../../../pnpm-workspace.yaml), and [Git hooks](../../../../.pre-commit-config.yaml).
+The source baseline is commit `3942cd2f700082745a80b94a78f3667db2d81887`, matching main when queried. Sources include [CI](../../../../.github/workflows-disabled/upstream/ci.yml), [root scripts](../../../../package.json), [Vitest projects](../../../../vitest.config.ts), [workspace configuration](../../../../pnpm-workspace.yaml), and [Git hooks](../../../../.pre-commit-config.yaml).
 
 From the latest 100 CI runs retrieved during the investigation, the latest 30 successful runs were sampled. Their creation times span 2026-09-30 09:48:38–15:55:38 UTC, or 17:48:38–23:55:38 Asia/Shanghai. They comprise 20 pull request and 10 push runs. Job and step durations come from GitHub Actions timestamps for the latest attempt; failed, cancelled, and unfinished runs are excluded from these timing statistics. This is a same-day baseline, not a long-term benchmark or evidence of local performance.
 
@@ -60,7 +60,7 @@ Within that group, typecheck projects are explicitly serialized because running 
 | --- | --- |
 | Root `test` | Includes UI and preload, but does not enumerate remote package tests |
 | Root `ci:test-check` | Includes remote packages, but omits the UI and preload project commands |
-| Main CI and remote packages | No remote-protocol or remote-transport filters or root Vitest projects; their standalone tests run separately in the [package release workflow](../../../../.github/workflows/release-packages.yml) |
+| Main CI and remote packages | No remote-protocol or remote-transport filters or root Vitest projects; their standalone tests run separately in the [package release workflow](../../../../.github/workflows-disabled/upstream/release-packages.yml) |
 | dsh-bridge | Has standalone tests but no corresponding main CI filter/project |
 | ai-sdk-provider | Its changes trigger aiCore/main/renderer, but the aiCore project only collects `packages/aiCore/**`; provider-owned tests are not selected |
 

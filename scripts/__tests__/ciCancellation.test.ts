@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
 
-const ci = parse(readFileSync('.github/workflows/ci.yml', 'utf8'))
+const ci = parse(readFileSync('.github/workflows-disabled/upstream/ci.yml', 'utf8'))
 const expression = (value: string, github: unknown) =>
   new Function('github', `return (${value.replace(/^\$\{\{\s*|\s*\}\}$/g, '')})`)(github)
 const group = (event: string, ref = 'refs/heads/feature', number = 12) =>
@@ -65,7 +65,7 @@ async function cleanup(
     cancelError?: Error
   } = {}
 ) {
-  const workflow = parse(readFileSync('.github/workflows/ci-cancel-closed-pr.yml', 'utf8'))
+  const workflow = parse(readFileSync('.github/workflows-disabled/upstream/ci-cancel-closed-pr.yml', 'utf8'))
   // oxlint-disable-next-line no-restricted-globals -- Isolate synthetic fixture data from later test mutations.
   const pr = structuredClone(options.pr ?? closedPr)
   const listRuns = () => {}
@@ -129,7 +129,7 @@ async function cleanup(
 
 describe('closed PR cleanup', () => {
   it('uses trusted API-only cleanup on PR closure without checking out PR code', () => {
-    const workflow = parse(readFileSync('.github/workflows/ci-cancel-closed-pr.yml', 'utf8'))
+    const workflow = parse(readFileSync('.github/workflows-disabled/upstream/ci-cancel-closed-pr.yml', 'utf8'))
     expect(workflow.on).toEqual({ pull_request_target: { types: ['closed'] } })
     expect(workflow.permissions).toEqual({})
     expect(workflow.jobs.cancel.permissions).toEqual({ actions: 'write', 'pull-requests': 'read' })

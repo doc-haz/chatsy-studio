@@ -7,7 +7,9 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
 
 const projectRoot = path.resolve(__dirname, '../..')
-const workflow = parse(fs.readFileSync(path.join(projectRoot, '.github/workflows/prepare-release.yml'), 'utf8'))
+const workflow = parse(
+  fs.readFileSync(path.join(projectRoot, '.github/workflows-disabled/upstream/prepare-release.yml'), 'utf8')
+)
 const baselineStep = workflow.jobs.prepare.steps.find((step: { id?: string }) => step.id === 'release-baseline')
 const versionStep = workflow.jobs.prepare.steps.find((step: { id?: string }) => step.id === 'release-version')
 const roots: string[] = []

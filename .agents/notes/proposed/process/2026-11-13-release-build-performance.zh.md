@@ -6,11 +6,11 @@ Status: proposed
 
 ## 问题
 
-[发布工作流](../../../../.github/workflows/release.yml) 在每个操作系统上分别构建 Global 和 CN。每个 job 通过[根构建脚本](../../../../package.json) 重复执行完整类型检查和 JS 编译，再打包两种架构。Windows job 共用一台持久化签名机，私钥位于通过 Windows CSP 访问的 USB 令牌中。增加 runner 不会增加签名硬件。
+[发布工作流](../../../../.github/workflows-disabled/upstream/release.yml) 在每个操作系统上分别构建 Global 和 CN。每个 job 通过[根构建脚本](../../../../package.json) 重复执行完整类型检查和 JS 编译，再打包两种架构。Windows job 共用一台持久化签名机，私钥位于通过 Windows CSP 访问的 USB 令牌中。增加 runner 不会增加签名硬件。
 
 [v2.2.1 运行](https://github.com/CherryHQ/cherry-studio/actions/runs/43229565814) 提供了诊断基线：两个 Windows job 串行运行，总计约 61.5 分钟。CN 保存 pnpm store 用了 7.95 分钟，Global 恢复 store 用了 6.58 分钟，而两个 job 的安装各自不到一分钟。Global macOS job 在进入 Vite 前花了约 11 分钟进行类型检查，main、preload 和 renderer 的 Vite 构建合计约 2 分 45 秒。这些是一次运行的观测值，不是预计提速。该运行早于当前直接上传 COS 的流程，其中归档下载的延迟不能代表当前传输性能。
 
-[T3 Code 的发布工作流](https://github.com/pingdotgg/t3code/blob/5f85768394f417f5bd098ca7fe4fc41ef07a7cda/.github/workflows/release.yml) 将一次 JS bundle 构建与平台、架构打包分开。Cherry 需要区分 edition 的 bundle，并保留 USB 签名链。本决策负责发布打包优化；[CI 与本地验证提案](2026-10-01-ci-and-local-validation.md) 继续负责验证任务选择和调度。
+[T3 Code 的发布工作流](https://github.com/pingdotgg/t3code/blob/5f85768394f417f5bd098ca7fe4fc41ef07a7cda/.github/workflows-disabled/upstream/release.yml) 将一次 JS bundle 构建与平台、架构打包分开。Cherry 需要区分 edition 的 bundle，并保留 USB 签名链。本决策负责发布打包优化；[CI 与本地验证提案](2026-10-01-ci-and-local-validation.md) 继续负责验证任务选择和调度。
 
 ## 提案
 

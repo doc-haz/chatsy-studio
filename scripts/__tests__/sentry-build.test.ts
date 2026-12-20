@@ -62,7 +62,9 @@ describe('Sentry production build', () => {
 
   it.each(workflowFiles)('%s provides credentials for steps that enable source-map upload', (filename) => {
     type BuildEnvironment = Record<string, string>
-    const workflow = parse(readFileSync(path.join(projectRoot, '.github/workflows', filename), 'utf8')) as {
+    const workflow = parse(
+      readFileSync(path.join(projectRoot, '.github/workflows-disabled/upstream', filename), 'utf8')
+    ) as {
       env?: BuildEnvironment
       jobs: Record<string, { env?: BuildEnvironment; steps?: Array<{ env?: BuildEnvironment }> }>
     }

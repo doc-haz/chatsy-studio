@@ -745,7 +745,10 @@ describe('incremental release draft', () => {
 
   it.each(['missing', 'draft', 'published'])('initializes only an unpublished %s release', (state) => {
     const workflow = parse(
-      fs.readFileSync(path.resolve(import.meta.dirname, '../../.github/workflows/release.yml'), 'utf8')
+      fs.readFileSync(
+        path.resolve(import.meta.dirname, '../../.github/workflows-disabled/upstream/release.yml'),
+        'utf8'
+      )
     )
     const step = workflow.jobs.prepare.steps.find((entry: { id?: string }) => entry.id === 'draft')
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'release-draft-'))
@@ -859,14 +862,20 @@ describe('incremental release draft', () => {
 
   it('starts platform packaging from the single validated source bundle', () => {
     const workflow = parse(
-      fs.readFileSync(path.resolve(import.meta.dirname, '../../.github/workflows/release.yml'), 'utf8')
+      fs.readFileSync(
+        path.resolve(import.meta.dirname, '../../.github/workflows-disabled/upstream/release.yml'),
+        'utf8'
+      )
     )
     expect(workflow.jobs.release.needs).toEqual(['prepare', 'bundle'])
     expect(workflow.jobs.release.strategy.matrix).toHaveProperty('target')
     expect(workflow.jobs.release.strategy.matrix).not.toHaveProperty('edition')
     expect(workflow.jobs).not.toHaveProperty('release-cn')
     const target = parse(
-      fs.readFileSync(path.resolve(import.meta.dirname, '../../.github/workflows/release-target.yml'), 'utf8')
+      fs.readFileSync(
+        path.resolve(import.meta.dirname, '../../.github/workflows-disabled/upstream/release-target.yml'),
+        'utf8'
+      )
     )
     expect(target.jobs.package.permissions.contents).toBe('read')
     expect(target.jobs['upload-draft'].needs).toBe('package')
@@ -894,7 +903,10 @@ describe('release publication state', () => {
   }
   const successfulJobs = Object.fromEntries(
     parse(
-      fs.readFileSync(path.resolve(import.meta.dirname, '../../.github/workflows/release.yml'), 'utf8')
+      fs.readFileSync(
+        path.resolve(import.meta.dirname, '../../.github/workflows-disabled/upstream/release.yml'),
+        'utf8'
+      )
     ).jobs.publish.needs.map((job: string) => [job, { result: 'success' }])
   )
   const draftRelease = {
@@ -1271,7 +1283,7 @@ describe('release publication state', () => {
 })
 
 describe('release workflow gates', () => {
-  const workflowRoot = path.resolve(import.meta.dirname, '../..', '.github/workflows')
+  const workflowRoot = path.resolve(import.meta.dirname, '../..', '.github/workflows-disabled/upstream')
 
   it.skipIf(spawnSync('jq', ['--version']).status !== 0).each([
     ['release/v2.2.2', 0],
@@ -1320,7 +1332,7 @@ describe('release workflow gates', () => {
     const workflow = parse(fs.readFileSync(path.join(workflowRoot, 'release-packages.yml'), 'utf8'))
     const changesets = workflow.jobs.release.steps.find((step: { id?: string }) => step.id === 'changesets')
     const summary = workflow.jobs.release.steps.find((step: { name?: string }) => step.name === 'Publish Summary')
-    const manifest = JSON.parse(fs.readFileSync(path.join(workflowRoot, '../../package.json'), 'utf8'))
+    const manifest = JSON.parse(fs.readFileSync(path.resolve(workflowRoot, '../../../package.json'), 'utf8'))
 
     expect(changesets.uses).toBe('changesets/action@v2')
     expect(changesets.with).toMatchObject({
