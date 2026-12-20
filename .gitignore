@@ -39,6 +39,7 @@ node_modules
 .pnpm-store/
 dist
 out
+.portable-build
 mcp_server
 stats.html
 .eslintcache

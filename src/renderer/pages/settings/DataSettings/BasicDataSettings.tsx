@@ -97,6 +97,8 @@ const BasicDataSettings: React.FC = () => {
       toast.error(t('settings.data.app_data.select_error_protected_path'))
     } else if (reason === 'target_in_use') {
       toast.error(t('settings.data.app_data.select_error'))
+    } else if (reason === 'portable_mode') {
+      toast.error(t('settings.data.app_data.portable_mode_notice'))
     } else if (reason === 'target_not_empty') {
       toast.error(t('settings.data.app_data.select_not_empty_dir'))
     } else if (

@@ -39,25 +39,23 @@ describe('AppMenuService official website', () => {
     Object.defineProperty(process, 'platform', { value: realPlatform, configurable: true })
   })
 
-  it.each([
-    ['zh-CN', 'https://cherryai.com.cn'],
-    ['zh-TW', 'https://cherryai.com.cn'],
-    ['en-US', 'https://cherryai.com'],
-    ['ja-JP', 'https://cherryai.com']
-  ] as const)('opens the official site and documentation for %s', async (language, websiteUrl) => {
-    MockMainPreferenceServiceUtils.setPreferenceValue('app.language', language)
-    await service._doInit()
-    const template = menu.buildFromTemplate.mock.calls.at(-1)?.[0] as MenuItemConstructorOptions[]
-    const help = template.at(-1)?.submenu as MenuItemConstructorOptions[]
+  it.each(['zh-CN', 'zh-TW', 'en-US', 'ja-JP'] as const)(
+    'opens the CHATSY repository and documentation for %s',
+    async (language) => {
+      MockMainPreferenceServiceUtils.setPreferenceValue('app.language', language)
+      await service._doInit()
+      const template = menu.buildFromTemplate.mock.calls.at(-1)?.[0] as MenuItemConstructorOptions[]
+      const help = template.at(-1)?.submenu as MenuItemConstructorOptions[]
 
-    for (const [label, url] of [
-      [t('appMenu.website'), websiteUrl],
-      [t('appMenu.documentation'), `${websiteUrl}/docs`]
-    ]) {
-      const item = help.find((entry) => entry.label === label)
-      expect(item?.click).toBeTypeOf('function')
-      item?.click?.(undefined as never, undefined, undefined as never)
-      expect(defaultServiceInstances.MainWindowService.openWebsite).toHaveBeenCalledWith(url)
+      for (const [label, url] of [
+        [t('appMenu.website'), 'https://github.com/doc-haz/chatsy-studio'],
+        [t('appMenu.documentation'), 'https://github.com/doc-haz/chatsy-studio/tree/main/docs/chatsy']
+      ]) {
+        const item = help.find((entry) => entry.label === label)
+        expect(item?.click).toBeTypeOf('function')
+        item?.click?.(undefined as never, undefined, undefined as never)
+        expect(defaultServiceInstances.MainWindowService.openWebsite).toHaveBeenCalledWith(url)
+      }
     }
-  })
+  )
 })

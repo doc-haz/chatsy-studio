@@ -7,6 +7,7 @@ import * as z from 'zod'
 
 import { application } from '@application'
 import { loggerService } from '@logger'
+import { PORTABLE_PATHS } from '@main/core/paths/constants'
 import { canonicalizeUserDataPath, getNormalizedExecutablePath } from '@main/core/preboot/userDataLocation'
 import { bootConfigService } from '@main/data/bootConfig'
 import { isPathInside } from '@main/utils/file'
@@ -70,6 +71,14 @@ const relocationOwnerSchema = z.object({
  * to do and startup continues.
  */
 export async function runUserDataRelocation(): Promise<'handled' | 'skipped'> {
+  if (PORTABLE_PATHS) {
+    // Stale relocation pointers must never move the profile outside the portable tree.
+    if (bootConfigService.get('temp.user_data_relocation')) {
+      bootConfigService.set('temp.user_data_relocation', null)
+      bootConfigService.flush()
+    }
+    return 'skipped'
+  }
   const requestedRelocation = readUserDataRelocationState()
   if (!requestedRelocation) return 'skipped'
 

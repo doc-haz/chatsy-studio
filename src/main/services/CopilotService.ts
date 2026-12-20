@@ -5,6 +5,8 @@ import { net, safeStorage } from 'electron'
 
 import { application } from '@application'
 import { loggerService } from '@logger'
+import { CREDENTIAL_SCOPES } from '@main/services/credentials/credentialScopes'
+import { credentialVault } from '@main/services/credentials/credentialVault'
 import { atomicWriteFile } from '@main/utils/file'
 import { mergeHeaders } from '@main/utils/http'
 import { AbsoluteFilePathSchema } from '@shared/types/file'
@@ -239,7 +241,9 @@ class CopilotService {
    */
   public saveCopilotToken = async (token: string): Promise<void> => {
     try {
-      const encryptedToken = safeStorage.encryptString(token)
+      const protectedToken = credentialVault.requiresEncryptedSecrets()
+        ? credentialVault.sealToken(token, CREDENTIAL_SCOPES.copilotToken)
+        : safeStorage.encryptString(token)
       // 确保目录存在
       const dir = path.dirname(this.tokenFilePath)
       if (!fs.existsSync(dir)) {
@@ -248,7 +252,7 @@ class CopilotService {
 
       // A plain writeFile truncates first: a crash in between leaves an empty
       // token file and forces the user through device authorization again.
-      await atomicWriteFile(AbsoluteFilePathSchema.parse(this.tokenFilePath), encryptedToken, { mode: 0o600 })
+      await atomicWriteFile(AbsoluteFilePathSchema.parse(this.tokenFilePath), protectedToken, { mode: 0o600 })
     } catch (error) {
       logger.error('Failed to save token:', error as Error)
       throw new CopilotServiceError('无法保存访问令牌', error)
@@ -263,7 +267,15 @@ class CopilotService {
       const requestHeaders = authHeaders(headers)
 
       const encryptedToken = await fs.promises.readFile(this.tokenFilePath)
-      const access_token = safeStorage.decryptString(Buffer.from(encryptedToken))
+      const rawToken = encryptedToken.toString('utf8')
+      const access_token = credentialVault.isVaultToken(rawToken)
+        ? credentialVault.openToken(rawToken, CREDENTIAL_SCOPES.copilotToken)
+        : credentialVault.requiresEncryptedSecrets() && !credentialVault.isUnlocked()
+          ? (() => {
+              credentialVault.getDekOrThrow()
+              return ''
+            })()
+          : safeStorage.decryptString(Buffer.from(encryptedToken))
 
       const response = await net.fetch(CONFIG.API_URLS.COPILOT_TOKEN, {
         method: 'GET',

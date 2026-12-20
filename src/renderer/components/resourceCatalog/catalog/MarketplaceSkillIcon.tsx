@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 
 import { Avatar, AvatarFallback, AvatarImage } from '@cherrystudio/ui'
+import { usePreference } from '@data/hooks/usePreference'
 import type { MarketplaceSkill } from '@shared/types/skillMarketplace'
 import { parseSkillSourceUrl } from '@shared/utils/skillMarketplace'
 
@@ -41,13 +42,18 @@ export function MarketplaceSkillIcon({
   large?: boolean
   size?: 'sm' | 'md' | 'lg'
 }) {
+  const [remoteCatalogsEnabled] = usePreference('app.privacy.remote_catalogs.enabled')
   const resolvedSize = size ?? (large ? 'lg' : 'md')
   const boxClass =
     resolvedSize === 'sm' ? 'size-8 rounded-lg' : resolvedSize === 'lg' ? 'size-11 rounded-xl' : 'size-10 rounded-xl'
   const iconClass = resolvedSize === 'sm' ? 'size-4' : resolvedSize === 'lg' ? 'size-6' : 'size-5'
   const Icon = skill.icon && Object.hasOwn(icons, skill.icon) ? icons[skill.icon as keyof typeof icons] : Sparkles
   const source = skill.sourceUrl ? parseSkillSourceUrl(skill.sourceUrl) : null
-  if (!skill.icon && (source?.sourceRegistry === 'skills.sh' || source?.sourceRegistry === 'claude-plugins.dev')) {
+  if (
+    remoteCatalogsEnabled &&
+    !skill.icon &&
+    (source?.sourceRegistry === 'skills.sh' || source?.sourceRegistry === 'claude-plugins.dev')
+  ) {
     const owner = source.installSource.slice(source.installSource.indexOf(':') + 1).split('/')[0]
     return (
       <Avatar className={boxClass} aria-hidden="true">

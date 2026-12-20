@@ -103,7 +103,8 @@ export function openUserDataRelocationWindow(options: OpenRelocationWindowOption
       preload: join(__dirname, '../preload/simplest.js'),
       partition: 'user-data-relocation-window',
       sandbox: false,
-      contextIsolation: true
+      contextIsolation: true,
+      spellcheck: false
     },
     ...(isMac ? { titleBarStyle: 'hidden' as const, trafficLightPosition: { x: 12, y: 14 } } : { frame: false })
   })

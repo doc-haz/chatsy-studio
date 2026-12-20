@@ -92,15 +92,11 @@ it('shows persisted skills immediately, refreshes them, and reuses the result wi
   expect(reopened.result.current.catalog.isLoading).toBe(false)
 })
 
-it('keeps the last complete catalog when refreshing fails after the first page', async () => {
+it('keeps the last complete catalog when refreshing fails', async () => {
   MockUseCacheUtils.setPersistCacheValue(cacheKey, [skill])
-  vi.mocked(ipcApi.request).mockImplementation(async (route, input) => {
+  vi.mocked(ipcApi.request).mockImplementation(async (route) => {
     if (route !== 'skill.marketplace.list') return undefined
-    if ((input as { offset: number }).offset) throw new Error('Network unavailable')
-    return {
-      items: [{ ...skill, id: 'partial' }],
-      pagination: { offset: 0, limit: 100, total: 101, hasMore: true }
-    }
+    throw new Error('Network unavailable')
   })
   const { result } = renderHook(() => useMarketplace(), { wrapper })
   await waitFor(() => expect(result.current.catalog.error).toBeDefined())

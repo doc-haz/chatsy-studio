@@ -228,6 +228,7 @@ export class WebviewService extends BaseService {
       webPreferences.nodeIntegrationInSubFrames = false
       webPreferences.contextIsolation = true
       webPreferences.sandbox = true
+      webPreferences.spellcheck = false
     }
 
     contents.on('will-attach-webview', handler)

@@ -19,7 +19,7 @@ import { app } from 'electron'
 import { loggerService } from '@logger'
 import { isMac, isWin } from '@main/core/platform'
 
-import { CHERRY_HOME, LOGS_DIR } from './constants'
+import { CHERRY_CONFIG_DIR, CHERRY_HOME, LOGS_DIR, PORTABLE_PATHS } from './constants'
 
 const logger = loggerService.withContext('PathRegistry')
 
@@ -55,18 +55,28 @@ export function buildPathRegistry() {
   const appUserDataToolchainMise = path.join(appUserDataToolchain, 'mise')
   const appSession = app.getPath('sessionData')
   const sysTemp = app.getPath('temp')
-  const appTemp = path.join(sysTemp, 'CherryStudio')
+  const appTemp = PORTABLE_PATHS ? path.join(sysTemp, 'app') : path.join(sysTemp, 'CherryStudio')
   // electron-builder `extraResources` output — distinct from appRootResources
   const appExtraResources = process.resourcesPath
   // `resources/` inside asar (bundled assets) — distinct from appExtraResources
   const appRootResources = path.join(app.getAppPath(), 'resources')
   const voiceHelperFilename = process.platform === 'win32' ? 'cherry-system-speech.exe' : 'cherry-system-speech'
+  const portableBundledBinaries = path.join(
+    app.getAppPath().replace(/\.asar$/, '.asar.unpacked'),
+    'resources',
+    'binaries',
+    `${process.platform}-${process.arch}`
+  )
+  const credentialRoot = PORTABLE_PATHS ? PORTABLE_PATHS.credentials : path.join(appUserData, 'Credentials')
+  const credentialBackupRoot = PORTABLE_PATHS ? PORTABLE_PATHS.credentialBackups : path.join(credentialRoot, 'backups')
+  const backupRoot = PORTABLE_PATHS ? PORTABLE_PATHS.backups : path.join(appUserData, 'Backups')
 
   return Object.freeze({
     // -- A. cherry.* — CHERRY_HOME infrastructure --
     'cherry.home': CHERRY_HOME,
-    'cherry.bin': path.join(CHERRY_HOME, 'bin'),
-    'cherry.config': path.join(CHERRY_HOME, 'config'),
+    // Portable ZIPs execute the bundled binaries in place instead of copying ~290 MB into the profile.
+    'cherry.bin': PORTABLE_PATHS ? portableBundledBinaries : path.join(CHERRY_HOME, 'bin'),
+    'cherry.config': CHERRY_CONFIG_DIR,
 
     // -- B. sys.* — OS directories (prefer app.* or cherry.* for Cherry-owned paths) --
     'sys.home': sysHome,
@@ -98,6 +108,8 @@ export function buildPathRegistry() {
       : path.join(app.getAppPath(), 'out', 'pi-acp', 'index.mjs'),
     'app.extra_resources': appExtraResources, // electron-builder extraResources output root
     'app.temp': appTemp, // Cherry-specific temp under sys.temp
+    'app.portable.root': PORTABLE_PATHS?.root ?? '',
+    'app.portable.data': PORTABLE_PATHS?.dataRoot ?? '',
     'app.userdata': appUserData, // Electron per-app data dir (Cherry-owned)
     'app.userdata.data': appUserDataData,
     'app.database.file': path.join(appUserDataData, 'cherrystudio.sqlite'),
@@ -253,20 +265,24 @@ export function buildPathRegistry() {
 
     // MCP
     'feature.mcp': path.join(CHERRY_HOME, 'mcp'),
-    'feature.mcp.oauth': path.join(CHERRY_HOME, 'config', 'mcp', 'oauth'),
+    'feature.mcp.oauth': path.join(CHERRY_CONFIG_DIR, 'mcp', 'oauth'),
     'feature.mcp.workspace': path.join(appUserDataData, 'Workspace'),
     // MCP memory server's knowledge-graph JSON for the built-in MCP server
-    'feature.mcp.memory_file': path.join(CHERRY_HOME, 'config', 'memory.json'),
+    'feature.mcp.memory_file': path.join(CHERRY_CONFIG_DIR, 'memory.json'),
     // `@cherry/mcp-auto-install` owns both: its Registry API cache, and the config file it
     // writes to instead of probing the user's other MCP clients
-    'feature.mcp.registry_file': path.join(CHERRY_HOME, 'config', 'mcp-registry.json'),
-    'feature.mcp.auto_install_settings_file': path.join(CHERRY_HOME, 'config', 'mcp-auto-install-settings.json'),
+    'feature.mcp.registry_file': path.join(CHERRY_CONFIG_DIR, 'mcp-registry.json'),
+    'feature.mcp.auto_install_settings_file': path.join(CHERRY_CONFIG_DIR, 'mcp-auto-install-settings.json'),
 
     // Copilot token
-    'feature.copilot.token_file': path.join(CHERRY_HOME, 'config', '.copilot_token'),
+    'feature.copilot.token_file': path.join(CHERRY_CONFIG_DIR, '.copilot_token'),
+
+    // CHATSY credential vault and encrypted backups
+    'feature.credentials.vault_file': path.join(credentialRoot, 'vault.json'),
+    'feature.credentials.backup_dir': credentialBackupRoot,
 
     // Cherry Cloud account credentials (device identity is retained when the session is cleared)
-    'feature.cherry_account.credentials_file': path.join(appUserData, 'Credentials', 'cherry-account.json'),
+    'feature.cherry_account.credentials_file': path.join(credentialRoot, 'cherry-account.json'),
 
     // Trace
     'feature.trace': path.join(appUserDataRuntime, 'trace'),
@@ -361,6 +377,10 @@ export function buildPathRegistry() {
     'feature.backup.restore.file': path.join(appUserDataData, 'restore-journal.json'),
     'feature.backup.restore.staging': path.join(appUserData, 'restore-staging'),
     'feature.backup.restore.session': path.join(appUserData, 'restore-session'),
+
+    // Portable/profile backups and automatic pre-migration snapshots.
+    'feature.backup.portable_dir': backupRoot,
+    'feature.backup.pre_migration': path.join(backupRoot, 'pre-migration'),
 
     // Stored in the profile it authorizes for reset.
     'feature.data_reset.marker_file': path.join(appUserData, 'data-reset.pending.json'),
@@ -555,6 +575,8 @@ type NoEnsureEntry = PathKey | `${TopNamespace}.`
  * Type-checked — typos or stale keys fail at compile time.
  */
 const NO_ENSURE = [
+  'app.portable.root',
+  'app.portable.data',
   'app.session.partitions',
   'feature.acp.agents',
   'feature.agents.command_parser_assets',

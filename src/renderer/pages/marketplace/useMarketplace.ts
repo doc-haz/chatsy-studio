@@ -76,19 +76,13 @@ function sameMarketplaceCatalog(
 }
 
 export async function loadMarketplaceSkills(): Promise<MarketplaceSkill[]> {
-  const items = new Map<string, MarketplaceSkill>()
-  const limit = 100
-  let offset = 0
-  while (true) {
-    const page = await ipcApi.request('skill.marketplace.list', { offset, limit })
-    if (page.pagination.offset !== offset || (page.pagination.hasMore && !page.items.length)) {
-      throw new Error('Invalid CherryIN pagination')
-    }
-    for (const item of page.items) items.set(item.id, item)
-    if (!page.pagination.hasMore) break
-    offset += page.pagination.limit
+  // Privacy/performance: fetch a single page on demand instead of paging the
+  // entire remote catalog (and their avatars) automatically.
+  const page = await ipcApi.request('skill.marketplace.list', { offset: 0, limit: 100 })
+  if (page.pagination.offset !== 0 || (page.pagination.hasMore && !page.items.length)) {
+    throw new Error('Invalid CherryIN pagination')
   }
-  return [...items.values()]
+  return page.items
 }
 
 export interface MarketplaceUninstallPlan {
@@ -102,7 +96,8 @@ export interface MarketplaceUninstallPlan {
   readonly ownershipUnresolved: boolean
 }
 
-export function useMarketplace(sourceId: string | null = null, active = true) {
+export function useMarketplace(sourceId: string | null = null, active = true, options: { fetchRemote?: boolean } = {}) {
+  const fetchRemote = options.fetchRemote ?? true
   const { t, i18n } = useTranslation()
   const { cache, mutate } = useSWRConfig()
   const [persistedCatalog, setPersistedCatalog] = usePersistCache('feature.marketplace.skill_catalog')
@@ -115,8 +110,9 @@ export function useMarketplace(sourceId: string | null = null, active = true) {
     { revalidateOnFocus: false, shouldRetryOnError: false }
   )
   const catalogKey = sourceId ? ['skill.subscription.catalog', sourceId] : 'skill.marketplace.list'
+  const remoteFetchActive = active && fetchRemote
   const catalog = useSWR<MarketplaceSkill[]>(
-    active ? catalogKey : null,
+    remoteFetchActive ? catalogKey : null,
     async () => {
       if (!sourceId) return loadMarketplaceSkills()
       const snapshot = await ipcApi.request('skill.subscription.refresh', { sourceId })
@@ -134,6 +130,7 @@ export function useMarketplace(sourceId: string | null = null, active = true) {
       }
     }
   )
+  const fallbackCatalogData = sourceId ? cached.data?.items : (persistedCatalog ?? undefined)
   const installed = useInstalledSkills()
   const extensionsCtx = useOptionalExtensionsContext()
   const invalidateCache = useInvalidateCache()
@@ -309,15 +306,16 @@ export function useMarketplace(sourceId: string | null = null, active = true) {
   )
   // Root provenance identifies older single-skill installs without downloading again.
   // Legacy collections need a ZIP manifest before their completeness can be known.
+  const catalogData = catalog.data ?? (remoteFetchActive ? undefined : fallbackCatalogData)
   const items = useMemo(
     () =>
-      catalog.data?.map((skill) => {
+      catalogData?.map((skill) => {
         const local = skill.subscription ? undefined : installedSources.get(marketplaceSkillSource(skill.id, ''))
         return !skill.membersKnown && local?.namespace === marketplaceSkillNamespace(skill.id)
           ? { ...skill, membersKnown: true, isCollection: false, members: [{ path: '', name: local.name }] }
           : skill
       }),
-    [catalog.data, installedSources]
+    [catalogData, installedSources]
   )
 
   const completePluginInstall = useCallback(
@@ -492,8 +490,8 @@ export function useMarketplace(sourceId: string | null = null, active = true) {
     catalog: {
       ...catalog,
       data: items,
-      isLoading: !items && (catalog.isLoading || cached.isLoading),
-      error: catalog.error ?? cached.error
+      isLoading: !items && (remoteFetchActive ? catalog.isLoading || cached.isLoading : false),
+      error: (remoteFetchActive ? catalog.error : undefined) ?? cached.error
     },
     skipped: sourceSummary?.sourceId === sourceId ? sourceSummary.skipped : (cached.data?.skipped ?? 0),
     installed,

@@ -17,6 +17,8 @@ import { topicTable } from '@data/db/schemas/topic'
 import { userModelTable } from '@data/db/schemas/userModel'
 import type { DbOrTx } from '@data/db/types'
 import { loggerService } from '@logger'
+import { CREDENTIAL_SCOPES } from '@main/services/credentials/credentialScopes'
+import { credentialVault } from '@main/services/credentials/credentialVault'
 import { type EntityType, EntityTypeSchema } from '@shared/data/types/entityType'
 
 const logger = loggerService.withContext('DataApi:PluginStorageService')
@@ -935,27 +937,35 @@ export class PluginStorageService {
       .from(pluginSecretTable)
       .where(and(eq(pluginSecretTable.pluginId, pluginId), eq(pluginSecretTable.key, key)))
       .get()
-    return row?.secretValue
+    if (!row) return undefined
+    if (!credentialVault.isVaultToken(row.secretValue)) {
+      if (credentialVault.requiresEncryptedSecrets() && !credentialVault.isUnlocked()) credentialVault.getDekOrThrow()
+      return row.secretValue
+    }
+    return credentialVault.openToken(row.secretValue, CREDENTIAL_SCOPES.pluginSecret(pluginId, key))
   }
 
   setSecret(pluginId: string, key: string, value: string): void {
     assertBoundedIdentifier('pluginId', pluginId)
     assertBoundedIdentifier('key', key)
     assertSecretValue(value)
+    const storedValue = credentialVault.requiresEncryptedSecrets()
+      ? credentialVault.sealToken(value, CREDENTIAL_SCOPES.pluginSecret(pluginId, key))
+      : value
     const now = Date.now()
     this.dbService.withWriteTx((tx) => {
       tx.insert(pluginSecretTable)
         .values({
           pluginId,
           key,
-          secretValue: value,
+          secretValue: storedValue,
           createdAt: now,
           updatedAt: now
         })
         .onConflictDoUpdate({
           target: [pluginSecretTable.pluginId, pluginSecretTable.key],
           set: {
-            secretValue: value,
+            secretValue: storedValue,
             updatedAt: now
           }
         })

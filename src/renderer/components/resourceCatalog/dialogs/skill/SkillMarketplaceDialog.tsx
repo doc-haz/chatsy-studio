@@ -18,6 +18,8 @@ import {
   Spinner,
   Tooltip
 } from '@cherrystudio/ui'
+import { usePreference } from '@data/hooks/usePreference'
+import { RemoteCatalogConsentGate } from '@renderer/components/extensions/RemoteCatalogConsent'
 import { DynamicVirtualList } from '@renderer/components/VirtualList'
 import { useSkillInstall, useSkillSearch } from '@renderer/hooks/useSkills'
 import { toast } from '@renderer/services/toast'
@@ -45,6 +47,7 @@ const SKILL_SEARCH_RESULT_ROW_ESTIMATE_PX = 64
 
 export function SkillMarketplaceDialog({ open, onOpenChange, settingsLayout }: Props) {
   const { t } = useTranslation()
+  const [remoteCatalogsEnabled, setRemoteCatalogsEnabled] = usePreference('app.privacy.remote_catalogs.enabled')
   const { results, searching, error, search, clear } = useSkillSearch()
   const { install, isInstalling } = useSkillInstall()
   const [query, setQuery] = useState('')
@@ -76,6 +79,9 @@ export function SkillMarketplaceDialog({ open, onOpenChange, settingsLayout }: P
   }, [clear, clearPendingSearch, open])
 
   useEffect(() => clearPendingSearch, [clearPendingSearch])
+  useEffect(() => {
+    if (!remoteCatalogsEnabled) clearPendingSearch()
+  }, [clearPendingSearch, remoteCatalogsEnabled])
 
   // GitHub installs one skill from the URL itself — the registries have nothing to search.
   const githubResult = useMemo(
@@ -182,73 +188,83 @@ export function SkillMarketplaceDialog({ open, onOpenChange, settingsLayout }: P
             <DialogTitle>{t('library.skill_marketplace.title')}</DialogTitle>
           </DialogHeader>
 
-          <div className="mt-3 flex items-start gap-3">
-            <Select value={activeSource} onValueChange={handleSourceChange}>
-              <SelectTrigger
-                size="sm"
-                aria-label={t('library.skill_marketplace.source_label')}
-                className="w-[184px] shrink-0">
-                <SelectValue>{SOURCE_LABELS[activeSource]}</SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {SEARCH_SOURCES.map((source) => {
-                  const count = sourceCounts.get(source) ?? 0
-                  return (
-                    <SelectItem key={source} value={source}>
-                      {SOURCE_LABELS[source]}
-                      {count > 0 ? (
-                        <span className="text-foreground-tertiary text-xs tabular-nums">{count}</span>
-                      ) : null}
-                    </SelectItem>
-                  )
-                })}
-              </SelectContent>
-            </Select>
-            <div className="ml-auto flex min-w-0 max-w-[560px] flex-1 flex-col gap-1">
-              <ResourceCatalogSearchInput
-                value={query}
-                onValueChange={handleSearchChange}
-                placeholder={t(
-                  isGithubSource
-                    ? 'library.skill_marketplace.github_url_placeholder'
-                    : 'library.skill_marketplace.search_placeholder'
-                )}
-                aria-label={t(
-                  isGithubSource
-                    ? 'library.skill_marketplace.github_url_label'
-                    : 'library.skill_marketplace.search_label'
-                )}
-                aria-invalid={githubUrlInvalid || undefined}
-                aria-describedby={githubUrlInvalid ? urlErrorId : undefined}
-              />
-              {githubUrlInvalid ? (
-                <p id={urlErrorId} role="alert" className="text-error text-xs leading-4">
-                  {t('library.skill_marketplace.github_url_invalid')}
-                </p>
-              ) : null}
+          {!remoteCatalogsEnabled ? null : (
+            <div className="mt-3 flex items-start gap-3">
+              <Select value={activeSource} onValueChange={handleSourceChange}>
+                <SelectTrigger
+                  size="sm"
+                  aria-label={t('library.skill_marketplace.source_label')}
+                  className="w-[184px] shrink-0">
+                  <SelectValue>{SOURCE_LABELS[activeSource]}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {SEARCH_SOURCES.map((source) => {
+                    const count = sourceCounts.get(source) ?? 0
+                    return (
+                      <SelectItem key={source} value={source}>
+                        {SOURCE_LABELS[source]}
+                        {count > 0 ? (
+                          <span className="text-foreground-tertiary text-xs tabular-nums">{count}</span>
+                        ) : null}
+                      </SelectItem>
+                    )
+                  })}
+                </SelectContent>
+              </Select>
+              <div className="ml-auto flex min-w-0 max-w-[560px] flex-1 flex-col gap-1">
+                <ResourceCatalogSearchInput
+                  value={query}
+                  onValueChange={handleSearchChange}
+                  placeholder={t(
+                    isGithubSource
+                      ? 'library.skill_marketplace.github_url_placeholder'
+                      : 'library.skill_marketplace.search_placeholder'
+                  )}
+                  aria-label={t(
+                    isGithubSource
+                      ? 'library.skill_marketplace.github_url_label'
+                      : 'library.skill_marketplace.search_label'
+                  )}
+                  aria-invalid={githubUrlInvalid || undefined}
+                  aria-describedby={githubUrlInvalid ? urlErrorId : undefined}
+                />
+                {githubUrlInvalid ? (
+                  <p id={urlErrorId} role="alert" className="text-error text-xs leading-4">
+                    {t('library.skill_marketplace.github_url_invalid')}
+                  </p>
+                ) : null}
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col">
-          <SkillSearchBody
-            linkIcon={settingsLayout ? ArrowUpRight : ExternalLink}
-            query={isGithubSource ? (githubResult ? submittedUrl : '') : query}
-            emptyTitle={t(
-              isGithubSource ? 'library.skill_marketplace.github_empty_title' : 'library.skill_marketplace.empty_title'
-            )}
-            emptyDescription={t(
-              isGithubSource
-                ? 'library.skill_marketplace.github_empty_description'
-                : 'library.skill_marketplace.empty_description'
-            )}
-            error={isGithubSource ? null : error}
-            searching={!isGithubSource && (searching || searchDebouncing)}
-            results={visibleResults}
-            installedSources={installedSources}
-            isInstalling={isInstalling}
-            onInstall={handleInstall}
-          />
+          {!remoteCatalogsEnabled ? (
+            <div className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto p-4">
+              <RemoteCatalogConsentGate compact onAllowed={() => void setRemoteCatalogsEnabled(true)} />
+            </div>
+          ) : (
+            <SkillSearchBody
+              linkIcon={settingsLayout ? ArrowUpRight : ExternalLink}
+              query={isGithubSource ? (githubResult ? submittedUrl : '') : query}
+              emptyTitle={t(
+                isGithubSource
+                  ? 'library.skill_marketplace.github_empty_title'
+                  : 'library.skill_marketplace.empty_title'
+              )}
+              emptyDescription={t(
+                isGithubSource
+                  ? 'library.skill_marketplace.github_empty_description'
+                  : 'library.skill_marketplace.empty_description'
+              )}
+              error={isGithubSource ? null : error}
+              searching={!isGithubSource && (searching || searchDebouncing)}
+              results={visibleResults}
+              installedSources={installedSources}
+              isInstalling={isInstalling}
+              onInstall={handleInstall}
+            />
+          )}
         </div>
       </DialogContent>
     </Dialog>

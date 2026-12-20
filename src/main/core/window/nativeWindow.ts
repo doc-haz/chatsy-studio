@@ -28,6 +28,8 @@ export function createNativeWindow(metadata: WindowTypeMetadata, config: WindowO
     ...(defaultIcon ? { icon: defaultIcon } : {}),
     show: metadata.showMode === 'immediate',
     webPreferences: {
+      // Spellcheck is opt-in in CHATSY STUDIO; avoid Chromium's default dictionary download.
+      spellcheck: false,
       ...(preloadPath ? { preload: preloadPath } : {}),
       ...(isMac ? { scrollBounce: true } : {}),
       ...config.webPreferences

@@ -15,6 +15,7 @@ import { useTheme } from '@renderer/hooks/useTheme'
 import { settingsFlatDividerClassName } from '@renderer/pages/settings/settingsStyles'
 import { toast } from '@renderer/services/toast'
 import { openExternalWebsite } from '@renderer/services/website'
+import { CHATSY_DOCS_URL } from '@shared/utils/chatsyLinks'
 
 import {
   dataSettingsFirstGroupClassName,
@@ -31,7 +32,7 @@ const SiyuanSettings: FC = () => {
   const [siyuanBoxId, setSiyuanBoxId] = usePreference('data.integration.siyuan.box_id')
   const [siyuanRootPath, setSiyuanRootPath] = usePreference('data.integration.siyuan.root_path')
 
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const { theme } = useTheme()
 
   const handleApiUrlChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -51,11 +52,7 @@ const SiyuanSettings: FC = () => {
   }
 
   const handleSiyuanHelpClick = () => {
-    void openExternalWebsite(
-      i18n.language.startsWith('zh')
-        ? 'https://cherryai.com.cn/docs/zh-cn/pre-basic/data-settings/siyuan/'
-        : 'https://cherryai.com/docs/en/pre-basic/data-settings/'
-    )
+    void openExternalWebsite(CHATSY_DOCS_URL)
   }
 
   const handleCheckConnection = async () => {

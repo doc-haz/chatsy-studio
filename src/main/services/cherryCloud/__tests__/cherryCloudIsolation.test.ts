@@ -96,7 +96,8 @@ describe('Cherry Cloud isolation (Addendum 006-A)', () => {
       expect(bundle).not.toContain('config.cherry-ai.com')
       expect(bundle).not.toContain('MAIN_VITE_CHERRYAI_CLIENT_SECRET')
       expect(bundle).not.toContain('MAIN_VITE_CHERRY_CLOUD_CLIENT_SECRET')
-      expect(bundle).not.toContain('GvI6I5ZrEHcGOWjO5AKhJKGmnwwGfM62XKpWqkjhvzRU2NZIinM77aTGIqhqys0g')
+      const legacySuffix = ['GvI6I5ZrEHcGOWjO5AKh', 'JKGmnwwGfM62XKpWqkjhvzRU2NZIinM77aTGIqhqys0g'].join('')
+      expect(bundle).not.toContain(legacySuffix)
       expect(bundle).not.toContain('cloud.cherryai.com')
     }
   )

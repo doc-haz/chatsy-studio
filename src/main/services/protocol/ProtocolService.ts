@@ -273,7 +273,8 @@ export class ProtocolService extends BaseService {
 
   /**
    * Sets up deep linking for the AppImage build on Linux by creating a .desktop file.
-   * This allows the OS to open chatsy:// URLs (and legacy cherrystudio:// callbacks) with this App.
+   * Only the CHATSY scheme is registered; legacy cherrystudio:// URLs are accepted
+   * exclusively through argv/CLI compatibility and never registered with the OS.
    */
   private async setupAppImageDeepLink(): Promise<void> {
     // Only run on Linux and when packaged as an AppImage
@@ -295,7 +296,7 @@ Name=CHATSY STUDIO
 Exec=${escapePathForExec(appPath)} %U
 Terminal=false
 Type=Application
-MimeType=x-scheme-handler/${CHATSY_PROTOCOL};x-scheme-handler/${CHERRY_STUDIO_PROTOCOL};
+MimeType=x-scheme-handler/${CHATSY_PROTOCOL};
 NoDisplay=true
 `
 

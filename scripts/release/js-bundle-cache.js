@@ -101,15 +101,7 @@ const BUNDLE_UNITS = [
       'native/external-app/build.cjs'
     ],
     excludeInputPaths: [],
-    envKeys: [
-      'MAIN_VITE_CHERRYAI_CLIENT_SECRET',
-      'MAIN_VITE_CHERRY_CLOUD_CLIENT_SECRET',
-      'MAIN_VITE_CHERRY_CLOUD_API_ORIGIN',
-      'MAIN_VITE_MINERU_API_KEY',
-      'SENTRY_SOURCE_MAP_UPLOAD',
-      'SENTRY_ORG',
-      'SENTRY_PROJECT'
-    ]
+    envKeys: ['MAIN_VITE_MINERU_API_KEY', 'SENTRY_SOURCE_MAP_UPLOAD', 'SENTRY_ORG', 'SENTRY_PROJECT']
   },
   {
     name: 'renderer-aux',

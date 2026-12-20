@@ -22,6 +22,7 @@ import { useSharedCacheValue } from '@data/hooks/useCache'
 import { SettingTitleExternalLink } from '@renderer/components/SettingsPrimitives'
 import { useCherryAccountSession } from '@renderer/hooks/useCherryAccountSession'
 import { settingsSelectContentClassName } from '@renderer/pages/settings/settingsStyles'
+import { CHATSY_DOCS_URL } from '@shared/utils/chatsyLinks'
 
 import type { PairingPath, useRelayPreferences } from './useRelayPreferences'
 
@@ -212,7 +213,7 @@ export function RemoteRelaySettings({
             <div className="flex items-center justify-between gap-2">
               <FieldLabel htmlFor="remote-relay-origin">{t('deviceConnections.relay.address')}</FieldLabel>
               <SettingTitleExternalLink
-                href="https://github.com/CherryHQ/cherry-studio-relay-server#readme"
+                href={CHATSY_DOCS_URL}
                 className="gap-1 text-xs focus-visible:underline focus-visible:outline-hidden">
                 {t('deviceConnections.relay.setup_guide')}
                 <ArrowUpRight aria-hidden="true" className="size-3.5" />

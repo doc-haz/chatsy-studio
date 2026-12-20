@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
   language: 'en-US',
   openFeedback: vi.fn(),
   openReleaseNotes: vi.fn(),
-  openSmartMiniApp: vi.fn(),
+  request: vi.fn(),
   showDoctor: vi.fn()
 }))
 
@@ -25,8 +25,8 @@ vi.mock('@renderer/hooks/useOpenReleaseNotes', () => ({
   useOpenReleaseNotes: () => mocks.openReleaseNotes
 }))
 
-vi.mock('@renderer/hooks/useMiniAppPopup', () => ({
-  useMiniAppPopup: () => ({ openSmartMiniApp: mocks.openSmartMiniApp })
+vi.mock('@renderer/ipc', () => ({
+  ipcApi: { request: mocks.request }
 }))
 
 vi.mock('@renderer/components/doctor', () => ({
@@ -132,23 +132,16 @@ describe('HelpMenu', () => {
     await waitFor(() => expect(mocks.showDoctor).toHaveBeenCalledWith({ initialPanel: 'report' }))
   })
 
-  it.each([
-    ['zh-CN', 'https://cherryai.com.cn/docs'],
-    ['zh-TW', 'https://cherryai.com.cn/docs'],
-    ['en-US', 'https://cherryai.com/docs']
-  ])('opens the language-specific guide in app content for %s', async (language, expectedUrl) => {
+  it.each(['zh-CN', 'zh-TW', 'en-US'])('opens the CHATSY STUDIO documentation URL for %s', async (language) => {
     mocks.language = language
     const { user } = await openSubmenu()
 
     await user.click(screen.getByRole('menuitem', { name: 'help.guide' }))
 
     await waitFor(() =>
-      expect(mocks.openSmartMiniApp).toHaveBeenCalledWith(
-        expect.objectContaining({
-          appId: 'cherrystudio-guide',
-          name: 'help.guide',
-          url: expectedUrl
-        })
+      expect(mocks.request).toHaveBeenCalledWith(
+        'system.shell.open_website',
+        'https://github.com/doc-haz/chatsy-studio/tree/main/docs/chatsy'
       )
     )
   })

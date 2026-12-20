@@ -1,17 +1,6 @@
 import { useLocation, useNavigate, useSearch } from '@tanstack/react-router'
 import { debounce } from 'es-toolkit/compat'
-import {
-  ArrowUpRight,
-  BookOpen,
-  Building2,
-  ChevronRight,
-  Github,
-  Globe,
-  type LucideIcon,
-  MessageSquareText,
-  Rss,
-  Scale
-} from 'lucide-react'
+import { ArrowUpRight, BookOpen, ChevronRight, Github, type LucideIcon, MessageSquareText, Rss } from 'lucide-react'
 import type { FC } from 'react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -44,12 +33,12 @@ import { UpgradeReleaseNotes } from '@renderer/components/UpgradeReleaseNotes'
 import { useAppUpdateState } from '@renderer/hooks/useAppUpdateState'
 import { useOpenReleaseNotes } from '@renderer/hooks/useOpenReleaseNotes'
 import { useTheme } from '@renderer/hooks/useTheme'
-import i18n from '@renderer/i18n/resolver'
 import { ipcApi } from '@renderer/ipc'
 import { toast } from '@renderer/services/toast'
 import { openExternalWebsite } from '@renderer/services/website'
 import { cn } from '@renderer/utils/style'
 import { UpgradeChannel } from '@shared/data/preference/preferenceTypes'
+import { CHATSY_DOCS_URL, CHATSY_RELEASES_URL, CHATSY_REPOSITORY_URL } from '@shared/utils/chatsyLinks'
 import { DOCTOR_OPEN_QUERY_PARAM, type DoctorPanel } from '@shared/utils/doctor'
 
 import { settingsFlatDividerClassName, settingsFlatGroupClassName } from '../settingsStyles'
@@ -103,20 +92,6 @@ const AboutSettings: FC = () => {
 
   const onOpenWebsite = (url: string) => {
     void openExternalWebsite(url)
-  }
-
-  const showEnterprise = async () => {
-    onOpenWebsite(
-      i18n.language.startsWith('zh') ? 'https://enterprise.cherry-ai.com' : 'https://enterprise.cherryai.com/'
-    )
-  }
-
-  const showEditionsComparison = async () => {
-    onOpenWebsite(
-      i18n.language.startsWith('zh')
-        ? 'https://cherryai.com.cn/docs/zh-cn/contact-us/editions-comparison/'
-        : 'https://cherryai.com/docs/en/contact-us/editions-comparison/'
-    )
   }
 
   const currentChannelByVersion =
@@ -187,8 +162,7 @@ const AboutSettings: FC = () => {
   }, [])
 
   const onOpenDocs = () => {
-    const isChinese = i18n.language.startsWith('zh')
-    void openExternalWebsite(isChinese ? 'https://cherryai.com.cn/docs' : 'https://cherryai.com/docs')
+    void openExternalWebsite(CHATSY_DOCS_URL)
   }
 
   const testChannels = getAvailableTestChannels()
@@ -204,7 +178,7 @@ const AboutSettings: FC = () => {
               variant="ghost"
               size="icon"
               aria-label={t('settings.about.repository')}
-              onClick={() => onOpenWebsite('https://github.com/CherryHQ/cherry-studio')}
+              onClick={() => onOpenWebsite(CHATSY_REPOSITORY_URL)}
               className="relative size-auto shrink-0 rounded-full p-0">
               <span aria-hidden="true">
                 {appUpdateState.downloading && appUpdateState.downloadProgress > 0 && (
@@ -231,7 +205,7 @@ const AboutSettings: FC = () => {
                     variant="ghost"
                     size="sm"
                     aria-label={`${t('settings.about.releases.title')} · v${version}`}
-                    onClick={() => onOpenWebsite('https://github.com/CherryHQ/cherry-studio/releases')}
+                    onClick={() => onOpenWebsite(CHATSY_RELEASES_URL)}
                     className="min-h-8 px-1">
                     <Badge className="rounded-md bg-muted px-1.5 text-[11px] font-medium text-muted-foreground tabular-nums">
                       v{version}
@@ -349,19 +323,10 @@ const AboutSettings: FC = () => {
         <AboutLinkRow icon={Rss} title={t('settings.about.releases.title')} onAction={showReleases} internal />
         <AboutLinkRow icon={BookOpen} title={t('docs.title')} onAction={onOpenDocs} />
         <AboutLinkRow
-          icon={Globe}
-          title={t('settings.about.website.title')}
-          onAction={() =>
-            onOpenWebsite(i18n.language.startsWith('zh') ? 'https://cherryai.com.cn' : 'https://cherryai.com')
-          }
-        />
-        <AboutLinkRow
           icon={Github}
           title={t('settings.about.repository.title')}
-          onAction={() => onOpenWebsite('https://github.com/CherryHQ/cherry-studio')}
+          onAction={() => onOpenWebsite(CHATSY_REPOSITORY_URL)}
         />
-        <AboutLinkRow icon={Building2} title={t('settings.about.enterprise.title')} onAction={showEnterprise} />
-        <AboutLinkRow icon={Scale} title={t('settings.about.editions.title')} onAction={showEditionsComparison} />
         <AboutActionRow
           icon={MessageSquareText}
           title={t('settings.about.feedback.title')}

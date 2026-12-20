@@ -1,0 +1,90 @@
+CHATSY STUDIO 0.2.0 — ALWAYS PORTABLE (Windows x64)
+
+Esta distribución es un ZIP portable autocontenido. No hay instalador NSIS, no hay
+autoextraíble (SFX), no se escribe en el Registro de Windows, no requiere permisos de
+administrador y no incluye actualizaciones automáticas.
+
+INICIO RÁPIDO
+1. Extrae TODO el contenido del ZIP en una carpeta local con permisos de escritura
+   (por ejemplo, una carpeta propia o una unidad USB). No ejecutes la aplicación
+   directamente desde dentro del ZIP ni la coloques en una carpeta de solo lectura.
+2. Ejecuta "CHATSY STUDIO.exe" desde la carpeta extraída.
+3. Para mover la distribución a otra carpeta, unidad o equipo, cierra la aplicación
+   primero y copia la carpeta completa (incluida chatsy-data).
+
+DATOS PERSISTENTES
+Todo lo que la aplicación guarda durante su uso queda dentro de la carpeta portable,
+en chatsy-data/:
+  - profile/      perfil de usuario, base SQLite, notas, agentes, skills, mini apps y caché
+  - home/         CHERRY_HOME portable (configuración de herramientas y repositorios)
+  - config/       configuración de arranque, MCP, Copilot y otros ajustes
+  - credentials/  almacén cifrado de credenciales (vault.json) y backups/ cifrados
+  - logs/         registros locales (pueden contener rutas o metadatos; revísalos antes de compartir)
+  - temp/         archivos temporales de la aplicación
+  - backups/      copias de seguridad locales creadas por el usuario
+  - crashDumps/   volcados locales de fallos (sin subida automática)
+
+La carpeta chatsy-data se crea al primer arranque. Si la carpeta portable no es
+escribible o no hay al menos 64 MiB libres, la aplicación muestra un error y no
+modifica datos personales.
+
+ALMACÉN DE CREDENCIALES (CIFRADO POR CONTRASEÑA MAESTRA)
+- La primera vez que uses el almacén deberás crear una contraseña maestra (mínimo 8
+  caracteres). La contraseña maestra no se guarda en disco; si la olvidas no se puede
+  recuperar el contenido cifrado.
+- El almacén usa AES-256-GCM autenticado con derivación scrypt. Cifra credenciales de
+  proveedores, tokens OAuth de MCP, credenciales de agentes locales, token de Copilot,
+  identidad de acceso remoto, secretos de plugins y preferencias sensibles explícitas.
+- Puedes bloquear el almacén manualmente en Configuración > General. Mientras está
+  bloqueado, la aplicación no expone los secretos cifrados.
+- La migración desde datos heredados es automática, no destructiva y conserva los datos
+  originales hasta completar el sellado.
+- Exporta respaldos cifrados independientes (con su propia contraseña de respaldo) desde
+  el panel del almacén y guárdalos fuera de la carpeta portable.
+- IMPORTANTE: este almacén NO cifra conversaciones, mensajes, adjuntos, notas,
+  conocimiento ni la base SQLite completa. Protege la carpeta portable y tus backups
+  locales como datos sensibles.
+
+RECUPERACIÓN ANTE OLVIDO DE CONTRASEÑA
+- Si conoces la contraseña anterior, puedes cambiarla desde el panel del almacén.
+- Si olvidaste la contraseña maestra, solo puedes recuperar las credenciales si tienes
+  un respaldo cifrado exportado y recuerdas la contraseña de respaldo.
+- Sin contraseña ni respaldo, las credenciales cifradas no se pueden descifrar; puedes
+  restablecer el almacén y volver a autenticarte en tus proveedores. Los demás datos
+  (conversaciones, notas, ajustes no sensibles) no dependen de la contraseña maestra.
+
+CATÁLOGOS REMOTOS Y RED
+- Los catálogos remotos de Extensiones/Marketplace están DESACTIVADOS por defecto.
+- Solo se contactan destinos externos (skills.cherryin.ai, skills.sh, GitHub,
+  ModelScope, DashScope, etc.) después de que el usuario dé su consentimiento explícito
+  y pulse manualmente Cargar/Descargar. El aviso muestra los destinos antes de activar.
+- El núcleo de la aplicación arranca y funciona sin conexión. No hay telemetría, no hay
+  comprobación automática de actualizaciones y no se envían datos salvo a los
+  proveedores que el usuario configure o a los catálogos que consienta cargar.
+
+SEGURIDAD Y NORTON
+- Los artefactos Windows x64 no están firmados con Authenticode (NotSigned). Verifica
+  SHA-256 y SHA-512 con los archivos SHA256SUMS-0.2.0.txt / SHA512SUMS-0.2.0.txt antes
+  de ejecutar.
+- La detección previa IDP.HELU.PSD11 de Norton sobre el portable 0.1.2 (SFX) está
+  documentada en docs/NORTON_DETECTIONS.md. Esta versión usa un ZIP con win-unpacked sin
+  extracción a %TEMP%; aun así, no se desactiva Norton ni se crean exclusiones.
+- Si Norton bloquea la ejecución, detente, no desactives la protección y documenta el
+  caso como BLOCKED.
+
+DESINSTALACIÓN
+Cierra la aplicación y elimina la carpeta extraída. Si deseas conservar datos, exporta
+antes un respaldo desde la aplicación.
+
+DOCUMENTACIÓN INCLUIDA
+- docs/PORTABLE_ARCHITECTURE.md: arquitectura portable y rutas.
+- docs/PORTABLE_UPDATE_GUIDE.md: mover, actualizar, respaldar y recuperar.
+- docs/CREDENTIAL_VAULT.md: diseño y alcance del almacén cifrado.
+- docs/SECURITY.md: controles y riesgos residuales.
+- docs/NORTON_DETECTIONS.md: detecciones registradas y procedimiento.
+- LICENSE y THIRD_PARTY_NOTICES.md: licencia AGPL-3.0-or-later y avisos de terceros.
+- LICENSE.electron.txt y LICENSES.chromium.html: avisos de Electron y Chromium.
+
+PENDIENTE DE VALIDACIÓN REAL
+- Pruebas con USB físicos, en otra PC Windows y en Linux x64 (Ubuntu/ROG Ally X) siguen
+  pendientes; consulta docs/PORTABLE_VALIDATION.md en el repositorio.

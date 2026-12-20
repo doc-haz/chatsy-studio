@@ -78,3 +78,27 @@ Resultado: **íntegro y idéntico a la distribución oficial de ripgrep 14.1.1**
 - Si Norton pusiera en cuarentena `rg.exe`, restaurarlo o regenerarlo con `pnpm download:binaries` (con Node 26 en PATH) y volver a verificar el SHA-256 contra `f162b54de2adfc72d78adb1dbada2dedda111ae0a5e2f6e9500f4f909664c5d2` / el ZIP oficial.
 - Si el propietario decide autorizar una exclusión, debe ser específica para `C:\Azuara\Chatsy Studio\resources\binaries\win32-x64\rg.exe` o la carpeta de binarios del proyecto, nunca para PowerShell ni para toda la carpeta temporal; esta acción no se ejecuta automáticamente.
 - Las tareas no afectadas por la detección continúan; las pruebas y builds que requieran `rg.exe` pueden reintentarse cuando Norton termine la reparación.
+
+## 2026-12-19 — IDP.HELU.PSD11: bloqueo del portable SFX v0.1.2
+
+### Datos reportados por Norton y evidencia de auditoría
+
+- Producto: Norton — Protección conductual.
+- Amenaza: `IDP.HELU.PSD11` (alerta de amenaza bloqueada: el archivo estaba marcado como infectado).
+- Archivo afectado: copia temporal de `CHATSY-STUDIO-0.1.2-win-x64-portable.exe`, con SHA-256 `ddcbd9e3e6094fa57674babfa64df0c46b119068188245d081e27b5c1978d952`, idéntico al artefacto oficial registrado en `dist/SHA256SUMS.txt`.
+- Fecha/hora: 2026-12-19, 16:29–16:30 (captura del propietario).
+- Fuente: `docs/chatsy/AUDIT_V012_EXTRA.md`, hallazgo N-02.
+- Acción: Norton bloqueó el archivo; **no se desactivó Norton, no se crearon exclusiones y no se reintentó el portable 0.1.2**.
+
+### Evaluación
+
+- El SHA-256 de la copia bloqueada coincide con el portable oficial `ddcbd9e3…` y los hashes de `dist/SHA256SUMS.txt` no cambiaron. La auditoría v0.1.2 verificó además `app.asar` y su correspondencia con el paquete embebido en setup/portable.
+- El portable v0.1.2 era un autoextraíble NSIS/7z sin firma Authenticode que se extraía y ejecutaba desde `%TEMP%`. Ese patrón es compatible con una detección conductual heurística de un binario no firmado; se considera un **falso positivo probable**, no una confirmación de malware. No se declara falso positivo definitivo ni se solicita exclusión.
+- No se ejecutó el instalador NSIS ni se modificó la configuración de Norton.
+
+### Respuesta en v0.2.0 y procedimiento si vuelve a ocurrir
+
+- La distribución oficial Windows x64 v0.2.0 es un **ZIP portable autocontenido** con `win-unpacked` y marcador `chatsy-portable.json`; no hay instalador NSIS ni autoextraíble SFX y el ejecutable se lanza desde la carpeta extraída, sin extracción a `%TEMP%`.
+- Los artefactos siguen sin firma Authenticode (A-02 abierto). Verifica SHA-256/SHA-512 antes de ejecutar (`dist/SHA256SUMS-0.2.0.txt` y `dist/SHA512SUMS-0.2.0.txt`).
+- Procedimiento de prueba controlada: extraer el ZIP en una carpeta local, ejecutar una sola vez en entorno autorizado y observar Norton. **Si Norton bloquea, detener la prueba**, no desactivar Norton, no crear exclusiones, documentar el caso como `BLOCKED` con captura, ruta y hashes, y continuar únicamente con las tareas no afectadas.
+- Resultado de la validación controlada del ZIP v0.2.0 (2026-12-19): se extrajo el ZIP en una ruta con espacios y carácter `Ñ` y se realizaron tres arranques controlados con perfil aislado (extracción, migración/vault/respaldo y carpeta movida). La aplicación arrancó, respondió y cerró con código 0 en los tres casos; **no se observó bloqueo ni detección de Norton en el entorno del propietario** durante esas ejecuciones. No se desactivó Norton ni se crearon exclusiones. Esta observación no constituye garantía para otros equipos; la firma Authenticode (A-02) sigue pendiente.

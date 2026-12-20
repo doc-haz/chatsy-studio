@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { app, type BrowserWindow, dialog } from 'electron'
+import { app, type BrowserWindow, dialog, session } from 'electron'
 import { v4 as uuidv4 } from 'uuid'
 
 import { loggerService } from '@logger'
@@ -17,6 +17,7 @@ import {
 import { buildPathRegistry, type PathKey, type PathMap, shouldAutoEnsure } from '@main/core/paths/pathRegistry'
 import { isDev, isLinux, isMac, isPortable, isWin } from '@main/core/platform'
 import { bootConfigService } from '@main/data/bootConfig'
+import { SPELLCHECK_DICTIONARY_DOWNLOAD_URL, SPELLCHECK_LOOPBACK_DOWNLOAD_URL } from '@main/utils/spellCheckUrls'
 
 import type { ServiceRegistry } from './serviceRegistry'
 
@@ -238,6 +239,24 @@ export class Application {
         await Promise.all([this.lifecycleManager.startPhase(Phase.BeforeReady), app.whenReady()])
       } finally {
         observer?.dispose()
+      }
+      // Disable Chromium's spellchecker (and its dictionary download request)
+      // before any window, webview or partition session is created. While
+      // disabled, point the downloader at a discard loopback endpoint so no
+      // third-party dictionary request can be initiated if Chromium schedules one.
+      try {
+        const preferences = this.get('PreferenceService')
+        const enabled = preferences.get('app.spell_check.enabled')
+        const languages = preferences.get('app.spell_check.languages')
+        if (typeof session.defaultSession.setSpellCheckerDictionaryDownloadURL === 'function') {
+          session.defaultSession.setSpellCheckerDictionaryDownloadURL(
+            enabled ? SPELLCHECK_DICTIONARY_DOWNLOAD_URL : SPELLCHECK_LOOPBACK_DOWNLOAD_URL
+          )
+        }
+        session.defaultSession.setSpellCheckerEnabled(enabled)
+        session.defaultSession.setSpellCheckerLanguages(enabled ? [...languages] : [])
+      } catch (error) {
+        logger.warn('Could not apply early spellcheck preference', error as Error)
       }
       await this.lifecycleManager.startPhase(Phase.WhenReady)
 

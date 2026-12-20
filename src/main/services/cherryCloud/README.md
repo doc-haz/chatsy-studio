@@ -138,18 +138,14 @@ accounts-portal, and the Cloud session is bound to the Ed25519 device key.
 
 ### Build configuration
 
-Set `MAIN_VITE_CHERRY_CLOUD_CLIENT_SECRET` in the trusted repository's Actions
-secrets for release, nightly, preview, and signed Windows rebuilds. For local
-development, configure the same variable in `.env` with a development-only secret
-matching the local backend. It is a main-process build-time value, not a user
-preference. Never commit a production value.
+**Disabled in CHATSY STUDIO.** The Cherry Cloud/CherryAI integration is not
+registered, its managed providers fail closed, and the client HMAC secrets were
+removed from CHATSY build workflows, cache fingerprints and source. Do not
+configure `MAIN_VITE_CHERRY_CLOUD_CLIENT_SECRET` or
+`MAIN_VITE_CHERRYAI_CLIENT_SECRET`; the upstream wire description below is kept
+only as historical provenance.
 
-The value is used directly as the UTF-8 HMAC key: **do not append the legacy Qwen
-secret suffix**. There is no fallback to `MAIN_VITE_CHERRYAI_CLIENT_SECRET`.
-Without the cloud secret, signed-out Cloud requests fail before they are sent;
-sign-in, other providers and local features are unaffected.
-
-### Wire contract
+### Wire contract (historical upstream reference)
 
 Headers:
 

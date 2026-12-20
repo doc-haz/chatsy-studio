@@ -21,6 +21,7 @@ import { useMultiplePreferences, usePreference } from '@data/hooks/usePreference
 import { CherryCloudModelSelector as ModelSelector } from '@renderer/components/cherryCloud/CherryCloudModelSelector'
 import { useCherryCloudModelSelectorData } from '@renderer/components/cherryCloud/useCherryCloudModelSelectorData'
 import CopyButton from '@renderer/components/CopyButton'
+import { CredentialVaultPanel } from '@renderer/components/credentials/CredentialVaultPanel'
 import {
   countStaleSelectedModelIds,
   hasStaleSelectedModelIds,
@@ -109,6 +110,7 @@ const GeneralSettings: FC = () => {
   const { enabled: tray, onClose: trayOnClose, onLaunch: launchToTray } = trayPreferences
   const [preventSleepWhenBusy, setPreventSleepWhenBusy] = usePreference('app.power.prevent_sleep_when_busy')
   const [allowPrivateNetworkFetch, setAllowPrivateNetworkFetch] = usePreference('app.fetch.allow_private_network')
+  const [remoteCatalogsEnabled, setRemoteCatalogsEnabled] = usePreference('app.privacy.remote_catalogs.enabled')
   const [commitAttribution, setCommitAttribution] = usePreference('agent.commit_attribution.enabled')
   const [storeProxyMode, setProxyMode] = usePreference('app.proxy.mode')
   const [storeProxyBypassRules, _setProxyBypassRules] = usePreference('app.proxy.bypass_rules')
@@ -585,6 +587,33 @@ const GeneralSettings: FC = () => {
             aria-label={t('settings.power.prevent_sleep_when_busy')}
             checked={preventSleepWhenBusy}
             onCheckedChange={(checked) => void setPreventSleepWhenBusy(checked)}
+          />
+        </SettingRow>
+        <SettingDivider className={settingsFlatDividerClassName} />
+      </SettingGroup>
+      <SettingGroup theme={theme} variant="plain" className={settingsFlatGroupClassName}>
+        <SettingTitle role="heading" aria-level={2}>
+          {t('settings.credential_vault.title')}
+        </SettingTitle>
+        <SettingDivider className={settingsFlatDividerClassName} />
+        <div id="setting-general-credential-vault" className="scroll-mt-6 px-1 py-3">
+          <CredentialVaultPanel />
+        </div>
+      </SettingGroup>
+      <SettingGroup theme={theme} variant="plain" className={settingsFlatGroupClassName}>
+        <SettingTitle role="heading" aria-level={2}>
+          {t('settings.general.sections.remote_catalog')}
+        </SettingTitle>
+        <SettingDivider className={settingsFlatDividerClassName} />
+        <SettingRow id="setting-general-remote-catalogs" className="scroll-mt-6">
+          <SettingRowTitle>
+            <span>{t('extensions.remote_catalog.setting_label')}</span>
+            <HelpTooltip content={t('extensions.remote_catalog.description')} placement="right" />
+          </SettingRowTitle>
+          <Switch
+            aria-label={t('extensions.remote_catalog.setting_label')}
+            checked={remoteCatalogsEnabled}
+            onCheckedChange={(checked) => void setRemoteCatalogsEnabled(checked)}
           />
         </SettingRow>
         <SettingDivider className={settingsFlatDividerClassName} />

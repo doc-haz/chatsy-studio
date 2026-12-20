@@ -47,6 +47,8 @@ files:
   - "!**/{.editorconfig,.jekyll-metadata}"
   - "!src"
   - "!native"
+  - "!dist/**"
+  - "!.portable-build/**"
   - "!migrations/sqlite-drizzle/**" # The packaged migration reader uses extraResources.
   - "!config"
   - "!patches"
@@ -79,7 +81,8 @@ files:
   - "!**/dist/demo/**"
   - "!**/amd/**"
   - "!**/{.DS_Store,Thumbs.db,thumbs.db,__pycache__}"
-  - "!**/{LICENSE,license,LICENSE.*,*.LICENSE.txt,NOTICE.txt,README.md,readme.md,CHANGELOG.md}"
+  # Legal notices and license files from dependencies must remain available.
+  - "!**/{README.md,readme.md,CHANGELOG.md}"
   - "!node_modules/mammoth/{mammoth.browser.js,mammoth.browser.min.js}"
   - "!**/node_modules/better-sqlite3/{bin,build,deps,src}/**"
   - "!**/node_modules/{selection-hook,@earendil-works/pi-coding-agent,@earendil-works/chord,ai,@ai-sdk/gateway,undici}/docs/**"
@@ -154,37 +157,21 @@ extraResources:
     to: "pdfjs/standard_fonts"
 win:
   executableName: CHATSY STUDIO
-  artifactName: ${productName}-${version}-${arch}-setup.${ext}
+  # CHATSY STUDIO 0.2.0 is distributed exclusively as a self-contained portable ZIP.
+  # The unpacked directory is staged and zipped by scripts/chatsy/build-portable-zip.mjs.
+  artifactName: ${productName}-${version}-${arch}-portable.${ext}
   extraResources:
     # before-pack adds system-speech only for x64; extraResources .exe files use signtoolOptions below.
     - from: "node_modules/@aiany/sqlite-vec-windows-${arch}/vec0.dll"
       to: "app.asar.unpacked/node_modules/@aiany/sqlite-vec-windows-${arch}/vec0.dll"
   target:
-    - target: nsis
-    - target: portable
+    - target: dir
   signtoolOptions:
     sign: scripts/packaging/win-sign.js
     signingHashAlgorithms: [sha256]
   signExts:
     - .node
   verifyUpdateCodeSignature: true
-nsis:
-  # Independent installer identity for CHATSY STUDIO.
-  guid: 9d3c3f64-2b7e-5b41-8f8d-7a1e6c9b2f30
-  artifactName: ${productName}-${version}-${arch}-setup.${ext}
-  shortcutName: ${productName}
-  uninstallDisplayName: ${productName}
-  createDesktopShortcut: always
-  allowToChangeInstallationDirectory: true
-  oneClick: false
-  include: build/nsis-installer.nsh
-  buildUniversalInstaller: false
-  differentialPackage: true
-portable:
-  artifactName: ${productName}-${version}-${arch}-portable.${ext}
-  buildUniversalInstaller: false
-  # electron-builder 26.15.6 uses true for a unique $PLUGINSDIR on every launch.
-  unpackDirName: true
 mac:
   # Keep unchanged renderer assets reusable across macOS ZIP updates.
   asarUnpack:
@@ -261,21 +248,28 @@ artifactBuildCompleted: scripts/packaging/artifact-build-completed.js
 releaseInfo:
   releaseNotes: |
     <!--LANG:en-->
-    CHATSY STUDIO 0.1.2 - Security, privacy, stability and independence update
+    CHATSY STUDIO 0.2.0 - Always Portable
 
-    - Hardened remote avatar imports against SSRF, DNS rebinding, oversized responses and fake image content.
-    - Privacy consent is explicit and opt-in; valid prior consent is preserved without automatic renewal.
-    - Removed residual CherryAI default-model fallbacks and migrated inherited legacy defaults.
-    - Model defaults are independent per category with no silent cascade or remote fallback.
-    - Cherry Cloud and CherryAI integration are disabled by default; no automatic cloud queries or commercial offers.
-    - Cherry Studio legacy update/catalog bridges and inherited updater metadata are disabled.
-    - Packaging metadata identifies CHATSY STUDIO with independent appId, executable, copyright and maintainer.
-    - Windows x64 artifacts are unsigned (Authenticode NotSigned); verify SHA-256 before running.
-    - Linux x64 packages still require real validation on Ubuntu x64 (ROG Ally X).
+    - Official Windows x64 distribution is now a self-contained portable ZIP (no NSIS installer or self-extracting stub).
+    - All persistent data stays inside the portable folder: chatsy-data/profile, home, config, credentials, logs, temp, backups and crashDumps.
+    - Bundled binaries run in place from the package; no binaries are copied to %USERPROFILE%\.chatsy-studio and no Windows registry entries or administrator rights are required.
+    - Encrypted credential vault with authenticated AES-256-GCM, scrypt key derivation, manual lock, non-destructive migration and password-protected encrypted backups. Conversations, attachments and knowledge-base content are not encrypted by this vault.
+    - Remote catalogs are disabled by default and only load after explicit consent and a manual load action; destinations are listed before enabling. Offline startup makes no automatic catalog requests.
+    - Network Error Logging disabled, spellcheck disabled before session creation, and only chatsy:// is registered in Linux desktop metadata.
+    - Help/About links, README/PRIVACY/SECURITY documents and legal notices updated for CHATSY STUDIO; Electron and Chromium license notices are included in the package.
+    - Windows x64 artifacts remain unsigned (Authenticode NotSigned); verify SHA-256/SHA-512 before running. Norton detection IDP.HELU.PSD11 is documented; if Norton blocks the ZIP, stop and report BLOCKED.
+    - Linux validation and physical USB/another-PC tests remain pending.
 
     <!--LANG:zh-CN-->
-    CHATSY STUDIO 0.1.2 - 安全、隐私、稳定与独立性更新
+    CHATSY STUDIO 0.2.0 - 始终便携
 
-    - Windows x64 产物未签名（NotSigned）；运行前请校验 SHA-256。
-    - Linux x64 仍需在 Ubuntu x64 上实际验证。
+    - Windows x64 官方分发改为自包含便携 ZIP（不再提供 NSIS 安装程序或自解压存根）。
+    - 所有持久数据保存在便携目录内：chatsy-data/profile、home、config、credentials、logs、temp、backups 与 crashDumps。
+    - 随包二进制直接从包内运行，不再复制到 %USERPROFILE%\.chatsy-studio，无需 Windows 注册表项或管理员权限。
+    - 新增基于 scrypt 与 AES-256-GCM 的加密凭据保险库，支持手动锁定、非破坏性迁移和独立密码的加密备份。该保险库不加密对话、附件或知识库内容。
+    - 远程目录默认关闭，仅在明确同意并手动点击加载后访问；启用前列出目标站点。离线启动不自动请求远程目录。
+    - 禁用网络错误日志（NEL），在创建会话前禁用拼写检查，Linux 桌面元数据仅注册 chatsy:// 协议。
+    - 更新 CHATSY STUDIO 的帮助/关于链接、README/PRIVACY/SECURITY 与法律声明；包内包含 Electron 和 Chromium 许可证。
+    - Windows x64 制品仍未签名（Authenticode NotSigned）；运行前请校验 SHA-256/SHA-512。已记录 Norton 检测 IDP.HELU.PSD11；若 Norton 阻止 ZIP，请停止并报告 BLOCKED。
+    - Linux 验证及物理 USB/另一台电脑测试仍待完成。
     <!--LANG:END-->

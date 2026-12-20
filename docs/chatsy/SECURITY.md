@@ -1,6 +1,43 @@
-# CHATSY STUDIO — Seguridad y privacidad (v0.1.2)
+# CHATSY STUDIO — Seguridad y privacidad (v0.2.0)
 
-Este documento conserva los controles aplicados en v0.1.0 y registra el endurecimiento de v0.1.2. Las pruebas de seguridad descritas se ejecutaron sobre el paquete Windows x64 0.1.2 en un perfil aislado; Linux real y la instalación en VM limpia siguen pendientes.
+Este documento conserva los controles aplicados en v0.1.0 y v0.1.2 y registra el endurecimiento de v0.2.0 «ALWAYS PORTABLE». Las pruebas descritas para v0.2.0 se ejecutaron sobre el ZIP portable Windows x64 0.2.0/`win-unpacked` en perfiles aislados; Linux real, USB físico, otra PC y VM limpia siguen pendientes. Los detalles de validación están en `PORTABLE_VALIDATION.md`.
+
+## Controles aplicados en v0.2.0
+
+### Distribución portable autocontenida
+
+- La distribución oficial Windows x64 es exclusivamente el ZIP `CHATSY-STUDIO-0.2.0-win-x64-portable.zip`; se eliminaron las secciones NSIS y portable de `electron-builder.yml` y el target Windows es `dir` empaquetado por `scripts/chatsy/build-portable-zip.mjs` en `.portable-build/win-unpacked`.
+- Marcador `chatsy-portable.json` (`format:1`, `product:"CHATSY STUDIO"`, `distribution:"portable-zip"`) o `CHATSY_PORTABLE_ROOT` absoluto válido activan el layout portable; un marcador o variable inválidos fallan de forma explícita.
+- Todo dato persistente queda bajo `chatsy-data/` (`profile`, `home`, `config`, `credentials`, `logs`, `temp`, `backups`, `crashDumps`): `userData=sessionData=chatsy-data/profile`, `CHERRY_HOME=chatsy-data/home`, `BOOT_CONFIG_PATH=chatsy-data/config/boot-config.json`, `app.logs`, `app.temp` y `app.crashDumps` redirigidos. `app.user_data_path`/relocalización de perfil quedan deshabilitados en portable (`portable_mode`).
+- `src/main/core/preboot/portableStorage.ts` valida permisos de lectura/escritura con sonda real y exige al menos 64 MiB libres antes de abrir servicios; ante fallo muestra error y sale sin modificar datos personales.
+- `BinaryManager.extractBundledBinaries()` usa los binarios empaquetados en `resources/app.asar.unpacked/resources/binaries/<platform-arch>` sin copiarlos a `~/.chatsy-studio/bin`; no se requieren permisos de administrador, Registro de Windows ni actualizaciones automáticas.
+- `DbService` realiza snapshot previo a migraciones y checkpoint WAL al cerrar para que la carpeta sea consistente al copiarla con la aplicación cerrada.
+
+### Almacén de credenciales cifrado por contraseña maestra
+
+- Nuevo vault (`src/main/services/credentials/*`, IPC `credential_vault.*`, panel en Configuración → General y banner global) con AES-256-GCM autenticado, DEK aleatoria de 32 bytes, KDF scrypt (`N=32768`, `r=8`, `p=1`, `keyLength=32`), AAD por scope y prefijo de token `CV1:`. La contraseña maestra (mínimo 8 caracteres) nunca se guarda; la DEK se limpia de memoria al bloquear/cerrar. Ver `CREDENTIAL_VAULT.md`.
+- Cifra en reposo: `user_provider.api_keys` y `auth_config` con secretos, preferencias sensibles explícitas, `agent_provider.encryptedEnv`, credenciales MCP OAuth, token de Copilot, identidad de acceso remoto y `plugin_secret`. La migración desde SQLite/archivos/safeStorage heredados es automática, idempotente y no destructiva; en modo empaquetado los secretos heredados no se exponen mientras el vault esté bloqueado o sin inicializar.
+- Bloqueo manual, cambio de contraseña sin re-cifrar cada secreto, manejo explícito de contraseña incorrecta (`VAULT_INVALID_PASSWORD`) y respaldos cifrados independientes (`chatsy-credential-backup` v1) con contraseña de respaldo propia.
+- **Límite explícito:** el vault no cifra conversaciones, mensajes, adjuntos, notas, bases de conocimiento ni la SQLite completa; los backups generales de la aplicación siguen sin cifrado por defecto. No se afirma cifrado integral del perfil.
+
+### Catálogos remotos y consentimiento (N-01)
+
+- Nueva preferencia `app.privacy.remote_catalogs.enabled` con valor por defecto `false` (registrada en `target-key-definitions.json`, `preferenceSchemas.ts` y defaults).
+- UI de Extensiones/Marketplace: `RemoteCatalogConsentGate` explica finalidad, funcionamiento offline y lista de destinos (`skills.cherryin.ai`, `skills.sh`, `api.claude-plugins.dev`, `clawhub.ai`, `github.com`, `raw.githubusercontent.com`, `avatars.githubusercontent.com`, `www.modelscope.cn`, `dashscope.aliyuncs.com`, URLs de suscripción del usuario) antes de activar; `RemoteCatalogLoadNotice` exige clic manual en Cargar/Descargar. No hay carga automática al restaurar pestaña ni paginación automática de todas las páginas; los catálogos CherryIN usan una sola página.
+- Avatares remotos de GitHub solo se solicitan con consentimiento activo; `MarketplaceMcp` y fuentes de Extensiones dejaron de usar `FallbackFavicon` remoto. Guard en main para handlers `skill.marketplace.*` y `skill.subscription.add|refresh|detail|install` con error `SKILL_REMOTE_CATALOG_CONSENT_REQUIRED`.
+- `chromiumFlags.ts` agrega `disable-features` con `NetworkErrorLogging` para evitar reportes NEL a Cloudflare (observados en N-01).
+- Pruebas: consentimiento y carga manual en `MarketplacePage`, `MarketplaceMcp`, `ExtensionsSourcesPage`, `RegistrySkillsCatalog`, `SkillMarketplaceDialog`, `useMarketplace` y handlers `skill.test.ts`.
+
+### Corrector ortográfico, NEL y protocolo (N-03/N-04)
+
+- La preferencia de spellcheck se aplica antes de crear ventanas/sesiones (`Application.ts`, `MainWindowService.onInit`, particiones restringidas y `persist:webview`) y las ventanas gestionadas/auxiliares se crean con `spellcheck: false` por defecto; además se desactiva NEL con `disable-features=NetworkErrorLogging`. Mientras el corrector está desactivado, el descargador de diccionarios de las sesiones apunta a un endpoint loopback de descarte (`http://127.0.0.1:9/`), de modo que Chromium no contacta `redirector.gvt1.com` ni descarga `.bdic`. En la validación en vivo, NetLog solo registró el intento local a `127.0.0.1:9` (sin hosts externos, conexiones TCP, peticiones al proxy ni archivos `.bdic`); ver `PORTABLE_VALIDATION.md`.
+- `ProtocolService` escribe únicamente `x-scheme-handler/chatsy;` en el `.desktop` de AppImage Linux; `cherrystudio://` deja de registrarse en Linux. La validación real en Ubuntu/ROG Ally X sigue pendiente.
+
+### Higiene de secretos, identidad, enlaces y licencias (N-05/N-06/N-07)
+
+- Retiradas las variables `MAIN_VITE_CHERRYAI_CLIENT_SECRET` y `MAIN_VITE_CHERRY_CLOUD_CLIENT_SECRET` de workflows `.github/workflows/{release,preview-release,nightly-build}.yml` y de `scripts/release/js-bundle-cache.js`; `MAIN_VITE_CHERRY_CONFIG_ORIGIN` fuera de `env.d.ts`; `src/main/services/cherryCloud/README.md` marca el servicio como deshabilitado. El literal heredado del sufijo CherryAI se reconstruye por fragmentos solo para el escáner de artefactos y su prueba, sin valor utilizable como credencial.
+- Enlaces visibles de Ayuda/Acerca de/menú/actualizador/feedback/notificaciones/integraciones redirigidos con `src/shared/utils/chatsyLinks.ts` a canales CHATSY o referencias upstream explícitas; README/PRIVACY/SECURITY raíz reescritos para CHATSY STUDIO conservando atribución a Cherry Studio 2.2.8 y licencia `AGPL-3.0-or-later`.
+- `after-pack.js` exige y conserva `LICENSE.electron.txt` y `LICENSES.chromium.html` en Windows (antes los eliminaba); `electron-builder.yml` dejó de excluir licencias/avisos de `node_modules`; el ZIP incluye `LICENSE`, `THIRD_PARTY_NOTICES.md`, avisos de Electron/Chromium y `SHA256SUMS.txt` interno. `chatsy:artifacts:check` valida licencias, versión dinámica `0.2.0`, ausencia de recursos heredados, 14 marcadores prohibidos y hashes internos. La revisión legal formal de N-07 sigue pendiente.
 
 ## Controles aplicados en v0.1.2
 
@@ -108,3 +145,12 @@ Este documento conserva los controles aplicados en v0.1.0 y registra el endureci
 10. **Sentry DSN heredado**: el DSN de Cherry permanece en el código pero es inalcanzable con `CHATSY_TELEMETRY_ENABLED = false`; si en el futuro se habilita telemetría, debe usarse un proyecto propio y consentimiento explícito.
 11. **Observaciones menores B-01/B-02**: límite de UI de idioma preferido (80 vs 50 en `AgentLanguageSchema`) y etiquetas fijas en inglés/escape del contexto `<user_profile>` permanecen abiertas; este último solo aplica con `app.user.profile_context_enabled = true` (por defecto `false`).
 12. **Firma y distribución**: artefactos Windows x64 `NotSigned`; falta instalar/desinstalar/actualizar en VM limpia y validar Linux x64 real (C-01/A-02).
+
+## Actualización v0.2.0 de riesgos heredados
+
+- **A-06 credenciales en SQLite (mitigación parcial):** en builds empaquetados las credenciales de proveedores, preferencias sensibles explícitas, agentes locales, MCP OAuth, Copilot, identidad remota y secretos de plugins se cifran con el vault por contraseña maestra; ya no dependen solo de `safeStorage`. Persisten sin cifrar conversaciones, mensajes, adjuntos, notas, conocimiento, ajustes no sensibles, la SQLite completa y los backups locales/ZIP generales.
+- **Vault:** bloqueo manual sin temporizador de inactividad; la DEK y los secretos descifrados existen en memoria mientras está desbloqueado; la contraseña maestra olvidada sin respaldo cifrado no tiene recuperación criptográfica (ver `CREDENTIAL_VAULT.md`).
+- **Red:** los catálogos remotos quedan desactivados por defecto y requieren consentimiento + carga manual; si el usuario los habilita, se contactan los destinos listados en el aviso. Las funciones opcionales (proveedores configurados, web search, canales, MCP remotos, etc.) siguen pudiendo generar red cuando el usuario las usa. Las mediciones de “sin conexiones” se acotan al arranque/reposo y al escenario probado.
+- **Norton:** la detección `IDP.HELU.PSD11` del SFX 0.1.2 está documentada; el ZIP 0.2.0 evita la autoextracción a `%TEMP%` pero sigue sin firma Authenticode. Si Norton bloquea, detener y documentar `BLOCKED` (ver `NORTON_DETECTIONS.md`).
+- **Portabilidad:** validada en copia local/perfil aislado Windows x64; siguen pendientes USB físico, segunda PC Windows, VM limpia y Linux x64 real. Algunos componentes del sistema operativo pueden mantener estado fuera de la carpeta portable (drivers, antivirus, recientes del shell, certificados).
+- **Licencias (N-07):** se incluyen avisos de Electron/Chromium y licencias de dependencias; la revisión legal formal para distribución pública sigue pendiente. El proyecto declara `AGPL-3.0-or-later` de forma consistente.

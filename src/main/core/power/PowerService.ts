@@ -265,7 +265,10 @@ export class PowerService extends BaseService {
       const shutdownHookWindow = new BrowserWindow({
         show: false,
         paintWhenInitiallyHidden: false,
-        skipTaskbar: true
+        skipTaskbar: true,
+        // No content is loaded, but keep Chromium's spellchecker disabled so startup
+        // never queues a dictionary download.
+        webPreferences: { spellcheck: false }
       })
       ElectronShutdownHandler.setWindowHandle(shutdownHookWindow.getNativeWindowHandle())
 

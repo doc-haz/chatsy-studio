@@ -27,7 +27,6 @@ import { Dify } from '@cherrystudio/ui/icons/providers'
 import braveLogo from '@renderer/assets/images/mcp/brave.svg'
 import didiLogo from '@renderer/assets/images/mcp/didi.svg'
 import qverisLogo from '@renderer/assets/images/mcp/qveris.webp'
-import FallbackFavicon from '@renderer/components/icons/FallbackFavicon'
 import { getIconDisplayConfig } from '@renderer/components/icons/iconDisplayConfig'
 import { ProviderAvatarPrimitive } from '@renderer/components/ProviderAvatar'
 import type { useBuiltinMcpCatalog } from '@renderer/hooks/useBuiltinMcpCatalog'
@@ -82,28 +81,15 @@ const builtinMcpBrandAssets: Partial<Record<McpServerPreset['name'], string>> = 
   [BuiltinMcpServerNames.didiMcp]: didiLogo
 }
 
-const builtinMcpBrandFaviconHosts: Partial<Record<McpServerPreset['name'], string>> = {
-  [BuiltinMcpServerNames.flomo]: 'flomoapp.com',
-  [BuiltinMcpServerNames.nowledgeMem]: 'mem.nowledge.co'
-}
-
 function BuiltinMcpIcon({ name, large = false }: { name: McpServerPreset['name']; large?: boolean }) {
   const Icon = builtinMcpIcons[name] ?? Wrench
   const displayConfig = getIconDisplayConfig('mini-app', 'mcp')
   const brandAsset = builtinMcpBrandAssets[name]
-  const brandHost = builtinMcpBrandFaviconHosts[name]
   const glyph =
     name === BuiltinMcpServerNames.difyKnowledge ? (
       <Dify className="size-full" aria-hidden />
     ) : brandAsset ? (
       <img src={brandAsset} alt="" className="size-full object-cover" aria-hidden />
-    ) : brandHost ? (
-      <FallbackFavicon
-        hostname={brandHost}
-        alt=""
-        fullBleed
-        fallback={<Icon className={large ? 'size-10' : 'size-7'} strokeWidth={1.75} />}
-      />
     ) : (
       <Icon className={large ? 'size-10' : 'size-7'} strokeWidth={1.75} />
     )

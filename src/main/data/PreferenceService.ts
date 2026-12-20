@@ -9,6 +9,12 @@ import { Phase } from '@main/core/lifecycle'
 import { isDev } from '@main/core/platform'
 import { validateSender } from '@main/core/security/validateSender'
 import { bootConfigService } from '@main/data/bootConfig'
+import {
+  decodePreferenceValue,
+  encodePreferenceValue,
+  isSensitivePreferenceKey,
+  SENSITIVE_PREFERENCE_KEYS
+} from '@main/services/credentials/preferenceSecrets'
 import type { BootConfigSchema } from '@shared/data/bootConfig/bootConfigSchemas'
 import type { BootConfigKey } from '@shared/data/bootConfig/bootConfigTypes'
 import { DefaultPreferences } from '@shared/data/preference/preferenceSchemas'
@@ -368,7 +374,12 @@ export class PreferenceService extends BaseService {
       return DefaultPreferences.default[route.key] as UnifiedPreferenceType[K]
     }
 
-    return (this.cache[route.key] ?? DefaultPreferences.default[route.key]) as UnifiedPreferenceType[K]
+    const fallback = DefaultPreferences.default[route.key] as UnifiedPreferenceType[K]
+    const stored = this.cache[route.key]
+    if (isSensitivePreferenceKey(route.key)) {
+      return decodePreferenceValue(route.key, stored, fallback)
+    }
+    return (stored ?? fallback) as UnifiedPreferenceType[K]
   }
 
   /**
@@ -407,25 +418,31 @@ export class PreferenceService extends BaseService {
         throw new Error(`Preference ${cacheKey} not found in cache`)
       }
 
-      const oldValue = this.cache[cacheKey]
+      const fallback = DefaultPreferences.default[cacheKey]
+      const storedOldValue = this.cache[cacheKey]
+      const oldValue = isSensitivePreferenceKey(cacheKey)
+        ? decodePreferenceValue(cacheKey, storedOldValue, fallback)
+        : storedOldValue
 
       // Performance optimization: skip update if value hasn't changed
       if (isEqual(oldValue, value)) {
         return
       }
 
+      const storedValue = isSensitivePreferenceKey(cacheKey) ? encodePreferenceValue(cacheKey, value) : value
+
       application
         .get('DbService')
         .getDb()
         .update(preferenceTable)
         .set({
-          value: value
+          value: storedValue
         })
         .where(and(eq(preferenceTable.scope, DefaultScope), eq(preferenceTable.key, cacheKey)))
         .run()
 
       // Update memory cache immediately — safe after resolveKey + cache key check
-      ;(this.cache as Record<string, unknown>)[cacheKey] = value
+      ;(this.cache as Record<string, unknown>)[cacheKey] = storedValue
 
       // Unified notification to both main and renderer processes
       await this.notifyChange(key, value, oldValue)
@@ -491,8 +508,17 @@ export class PreferenceService extends BaseService {
   public async setMultiple(updates: Partial<UnifiedPreferenceType>): Promise<void> {
     try {
       // Reject inaccessible keys before any write. BootConfig and SQLite
-      // commits are separate, not a single atomic transaction.
-      const items = Object.entries(updates).map(([key, value]) => ({ key, value, route: this.resolveKey(key) }))
+      // commits are separate, not a single atomic transaction. Sensitive
+      // preferences are encoded up front so a locked vault never leaves a
+      // partially committed BootConfig + preference batch.
+      const items = Object.entries(updates).map(([key, value]) => {
+        const route = this.resolveKey(key)
+        const storedValue =
+          route.store === 'preference' && isSensitivePreferenceKey(route.key)
+            ? encodePreferenceValue(route.key, value)
+            : value
+        return { key, value: storedValue, route }
+      })
 
       // Collect all changes for unified notification at the end
       const allChanges: Array<[string, unknown, unknown]> = []
@@ -532,12 +558,19 @@ export class PreferenceService extends BaseService {
           throw new Error(`Preference ${cacheKey} not found in cache or value is undefined`)
         }
 
-        const oldValue = this.cache[cacheKey]
+        const storedOldValue = this.cache[cacheKey]
+        const fallback = DefaultPreferences.default[cacheKey]
+        const logicalOldValue = isSensitivePreferenceKey(cacheKey)
+          ? decodePreferenceValue(cacheKey, storedOldValue, fallback)
+          : storedOldValue
+        const logicalNewValue = isSensitivePreferenceKey(cacheKey)
+          ? decodePreferenceValue(cacheKey, value, fallback)
+          : value
 
-        // Only include keys that actually changed
-        if (!isEqual(oldValue, value)) {
+        // Only include keys that actually changed (compare decrypted values)
+        if (!isEqual(logicalOldValue, logicalNewValue)) {
           actualUpdates[cacheKey] = value
-          oldValues[cacheKey] = oldValue
+          oldValues[cacheKey] = logicalOldValue
         } else {
           skippedCount++
         }
@@ -563,9 +596,13 @@ export class PreferenceService extends BaseService {
           }
         }
 
-        // Collect preference changes for notification
-        for (const [key, value] of Object.entries(actualUpdates)) {
-          allChanges.push([key, value, oldValues[key]])
+        // Collect preference changes for notification (plaintext new value)
+        for (const [key, storedValue] of Object.entries(actualUpdates)) {
+          const fallback = DefaultPreferences.default[key as keyof typeof DefaultPreferences.default]
+          const logicalValue = isSensitivePreferenceKey(key)
+            ? decodePreferenceValue(key, storedValue, fallback)
+            : storedValue
+          allChanges.push([key, logicalValue, oldValues[key]])
         }
       }
 
@@ -584,6 +621,43 @@ export class PreferenceService extends BaseService {
     } catch (error) {
       logger.error('Failed to set multiple preferences:', error as Error)
       throw error
+    }
+  }
+
+  /**
+   * Snapshot logical sensitive preference values before a vault state change so
+   * renderers can be notified when values become visible/hidden.
+   */
+  public captureVaultSensitivePreferences(): Map<string, unknown> {
+    const snapshot = new Map<string, unknown>()
+    if (!this.isReady) return snapshot
+    for (const key of SENSITIVE_PREFERENCE_KEYS) {
+      if (!(key in this.cache)) continue
+      snapshot.set(key, this.get(key))
+    }
+    return snapshot
+  }
+
+  /**
+   * Re-read encrypted preference rows after vault setup/unlock/lock and notify
+   * renderers so backups/integrations update without a restart.
+   */
+  public async reloadVaultSensitivePreferences(previousValues?: Map<string, unknown>): Promise<void> {
+    if (!this.isReady) return
+    const db = application.get('DbService').getDb()
+    const rows = db.select().from(preferenceTable).where(eq(preferenceTable.scope, DefaultScope)).all()
+    const byKey = new Map(rows.map((row) => [row.key, row.value]))
+    for (const key of SENSITIVE_PREFERENCE_KEYS) {
+      if (!(key in this.cache)) continue
+      const previous = previousValues?.has(key) ? previousValues.get(key) : this.get(key)
+      const stored = byKey.get(key)
+      if (stored !== undefined) {
+        ;(this.cache as Record<string, unknown>)[key] = stored
+      }
+      const next = this.get(key)
+      if (!isEqual(previous, next)) {
+        await this.notifyChange(key, next, previous)
+      }
     }
   }
 

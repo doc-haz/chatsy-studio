@@ -23,6 +23,7 @@ import { prepareBackupRestoreSession, runBackupRestoreGate } from '@main/core/pr
 import { configureChromiumFlags } from '@main/core/preboot/chromiumFlags'
 import { initCrashTelemetry } from '@main/core/preboot/crashTelemetry'
 import { runLegacyUpgradeGate } from '@main/core/preboot/legacyUpgradeGate'
+import { assertPortableStorageReady, showPortableStorageFatalError } from '@main/core/preboot/portableStorage'
 import { requireSingleInstance } from '@main/core/preboot/singleInstance'
 import { resolveUserDataLocation } from '@main/core/preboot/userDataLocation'
 import { MINI_APP_SCHEME_DECLARATION } from '@main/features/miniApp/runtime/protocol'
@@ -39,6 +40,16 @@ import { registerIpc } from './ipc'
 import { versionService } from './services/VersionService'
 
 app.setName(APP_NAME)
+
+// Fail before any service opens files when the portable storage is unusable.
+try {
+  assertPortableStorageReady()
+} catch (error) {
+  showPortableStorageFatalError(error)
+  // oxlint-disable-next-line lifecycle/no-direct-quit -- Fatal preboot error must exit before the Application lifecycle starts.
+  app.exit(1)
+  throw error
+}
 
 // should be the first to resolveUserDataLocation()
 resolveUserDataLocation()

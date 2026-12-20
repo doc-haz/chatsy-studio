@@ -17,6 +17,7 @@ import { commandRequestSchemas } from './command'
 import { type ComputerUseEventSchemas, computerUseRequestSchemas } from './computerUse'
 import { conversationImportRequestSchemas } from './conversationImport'
 import { copilotRequestSchemas } from './copilot'
+import { credentialVaultRequestSchemas } from './credentialVault'
 import { deepSeekHarnessRequestSchemas } from './deepSeekHarness'
 import { diagnosticsRequestSchemas } from './diagnostics'
 import { doctorRequestSchemas } from './doctor'
@@ -87,6 +88,7 @@ export const ipcRequestSchemas = {
   ...conversationImportRequestSchemas,
   ...computerUseRequestSchemas,
   ...copilotRequestSchemas,
+  ...credentialVaultRequestSchemas,
   ...deepSeekHarnessRequestSchemas,
   ...diagnosticsRequestSchemas,
   ...doctorRequestSchemas,

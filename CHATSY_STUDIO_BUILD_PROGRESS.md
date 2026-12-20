@@ -346,3 +346,43 @@ Requisito de aceptación de v0.1.0 (no mejora futura):
 - Validación Linux x64 real en Ubuntu/ROG Ally X según `docs/chatsy/LINUX_VALIDATION_ROG_ALLY_X.md`.
 - Pruebas en vivo con credenciales del propietario para CHATSY HOME, Command Code y OpenCode.
 - Riesgos heredados A-06 y observaciones menores B-01/B-02.
+
+## MISIÓN 008 — CHATSY STUDIO v0.2.0 — ALWAYS PORTABLE
+
+- Fecha de cierre: 2026-12-19. Base: `4bb6abd5bd` (auditoría independiente v0.1.2 sobre `3cf9134f2b`).
+- Estado: candidato portable Windows x64 construido, empaquetado y validado en copia local/perfil aislado; pendiente auditoría independiente de NOVA, firma Authenticode, USB físico, segunda PC/VM limpia y Linux real.
+- Reglas respetadas: sin push ni release público; sin credenciales reales; sin Cherry Flash, MAGI ni MCP HUB; Norton no fue desactivado ni se crearon exclusiones; artefactos históricos v0.1.2 de `dist/` preservados.
+
+### Implementación
+
+- **Portable autocontenido:** `src/main/core/paths/constants.ts` (marcador `chatsy-portable.json`, `CHATSY_PORTABLE_ROOT`, layout `chatsy-data/*`), `preboot/portableStorage.ts` (permisos, sonda de escritura, 64 MiB libres), `pathRegistry.ts` (`app.portable.*`, credenciales, backups, `cherry.bin` en sitio), `preboot/userDataLocation.ts`, `services/userDataRelocation/*` (reubicación deshabilitada), `binaryManager/BinaryManager.ts` (uso de binarios empaquetados sin copia), `data/db/DbService.ts` (snapshot pre-migración, checkpoint WAL), `ipc/handlers/app.ts` (`isPortable`).
+- **Almacén cifrado:** `src/main/services/credentials/{vaultCore,credentialVault,credentialVaultService,providerSecrets,preferenceSecrets,credentialScopes}.ts` con AES-256-GCM, DEK 32 bytes, scrypt `N=32768,r=8,p=1`, AAD por scope, tokens `CV1:`, contraseña maestra mínimo 8 nunca almacenada, DEK limpiada al bloquear/cerrar; integración en ProviderService, PreferenceService (incluida notificación de cambios al bloquear/desbloquear/restaurar), PluginStorageService, localAgentCredentials, MCP OAuth storage, CopilotService y deviceIdentity; IPC `credential_vault.*`; `CredentialVaultPanel` + `CredentialVaultBanner`; migración no destructiva y respaldos cifrados independientes.
+- **N-01:** preferencia `app.privacy.remote_catalogs.enabled=false`; `RemoteCatalogConsentGate`/`RemoteCatalogLoadNotice`; carga manual y una página CherryIN en `useMarketplace`; avatares GitHub solo con consentimiento; sin favicons remotos en `MarketplaceMcp`/`ExtensionsSourcesPage`; guard en `skill.*` handlers con `SKILL_REMOTE_CATALOG_CONSENT_REQUIRED`; `NetworkErrorLogging` desactivado.
+- **N-02:** `docs/chatsy/NORTON_DETECTIONS.md` documenta `IDP.HELU.PSD11` y el resultado de la validación controlada del ZIP.
+- **N-03/N-04:** `ProtocolService` solo `chatsy` en `.desktop`; spellcheck aplicado temprano y `spellcheck:false` por defecto en ventanas/webviews; descargador de diccionarios a loopback `http://127.0.0.1:9/` mientras está desactivado; `disable-features=NetworkErrorLogging`.
+- **N-05/N-06/N-07:** secretos CherryHQ retirados de workflows y caché de bundles; `env.d.ts`/README CherryCloud limpiados; sufijo heredado fragmentado; `chatsyLinks.ts` y enlaces visibles a canales CHATSY/upstream; README/PRIVACY/SECURITY raíz reescritos; licencia `AGPL-3.0-or-later`; `after-pack.js` conserva/exige avisos Electron/Chromium; `electron-builder.yml` conserva licencias de dependencias y excluye `dist/**`/`.portable-build/**` del asar; `THIRD_PARTY_NOTICES.md`; `check-chatsy-artifacts.mjs` con versión dinámica, licencias, recursos heredados, marcadores y hashes internos.
+- **Empaquetado:** `electron-builder.yml` target Windows `dir` sin NSIS/SFX; `scripts/chatsy/build-portable-zip.mjs` empaqueta en `.portable-build/`, agrega marcador/LEEME/README/LICENSE/THIRD_PARTY_NOTICES/docs, genera `SHA256SUMS.txt` interno, ZIP y `SHA256SUMS-0.2.0.txt`/`SHA512SUMS-0.2.0.txt`; versión `0.2.0` en `package.json`, `CHATSY_VERSION`, `product-manifest.json`, release notes y `release-history.json`.
+- **Documentación:** `PORTABLE_ARCHITECTURE.md`, `CREDENTIAL_VAULT.md`, `PORTABLE_UPDATE_GUIDE.md`, `PORTABLE_VALIDATION.md`, `IMPLEMENTATION_V020_EXTRA.md`, `REMEDIATION_V012_RECONSTRUCTED.md`, `LEEME.txt`, `README-PORTABLE.txt`, `THIRD_PARTY_NOTICES.md`, `IDENTITY.md`, `SECURITY.md`, `NORTON_DETECTIONS.md`, README/PRIVACY/SECURITY raíz y CHANGELOG actualizados.
+
+### Validación ejecutada (2026-12-19)
+
+- `pnpm build` completo: exit 0 (typecheck workspace, electron-vite main/preload/renderer, utility-process, pi-acp). Tras el ajuste final de descargador de diccionarios a loopback: `pnpm typecheck:node`, `pnpm typecheck:web`, `node scripts/chatsy/run-electron-vite.mjs build` y `pnpm run build:utility-process`: exit 0.
+- `pnpm exec oxfmt --check`: OK (10,893 archivos). `pnpm exec oxlint --deny-warnings`: sin diagnósticos; lint dirigido final sobre archivos modificados: exit 0.
+- Checks CHATSY: `chatsy:i18n:check` (es-MX 7,821/425 claves), `chatsy:branding:check` (46 assets/19 recursos), `chatsy:providers:check` (70/43, OpenCode 67, Command Code 0), `chatsy:artifacts:check` (20,498 entradas en `app.asar`, 432 licencias/avisos, 4,555 archivos de texto, 1,400 archivos verificados por `SHA256SUMS.txt` interno, 14 marcadores prohibidos ausentes): OK.
+- Pruebas dirigidas: main 26 archivos / 649 passed + 1 skipped (lote ampliado previo 29/818); MainWindowService 154 passed; windowRegistry 172 passed; PowerService/legacyUpgradeWindow/webviewHost/userDataRelocation/WebviewService (267 en 9 archivos) en verde; renderer 17 archivos / 159 passed; scripts `desktop-packaging` 6/6. Fallos de `release-workflow` por `bash` ausente en Windows son ambientales.
+- **Validación en vivo del ZIP (3 arranques, perfil aislado, proxy trampa 502, NetLog, netstat, CDP):** extracción en ruta con espacios/`Ñ`; modo portable por marcador; layout `chatsy-data/*`; `version=0.2.0`; defaults privacidad/red/spellcheck; Extensiones muestra consent gate sin red; `/providers` offline; siembra legacy y migración (provider 1, preferencias 2, plugin secret 1, errores 0); cifrado en SQLite; bloqueo/desbloqueo/contraseña incorrecta/cambio de contraseña; respaldo cifrado + restauración; carpeta movida con persistencia de datos y contraseña nueva; cierres limpios código 0; sin hosts externos (solo loopback `127.0.0.1:9`), sin conexiones TCP externas, sin peticiones al proxy, sin `.chatsy-studio` ni `ChatsyStudio` en perfil aislado. Norton no bloqueó en el entorno del propietario; no se desactivó ni se crearon exclusiones. Evidencia detallada en `docs/chatsy/PORTABLE_VALIDATION.md`.
+
+### Empaquetado Windows x64 0.2.0
+
+- `dist/CHATSY-STUDIO-0.2.0-win-x64-portable.zip` — **449,378,364** bytes — SHA-256 `da48dfc4172065af00bcc15e58e29b1c13d22c7bd662dd0edffa2a4671ca3461`; SHA-512 `4e869d8731178053f2f253bd6255d34fb91814ee6ed52f85f9f0872ed0b51b14eaacdd09516d3df5014a3b73c1670523e2e064f46001e1303d812e01db69de1d`.
+- `dist/SHA256SUMS-0.2.0.txt` y `dist/SHA512SUMS-0.2.0.txt` generados; el ZIP contiene `SHA256SUMS.txt` interno para 1,400 archivos.
+- Históricos v0.1.2 conservados en `dist/` (setup `e75a910c…`, portable `ddcbd9e3…`, blockmap `46798050…`, `latest.yml` `374b2309…`, `win-unpacked` con `app.asar` `d156017e…`). No hay artefactos v0.1.1 en el workspace.
+
+### Pendientes
+
+- Auditoría independiente de NOVA del candidato v0.2.0.
+- Firma Authenticode (A-02) y prueba en VM limpia/segunda PC Windows.
+- Pruebas en USB físicos CHATSY PRIME/LAB (no simulados).
+- Validación Linux x64 real en Ubuntu/ROG Ally X (C-01; N-03 corregido en código).
+- Pruebas en vivo de proveedores con credenciales del propietario.
+- Revisión legal formal N-07 y riesgos heredados A-06/B-01/B-02.

@@ -11,6 +11,8 @@ import type {
 import { safeStorage } from 'electron'
 
 import { loggerService } from '@logger'
+import { CREDENTIAL_SCOPES } from '@main/services/credentials/credentialScopes'
+import { credentialVault } from '@main/services/credentials/credentialVault'
 
 import type { IOAuthStorage, OAuthSecretData, OAuthStorageData } from './types'
 import { LegacyOAuthStorageSchema, OAuthSecretDataSchema, OAuthStorageSchema } from './types'
@@ -36,11 +38,26 @@ export interface OAuthSecretCipher {
   decrypt(value: string): string
 }
 
-const electronSecretCipher: OAuthSecretCipher = {
-  isAvailable: () => safeStorage.isEncryptionAvailable(),
-  encrypt: (value) => safeStorage.encryptString(value).toString('base64'),
-  decrypt: (value) => safeStorage.decryptString(Buffer.from(value, 'base64'))
+export const mcpOAuthSecretCipher: OAuthSecretCipher = {
+  isAvailable: () =>
+    credentialVault.requiresEncryptedSecrets()
+      ? credentialVault.isUnlocked()
+      : credentialVault.isUnlocked() || safeStorage.isEncryptionAvailable(),
+  encrypt: (value) =>
+    credentialVault.requiresEncryptedSecrets()
+      ? credentialVault.sealToken(value, CREDENTIAL_SCOPES.mcpOAuth)
+      : safeStorage.encryptString(value).toString('base64'),
+  decrypt: (value) => {
+    if (credentialVault.isVaultToken(value)) {
+      return credentialVault.openToken(value, CREDENTIAL_SCOPES.mcpOAuth)
+    }
+    if (credentialVault.requiresEncryptedSecrets() && !credentialVault.isUnlocked()) {
+      credentialVault.getDekOrThrow()
+    }
+    return safeStorage.decryptString(Buffer.from(value, 'base64'))
+  }
 }
+const electronSecretCipher: OAuthSecretCipher = mcpOAuthSecretCipher
 
 function emptySecretData(): OAuthSecretData {
   return {

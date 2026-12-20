@@ -2,6 +2,7 @@ import { v4 as uuidv4 } from 'uuid'
 
 import { application } from '@application'
 import { loggerService } from '@logger'
+import { PORTABLE_PATHS } from '@main/core/paths/constants'
 import { canonicalizeUserDataPath } from '@main/core/preboot/userDataLocation'
 import { bootConfigService } from '@main/data/bootConfig'
 import type { UserDataRelocationInspection } from '@shared/types/userDataRelocation'
@@ -17,6 +18,9 @@ const logger = loggerService.withContext('UserDataRelocation')
  * user is still picking a path.
  */
 export function inspectUserDataRelocationTarget(targetPath: string): UserDataRelocationInspection {
+  if (PORTABLE_PATHS) {
+    return { valid: false, reason: 'portable_mode' }
+  }
   try {
     const { targetEmpty } = assertRelocationPaths(application.getPath('app.userdata'), targetPath)
     return { valid: true, targetEmpty }
@@ -34,6 +38,9 @@ export function inspectUserDataRelocationTarget(targetPath: string): UserDataRel
  * runUserDataRelocation() after relaunch, once the source tree is quiescent.
  */
 export function requestUserDataRelocation(targetPath: string, copy: boolean): void {
+  if (PORTABLE_PATHS) {
+    throw new Error('User data relocation is disabled in portable mode: move the entire portable folder instead')
+  }
   const pending: PendingRelocation = {
     status: 'pending',
     taskId: uuidv4(),

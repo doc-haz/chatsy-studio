@@ -22,6 +22,7 @@ import { useMiniAppPopup } from '@renderer/hooks/useMiniAppPopup'
 import { useTheme } from '@renderer/hooks/useTheme'
 import { settingsFlatDividerClassName, settingsFlatGroupClassName } from '@renderer/pages/settings/settingsStyles'
 import { cn } from '@renderer/utils/style'
+import { CHATSY_DOCS_URL } from '@shared/utils/chatsyLinks'
 
 import { BackupIntervalRow, BackupRetentionRow, CompactBackupRow } from './BackupSettingsRows'
 import {
@@ -47,7 +48,7 @@ const S3Settings: FC = () => {
   const [backupManagerVisible, setBackupManagerVisible] = useState(false)
 
   const { theme } = useTheme()
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
 
   const { openSmartMiniApp } = useMiniAppPopup()
 
@@ -69,7 +70,7 @@ const S3Settings: FC = () => {
     openSmartMiniApp({
       appId: 's3-help',
       name: 'S3 Compatible Storage Help',
-      url: `${i18n.language.startsWith('zh') ? 'https://cherryai.com.cn/docs/zh-cn' : 'https://cherryai.com/docs/en'}/pre-basic/data-settings/s3-compatible/`,
+      url: CHATSY_DOCS_URL,
       logo: AppLogo
     })
   }

@@ -56,6 +56,7 @@ export function applyMiniAppWebviewPolicy(
   // can attach a NESTED webview on any partition — outside this app's origin check, its PAC,
   // its request filter and its CSP alike. Denied explicitly, not left to a default.
   webPreferences.webviewTag = false
+  webPreferences.spellcheck = false
 }
 
 const gated = new WeakSet<Electron.WebContents>()

@@ -69,8 +69,13 @@ exports.default = async function (
   }
   const platform = context.packager.platform.name
   if (platform === 'windows') {
-    fs.rmSync(path.join(context.appOutDir, 'LICENSE.electron.txt'), { force: true })
-    fs.rmSync(path.join(context.appOutDir, 'LICENSES.chromium.html'), { force: true })
+    // Electron and Chromium notices are required in the portable distribution.
+    for (const licenseFile of ['LICENSE.electron.txt', 'LICENSES.chromium.html']) {
+      const licensePath = path.join(context.appOutDir, licenseFile)
+      if (!fs.existsSync(licensePath) || fs.statSync(licensePath).size === 0) {
+        throw new Error(`Required Electron/Chromium license notice is missing: ${licenseFile}`)
+      }
+    }
   } else if (platform === 'linux') {
     const arch = context.arch === Arch.arm64 ? 'arm64' : context.arch === Arch.x64 ? 'x64' : null
     if (!arch) throw new Error(`Unsupported Linux packaging architecture: ${context.arch}`)

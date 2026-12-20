@@ -1,6 +1,6 @@
 {
   "name": "chatsy-studio",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "private": true,
   "description": "Estación de trabajo de inteligencia artificial local y en la nube para CHATSY STUDIO.",
   "homepage": "https://github.com/doc-haz/chatsy-studio",
@@ -45,6 +45,7 @@
     "chatsy:branding:check": "node scripts/chatsy/generate-branding-assets.mjs --check",
     "chatsy:branding:generate": "node scripts/chatsy/generate-branding-assets.mjs",
     "chatsy:i18n:check": "node scripts/chatsy/check-es-mx-i18n.mjs",
+    "chatsy:portable:build": "pnpm build && node scripts/chatsy/build-portable-zip.mjs",
     "chatsy:providers:check": "node scripts/chatsy/check-providers.mjs",
     "check": "node scripts/validation/run.mjs",
     "check:all": "pnpm check --all",

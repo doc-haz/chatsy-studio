@@ -13,27 +13,30 @@ describe('desktop packaging', () => {
 
     expect({
       appId: config.appId,
-      nsisGuid: config.nsis.guid,
       productName: config.productName,
       protocols: config.protocols[0].schemes,
       publish: config.publish,
-      windowsArtifactName: config.win.artifactName,
+      windowsTargets: config.win.target,
       windowsExecutableName: config.win.executableName,
+      hasNsisConfig: Object.hasOwn(config, 'nsis'),
+      hasPortableConfig: Object.hasOwn(config, 'portable'),
       linuxExecutableName: config.linux.executableName,
       linuxMaintainer: config.linux.maintainer,
       files: config.files
     }).toMatchObject({
       appId: 'com.chatsy.studio',
-      nsisGuid: '9d3c3f64-2b7e-5b41-8f8d-7a1e6c9b2f30',
       productName: 'CHATSY STUDIO',
       protocols: ['chatsy'],
       publish: [],
-      windowsArtifactName: '${productName}-${version}-${arch}-setup.${ext}',
+      windowsTargets: [{ target: 'dir' }],
       windowsExecutableName: 'CHATSY STUDIO',
+      hasNsisConfig: false,
+      hasPortableConfig: false,
       linuxExecutableName: 'chatsy-studio',
       linuxMaintainer: 'CHATSY STUDIO <noreply@chatsy.studio>',
       files: expect.arrayContaining(['!resources/cherry-studio/**'])
     })
+    expect(config.files.join('\n')).not.toMatch(/LICENSE/)
   })
 
   it.each([

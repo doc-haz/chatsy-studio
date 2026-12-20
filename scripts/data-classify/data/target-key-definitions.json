@@ -2003,6 +2003,13 @@
       "defaultValue": false,
       "status": "classified",
       "description": "Whether the personal profile and response preferences may be sent as AI context"
+    },
+    {
+      "targetKey": "app.privacy.remote_catalogs.enabled",
+      "type": "boolean",
+      "defaultValue": false,
+      "status": "classified",
+      "description": "Explicit consent to query optional remote extension/skill catalogs and their third-party destinations"
     }
   ]
 }

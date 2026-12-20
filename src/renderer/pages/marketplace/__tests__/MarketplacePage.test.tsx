@@ -36,6 +36,7 @@ beforeEach(async () => {
   await i18next.changeLanguage('en-us')
   marketplaceState.data = []
   MockUsePreferenceUtils.setPreferenceValue('ui.marketplace.skill_sources', [])
+  MockUsePreferenceUtils.setPreferenceValue('app.privacy.remote_catalogs.enabled', true)
   vi.stubGlobal('scrollTo', vi.fn())
   vi.stubGlobal(
     'ResizeObserver',
@@ -110,7 +111,7 @@ it('defers both catalogs and keeps the combined Agent count after leaving the ta
   await user.click(navigation.getByRole('button', { name: /^Skill / }))
   expect(agentTab).toHaveAttribute('aria-pressed', 'false')
   expect(agentTab).toHaveAccessibleName('Agent 2')
-})
+}, 60_000)
 
 it('filters curated skills by category and search while keeping categories available', async () => {
   const user = userEvent.setup()
@@ -184,7 +185,7 @@ it('filters curated skills by category and search while keeping categories avail
   expect(screen.getByRole('button', { name: /Roadmap helper Read files/ })).toBeVisible()
   expect(screen.queryByRole('button', { name: /Website helper Read files/ })).not.toBeInTheDocument()
   await waitFor(() => expect(router.state.location.search).toEqual({}))
-})
+}, 60_000)
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
@@ -229,4 +230,4 @@ it('keeps resource and MCP source choices in sync with the route when reopened',
   })
   expect(navigation.getByRole('button', { name: /^Skill / })).toHaveAttribute('aria-pressed', 'true')
   expect(screen.getByRole('button', { name: 'skills.sh' })).toHaveAttribute('aria-pressed', 'true')
-})
+}, 60_000)

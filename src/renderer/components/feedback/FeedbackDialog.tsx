@@ -21,9 +21,10 @@ import { ipcApi } from '@renderer/ipc'
 import { openRoute } from '@renderer/services/mainWindowNavigation'
 import { toast } from '@renderer/services/toast'
 import { openExternalWebsite } from '@renderer/services/website'
+import { CHATSY_ISSUES_URL } from '@shared/utils/chatsyLinks'
 
-export const FEEDBACK_GITHUB_URL = 'https://github.com/CherryHQ/cherry-studio/issues/new/choose'
-const FEEDBACK_EMAIL = 'support@cherry-ai.com'
+export const FEEDBACK_GITHUB_URL = CHATSY_ISSUES_URL
+const FEEDBACK_EMAIL = 'noreply@chatsy.studio'
 
 const logger = loggerService.withContext('FeedbackDialog')
 

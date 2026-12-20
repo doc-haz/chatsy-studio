@@ -1425,7 +1425,8 @@ describe('release workflow gates', () => {
       CSC_LINK: '${{ secrets.CSC_LINK }}'
     })
     const bundleStep = workflow.jobs.bundle.steps.find((step: { name?: string }) => step.name === 'Build JS bundle')
-    expect(bundleStep.env.MAIN_VITE_CHERRYAI_CLIENT_SECRET).toBe('${{ secrets.MAIN_VITE_CHERRYAI_CLIENT_SECRET }}')
+    expect(bundleStep.env).not.toHaveProperty('MAIN_VITE_CHERRYAI_CLIENT_SECRET')
+    expect(bundleStep.env).not.toHaveProperty('MAIN_VITE_CHERRY_CLOUD_CLIENT_SECRET')
   })
 
   it('keeps preview packages in Actions artifacts without GitHub release publishing', () => {

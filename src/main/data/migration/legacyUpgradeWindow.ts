@@ -59,7 +59,8 @@ export function showLegacyUpgradeWindow(
         partition: 'legacy-upgrade',
         contextIsolation: true,
         nodeIntegration: false,
-        sandbox: false
+        sandbox: false,
+        spellcheck: false
       }
     })
     const installer = target

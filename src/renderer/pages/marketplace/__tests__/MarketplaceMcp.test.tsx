@@ -17,16 +17,6 @@ import { MarketplaceMcp } from '../MarketplaceMcp'
 
 vi.mock('@cherrystudio/ui', async (importOriginal) => importOriginal())
 vi.mock('@renderer/hooks/useMcpServer', () => ({ useMcpServers: () => ({ addMcpServer: vi.fn() }) }))
-vi.mock('@renderer/components/icons/FallbackFavicon', () => ({
-  default: ({ hostname, alt, fullBleed }: { hostname: string; alt: string; fullBleed?: boolean }) => (
-    <img
-      data-testid={`favicon-${hostname}`}
-      data-full-bleed={String(Boolean(fullBleed))}
-      src={`https://favicon.test/${hostname}`}
-      alt={alt}
-    />
-  )
-}))
 
 function Catalog({
   presets = [],
@@ -110,15 +100,18 @@ it('renders brand favicons and bundled brand icons for third-party built-in MCP 
   const brandedPresets = PRESET_MCP_SERVERS.filter((preset) => targetNames.has(preset.name))
   render(<Catalog presets={brandedPresets} moreSources={false} />)
 
-  expect(screen.getByTestId('favicon-flomoapp.com')).toHaveAttribute('data-full-bleed', 'true')
-  expect(screen.getByTestId('favicon-mem.nowledge.co')).toHaveAttribute('data-full-bleed', 'true')
-  expect(screen.queryByTestId('favicon-qveris.ai')).not.toBeInTheDocument()
-  expect(screen.queryByTestId('favicon-brave.com')).not.toBeInTheDocument()
-  expect(screen.queryByTestId('favicon-didichuxing.com')).not.toBeInTheDocument()
+  for (const hostname of ['flomoapp.com', 'mem.nowledge.co', 'qveris.ai', 'brave.com', 'didichuxing.com']) {
+    expect(screen.queryByTestId(`favicon-${hostname}`)).not.toBeInTheDocument()
+  }
 
   const findCard = (name: string) =>
     screen.getByText(name).closest('[data-testid="marketplace-card"]') ??
     screen.getByText(name).parentElement?.parentElement
+
+  for (const name of [BuiltinMcpServerNames.flomo, BuiltinMcpServerNames.nowledgeMem]) {
+    expect(findCard(name)?.querySelector('svg')).toHaveClass('size-7')
+    expect(findCard(name)?.querySelector('img[src^="http"]')).toBeNull()
+  }
 
   for (const [name, expectedSrc] of [
     [BuiltinMcpServerNames.qveris, qverisLogo],

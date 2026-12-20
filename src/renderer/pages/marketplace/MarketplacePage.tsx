@@ -4,8 +4,10 @@ import { useDeferredValue, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button, ScrollArea } from '@cherrystudio/ui'
+import { usePreference } from '@data/hooks/usePreference'
 import { ExtensionsAddMenu } from '@renderer/components/extensions/ExtensionsAddMenu'
 import { useOptionalExtensionsContext } from '@renderer/components/extensions/ExtensionsContext'
+import { RemoteCatalogConsentGate, RemoteCatalogLoadNotice } from '@renderer/components/extensions/RemoteCatalogConsent'
 import { McpLogo } from '@renderer/components/icons/SvgIcon'
 import { ResourceCatalogSearchInput } from '@renderer/components/resourceCatalog/ResourceCatalogSearchInput'
 import { useAgentCatalogPresets } from '@renderer/hooks/useAgentCatalogPresets'
@@ -50,6 +52,8 @@ export default function MarketplacePage() {
     searchSource === undefined ? undefined : searchSource === 'curated' ? null : searchSource
   const [localSourceId, setLocalSourceId] = useState<string | null>(normalizedSearchSource ?? null)
   const sourceId = normalizedSearchSource !== undefined ? normalizedSearchSource : localSourceId
+  const [remoteCatalogsEnabled, setRemoteCatalogsEnabled] = usePreference('app.privacy.remote_catalogs.enabled')
+  const [remoteLoadRequested, setRemoteLoadRequested] = useState(false)
   const [queries, setQueries] = useState<Record<MarketplaceResourceType, string>>({
     skill: '',
     agent: '',
@@ -81,7 +85,10 @@ export default function MarketplacePage() {
     skillSourceId === 'skills.sh' || skillSourceId === 'claude-plugins.dev' || skillSourceId === 'clawhub.ai'
       ? skillSourceId
       : null
-  const skills = useMarketplace(registrySource ? null : skillSourceId, !registrySource && resourceType === 'skill')
+  const remoteLoadActive = remoteCatalogsEnabled && remoteLoadRequested
+  const skills = useMarketplace(registrySource ? null : skillSourceId, !registrySource && resourceType === 'skill', {
+    fetchRemote: remoteLoadActive
+  })
   const agents = useAgentCatalogPresets({ enabled: resourceType === 'agent' })
   const skillCategories = useMemo(
     () => [...new Set((skills.catalog.data ?? []).map((skill) => skill.domain).filter(Boolean))],
@@ -120,12 +127,54 @@ export default function MarketplacePage() {
         : templates.length,
     mcp: mcp.presets.length
   }
+  const disableRemoteCatalogs = () => {
+    setRemoteLoadRequested(false)
+    void setRemoteCatalogsEnabled(false)
+  }
   const renderCatalog = (type: MarketplaceResourceType) => {
-    if (type === 'skill' && registrySource)
-      return <RegistrySkillsCatalog source={registrySource} query={deferredQuery} active />
-    if (type === 'skill')
-      return <MarketplaceSkills market={skills} query={deferredQuery} category={curatedSkillCategory} active />
-    if (type === 'mcp')
+    if (type === 'skill') {
+      if (!remoteCatalogsEnabled) {
+        return (
+          <RemoteCatalogConsentGate
+            compact
+            onAllowed={() => {
+              setRemoteLoadRequested(false)
+            }}
+          />
+        )
+      }
+      if (registrySource) {
+        return (
+          <>
+            {!remoteLoadRequested ? (
+              <RemoteCatalogLoadNotice onLoad={() => setRemoteLoadRequested(true)} onDisable={disableRemoteCatalogs} />
+            ) : null}
+            <RegistrySkillsCatalog
+              source={registrySource}
+              query={deferredQuery}
+              active={remoteCatalogsEnabled && remoteLoadRequested}
+            />
+          </>
+        )
+      }
+      return (
+        <>
+          {!remoteLoadRequested ? (
+            <RemoteCatalogLoadNotice onLoad={() => setRemoteLoadRequested(true)} onDisable={disableRemoteCatalogs} />
+          ) : null}
+          <MarketplaceSkills
+            market={skills}
+            query={deferredQuery}
+            category={curatedSkillCategory}
+            active={remoteCatalogsEnabled && remoteLoadRequested}
+          />
+        </>
+      )
+    }
+    if (type === 'mcp') {
+      if (moreMcpSources && !remoteCatalogsEnabled) {
+        return <RemoteCatalogConsentGate compact onAllowed={() => setRemoteLoadRequested(false)} />
+      }
       return (
         <MarketplaceMcp
           catalog={mcp}
@@ -142,6 +191,7 @@ export default function MarketplacePage() {
           active
         />
       )
+    }
     return (
       <MarketplaceTemplates
         items={templates}
@@ -199,13 +249,15 @@ export default function MarketplacePage() {
 
         <main className="@container flex min-h-0 min-w-0 flex-1 flex-col">
           {resourceType === 'skill' ? (
-            <SkillSubscriptionBar
-              sourceId={sourceId}
-              active
-              refreshing={skills.catalog.isValidating}
-              onSelect={selectSkillSource}
-              onRefresh={() => void skills.catalog.mutate().catch(() => {})}
-            />
+            remoteCatalogsEnabled ? (
+              <SkillSubscriptionBar
+                sourceId={sourceId}
+                active
+                refreshing={skills.catalog.isValidating}
+                onSelect={selectSkillSource}
+                onRefresh={() => void skills.catalog.mutate().catch(() => {})}
+              />
+            ) : null
           ) : resourceType === 'mcp' ? (
             <div className="flex shrink-0 flex-wrap items-center gap-1.5 py-2">
               <Button
@@ -250,7 +302,7 @@ export default function MarketplacePage() {
               )}
             </div>
           ) : null}
-          {resourceType === 'skill' && !skillSourceId ? (
+          {resourceType === 'skill' && !skillSourceId && remoteCatalogsEnabled ? (
             <MarketplaceCategoryFilter
               categories={skillCategories}
               category={curatedSkillCategory}
@@ -264,7 +316,9 @@ export default function MarketplacePage() {
           <div
             key={resourceType + ':' + (skillSourceId ?? '') + ':' + moreMcpSources}
             className="-mt-[3px] -mr-4 -ml-[3px] flex min-h-0 flex-1 flex-col overflow-hidden pt-[3px] pl-[3px]">
-            {resourceType === 'agent' || (resourceType === 'skill' && !registrySource) ? (
+            {resourceType === 'agent' ||
+            (resourceType === 'skill' && !registrySource) ||
+            (resourceType === 'skill' && !remoteCatalogsEnabled) ? (
               renderCatalog(resourceType)
             ) : (
               <ScrollArea

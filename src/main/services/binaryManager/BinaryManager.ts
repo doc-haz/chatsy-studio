@@ -1052,6 +1052,10 @@ export class BinaryManager extends BaseService {
     const platformKey = `${process.platform}-${process.arch}`
     const bundledDir = path.join(application.getPath('app.root.resources.binaries'), platformKey)
     const binDir = application.getPath('cherry.bin')
+    if (path.resolve(binDir) === path.resolve(bundledDir)) {
+      logger.info('Using bundled binaries in place (portable layout)', { binDir })
+      return
+    }
     await fsp.mkdir(binDir, { recursive: true })
 
     for (const tool of BUNDLED_TOOLS) {

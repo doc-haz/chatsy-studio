@@ -451,11 +451,11 @@ describe('MainWindowService', () => {
     })
 
     it.each([
-      ['cn', 'en-US', 'https://cherryai.com.cn/download'],
-      ['cn', 'zh-CN', 'https://cherryai.com.cn/download'],
-      ['global', 'zh-CN', 'https://cherryai.com/download'],
-      ['global', 'en-US', 'https://cherryai.com/download']
-    ] as const)('opens the %s download page with %s UI only after confirmation', async (edition, language, url) => {
+      ['cn', 'en-US'],
+      ['cn', 'zh-CN'],
+      ['global', 'zh-CN'],
+      ['global', 'en-US']
+    ] as const)('opens the CHATSY releases page for %s / %s only after confirmation', async (edition, language) => {
       getEdition.mockReturnValue(edition)
       prefValues['app.language'] = language
       vi.mocked(dialog.showMessageBox).mockResolvedValue({ response: 0, checkboxChecked: false })
@@ -464,7 +464,9 @@ describe('MainWindowService', () => {
       expect(shell.openExternal).not.toHaveBeenCalled()
       win.emit('show')
 
-      await vi.waitFor(() => expect(shell.openExternal).toHaveBeenCalledWith(url))
+      await vi.waitFor(() =>
+        expect(shell.openExternal).toHaveBeenCalledWith('https://github.com/doc-haz/chatsy-studio/releases')
+      )
       expect(dialog.showMessageBox).toHaveBeenCalledWith(
         win,
         expect.objectContaining({ type: 'warning', cancelId: 1, detail: expect.stringContaining('Apple') })
@@ -815,6 +817,7 @@ describe('MainWindowService', () => {
         nodeIntegrationInSubFrames: false,
         safeDialogs: true,
         sandbox: true,
+        spellcheck: false,
         webSecurity: true
       })
     })
@@ -873,6 +876,7 @@ describe('MainWindowService', () => {
           preload: '/mock/feature.webview.preload_file',
           safeDialogs: true,
           sandbox: true,
+          spellcheck: false,
           webSecurity: true
         })
       }
@@ -2180,7 +2184,8 @@ describe('MainWindowService', () => {
           nodeIntegration: false,
           contextIsolation: true,
           preload: undefined,
-          webviewTag: false
+          webviewTag: false,
+          spellcheck: false
         }
       }
     })

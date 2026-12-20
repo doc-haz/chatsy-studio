@@ -26,6 +26,7 @@ import { isLinux, isMac, isWin } from '@renderer/utils/platform'
 import { parseSelectionActions } from '@renderer/utils/selectionAction'
 import { cn } from '@renderer/utils/style'
 import type { SelectionFilterMode, SelectionTriggerMode } from '@shared/data/preference/preferenceTypes'
+import { CHATSY_ISSUES_URL } from '@shared/utils/chatsyLinks'
 
 import { settingsControlClasses, settingsFlatDividerClassName, settingsFlatGroupClassName } from '../settingsStyles'
 import MacProcessTrustHintModal from './components/MacProcessTrustHintModal'
@@ -121,7 +122,7 @@ const SelectionAssistantSettings: FC = () => {
             variant="ghost"
             size="sm"
             className="min-h-8 text-muted-foreground hover:text-foreground"
-            onClick={() => openExternalWebsite('https://github.com/CherryHQ/cherry-studio/issues/6505')}>
+            onClick={() => openExternalWebsite(CHATSY_ISSUES_URL)}>
             <span>{'FAQ & ' + t('settings.about.feedback.button')}</span>
             <ArrowUpRight className="size-3.5" aria-hidden />
           </Button>

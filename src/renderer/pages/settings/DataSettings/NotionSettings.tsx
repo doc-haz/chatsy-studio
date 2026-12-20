@@ -17,6 +17,7 @@ import { settingsFlatDividerClassName } from '@renderer/pages/settings/settingsS
 import { toast } from '@renderer/services/toast'
 import { openExternalWebsite } from '@renderer/services/website'
 import { formatErrorMessage } from '@renderer/utils/error'
+import { CHATSY_DOCS_URL } from '@shared/utils/chatsyLinks'
 
 import {
   dataSettingsFieldActionsClassName,
@@ -33,7 +34,7 @@ const NotionSettings: FC = () => {
   const [notionPageNameKey, setNotionPageNameKey] = usePreference('data.integration.notion.page_name_key')
   const [notionExportReasoning, setNotionExportReasoning] = usePreference('data.integration.notion.export_reasoning')
 
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const { theme } = useTheme()
 
   const handleNotionTokenChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -80,9 +81,7 @@ const NotionSettings: FC = () => {
   }
 
   const handleNotionTitleClick = () => {
-    void openExternalWebsite(
-      `${i18n.language.startsWith('zh') ? 'https://cherryai.com.cn/docs/zh-cn' : 'https://cherryai.com/docs/en'}/pre-basic/data-settings/notion/`
-    )
+    void openExternalWebsite(CHATSY_DOCS_URL)
   }
 
   return (

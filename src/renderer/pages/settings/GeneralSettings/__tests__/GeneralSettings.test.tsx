@@ -110,6 +110,10 @@ vi.mock('@renderer/services/toast', () => ({
   toast: { error: vi.fn() }
 }))
 
+vi.mock('@renderer/components/credentials/CredentialVaultPanel', () => ({
+  CredentialVaultPanel: () => null
+}))
+
 vi.mock('@cherrystudio/ui', async (importOriginal) => {
   const { InputNumber, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } =
     await importOriginal<typeof CherryStudioUi>()

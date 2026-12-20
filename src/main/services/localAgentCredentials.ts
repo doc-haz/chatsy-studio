@@ -3,13 +3,27 @@ import { isDeepStrictEqual } from 'node:util'
 import { safeStorage } from 'electron'
 
 import { agentProviderService } from '@data/services/AgentProviderService'
+import { CREDENTIAL_SCOPES } from '@main/services/credentials/credentialScopes'
+import { credentialVault } from '@main/services/credentials/credentialVault'
 import { LocalAgentConfigurationSchema } from '@shared/ai/localAgent'
 import { isSensitiveKey } from '@shared/utils/redaction'
 
-function decodeEnvironment(encryptedEnv: string | null | undefined) {
+export function decodeLocalAgentEnvironmentValue(encryptedEnv: string | null | undefined): Record<string, string> {
   if (!encryptedEnv) return {}
+  if (credentialVault.isVaultToken(encryptedEnv)) {
+    const text = credentialVault.openToken(encryptedEnv, CREDENTIAL_SCOPES.localAgentEnvironment)
+    return LocalAgentConfigurationSchema.shape.env.parse(JSON.parse(text))
+  }
+  if (credentialVault.requiresEncryptedSecrets() && !credentialVault.isUnlocked()) {
+    credentialVault.getDekOrThrow()
+  }
   const text = safeStorage.decryptString(Buffer.from(encryptedEnv, 'base64'))
   return LocalAgentConfigurationSchema.shape.env.parse(JSON.parse(text))
+}
+
+function decodeEnvironment(encryptedEnv: string | null | undefined) {
+  if (!encryptedEnv) return {}
+  return decodeLocalAgentEnvironmentValue(encryptedEnv)
 }
 
 export function resolveLocalAgentCredentials<T extends { env: Record<string, string>; encryptedEnv: string | null }>(
@@ -59,6 +73,9 @@ export function protectLocalAgentEnvironment<
 }
 
 function encryptEnvironment(env: Record<string, string>): string {
+  if (credentialVault.requiresEncryptedSecrets()) {
+    return credentialVault.sealToken(JSON.stringify(env), CREDENTIAL_SCOPES.localAgentEnvironment)
+  }
   if (
     !safeStorage.isEncryptionAvailable() ||
     (process.platform === 'linux' && safeStorage.getSelectedStorageBackend() === 'basic_text')

@@ -81,6 +81,7 @@ import { CODE_CLI_TOOL_PRESETS } from '@shared/data/presets/codeCliTools'
 import type { CodeCli } from '@shared/types/codeCli'
 import { AbsoluteFilePathSchema } from '@shared/types/file'
 import { LOCAL_AGENT_WEB_UI_IDS } from '@shared/types/managedTool'
+import { CHATSY_ISSUES_URL } from '@shared/utils/chatsyLinks'
 
 import { LocalAgentAdvancedSettings } from './LocalAgentAdvancedSettings'
 import { LocalAgentLogin } from './LocalAgentLogin'
@@ -144,7 +145,7 @@ const DEFAULT_AGENT_ORDER = new Map(
   ].map((id, index) => [id, index])
 )
 
-const LOCAL_AGENTS_FEEDBACK_ISSUE_URL = 'https://github.com/CherryHQ/cherry-studio/issues/24976'
+const LOCAL_AGENTS_FEEDBACK_ISSUE_URL = CHATSY_ISSUES_URL
 
 const logger = loggerService.withContext('LocalAgentDirectory')
 

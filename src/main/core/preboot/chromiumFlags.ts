@@ -41,13 +41,6 @@ export function configureChromiumFlags(): void {
     app.commandLine.appendSwitch('wm-window-animations-disabled')
   }
 
-  // Linux Wayland: enable the xdg-desktop-portal global-shortcut backend so
-  // globalShortcut.register() actually works under Wayland compositors.
-  // https://www.electronjs.org/docs/latest/api/global-shortcut
-  if (isLinuxWayland) {
-    app.commandLine.appendSwitch('enable-features', 'GlobalShortcutsPortal')
-  }
-
   // Linux (X11 and Wayland): set the window class/name so window managers
   // identify the app correctly in alt-tab switchers, docks, etc.
   if (isLinux) {
@@ -61,7 +54,7 @@ export function configureChromiumFlags(): void {
     app.commandLine.appendSwitch('password-store', 'gnome-libsecret')
   }
 
-  // Unconditional Chromium feature flags:
+  // Chromium feature flags:
   // - DocumentPolicyIncludeJSCallStacksInCrashReports: capture JS call stacks
   //   when the renderer is unresponsive (paired with the web-contents-created
   //   handler in preboot/crashTelemetry.ts that sets the Document-Policy
@@ -71,8 +64,17 @@ export function configureChromiumFlags(): void {
   // - PageAllocatorRetryOnCommitFailure: retry memory page commits under
   //   transient commit pressure instead of failing immediately.
   // https://github.com/microsoft/vscode/pull/241640/files
-  app.commandLine.appendSwitch(
-    'enable-features',
-    'DocumentPolicyIncludeJSCallStacksInCrashReports,EarlyEstablishGpuChannel,EstablishGpuChannelAsync,PageAllocatorRetryOnCommitFailure'
-  )
+  const enabledFeatures = [
+    'DocumentPolicyIncludeJSCallStacksInCrashReports',
+    'EarlyEstablishGpuChannel',
+    'EstablishGpuChannelAsync',
+    'PageAllocatorRetryOnCommitFailure',
+    ...(isLinuxWayland ? ['GlobalShortcutsPortal'] : [])
+  ]
+  app.commandLine.appendSwitch('enable-features', enabledFeatures.join(','))
+
+  // Do not emit network error logging (NEL) reports to third parties. The
+  // consent-gated catalog requests must not create unsolicited Cloudflare NEL
+  // traffic; telemetry remains disabled independently.
+  app.commandLine.appendSwitch('disable-features', 'NetworkErrorLogging')
 }
