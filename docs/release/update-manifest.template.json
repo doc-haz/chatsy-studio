@@ -1,0 +1,26 @@
+{
+  "_comment": "TEMPLATE ONLY — placeholder strings are intentionally invalid under the schema and MUST NOT be published. The chatsy-release.yml workflow generates a real manifest with actual size/hashes/HTTPS URL from the built artifact and signs it with a detached Ed25519 .sig.json file. Not consumed by the app while CHATSY_APP_UPDATES_ENABLED=false. See docs/chatsy/NATIVE_UPDATER_SPEC.md.",
+  "schemaVersion": 1,
+  "product": "CHATSY STUDIO",
+  "channel": "beta",
+  "version": "<version>",
+  "releasedAt": "<ISO-8601 UTC timestamp>",
+  "requiresDataBackup": true,
+  "notesUrl": "https://github.com/doc-haz/chatsy-studio/releases/tag/v<version>",
+  "assets": [
+    {
+      "platform": "windows",
+      "arch": "x64",
+      "kind": "portable-zip",
+      "name": "CHATSY-STUDIO-<version>-win-x64-portable.zip",
+      "url": "https://github.com/doc-haz/chatsy-studio/releases/download/v<version>/CHATSY-STUDIO-<version>-win-x64-portable.zip",
+      "size": 0,
+      "sha256": "<64 lowercase hex chars>",
+      "sha512": "<128 lowercase hex chars>",
+      "signature": {
+        "type": "none",
+        "status": "unsigned"
+      }
+    }
+  ]
+}
