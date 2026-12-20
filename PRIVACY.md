@@ -1,8 +1,8 @@
-# CHATSY STUDIO — Privacidad (v0.2.1)
+# CHATSY STUDIO — Privacidad (v0.2.2)
 
 **Actualizado:** 2026-12-20
 
-Este documento describe el tratamiento de datos en CHATSY STUDIO v0.2.1, un derivado
+Este documento describe el tratamiento de datos en CHATSY STUDIO v0.2.2, un derivado
 independiente basado en Cherry Studio 2.2.8 (atribución conservada). Sustituye a la
 política heredada de Cherry Studio en la raíz del repositorio. No es asesoría legal.
 
@@ -77,6 +77,15 @@ Las funciones opcionales del ecosistema (p. ej. CHATSY HOME, Command Code, OpenC
 relay self-hosted si el usuario los configura) solo se contactan si el usuario los
 configura. No hay ofertas comerciales ni llamadas a Cherry Cloud/CherryAI.
 
+En v0.2.2, SiliconFlow usa por defecto el host global `https://api.siliconflow.com` (la
+variante regional `silicon-cn` usa `https://api.siliconflow.cn` solo si el usuario la
+configura y usa). Las capacidades de modelos se extraen de las respuestas `/models` de los
+proveedores ya configurados, sin destinos adicionales. Las solicitudes a proveedores
+canónicos de OpenRouter envían la identidad de aplicación CHATSY STUDIO
+(`HTTP-Referer: https://github.com/doc-haz/chatsy-studio`, `X-OpenRouter-Title:
+CHATSY STUDIO` y `X-Title` de compatibilidad); CHATSY HOME y proveedores personalizados no
+reciben esa atribución automática. No se añadió telemetría ni rastreo.
+
 ## Consentimiento y controles del usuario
 
 - En perfiles nuevos el consentimiento de privacidad de la bienvenida inicia desmarcado
@@ -93,8 +102,9 @@ configura. No hay ofertas comerciales ni llamadas a Cherry Cloud/CherryAI.
 - Los logs pueden contener rutas o metadatos; revísalos antes de compartirlos. La
   redacción de claves sensibles es una mejor esfuerza, no una garantía absoluta.
 - Los artefactos Windows x64 no están firmados Authenticode; verifica SHA-256/SHA-512.
-- v0.2.1 fue validado en copia local Windows x64 con perfil aislado (sin red externa
-  automática); no se ha realizado validación en Linux, USB físico, otra PC o VM limpia;
-  ver `docs/chatsy/PORTABLE_VALIDATION.md`.
+- v0.2.2 fue validado en copia local Windows x64 con perfil aislado y una prueba real de
+  actualización desde v0.2.1 conservando `chatsy-data` (sin red externa automática); no se
+  ha realizado validación en Linux, USB físico, otra PC o VM limpia; ver
+  `docs/chatsy/PORTABLE_VALIDATION.md` y `docs/chatsy/RELEASE_V022.md`.
 - Atribución: CHATSY STUDIO se basa en Cherry Studio 2.2.8 (AGPL-3.0) y conserva
   licencias/avisos de terceros; ver `LICENSE` y `THIRD_PARTY_NOTICES.md`.

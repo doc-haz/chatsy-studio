@@ -1,7 +1,7 @@
-# CHATSY STUDIO v0.2.1 — Almacén de credenciales cifrado
+# CHATSY STUDIO v0.2.2 — Almacén de credenciales cifrado
 
-> Arquitectura introducida en v0.2.0 y vigente en v0.2.1 con validación reforzada de
-> parámetros scrypt.
+> Arquitectura introducida en v0.2.0, vigente en v0.2.1 y v0.2.2 con validación reforzada
+> de parámetros scrypt. v0.2.2 no modifica el formato del vault ni el alcance de cifrado.
 
 ## 1. Resumen
 
@@ -51,7 +51,7 @@ sistema de archivos lo permite.
 cifrados (`chatsy-credential-backup` v1) antes de derivar la KEK. Un archivo o respaldo
 local manipulado con `N`/`r` enormes, salt inválido o una combinación que exceda el
 presupuesto de 64 MiB se rechaza con `VAULT_MALFORMED_FILE` sin reservar memoria
-desmesurada. Los vaults y respaldos legítimos creados por v0.2.0/v0.2.1 usan los valores
+desmesurada. Los vaults y respaldos legítimos creados por v0.2.0/v0.2.1/v0.2.2 usan los valores
 por defecto (`N=32768`, `r=8`, `p=1`, sal de 16 bytes) y siguen siendo compatibles; no se
 debilita AES-256-GCM ni scrypt.
 
@@ -137,7 +137,7 @@ El panel muestra estado, formularios de inicializar/desbloquear/cambiar contrase
 botón de bloqueo, exportación de respaldo, lista de respaldos y restauración. Un
 banner en la ventana principal avisa cuando el almacén está bloqueado o sin inicializar
 y ofrece acceso directo al panel. El bloqueo es manual; no hay temporizador de
-inactividad automático en v0.2.1.
+inactividad automático en v0.2.2.
 
 ## 6. Respaldo cifrado y recuperación
 
@@ -173,7 +173,7 @@ Procedimiento de recuperación:
 - La DEK y los secretos descifrados existen en memoria del proceso mientras el almacén
   está desbloqueado; malware con acceso al proceso o a la sesión del usuario puede
   leerlos.
-- No hay auto-bloqueo por inactividad en v0.2.1.
+- No hay auto-bloqueo por inactividad en v0.2.2.
 - La contraseña mínima de 8 caracteres es una política de producto, no una garantía de
   entropía; se recomienda una contraseña larga y única.
 - Los logs se redactan con el sanitizador existente, pero pueden contener rutas o

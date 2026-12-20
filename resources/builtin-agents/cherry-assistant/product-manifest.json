@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "package": {
     "name": "chatsy-studio",
-    "version": "0.2.1",
+    "version": "0.2.2",
     "description": "Estación de trabajo de inteligencia artificial local y en la nube para CHATSY STUDIO.",
     "homepage": "https://github.com/doc-haz/chatsy-studio"
   },
@@ -988,8 +988,8 @@
     }
   ],
   "providers": {
-    "version": "4a5c189a267b8c77",
-    "count": 70,
+    "version": "214a6ee6b4f79ad7",
+    "count": 71,
     "entries": [
       {
         "id": "cherryin",
@@ -997,7 +997,7 @@
       },
       {
         "id": "silicon",
-        "name": "Silicon"
+        "name": "SiliconFlow"
       },
       {
         "id": "aihubmix",
@@ -1270,6 +1270,10 @@
       {
         "id": "commandcode",
         "name": "Command Code"
+      },
+      {
+        "id": "silicon-cn",
+        "name": "SiliconFlow CN"
       }
     ]
   },

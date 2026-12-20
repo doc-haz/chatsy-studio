@@ -1,17 +1,17 @@
-# CHATSY STUDIO v0.2.1 — Guía portable: uso, actualización, respaldo y recuperación
+# CHATSY STUDIO v0.2.2 — Guía portable: uso, actualización, respaldo y recuperación
 
 ## 1. Verificar e iniciar
 
-1. Descarga el ZIP oficial `CHATSY-STUDIO-0.2.1-win-x64-portable.zip` y los archivos
-   `SHA256SUMS-0.2.1.txt` / `SHA512SUMS-0.2.1.txt` desde la misma fuente.
+1. Descarga el ZIP oficial `CHATSY-STUDIO-0.2.2-win-x64-portable.zip` y los archivos
+   `SHA256SUMS-0.2.2.txt` / `SHA512SUMS-0.2.2.txt` desde la misma fuente.
 2. Verifica el hash antes de extraer (PowerShell):
 
    ```powershell
-   Get-FileHash .\CHATSY-STUDIO-0.2.1-win-x64-portable.zip -Algorithm SHA256
-   Get-FileHash .\CHATSY-STUDIO-0.2.1-win-x64-portable.zip -Algorithm SHA512
+   Get-FileHash .\CHATSY-STUDIO-0.2.2-win-x64-portable.zip -Algorithm SHA256
+   Get-FileHash .\CHATSY-STUDIO-0.2.2-win-x64-portable.zip -Algorithm SHA512
    ```
 
-   Compara con `dist/SHA256SUMS-0.2.1.txt` y `dist/SHA512SUMS-0.2.1.txt`.
+   Compara con `dist/SHA256SUMS-0.2.2.txt` y `dist/SHA512SUMS-0.2.2.txt`.
 3. Extrae **todo** el contenido en una carpeta escribible (disco local o USB). No
    ejecutes desde dentro del ZIP ni desde una ruta de solo lectura.
 4. Ejecuta `CHATSY STUDIO.exe`. En el primer arranque se crea `chatsy-data/` junto al
@@ -39,8 +39,8 @@
 
 ## 3. Mover la carpeta portable (cambio de carpeta, letra de unidad, USB u otra PC)
 
-1. Cierra CHATSY STUDIO por completo (verifica en el Administrador de tareas que no
-   queden procesos `CHATSY STUDIO.exe`).
+1. Cierra CHATSY STUDIO por completo y verifica que no queden procesos
+   `CHATSY STUDIO.exe`.
 2. Copia la carpeta completa, incluida `chatsy-data/`, a la nueva ubicación. No muevas
    solo el ejecutable ni separes `resources/` de `chatsy-data/`.
 3. Abre `CHATSY STUDIO.exe` desde la nueva ruta. La detección se basa en
@@ -54,27 +54,46 @@
    carpeta.
 6. Si la app se abrió antes en modo no portable (por ejemplo, un `win-unpacked` sin
    marcador), su perfil estaba en `%APPDATA%\ChatsyStudio` y `~/.chatsy-studio`; la
-   distribución oficial v0.2.1 (igual que v0.2.0) no usa esas rutas cuando el marcador
+   distribución oficial v0.2.2 (igual que v0.2.1 y v0.2.0) no usa esas rutas cuando el marcador
    portable está presente.
 
-## 4. Actualizar a una nueva versión (por ejemplo 0.2.0 → 0.2.1 o 0.2.1 → 0.3.0)
+## 4. Actualizar a una nueva versión (por ejemplo 0.2.1 → 0.2.2) conservando `chatsy-data`
 
-1. Cierra la aplicación.
-2. Haz una copia completa de la carpeta portable actual (o al menos de `chatsy-data/`)
-   como punto de rollback. Exporta además un respaldo cifrado de credenciales desde el
-   panel del almacén.
-3. Verifica los hashes del ZIP nuevo.
-4. Extrae la versión nueva en una carpeta temporal distinta.
-5. Copia tu carpeta `chatsy-data/` existente dentro de la nueva carpeta extraída (junto
-   al nuevo `CHATSY STUDIO.exe`), o reemplaza en tu carpeta actual todos los archivos de
-   la aplicación conservando `chatsy-data/`.
-6. Abre la nueva versión. Las migraciones de base de datos y del vault se ejecutan al
-   arrancar; el vault conserva la misma contraseña maestra y `vault.json`.
-7. Comprueba arranque, apertura de conversaciones y estado del almacén. Si algo falla,
-   cierra y vuelve a la copia anterior. **No hay downgrade soportado** una vez que una
-   versión nueva migró la base SQLite: para volver atrás usa la copia completa previa.
-8. No hay auto-actualización ni instalador; la actualización es manual y siempre desde un
-   ZIP verificado.
+Todos tus datos persistentes viven en `chatsy-data/` junto al ejecutable; la actualización
+consiste en sustituir el programa sin tocar esa carpeta. Los pasos siguientes son el
+procedimiento seguro validado en v0.2.2 (conserva conversaciones, asistentes importados,
+credenciales/vault, Skills, MCP, bases de conocimiento, ajustes y archivos de usuario):
+
+1. **Cierra la aplicación por completo** y comprueba en el Administrador de tareas que no
+   quede ningún proceso `CHATSY STUDIO.exe` (ni procesos hijos de la app).
+2. **Crea un punto de rollback:** copia toda la carpeta portable actual, o al menos
+   `chatsy-data/` completa, a otra ubicación segura. Si usas el vault, exporta además un
+   respaldo cifrado desde el panel del almacén y guárdalo fuera de la carpeta portable.
+3. **Verifica los hashes del ZIP nuevo** (SHA-256 y SHA-512) contra `SHA256SUMS-<versión>.txt`
+   y `SHA512SUMS-<versión>.txt` de la misma fuente. Si no coinciden, detente.
+4. **Extrae TODO el ZIP nuevo en una carpeta nueva y vacía** (por ejemplo
+   `CHATSY STUDIO 0.2.2`). No extraigas el ZIP encima de la carpeta actual ni ejecutes
+   desde dentro del ZIP. La carpeta nueva aún no contiene `chatsy-data/`.
+5. **Conserva `chatsy-data/`:** con la app cerrada, copia tu carpeta `chatsy-data/`
+   existente (completa, incluidas `profile`, `home`, `config`, `credentials`, `logs`,
+   `backups`, etc.) junto al nuevo `CHATSY STUDIO.exe` en la carpeta nueva.
+   - Alternativa equivalente: en tu carpeta actual, reemplaza únicamente los archivos de la
+     aplicación por los de la versión nueva **sin borrar, mover ni sobrescribir**
+     `chatsy-data/`. No mezcles archivos antiguos de `resources/` con los nuevos.
+   - Nunca separes `chatsy-data/` de la carpeta portable, no la edites con la app abierta y
+     no la sustituyas por una carpeta vacía.
+6. **Abre la nueva versión** desde la carpeta nueva. Las migraciones de base de datos (si
+   las hubiera) y el vault se ejecutan automáticamente al arrancar; `vault.json` conserva
+   la misma contraseña maestra y no requiere reautenticar proveedores.
+7. **Comprueba:** la app arranca en la versión nueva, tus conversaciones se abren con su
+   contenido, tus asistentes importados siguen en la biblioteca, el vault se desbloquea con
+   tu contraseña, y Skills, servidores MCP, bases de conocimiento, ajustes y archivos de
+   usuario están presentes.
+8. **Si algo falla:** cierra la app y restaura la copia completa previa (paso 2). **No hay
+   downgrade soportado** una vez que una versión nueva migró la base SQLite; para volver
+   atrás usa la copia completa anterior.
+9. No hay auto-actualización ni instalador; la actualización es siempre manual desde un ZIP
+   verificado. Conserva el ZIP nuevo y sus checksums como referencia.
 
 ## 5. Respaldos
 

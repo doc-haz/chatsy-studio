@@ -562,3 +562,57 @@ Requisito de aceptación de v0.1.0 (no mejora futura):
 - A-02 Authenticode, segunda PC/VM limpia, USB físicos CHATSY PRIME/LAB, C-01 Linux real,
   N-07 revisión legal, A-06/B-01/B-02, F-05 (`jq`), F-06 (puerto 1001 PID 4), Norton en
   entorno limpio y distribución pública.
+
+## MISIÓN 012 — CHATSY STUDIO v0.2.2 ALWAYS PORTABLE (EXTRA)
+
+- **Fecha:** 2026-12-20. **Rama:** `chatsy-development`. **Base:** `2c137360f4` (v0.2.1).
+- **Commits consolidados:** `7b4f29c98f` (SiliconFlow global/CN), `7276deed38` (capacidades
+  desde metadatos oficiales) y `b4118a2475` (identidad OpenRouter CHATSY STUDIO).
+- **Estado:** release candidate interno Windows x64 construido, empaquetado, validado y
+  documentado; **sin push, sin release público y sin modificar artefactos históricos**.
+- **Restricciones respetadas:** ALWAYS PORTABLE; sin credenciales reales; sin modificar la
+  instalación activa del propietario; sin resolver todavía el favicon OpenRouter; sin nuevas
+  funcionalidades; sin Native Artifacts; commit local únicamente.
+
+### Versión, notas y empaquetado
+
+- Versión `0.2.2` en `package.json`, `CHATSY_VERSION`, `product-manifest.json` (regenerado),
+  notas bilingües en `electron-builder.yml` y `resources/cherry-studio/release-history.json`
+  (sincronizado con `--target-version 0.2.2`), documentación portable y nombres de artefactos.
+- `docs/chatsy/PORTABLE_UPDATE_GUIDE.md`, `LEEME.txt` y `README-PORTABLE.txt` documentan la
+  actualización segura conservando `chatsy-data`; `RELEASE_V022.md` incluye el informe de
+  release, instrucciones breves de verificación OpenRouter y veredicto; actualizados
+  `CHANGELOG.md`, `PORTABLE_VALIDATION.md`, `IDENTITY.md`, `SECURITY.md` (raíz y docs/chatsy),
+  `PRIVACY.md`, `README.md`, `PORTABLE_ARCHITECTURE.md`, `CREDENTIAL_VAULT.md`,
+  `NORTON_DETECTIONS.md`, `THIRD_PARTY_NOTICES.md` y este documento.
+- **ZIP final:** `dist/CHATSY-STUDIO-0.2.2-win-x64-portable.zip` — **449,380,456 bytes**;
+  SHA-256 `dd16b8b1cca93fecffec68f060dcd14b99f9894a1d1ca719bdde6d18e57c4eb0`; SHA-512 `38f3dcb460e6c6db5b2bb6b5f12fcef333a348f6dd7b16f22f327df93c3cf0eb285f6bb88b67aa8f9bb705d75a6c1eac3cd8ebf48bc65609d48b2ae70a5ca3dd`; checksums externos
+  `dist/SHA256SUMS-0.2.2.txt`/`dist/SHA512SUMS-0.2.2.txt` verificados con `Get-FileHash`
+  (`Get-FileHash SHA-256/SHA-512: MATCH_SHA256=true, MATCH_SHA512=true`). `check-chatsy-artifacts`: OK (20,498 entradas asar,
+  432 licencias, 4,555 textos, 1,400 hashes internos, 14 marcadores
+  ausentes). Históricos v0.1.2, v0.2.0 y v0.2.1 intactos.
+
+### Validación
+
+- `pnpm typecheck:node`/`typecheck:web` exit 0; `pnpm chatsy:portable:build` exit 0;
+  `oxfmt --check .` OK (10,905 archivos); `git diff --check` OK; `oxlint --deny-warnings` exit 0, 0 diagnósticos (solo aviso informativo de `@shadcn/lint` en stderr).
+- Checks: `chatsy:i18n:check` OK (7,822/425), `chatsy:branding:check` OK (46/19),
+  `chatsy:providers:check` OK (71/44), `chatsy:artifacts:check` OK,
+  `build:builtin-knowledge:check` OK.
+- Pruebas dirigidas: main 8 archivos/511 passed; provider-registry 47/708; renderer 6/83;
+  shared 1/63; scripts de empaquetado/i18n/manifiesto 3 archivos, 19 passed.
+- **Pruebas reales:** extracción limpia 0.2.2 + extracción limpia 0.2.1 con datos sembrados + actualización copiando chatsy-data (271 archivos idénticos byte a byte) a una extracción limpia 0.2.2: **PASS 99/99 aserciones**, 0 fallos, 3 arranques con cierre código 0 sin cierres forzados, sin hosts externos, conexiones TCP externas ni peticiones al proxy, sin errores de consola; el arranque actualizado mostró el diálogo normal de confirmación de salida por tarea en segundo plano y se confirmó «Interrumpir y salir» sin forzar el proceso. Evidencia en
+  `C:\Users\doc_haz\AppData\Local\Temp\opencode\portable-val-022\evidence\`.
+- **Veredicto final:** **PASS** en validaciones automatizadas y controladas; candidato interno v0.2.2 listo para aceptación del propietario y auditoría independiente; sin release pública.
+
+### Pendientes preservados
+
+- **LIVE PROVIDER VALIDATION PENDING — OWNER ACTION REQUIRED:** verificación de identidad
+  OpenRouter con una solicitud real autorizada (`RELEASE_V022.md` §7), generación real de
+  imágenes con SiliconFlow, Command Code GOAT, OpenCode Go, CHATSY HOME y otros proveedores.
+- **Favicon OpenRouter:** pendiente de publicación pública de un recurso oficial CHATSY y/o
+  solicitud a OpenRouter Support; no existe cabecera/API cliente; el historial de 60.1K tokens
+  bajo Cherry Studio no se migra automáticamente.
+- A-02 Authenticode, segunda PC/VM limpia, USB físicos CHATSY PRIME/LAB, C-01 Linux real,
+  N-07 revisión legal, A-06/B-01/B-02, F-05 (`jq`), F-06 (puerto 1001 PID 4), Norton en entorno
+  limpio y distribución pública.

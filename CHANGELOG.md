@@ -1,5 +1,125 @@
 # CHATSY STUDIO — Changelog
 
+## 0.2.2 — 2026-12-20
+
+> Candidato integrado en la rama `chatsy-development` para validación interna y aceptación del
+> propietario; no es una autorización de distribución pública. Consolida sobre v0.2.1 los commits
+> locales `7b4f29c98f` (SiliconFlow), `7276deed38` (capacidades de modelos) y `b4118a2475`
+> (identidad OpenRouter CHATSY STUDIO). Artefacto final:
+> `dist/CHATSY-STUDIO-0.2.2-win-x64-portable.zip` (449,380,456 bytes; SHA-256
+> `dd16b8b1cca93fecffec68f060dcd14b99f9894a1d1ca719bdde6d18e57c4eb0`; SHA-512 `38f3dcb460e6c6db5b2bb6b5f12fcef333a348f6dd7b16f22f327df93c3cf0eb285f6bb88b67aa8f9bb705d75a6c1eac3cd8ebf48bc65609d48b2ae70a5ca3dd`). Históricos v0.1.2, v0.2.0 y v0.2.1 intactos; sin push ni
+> release público.
+
+### SiliconFlow — global por defecto y China regional opcional
+
+- El preset `silicon` usa por defecto `https://api.siliconflow.com` exacto (sin `/v1`) para
+  `openai-chat-completions` y `anthropic-messages`; la resolución de configuración añade `/v1`
+  exactamente una vez en chat, embeddings, Anthropic Messages, imágenes y `GET /v1/models`, sin
+  `/v1/v1`. Los overrides personalizados de `baseUrl` siguen teniendo prioridad.
+- Nuevo preset independiente y opcional `silicon-cn` (`presetProviderId: 'silicon'`) con
+  `https://api.siliconflow.cn/v1`, Anthropic `https://api.siliconflow.cn`, enlaces `.cn` y los
+  mismos 59 modelos/contratos de razonamiento que Global. `SiliconExtension` acepta el alias y el
+  icono/panel de facturación cubren ambos presets; allowlist de popups `.com`/`.cn` con
+  `sandbox: true`.
+- Enlaces internacionales (API key, docs, modelos, web, facturación/recarga) apuntan a
+  `siliconflow.com`; sin cambios de autenticación (`Authorization: Bearer`/API keys). El seeding
+  insert-only añade `silicon-cn` sin sobrescribir `silicon` ni claves/modelos/endpoints existentes.
+- **Validación real:** sincronización real de catálogo reportada **PASS** por el propietario al
+  usar `https://api.siliconflow.com` sin `/v1` con su API key; generación real de imágenes
+  **PENDING - OWNER ACTION REQUIRED**. Pruebas: provider-registry 47/708 (incluido
+  `silicon-regional.test.ts`), `config.test.ts`, `listModels.test.ts`,
+  `siliconProvider.test.ts`, `ProviderService.readMerge.test.ts`, `oauth.test.ts`,
+  `providerSpecificSettingsRegistry.test.ts`, `MainWindowService` y UI icons.
+
+### Capacidades de modelos — detección oficial y preservación de ajustes
+
+- Nuevo extractor puro `src/main/ai/provider/modelMetadata.ts` y orden canónico compartido en
+  `src/shared/utils/model.ts`: interpreta `architecture.input_modalities`/`output_modalities`/
+  `modality`, `supported_parameters`, `reasoning`, `endpoints`/`supported_endpoints`,
+  `tags`/`modelType`, `capabilities`, `types`/`features`, `sub_type` de SiliconFlow y límites;
+  diferencia reconocimiento de generación (`input image` ≠ `output image`), audio/vídeo/
+  transcripción, embeddings, rerank, tool calling y salida estructurada; programación/traducción
+  con salida de texto siguen siendo conversacionales.
+- Integración en `listModels.ts` para OpenAI-compatibles y proveedores específicos (OpenRouter,
+  SiliconFlow `sub_type=embedding|reranker|text-to-image|image-to-image|speech-to-text|text-to-video`,
+  AIHubMix, Vercel AI Gateway, Copilot, Ollama, LM Studio, PPIO, Poe, CommandCode, Codex,
+  Together, Jina, Hugging Face, OpenAI y fallback).
+- `modelSync.ts` prioriza la metadata oficial cuando declara capacidades/modalidades; el catálogo
+  estático solo completa campos no declarados. `toCreateModelDto` reenvía capacidades y
+  modalidades para modelos custom y preset-backed; `ModelService` guarda solo deltas frente al
+  baseline; `useProviderModelPullReconcile` conserva capacidades/modalidades locales mientras
+  refresca endpoints. Los ajustes manuales/detectados sobreviven a sincronizaciones y
+  actualizaciones de catálogo.
+- Pruebas: `modelMetadata.test.ts`, `listModels.test.ts`, `ModelService.test.ts`,
+  `modelSync.test.ts`, `useProviderModelPullReconcile.test.ts`, `useProviderModelSync.test.tsx`,
+  `ProviderSpecificSettings.test.tsx`, `src/shared/utils/__tests__/model.test.ts`. Validación
+  real contra APIs con credenciales del propietario: **PENDING - OWNER ACTION REQUIRED**.
+
+### Identidad de aplicación OpenRouter — CHATSY STUDIO
+
+- `src/main/utils/http.ts`: `defaultAppHeaders` usa la URL oficial existente del proyecto
+  `https://github.com/doc-haz/chatsy-studio` (`CHATSY_REPOSITORY_URL`) en `HTTP-Referer` y
+  `APP_NAME` en `X-Title`, eliminando `https://cherry-ai.com` como valor por defecto. Nuevo
+  `openRouterAppHeaders` añade `X-OpenRouter-Title: CHATSY STUDIO` manteniendo `X-Title` como
+  alias de compatibilidad.
+- `src/main/ai/utils/provider.ts`: `getProviderAppHeaders` aplica el trío OpenRouter solo a
+  proveedores canónicos/registrados de OpenRouter; los demás canónicos reciben el par genérico y
+  CHATSY HOME/custom (`presetProviderId: null` o copias con id propio) siguen sin atribución
+  automática, conservando sus `settings.extraHeaders`. Cubre chat, razonamiento, visión, Anthropic
+  Messages, embeddings, imágenes, reranking y listado de modelos.
+- **Favicon PENDING:** OpenRouter no expone cabecera ni API cliente para el icono; la nueva app
+  queda separada de Cherry Studio, pero el favicon CHATSY requiere que el propietario aloje
+  públicamente un recurso oficial existente y/o lo solicite a OpenRouter Support. No se inventó
+  ningún dominio; el historial previo de 60.1K tokens bajo «Cherry Studio» no se migra
+  automáticamente. Instrucciones breves de confirmación en `docs/chatsy/RELEASE_V022.md` §7.
+- Pruebas: `http.test.ts`, `providerAttributionHeaders.test.ts`, `config.test.ts`,
+  `listModels.test.ts`, `transport.test.ts`, `McpServerService.test.ts`. No se tocaron
+  credenciales, conversaciones, bases de conocimiento ni avisos legales.
+
+### Empaquetado, actualización portable y conservación de datos
+
+- Versión `0.2.2` en `package.json`, `CHATSY_VERSION`, `product-manifest.json`,
+  `electron-builder.yml`, `resources/cherry-studio/release-history.json`, documentación portable y
+  nombres de artefactos. Sin cambios en `appId`, protocolo, layout portable, formato del vault ni
+  identidad visual.
+- `docs/chatsy/PORTABLE_UPDATE_GUIDE.md`, `LEEME.txt` y `README-PORTABLE.txt` documentan el
+  procedimiento seguro de actualización: cerrar la app, copiar la carpeta/`chatsy-data` como
+  rollback, verificar hashes, extraer el ZIP nuevo en una carpeta nueva y copiar `chatsy-data/`
+  junto al nuevo ejecutable (o reemplazar solo archivos de app conservando `chatsy-data/`), abrir
+  y comprobar. Sin autoactualización ni instalador; tras migrar SQLite no hay downgrade soportado.
+- Se conservan conversaciones, asistentes importados, credenciales/vault, Skills, servidores MCP,
+  bases de conocimiento, ajustes y archivos de usuario; prueba real desde extracción limpia y
+  actualización v0.2.1 → v0.2.2 registrada en `docs/chatsy/PORTABLE_VALIDATION.md` y
+  `docs/chatsy/RELEASE_V022.md`.
+
+### Verificación v0.2.2
+
+- `pnpm typecheck:node`/`typecheck:web` exit 0; `pnpm chatsy:portable:build` exit 0;
+  `oxfmt --check .` OK (10,905 archivos); `oxlint --deny-warnings` exit 0, 0 diagnósticos (solo aviso informativo de `@shadcn/lint` en stderr); `git diff --check` OK.
+- Checks: `chatsy:i18n:check` OK (7,822/425 claves), `chatsy:branding:check` OK (46/19),
+  `chatsy:providers:check` OK (71/44), `chatsy:artifacts:check` OK y
+  `build:builtin-knowledge:check` OK.
+- Pruebas dirigidas: main 8 archivos/511 passed; provider-registry 47/708; renderer 6/83; shared
+  1/63; scripts de empaquetado/i18n/manifiesto 3 archivos, 19 passed.
+- **ZIP y hashes:** `CHATSY-STUDIO-0.2.2-win-x64-portable.zip` 449,380,456 bytes; SHA-256
+  `dd16b8b1cca93fecffec68f060dcd14b99f9894a1d1ca719bdde6d18e57c4eb0`; SHA-512 `38f3dcb460e6c6db5b2bb6b5f12fcef333a348f6dd7b16f22f327df93c3cf0eb285f6bb88b67aa8f9bb705d75a6c1eac3cd8ebf48bc65609d48b2ae70a5ca3dd`; `SHA256SUMS-0.2.2.txt`/`SHA512SUMS-0.2.2.txt`
+  recalculados con `Get-FileHash` (`Get-FileHash SHA-256/SHA-512: MATCH_SHA256=true, MATCH_SHA512=true`). `check-chatsy-artifacts` OK
+  (20,498 entradas asar, 432 licencias, 4,555 textos,
+  1,400 hashes internos, 14 marcadores ausentes).
+- **Prueba real:** extracción limpia 0.2.2 + extracción limpia 0.2.1 con datos sembrados + actualización copiando chatsy-data (271 archivos idénticos byte a byte) a una extracción limpia 0.2.2: **PASS 99/99 aserciones**, 0 fallos, 3 arranques con cierre código 0 sin cierres forzados, sin hosts externos, conexiones TCP externas ni peticiones al proxy, sin errores de consola; el arranque actualizado mostró el diálogo normal de confirmación de salida por tarea en segundo plano y se confirmó «Interrumpir y salir» sin forzar el proceso. Evidencia en
+  `C:\Users\doc_haz\AppData\Local\Temp\opencode\portable-val-022\evidence\`.
+- **Históricos intactos:** v0.1.2, v0.2.0 y v0.2.1 en `dist/` sin cambios.
+
+### Pendientes y acciones del propietario
+
+- **LIVE PROVIDER VALIDATION PENDING - OWNER ACTION REQUIRED:** confirmar la nueva app OpenRouter
+  con una solicitud real autorizada (ver `RELEASE_V022.md` §7), generación real de imágenes con
+  SiliconFlow, Command Code GOAT, OpenCode Go, CHATSY HOME y otros proveedores con credenciales
+  reales. Favicon OpenRouter pendiente de publicación pública/solicitud a soporte.
+- A-02 Authenticode, segunda PC/VM limpia, USB físicos CHATSY PRIME/LAB, Linux x64 real (C-01),
+  revisión legal N-07, Norton en entorno limpio, riesgos A-06/B-01/B-02, F-05 (`jq`), F-06
+  (puerto 1001 PID 4) y fallos ambientales de watcher/symlinks/timeout de lote.
+
 ## 0.2.1 — 2026-12-20
 
 > Candidato integrado en la rama `chatsy-development` para validación interna y aceptación del

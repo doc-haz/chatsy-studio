@@ -1,4 +1,4 @@
-CHATSY STUDIO 0.2.1 — ALWAYS PORTABLE (Windows x64)
+CHATSY STUDIO 0.2.2 — ALWAYS PORTABLE (Windows x64)
 
 This is a self-contained portable ZIP. There is no NSIS installer, no self-extracting
 stub (SFX), no Windows Registry writes, no administrator rights required and no
@@ -10,6 +10,18 @@ QUICK START
 2. Run "CHATSY STUDIO.exe" from the extracted folder.
 3. To move the distribution to another folder, drive or PC, close the app first and
    copy the whole folder (including chatsy-data).
+
+SAFE UPDATE FROM 0.2.1 OR ANOTHER VERSION
+1. Close CHATSY STUDIO completely and verify the new ZIP checksums.
+2. Extract the ENTIRE new ZIP into a new folder (do not extract it over the current
+   folder) and copy your existing chatsy-data/ folder next to the new "CHATSY STUDIO.exe".
+   Alternatively, replace only the application files in your current folder while
+   keeping chatsy-data/.
+3. Start the new version. Conversations, imported assistants, credentials and vault
+   (same master password), Skills, MCP servers, knowledge bases, settings and user files
+   are preserved. Never copy or edit chatsy-data/ while the app is open. Keep a full
+   backup of the previous folder for rollback: once the database is migrated there is
+   no supported downgrade. Details in docs/PORTABLE_UPDATE_GUIDE.md.
 
 PERSISTENT DATA
 All data written during normal use stays inside the portable folder, under chatsy-data/:
@@ -61,7 +73,7 @@ REMOTE CATALOGS AND NETWORK
 
 SECURITY AND NORTON
 - Windows x64 artifacts are unsigned (Authenticode NotSigned). Verify SHA-256 and
-  SHA-512 with SHA256SUMS-0.2.1.txt / SHA512SUMS-0.2.1.txt before running.
+  SHA-512 with SHA256SUMS-0.2.2.txt / SHA512SUMS-0.2.2.txt before running.
 - The earlier Norton IDP.HELU.PSD11 detection for the 0.1.2 SFX portable is documented
   in docs/NORTON_DETECTIONS.md. This release uses a ZIP with win-unpacked and no
   extraction to %TEMP%; Norton is never disabled and no exclusions are created.

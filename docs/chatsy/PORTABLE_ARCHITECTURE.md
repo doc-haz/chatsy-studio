@@ -1,13 +1,13 @@
-# CHATSY STUDIO v0.2.1 — Arquitectura portable (`ALWAYS PORTABLE`)
+# CHATSY STUDIO v0.2.2 — Arquitectura portable (`ALWAYS PORTABLE`)
 
-> Estado: arquitectura introducida en v0.2.0, vigente en v0.2.1 y empaquetada como ZIP
-> portable Windows x64. La validación en USB físico, otra PC Windows y Linux x64 sigue
-> pendiente; ver `PORTABLE_VALIDATION.md`.
+> Estado: arquitectura introducida en v0.2.0, vigente en v0.2.1 y v0.2.2, y empaquetada
+> como ZIP portable Windows x64. La validación en USB físico, otra PC Windows y Linux x64
+> sigue pendiente; ver `PORTABLE_VALIDATION.md`.
 
 ## 1. Objetivo y contrato de distribución
 
 - La distribución oficial de Windows x64 es un único ZIP portable autocontenido:
-  `CHATSY-STUDIO-0.2.1-win-x64-portable.zip`.
+  `CHATSY-STUDIO-0.2.2-win-x64-portable.zip`.
 - No se genera instalador NSIS ni autoextraíble (SFX) de 7z/NSIS. El ZIP contiene
   directamente el árbol `win-unpacked` de Electron más el marcador portable y la
   documentación.
@@ -16,9 +16,9 @@
 - No se escribe en el Registro de Windows, no se registran protocolos ni accesos
   directos, no se requieren permisos de administrador y no hay actualizaciones
   automáticas (`CHATSY_APP_UPDATES_ENABLED = false`).
-- Los artefactos históricos v0.1.2 y v0.2.0 de `dist/` no se sobrescriben al empaquetar:
-  el build v0.2.1 usa `.portable-build/` como salida intermedia y solo agrega el ZIP y
-  sus checksums versionados a `dist/`.
+- Los artefactos históricos v0.1.2, v0.2.0 y v0.2.1 de `dist/` no se sobrescriben al
+  empaquetar: el build v0.2.2 usa `.portable-build/` como salida intermedia y solo agrega el
+  ZIP y sus checksums versionados a `dist/`.
 
 ## 2. Detección del modo portable
 
@@ -50,7 +50,7 @@ se conserva `CS_DEV_PROFILE_ROOT`/perfil de desarrollo.
 ## 3. Layout de la carpeta portable
 
 ```
-CHATSY-STUDIO-0.2.1-win-x64-portable/
+CHATSY-STUDIO-0.2.2-win-x64-portable/
 ├─ CHATSY STUDIO.exe
 ├─ chatsy-portable.json
 ├─ LEEME.txt
@@ -171,14 +171,24 @@ pnpm chatsy:artifacts:check
 4. Genera `SHA256SUMS.txt` interno para todos los archivos del árbol.
 5. Ejecuta `scripts/chatsy/check-chatsy-artifacts.mjs --unpacked .portable-build/win-unpacked`
    **antes** de escribir en `dist/`; valida la versión dinámica de `package.json`
-   (`0.2.1` en este candidato), marcadores prohibidos, ausencia de recursos heredados,
+   (`0.2.2` en este candidato), marcadores prohibidos, ausencia de recursos heredados,
    licencias de Electron/Chromium/dependencias y la integridad de `SHA256SUMS.txt`.
-6. Crea `dist/CHATSY-STUDIO-0.2.1-win-x64-portable.zip` (raíz del ZIP = contenido de
-   `win-unpacked`), `dist/SHA256SUMS-0.2.1.txt` y `dist/SHA512SUMS-0.2.1.txt` calculando
-   ambos hashes en streaming, sin tocar los artefactos históricos v0.1.2 ni v0.2.0. Si
-   falla la creación del ZIP/checksums, elimina solo las salidas parciales de 0.2.1.
+6. Crea `dist/CHATSY-STUDIO-0.2.2-win-x64-portable.zip` (raíz del ZIP = contenido de
+   `win-unpacked`), `dist/SHA256SUMS-0.2.2.txt` y `dist/SHA512SUMS-0.2.2.txt` calculando
+   ambos hashes en streaming, sin tocar los artefactos históricos v0.1.2, v0.2.0 ni v0.2.1.
+   Si falla la creación del ZIP/checksums, elimina solo las salidas parciales de 0.2.2.
 
-## 8. Límites conocidos y pendientes de portabilidad
+## 8. Actualización y conservación de `chatsy-data`
+
+Para actualizar (por ejemplo 0.2.1 → 0.2.2) se cierra la app, se verifica y extrae el ZIP
+nuevo en una carpeta nueva y se copia `chatsy-data/` existente junto al nuevo ejecutable
+—o se reemplazan solo los archivos de la aplicación manteniendo `chatsy-data/`— antes de
+arrancar. El procedimiento completo, con rollback y comprobaciones, está en
+`PORTABLE_UPDATE_GUIDE.md`; v0.2.2 conserva conversaciones, asistentes importados,
+credenciales/vault, Skills, MCP, bases de conocimiento, ajustes y archivos de usuario sin
+cambiar el layout portable ni el formato del vault.
+
+## 9. Límites conocidos y pendientes de portabilidad
 
 - La firma Authenticode sigue pendiente: todos los ejecutables Windows son `NotSigned`.
 - No se ha probado en un USB físico, en otra PC Windows ni en una VM limpia.
