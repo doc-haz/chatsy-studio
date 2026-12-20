@@ -204,6 +204,51 @@ Metodología: ZIP final extraído con 7-Zip en `…\portable-val-021\CHATSY STUD
   el ZIP v0.2.1 existente en `dist/` es el artefacto previo a este hotfix y no se regeneró en
   esta pasada.
 
+### A.6 Hotfix capacidades de modelos (2026-12-20)
+
+- **Causa raíz:** `listModels.ts` no interpretaba la mayoría de los metadatos oficiales
+  (`architecture.input_modalities`/`output_modalities`, `supported_parameters`, `reasoning`,
+  `endpoints`, `tags`/`modelType`, `capabilities` anidadas, `sub_type` de SiliconFlow,
+  `features`/`types` de AIHubMix) y devolvía capacidades vacías o parciales; en renderer,
+  `enrichFetchedModels` reemplazaba `capabilities`, modalidades, límites y `endpointTypes`
+  detectados con el catálogo estático, y `toCreateModelDto` no enviaba capacidades para modelos
+  preset-backed ni modalidades, perdiendo la clasificación oficial al importar. Los selectores
+  por defecto (razonamiento, visión, imágenes, embeddings, chat) dependían de esos campos.
+- **Solución:** nuevo `src/main/ai/provider/modelMetadata.ts` (extracción defensiva y orden
+  canónico compartido en `src/shared/utils/model.ts`); integración en fetchers OpenAI-compatibles
+  y específicos (OpenRouter, SiliconFlow `sub_type`, PPIO embeddings, Ollama/LM Studio visión,
+  Copilot, Vercel Gateway, AIHubMix, Poe/CommandCode, Codex, Together, Jina/Hugging Face,
+  OpenAI y fallback); `modelSync.ts` prioriza la metadata oficial y usa el catálogo solo como
+  relleno no contradictorio; `toCreateModelDto` reenvía capacidades y modalidades detectadas;
+  `useProviderModelPullReconcile` conserva capacidades/modalidades locales de filas existentes
+  al refrescar endpoints. Los deltas manuales de `user_model` siguen intactos y el catálogo no
+  sobrescribe ajustes manuales.
+- **Reconocimiento vs generación:** capacidades y modalidades separadas (`image-recognition`/
+  `input image` no equivalen a `image-generation`/`output image`; `output embeddings` →
+  `embedding` con salida `vector`; audio/vídeo/transcripción diferenciados; programación y
+  traducción con salida de texto permanecen conversacionales). La capacidad detectada no altera
+  por sí sola la disponibilidad/autorización del proveedor/modelo.
+- **Casos de aceptación verificados por pruebas de regresión:** Mistral 5 Flash = razonamiento,
+  visión, tool calling y salida estructurada; Mistral 5 Nano según su payload de metadatos (sin
+  flags de razonamiento no se marca razonamiento); GPT-6 Luna Pro según metadatos (incluye
+  entrada de archivos e imagen); FLUX.1 Schnell y Z-Image Turbo = generación de imágenes vía
+  `sub_type=text-to-image` de SiliconFlow, salida imagen y selección en pintura; GLM-5.4 =
+  visión + vídeo + razonamiento + tool calling + salida estructurada sin generación de imágenes;
+  Qwen3 Embedding 8B = embeddings con salida vector y selector de embeddings; actualización de
+  catálogo y ajuste manual preservados en `ModelService`.
+- **Pruebas ejecutadas:** `typecheck:node` y `typecheck:web` OK; main `listModels` +
+  `modelMetadata` + `ModelService` 3 archivos/**259 passed**; main relacionado 6 archivos/**272
+  passed**; renderer `modelSync` + `useProviderModelPullReconcile` 2 archivos/**48 passed**;
+  renderer relacionado 4 archivos/**72 passed**; shared `model.test.ts` **63 passed**; checks
+  `chatsy:i18n:check`, `chatsy:providers:check`, `chatsy:branding:check`, `oxfmt --check` y
+  `git diff --check` registrados en la verificación final de la pasada.
+- **Estado y pendientes:** el ZIP `dist/CHATSY-STUDIO-0.2.1-win-x64-portable.zip` y sus hashes
+  permanecen intactos (no incluyen este hotfix); no se hizo push ni release. Validación real
+  contra APIs con credenciales del propietario y regeneración/aceptación del ZIP actualizado:
+  **PENDING — OWNER ACTION REQUIRED**. La consulta pública de catálogos de OpenRouter, AIHubMix y
+  Vercel AI Gateway durante la investigación confirmó las formas de metadatos usadas en los
+  fixtures, sin usar ni exponer credenciales.
+
 ---
 
 ## Histórico v0.2.0 — Validación y evidencia

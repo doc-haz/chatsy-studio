@@ -111,6 +111,80 @@
   scripts system-provider-ids 2 passed; typecheck node/web, i18n (7,822 claves), branding y
   providers (71 proveedores/44 OpenAI-compatible) OK.
 
+### Hotfix capacidades de modelos — detección oficial, clasificación y preservación
+
+- **Causa raíz:** los fetchers de `listModels.ts` descartaban la mayoría de los metadatos
+  oficiales de `/models` y solo marcaban capacidades en casos aislados (OpenRouter imagen/rerank,
+  Gemini por métodos, Ollama tools/thinking, etc.); además `enrichFetchedModels` en
+  `modelSync.ts` sobrescribía `capabilities`, modalidades y límites detectados con el catálogo
+  estático, y `toCreateModelDto` omitía `capabilities` en filas con `presetModelId` y no enviaba
+  modalidades. Los selectores de modelos predeterminados y las pestañas de tipo leían esos campos
+  incompletos. OpenRouter no interpretaba `architecture`, `supported_parameters`, `reasoning` ni
+  `endpoints`; SiliconFlow no consultaba sus familias `sub_type`; PPIO no marcaba embeddings y
+  Ollama/LM Studio ignoraban `vision`.
+- **Metadatos oficiales:** nuevo helper puro `src/main/ai/provider/modelMetadata.ts` que
+  normaliza `architecture.input_modalities`/`output_modalities`, `architecture.modality`,
+  `supported_parameters` (array o registro), `reasoning` (descriptor/booleano), `endpoints` y
+  `supported_endpoints`, `tags`/`modelType` (Vercel Gateway), `capabilities` (Copilot/Ollama/LM
+  Studio), `types`/`features`/modalidades en texto separado por comas (AIHubMix) y límites.
+  Diferencia conversación, razonamiento, visión, generación de imágenes, audio
+  (reconocimiento/generación/transcripción), vídeo (reconocimiento/generación), embeddings,
+  rerank, tool calling y salidas estructuradas; los modelos de programación/traducción con salida
+  `text` siguen siendo conversacionales. El reconocimiento (`input image` →
+  `image-recognition`, `input audio` → `audio-recognition`, etc.) no implica generación
+  (`output image` → `image-generation`, `output embeddings` → `embedding`). El orden canónico de
+  capacidades se comparte en `src/shared/utils/model.ts` (`MODEL_CAPABILITY_ORDER` /
+  `orderModelCapabilities`) para evitar deltas falsos por orden distinto.
+- **Integración por proveedor:** `listModels.ts` usa el extractor en el fallback OpenAI-compatible
+  y en OpenAI, Together, Jina, Hugging Face, AIHubMix, Vercel AI Gateway, Codex, Copilot, Poe,
+  CommandCode, NewAPI/TokenDance (metadatos y endpoints existentes), PPIO (embeddings), Ollama y
+  LM Studio (`vision` y modalidad de imagen). OpenRouter combina `/models`,
+  `/embeddings/models`, `/images/models` y rerank, interpretando `architecture`,
+  `supported_parameters`, `reasoning` y `endpoints`; los endpoints no-chat se guardan como
+  `endpointTypes` (p. ej. `openai-embeddings`), mientras los endpoints chat no alteran el
+  enrutado por defecto. SiliconFlow consulta `sub_type=embedding|reranker|text-to-image|image-to-image|speech-to-text|text-to-video`
+  sobre `/v1/models` (tolerante a fallos opcionales), por lo que FLUX.1 Schnell y Z-Image Turbo se
+  clasifican como generadores de imágenes sin depender de nombres ni del catálogo. Los campos
+  opcionales se declaran permisivos en `listModelsSchemas.ts`.
+- **Prioridad y ajustes manuales:** en `modelSync.ts`, la metadata oficial de la API prevalece
+  cuando declara capacidades/modalidades; el catálogo solo completa categorías no declaradas (si
+  la API publica input y output, no resucita flags estáticos no confirmados). `toCreateModelDto`
+  envía capacidades ordenadas y `inputModalities`/`outputModalities` tanto para modelos custom
+  como preset-backed; `ModelService` guarda únicamente los deltas distintos del baseline, de modo
+  que los valores iguales al catálogo no se congelan y los ajustes manuales/detectados se
+  conservan tras actualizaciones de catálogo. En el drawer de sincronización,
+  `useProviderModelPullReconcile` conserva capabilities y modalidades locales de filas
+  existentes mientras refresca `endpointTypes` descubiertos, sin modificar la base de datos.
+- **Casos de aceptación cubiertos con regresiones:** Mistral 5 Flash = razonamiento (+ visión,
+  tool calling y salida estructurada); Mistral 5 Nano según sus metadatos (el fixture sin flags
+  de razonamiento no es razonamiento, sin heurística de nombre); GPT-6 Luna Pro según metadatos
+  (razonamiento, visión, tool calling, salida estructurada y entrada de archivos); FLUX.1 Schnell
+  y Z-Image Turbo = `image-generation` con salida imagen; GLM-5.4 = visión + vídeo + razonamiento
+  + tool calling + salida estructurada, sin generación de imágenes; Qwen3 Embedding 8B =
+  `embedding` con salida `vector`, selector de embeddings y exclusión de chat; programación y
+  traducción permanecen en conversación. Las pruebas de `ModelService` crean una fila preset con
+  capabilities/modalidades detectadas y verifican que un cambio posterior de catálogo y un ajuste
+  manual no las sobrescriben; filas sin delta siguen heredando campos nuevos del catálogo.
+- **Archivos modificados:** nuevos `src/main/ai/provider/modelMetadata.ts` y
+  `src/main/ai/provider/__tests__/modelMetadata.test.ts`; actualizados
+  `src/main/ai/provider/listModels.ts`, `listModelsSchemas.ts`, `src/shared/utils/model.ts`,
+  `src/renderer/pages/settings/ProviderSettings/utils/modelSync.ts`,
+  `src/renderer/pages/settings/ProviderSettings/ModelList/useProviderModelPullReconcile.ts` y
+  pruebas de `listModels`, `modelSync`, `ModelService` y `useProviderModelPullReconcile`.
+- **Pruebas/checks ejecutados:** `typecheck:node` y `typecheck:web` OK; lote main
+  `listModels` + `modelMetadata` + `ModelService`: 3 archivos/**259 passed**; lote main
+  relacionado (`listModels.codex`, `listModels.integration`, `config`,
+  `ProviderRegistryService` ×3): 6 archivos/**272 passed**; renderer `modelSync` +
+  `useProviderModelPullReconcile`: 2 archivos/**48 passed**; renderer relacionado
+  (`modelListDerivedState`, `helpers`, `modelPurpose`, `useProviderModelSync`): 4 archivos/**72
+  passed**; shared `model.test.ts`: **63 passed**.
+- **Alcance y pendientes:** no se tocaron autenticación, credenciales, conversaciones, vault ni
+  artefactos históricos; el ZIP de `dist/` sigue sin incorporar este hotfix. La validación real
+  contra las APIs con credenciales del propietario y el empaquetado/validación del ZIP actualizado
+  quedan **PENDING — OWNER ACTION REQUIRED**. La consulta pública de catálogos de OpenRouter,
+  AIHubMix y Vercel durante la investigación confirmó las formas de metadatos usadas en los
+  fixtures; no se compartieron claves.
+
 ### Documentación, empaquetado y validación
 
 - Nuevos: `docs/chatsy/AUDIT_V021_EXTRA.md`, `docs/chatsy/RELEASE_CANDIDATE_V021.md`,

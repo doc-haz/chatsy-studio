@@ -16,6 +16,17 @@ vi.mock('@main/data/services/utils/registryDataPaths', () => ({
 import type * as CustomFetchModule from '@main/ai/utils/customFetch'
 import type * as ProviderRegistryModule from '@main/data/services/ProviderRegistryService'
 import { ENDPOINT_TYPE, type EndpointType, MODALITY, MODEL_CAPABILITY } from '@shared/data/types/model'
+import {
+  isAudioModel,
+  isEmbeddingModel,
+  isGenerateImageModel,
+  isGenerateVideoModel,
+  isNonChatModel,
+  isReasoningModel,
+  isRerankModel,
+  isSpeechToTextModel,
+  isVisionModel
+} from '@shared/utils/model'
 
 import lmStudioModels from '../../__tests__/fixtures/lmstudio-models.json'
 import { makeModel } from '../../__tests__/fixtures/model'
@@ -1396,7 +1407,8 @@ describe('listModels — openRouterFetcher image models', () => {
         group: 'embedding',
         ownedBy: 'embed-owner',
         description: undefined,
-        capabilities: [],
+        capabilities: [MODEL_CAPABILITY.EMBEDDING],
+        outputModalities: [MODALITY.VECTOR],
         supportsStreaming: true,
         isEnabled: true,
         isHidden: false
@@ -1410,6 +1422,7 @@ describe('listModels — openRouterFetcher image models', () => {
         ownedBy: 'image-owner',
         description: undefined,
         capabilities: [MODEL_CAPABILITY.IMAGE_GENERATION],
+        outputModalities: [MODALITY.IMAGE],
         endpointTypes: [ENDPOINT_TYPE.OPENAI_IMAGE_GENERATION],
         supportsStreaming: true,
         isEnabled: true,
@@ -2362,7 +2375,7 @@ describe('listModels — Poe declared chat endpoints', () => {
       expect(models).toHaveLength(1)
       expect(models[0]).toMatchObject({ apiModelId: id, name: id, ownedBy: 'Example owner' })
       expect(models[0].endpointTypes).toEqual(endpointTypes)
-      expect(models[0].capabilities).toEqual([])
+      expect(models[0].capabilities).toEqual(id === 'veo-3.1' ? [MODEL_CAPABILITY.VIDEO_GENERATION] : [])
     }
   )
 
@@ -2525,5 +2538,338 @@ describe('listModels — Command Code advertised routes', () => {
     expect(request.abortSignal).toBe(signal)
     expect(new Headers(request.headers).get('authorization')).toBe('Bearer AIza-secret-key')
     expect(new Headers(request.headers).get('x-custom')).toBe('keep')
+  })
+})
+
+describe('listModels — official metadata capability detection', () => {
+  const respond = <T>(data: T[]) => Promise.resolve({ value: { data } })
+
+  const makeOpenRouterProvider = () =>
+    makeProvider({
+      id: 'openrouter',
+      defaultChatEndpoint: ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS,
+      endpointConfigs: {
+        [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]: {
+          adapterFamily: 'openrouter',
+          baseUrl: 'https://openrouter.ai/api/v1/',
+          modelsApiUrls: {
+            default: 'https://openrouter.example/models',
+            embedding: 'https://openrouter.example/embeddings/models',
+            image: 'https://openrouter.example/images/models',
+            reranker: 'https://openrouter.example/rerank/models'
+          }
+        }
+      }
+    })
+
+  it('classifies OpenRouter models from architecture, supported_parameters, reasoning and endpoints', async () => {
+    const reasoningDescriptor = {
+      mandatory: false,
+      default_enabled: true,
+      supported_efforts: ['max', 'high', 'medium', 'low', 'none'],
+      default_effort: 'medium'
+    }
+    aiSdkGetFromApiMock.mockImplementation(({ url }: { url: string }) => {
+      if (url.endsWith('/embeddings/models')) {
+        return respond([
+          {
+            id: 'qwen/qwen3-embedding-8b',
+            name: 'Qwen: Qwen3 Embedding 8B',
+            architecture: {
+              modality: 'text->embeddings',
+              input_modalities: ['text'],
+              output_modalities: ['embeddings']
+            },
+            supported_parameters: [],
+            endpoints: ['/api/v1/embeddings'],
+            input_modalities: [{ type: 'text' }],
+            output_modalities: [{ type: 'embeddings' }]
+          }
+        ])
+      }
+      if (url.endsWith('/images/models')) {
+        return respond([
+          {
+            id: 'black-forest-labs/flux-3-image',
+            name: 'Black Forest Labs: FLUX 3 Image',
+            architecture: { input_modalities: ['text'], output_modalities: ['image'] },
+            supported_parameters: { aspect_ratio: { type: 'enum', values: ['1:1', '16:9'] } },
+            endpoints: '/api/v1/images/models/black-forest-labs/flux-3-image/endpoints'
+          }
+        ])
+      }
+      if (url.endsWith('/rerank/models')) return respond([])
+      return respond([
+        {
+          id: 'mistralai/mistral-5-flash',
+          name: 'Mistral: Mistral 5 Flash',
+          owned_by: 'mistralai',
+          architecture: {
+            modality: 'text+image->text',
+            input_modalities: ['text', 'image'],
+            output_modalities: ['text']
+          },
+          supported_parameters: [
+            'include_reasoning',
+            'reasoning',
+            'reasoning_effort',
+            'structured_outputs',
+            'response_format',
+            'tool_choice',
+            'tools'
+          ],
+          reasoning: { mandatory: true, default_enabled: true, supported_efforts: ['max', 'high', 'low'] },
+          endpoints: ['/api/v1/chat/completions', '/api/v1/responses'],
+          context_length: 1_048_576
+        },
+        {
+          // Same family name as Flash but its published metadata omits reasoning.
+          id: 'mistralai/mistral-5-nano',
+          name: 'Mistral: Mistral 5 Nano',
+          architecture: { input_modalities: ['text'], output_modalities: ['text'] },
+          supported_parameters: ['tools', 'structured_outputs'],
+          endpoints: ['/api/v1/chat/completions']
+        },
+        {
+          id: 'openai/gpt-6-luna-pro',
+          name: 'OpenAI: GPT-6 Luna Pro',
+          architecture: {
+            modality: 'text+image+file->text',
+            input_modalities: ['file', 'image', 'text'],
+            output_modalities: ['text']
+          },
+          supported_parameters: [
+            'include_reasoning',
+            'reasoning',
+            'reasoning_effort',
+            'structured_outputs',
+            'tool_choice',
+            'tools'
+          ],
+          reasoning: reasoningDescriptor,
+          endpoints: ['/api/v1/chat/completions', '/api/v1/responses'],
+          context_length: 1_050_000
+        },
+        {
+          id: 'z-ai/glm-5.4',
+          name: 'Z.ai: GLM 5.4',
+          architecture: {
+            modality: 'text+image+video->text',
+            input_modalities: ['text', 'image', 'video'],
+            output_modalities: ['text']
+          },
+          supported_parameters: ['reasoning', 'reasoning_effort', 'structured_outputs', 'tools'],
+          reasoning: reasoningDescriptor,
+          endpoints: ['/api/v1/chat/completions', '/api/v1/messages', '/api/v1/responses']
+        },
+        {
+          id: 'acme/coding-translation-chat',
+          name: 'Acme Coding and Translation',
+          architecture: { input_modalities: ['text'], output_modalities: ['text'] },
+          supported_parameters: ['tools', 'reasoning'],
+          endpoints: ['/api/v1/chat/completions']
+        }
+      ])
+    })
+
+    const { models } = await listModels(makeOpenRouterProvider(), undefined, { throwOnError: true })
+    const byId = (id: string) => {
+      const model = models.find((candidate) => candidate.apiModelId === id)
+      if (!model) throw new Error(`missing model ${id}`)
+      return model as never as Parameters<typeof isNonChatModel>[0]
+    }
+
+    const mistralFlash = byId('mistralai/mistral-5-flash')
+    expect(mistralFlash.capabilities).toEqual([
+      MODEL_CAPABILITY.FUNCTION_CALL,
+      MODEL_CAPABILITY.REASONING,
+      MODEL_CAPABILITY.IMAGE_RECOGNITION,
+      MODEL_CAPABILITY.STRUCTURED_OUTPUT
+    ])
+    expect(mistralFlash.inputModalities).toEqual([MODALITY.TEXT, MODALITY.IMAGE])
+    expect(mistralFlash.outputModalities).toEqual([MODALITY.TEXT])
+    expect(isReasoningModel(mistralFlash)).toBe(true)
+    expect(isVisionModel(mistralFlash)).toBe(true)
+    expect(isGenerateImageModel(mistralFlash)).toBe(false)
+    expect(isNonChatModel(mistralFlash)).toBe(false)
+
+    const mistralNano = byId('mistralai/mistral-5-nano')
+    expect(mistralNano.capabilities).toEqual([MODEL_CAPABILITY.FUNCTION_CALL, MODEL_CAPABILITY.STRUCTURED_OUTPUT])
+    expect(isReasoningModel(mistralNano)).toBe(false)
+    expect(isVisionModel(mistralNano)).toBe(false)
+    expect(isNonChatModel(mistralNano)).toBe(false)
+
+    const gpt6LunaPro = byId('openai/gpt-6-luna-pro')
+    expect(gpt6LunaPro.capabilities).toEqual([
+      MODEL_CAPABILITY.FUNCTION_CALL,
+      MODEL_CAPABILITY.REASONING,
+      MODEL_CAPABILITY.IMAGE_RECOGNITION,
+      MODEL_CAPABILITY.STRUCTURED_OUTPUT,
+      MODEL_CAPABILITY.FILE_INPUT
+    ])
+    expect(gpt6LunaPro.inputModalities).toEqual([MODALITY.TEXT, MODALITY.IMAGE])
+    expect(gpt6LunaPro.outputModalities).toEqual([MODALITY.TEXT])
+    expect(isReasoningModel(gpt6LunaPro)).toBe(true)
+    expect(isVisionModel(gpt6LunaPro)).toBe(true)
+    expect(isNonChatModel(gpt6LunaPro)).toBe(false)
+
+    const glm54 = byId('z-ai/glm-5.4')
+    expect(glm54.capabilities).toEqual([
+      MODEL_CAPABILITY.FUNCTION_CALL,
+      MODEL_CAPABILITY.REASONING,
+      MODEL_CAPABILITY.IMAGE_RECOGNITION,
+      MODEL_CAPABILITY.VIDEO_RECOGNITION,
+      MODEL_CAPABILITY.STRUCTURED_OUTPUT
+    ])
+    expect(glm54.inputModalities).toEqual([MODALITY.TEXT, MODALITY.IMAGE, MODALITY.VIDEO])
+    expect(glm54.outputModalities).toEqual([MODALITY.TEXT])
+    expect(isVisionModel(glm54)).toBe(true)
+    expect(isReasoningModel(glm54)).toBe(true)
+    expect(isGenerateImageModel(glm54)).toBe(false)
+    expect(isNonChatModel(glm54)).toBe(false)
+
+    const codingTranslation = byId('acme/coding-translation-chat')
+    expect(codingTranslation.capabilities).toEqual([MODEL_CAPABILITY.FUNCTION_CALL, MODEL_CAPABILITY.REASONING])
+    expect(isNonChatModel(codingTranslation)).toBe(false)
+    expect(isGenerateImageModel(codingTranslation)).toBe(false)
+
+    const embedding = byId('qwen/qwen3-embedding-8b')
+    expect(embedding.capabilities).toEqual([MODEL_CAPABILITY.EMBEDDING])
+    expect(embedding.inputModalities).toEqual([MODALITY.TEXT])
+    expect(embedding.outputModalities).toEqual([MODALITY.VECTOR])
+    expect(embedding.endpointTypes).toEqual([ENDPOINT_TYPE.OPENAI_EMBEDDINGS])
+    expect(isEmbeddingModel(embedding)).toBe(true)
+    expect(isNonChatModel(embedding)).toBe(true)
+
+    const imageModel = byId('black-forest-labs/flux-3-image')
+    expect(imageModel.capabilities).toEqual([MODEL_CAPABILITY.IMAGE_GENERATION])
+    expect(imageModel.outputModalities).toEqual([MODALITY.IMAGE])
+    expect(imageModel.endpointTypes).toEqual([ENDPOINT_TYPE.OPENAI_IMAGE_GENERATION])
+    expect(isGenerateImageModel(imageModel)).toBe(true)
+    expect(isNonChatModel(imageModel)).toBe(true)
+  })
+
+  it('applies the same declared metadata extraction to generic OpenAI-compatible gateways', async () => {
+    aiSdkGetFromApiMock.mockResolvedValue({
+      value: {
+        data: [
+          {
+            id: 'vendor/gateway-vision',
+            architecture: { input_modalities: ['text', 'audio'], output_modalities: ['text'] },
+            supported_parameters: ['tools', 'reasoning']
+          }
+        ]
+      }
+    })
+    const { models } = await listModels(
+      makeProvider({
+        id: 'custom-compatible',
+        defaultChatEndpoint: ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS,
+        endpointConfigs: { [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]: { baseUrl: 'https://gateway.example/v1' } }
+      })
+    )
+
+    expect(models[0].capabilities).toEqual([
+      MODEL_CAPABILITY.FUNCTION_CALL,
+      MODEL_CAPABILITY.REASONING,
+      MODEL_CAPABILITY.AUDIO_RECOGNITION
+    ])
+    expect(models[0].inputModalities).toEqual([MODALITY.TEXT, MODALITY.AUDIO])
+    expect(isAudioModel(models[0] as never)).toBe(true)
+    expect(isNonChatModel(models[0] as never)).toBe(false)
+  })
+
+  it('classifies SiliconFlow sub_type listings without relying on model names', async () => {
+    const primary = [
+      { id: 'deepseek-ai/DeepSeek-V3.1', name: 'DeepSeek V3.1', owned_by: 'silicon' },
+      { id: 'black-forest-labs/FLUX.1-schnell', owned_by: 'silicon' }
+    ]
+    aiSdkGetFromApiMock.mockImplementation(({ url }: { url: string }) => {
+      const parsed = new URL(url)
+      const subType = parsed.searchParams.get('sub_type')
+      switch (subType) {
+        case 'embedding':
+          return respond([{ id: 'Qwen/Qwen3-Embedding-8B', owned_by: 'silicon' }])
+        case 'reranker':
+          return respond([{ id: 'BAAI/bge-reranker-v2-m3', owned_by: 'silicon' }])
+        case 'text-to-image':
+          return respond([
+            { id: 'black-forest-labs/FLUX.1-schnell', owned_by: 'silicon' },
+            { id: 'Tongyi-MAI/Z-Image-Turbo', owned_by: 'silicon' }
+          ])
+        case 'image-to-image':
+          return respond([{ id: 'Qwen/Qwen-Image-Edit', owned_by: 'silicon' }])
+        case 'speech-to-text':
+          return respond([{ id: 'FunAudioLLM/SenseVoiceSmall', owned_by: 'silicon' }])
+        case 'text-to-video':
+          return respond([{ id: 'Wan-AI/Wan2.1-T2V-14B', owned_by: 'silicon' }])
+        default:
+          expect(parsed.pathname).toBe('/v1/models')
+          return respond(primary)
+      }
+    })
+    const provider = makeProvider({
+      id: 'silicon',
+      defaultChatEndpoint: ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS,
+      endpointConfigs: { [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]: { baseUrl: 'https://api.siliconflow.com' } }
+    })
+
+    const { models } = await listModels(provider, undefined, { throwOnError: true })
+    const byId = (id: string) =>
+      models.find((model) => model.apiModelId === id) as never as Parameters<typeof isNonChatModel>[0]
+
+    const requestedUrls = aiSdkGetFromApiMock.mock.calls.map(([call]) => (call as { url: string }).url)
+    expect(requestedUrls).toContain('https://api.siliconflow.com/v1/models')
+    for (const subType of [
+      'embedding',
+      'reranker',
+      'text-to-image',
+      'image-to-image',
+      'speech-to-text',
+      'text-to-video'
+    ]) {
+      expect(requestedUrls).toContain(`https://api.siliconflow.com/v1/models?sub_type=${subType}`)
+    }
+    expect(requestedUrls.some((url) => url.includes('/v1/v1'))).toBe(false)
+
+    const chat = byId('deepseek-ai/DeepSeek-V3.1')
+    expect(chat.capabilities).toEqual([])
+    expect(isNonChatModel(chat)).toBe(false)
+
+    for (const id of ['black-forest-labs/FLUX.1-schnell', 'Tongyi-MAI/Z-Image-Turbo']) {
+      const image = byId(id)
+      expect(image.capabilities).toEqual([MODEL_CAPABILITY.IMAGE_GENERATION])
+      expect(image.inputModalities).toEqual([MODALITY.TEXT])
+      expect(image.outputModalities).toEqual([MODALITY.IMAGE])
+      expect(isGenerateImageModel(image)).toBe(true)
+      expect(isVisionModel(image)).toBe(false)
+      expect(isNonChatModel(image)).toBe(true)
+    }
+
+    const imageEdit = byId('Qwen/Qwen-Image-Edit')
+    expect(imageEdit.capabilities).toEqual([MODEL_CAPABILITY.IMAGE_GENERATION])
+    expect(imageEdit.inputModalities).toEqual([MODALITY.TEXT, MODALITY.IMAGE])
+    expect(imageEdit.outputModalities).toEqual([MODALITY.IMAGE])
+
+    const embedding = byId('Qwen/Qwen3-Embedding-8B')
+    expect(embedding.capabilities).toEqual([MODEL_CAPABILITY.EMBEDDING])
+    expect(embedding.outputModalities).toEqual([MODALITY.VECTOR])
+    expect(isEmbeddingModel(embedding)).toBe(true)
+    expect(isNonChatModel(embedding)).toBe(true)
+
+    const speech = byId('FunAudioLLM/SenseVoiceSmall')
+    expect(speech.capabilities).toEqual([MODEL_CAPABILITY.AUDIO_TRANSCRIPT])
+    expect(isSpeechToTextModel(speech)).toBe(true)
+    expect(isNonChatModel(speech)).toBe(true)
+
+    const video = byId('Wan-AI/Wan2.1-T2V-14B')
+    expect(video.capabilities).toEqual([MODEL_CAPABILITY.VIDEO_GENERATION])
+    expect(video.outputModalities).toEqual([MODALITY.VIDEO])
+    expect(isGenerateVideoModel(video)).toBe(true)
+
+    const reranker = byId('BAAI/bge-reranker-v2-m3')
+    expect(reranker.capabilities).toEqual([MODEL_CAPABILITY.RERANK])
+    expect(isRerankModel(reranker)).toBe(true)
+    expect(isNonChatModel(reranker)).toBe(true)
   })
 })
