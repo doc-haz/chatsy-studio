@@ -1,0 +1,587 @@
+# DRAFT — CHATSY Release workflow (Draft GitHub Release). Integrated locally in MISSION 013; NOT ACTIVE.
+#
+# This workflow is intentionally conservative:
+# - It only creates a DRAFT GitHub Release; it refuses draft=false and never publishes automatically.
+# - All GitHub Actions are pinned to full commit SHAs verified on 2026-12-20.
+# - Manifest signing is required for every channel (docs/chatsy/NATIVE_UPDATER_SPEC.md §3.1):
+#   owner-provisioned vars.CHATSY_MANIFEST_SIGNING_ENABLED=true, vars.CHATSY_MANIFEST_KEY_ID,
+#   repo public key docs/release/chatsy-release-public-key.pem, and protected environment secret
+#   CHATSY_MANIFEST_SIGNING_KEY_PEM_BASE64.
+# - Stable releases are blocked unless owner-approved variables `CHATSY_SIGNING_ENABLED=true` (A-02
+#   Windows Authenticode) and `CHATSY_STABLE_RELEASE_READY=true` are set, plus manifest signing.
+#   A-02 target contract: scripts/packaging/win-sign.js must consume CHATSY_WIN_CERT_PFX_BASE64 /
+#   CHATSY_WIN_CERT_PASSWORD (owner-approved EXTRA work; no legacy CHERRY_CERT_* names).
+# - The current build-portable-zip.mjs accepts only stable numeric versions; pre-release tags are
+#   failed fast until the owner approves updating that script (docs/chatsy/NATIVE_UPDATER_SPEC.md §2.1).
+# - Users never receive repository credentials. Optional public distribution via a public releases
+#   repository/static host must use a narrowly scoped token stored only in a protected environment
+#   (docs/DISTRIBUTION.md). No public export job is enabled in this draft.
+# - Before activation: configure protected `chatsy-release` environment reviewers, review signing
+#   implementation/secrets, and test the workflow manually without publishing.
+name: CHATSY Release (Draft)
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag, e.g. v0.2.2 or v0.2.2-beta.1 (beta/dev tags require build script prerelease support)"
+        required: true
+        type: string
+      channel:
+        description: "Release channel"
+        required: true
+        default: dev
+        type: choice
+        options:
+          - dev
+          - beta
+          - stable
+      draft:
+        description: "Must remain true. This workflow never publishes publicly; the owner publishes the draft manually."
+        required: true
+        default: true
+        type: boolean
+      requires_data_backup:
+        description: "Whether this release carries data migrations requiring an automatic chatsy-data backup before first boot."
+        required: true
+        default: true
+        type: boolean
+      download_base_url:
+        description: "Optional public HTTPS base URL for release assets (without trailing slash). Defaults to https://github.com/<repository>/releases/download/<tag>."
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chatsy-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CI: true
+
+jobs:
+  preflight:
+    name: Preflight (version, channel, signing and tag validation)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.validate.outputs.version }}
+      channel: ${{ steps.validate.outputs.channel }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .node-version
+
+      - name: Validate release request and version consistency
+        id: validate
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+          CHANNEL: ${{ inputs.channel }}
+          DRAFT: ${{ inputs.draft }}
+          REQUIRES_DATA_BACKUP: ${{ inputs.requires_data_backup }}
+          DOWNLOAD_BASE_URL_INPUT: ${{ inputs.download_base_url }}
+          SIGNING_ENABLED: ${{ vars.CHATSY_SIGNING_ENABLED }}
+          STABLE_READY: ${{ vars.CHATSY_STABLE_RELEASE_READY }}
+          MANIFEST_SIGNING_ENABLED: ${{ vars.CHATSY_MANIFEST_SIGNING_ENABLED }}
+          MANIFEST_KEY_ID: ${{ vars.CHATSY_MANIFEST_KEY_ID }}
+          REPOSITORY: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ "$DRAFT" != "true" ]]; then
+            echo "::error::This workflow only creates Draft releases. Publish the draft manually after owner review."
+            exit 1
+          fi
+          if [[ "$REQUIRES_DATA_BACKUP" != "true" && "$REQUIRES_DATA_BACKUP" != "false" ]]; then
+            echo "::error::requires_data_backup must be true or false"
+            exit 1
+          fi
+          case "$CHANNEL" in
+            dev|beta|stable) ;;
+            *) echo "::error::Unsupported channel: $CHANNEL"; exit 1 ;;
+          esac
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-(beta|rc|dev)\.[0-9]+)?$ ]]; then
+            echo "::error::Tag must match vX.Y.Z or vX.Y.Z-{beta|rc|dev}.N"
+            exit 1
+          fi
+          VERSION="${RELEASE_TAG#v}"
+          export VERSION CHANNEL SIGNING_ENABLED STABLE_READY MANIFEST_SIGNING_ENABLED MANIFEST_KEY_ID REPOSITORY RELEASE_TAG DOWNLOAD_BASE_URL_INPUT
+          node <<'NODE'
+          const fs = require('node:fs')
+          const version = process.env.VERSION
+          const channel = process.env.CHANNEL
+          const errors = []
+          const raw = (file) => fs.readFileSync(file, 'utf8')
+          const pkg = JSON.parse(raw('package.json'))
+          if (pkg.version !== version) errors.push(`package.json version ${pkg.version} != ${version}`)
+          const constants = raw('src/shared/utils/constants.ts')
+          const chVersion = (constants.match(/CHATSY_VERSION\s*=\s*['"]([^'"]+)['"]/) || [])[1]
+          if (chVersion !== version) errors.push(`CHATSY_VERSION ${chVersion} != ${version}`)
+          const manifest = JSON.parse(raw('resources/builtin-agents/cherry-assistant/product-manifest.json'))
+          if (manifest?.package?.version !== version) errors.push(`product-manifest.json version ${manifest?.package?.version} != ${version}`)
+          const history = JSON.parse(raw('resources/cherry-studio/release-history.json'))
+          if (!Array.isArray(history) || history[0]?.version !== version) errors.push(`release-history.json first version ${history?.[0]?.version} != ${version}`)
+          const builder = raw('electron-builder.yml')
+          if (!builder.includes(`CHATSY STUDIO ${version}`)) errors.push(`electron-builder.yml releaseInfo does not mention CHATSY STUDIO ${version}`)
+          const identity = raw('docs/chatsy/IDENTITY.md')
+          if (!identity.includes('`' + version + '`')) errors.push(`docs/chatsy/IDENTITY.md does not mention version ${version}`)
+          const prerelease = version.includes('-')
+          const buildScript = raw('scripts/chatsy/build-portable-zip.mjs')
+          const stableOnlyBuild = buildScript.includes('/^\\d+\\.\\d+\\.\\d+$/.test(version)')
+          if (prerelease && stableOnlyBuild) {
+            errors.push('Blocked: scripts/chatsy/build-portable-zip.mjs accepts only stable X.Y.Z versions. Owner must approve updating it before beta/rc/dev pre-release tags can be built (NATIVE_UPDATER_SPEC.md §2.1).')
+          }
+          if (process.env.MANIFEST_SIGNING_ENABLED !== 'true') {
+            errors.push('Manifest signing is required for every channel: provision the Ed25519 key and set repository variable CHATSY_MANIFEST_SIGNING_ENABLED=true (NATIVE_UPDATER_SPEC.md §3.1).')
+          }
+          if (!/^[A-Za-z0-9._-]{1,64}$/.test(process.env.MANIFEST_KEY_ID || '')) {
+            errors.push('Repository variable CHATSY_MANIFEST_KEY_ID must identify the pinned Ed25519 key (e.g. chatsy-2026-primary).')
+          }
+          const publicKeyPath = 'docs/release/chatsy-release-public-key.pem'
+          if (!fs.existsSync(publicKeyPath) || !raw(publicKeyPath).includes('BEGIN PUBLIC KEY')) {
+            errors.push('Missing pinned Ed25519 public key at docs/release/chatsy-release-public-key.pem; owner must provision it before release drafting.')
+          }
+          let downloadBase = (process.env.DOWNLOAD_BASE_URL_INPUT || '').trim()
+          if (!downloadBase) downloadBase = `https://github.com/${process.env.REPOSITORY}/releases/download/${process.env.RELEASE_TAG}`
+          try {
+            const parsedUrl = new URL(downloadBase)
+            if (parsedUrl.protocol !== 'https:') errors.push('download_base_url must use HTTPS')
+          } catch {
+            errors.push('download_base_url is not a valid URL')
+          }
+          if (channel === 'stable') {
+            if (prerelease) errors.push('Stable channel requires a version without pre-release suffix.')
+            if (process.env.SIGNING_ENABLED !== 'true') errors.push('Stable channel blocked: Authenticode signing A-02 is not enabled (CHATSY_SIGNING_ENABLED != true).')
+            if (process.env.STABLE_READY !== 'true') errors.push('Stable channel blocked: v1.0.0 gates have not been approved (CHATSY_STABLE_RELEASE_READY != true).')
+          } else if (channel === 'beta') {
+            if (!/-(beta|rc)\.[0-9]+$/.test(version)) errors.push('Beta channel requires a version ending in -beta.N or -rc.N.')
+          } else if (channel === 'dev') {
+            if (!/-dev\.[0-9]+$/.test(version)) errors.push('Dev channel requires a version ending in -dev.N.')
+          }
+          if (errors.length) {
+            for (const error of errors) console.error('::error::' + error)
+            process.exit(1)
+          }
+          console.log(`Version consistency OK: ${version} (${channel}); manifest signing keyId=${process.env.MANIFEST_KEY_ID}`)
+          NODE
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "::error::Tag $RELEASE_TAG already exists; refusing to overwrite published history."
+            exit 1
+          fi
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "::error::Release $RELEASE_TAG already exists; refusing to overwrite."
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "channel=$CHANNEL" >> "$GITHUB_OUTPUT"
+
+  build-windows:
+    name: Build Windows x64 portable release asset
+    needs: preflight
+    runs-on: windows-latest
+    timeout-minutes: 90
+    environment: chatsy-release
+    outputs:
+      signed: ${{ steps.signing.outputs.signed }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .node-version
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
+
+      - name: Locate pnpm store
+        id: pnpm-store
+        shell: bash
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: ${{ runner.os }}-pnpm-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run release-relevant CHATSY checks
+        run: |
+          pnpm chatsy:branding:check
+          pnpm chatsy:i18n:check
+          pnpm chatsy:providers:check
+
+      - name: Build portable ZIP (signed via protected signing configuration)
+        if: vars.CHATSY_SIGNING_ENABLED == 'true'
+        shell: pwsh
+        env:
+          WIN_SIGN: "1"
+          # Target CHATSY-owned signing contract (docs/chatsy/NATIVE_UPDATER_SPEC.md §3.2).
+          # EXTRA/MISSION 014 must update scripts/packaging/win-sign.js to consume these
+          # CHATSY_WIN_CERT_* variables (and the owner-approved PFX/HSM mode) before activation.
+          # Never use legacy CHERRY_CERT_* variables or CherryHQ secrets.
+          CHATSY_WIN_CERT_PFX_BASE64: ${{ secrets.CHATSY_WIN_CERT_PFX_BASE64 }}
+          CHATSY_WIN_CERT_PASSWORD: ${{ secrets.CHATSY_WIN_CERT_PASSWORD }}
+        run: |
+          if (-not $env:CHATSY_WIN_CERT_PFX_BASE64 -or -not $env:CHATSY_WIN_CERT_PASSWORD) {
+            throw "Signing is enabled but CHATSY_WIN_CERT_PFX_BASE64 / CHATSY_WIN_CERT_PASSWORD are missing from the protected environment."
+          }
+          pnpm chatsy:portable:build
+
+      - name: Verify Authenticode signature
+        if: vars.CHATSY_SIGNING_ENABLED == 'true'
+        shell: pwsh
+        run: |
+          $sig = Get-AuthenticodeSignature -LiteralPath ".portable-build\win-unpacked\CHATSY STUDIO.exe"
+          if ($sig.Status -ne 'Valid') {
+            throw "Authenticode verification failed: $($sig.Status)"
+          }
+          "Authenticode verification OK: $($sig.Status)"
+
+      - name: Build portable ZIP (unsigned; signing not enabled)
+        if: vars.CHATSY_SIGNING_ENABLED != 'true'
+        run: pnpm chatsy:portable:build
+
+      - name: Verify staged portable artifacts
+        run: node scripts/chatsy/check-chatsy-artifacts.mjs --unpacked .portable-build/win-unpacked
+
+      - name: Record signing state
+        id: signing
+        shell: bash
+        env:
+          SIGNING_ENABLED: ${{ vars.CHATSY_SIGNING_ENABLED }}
+        run: |
+          if [[ "$SIGNING_ENABLED" == "true" ]]; then
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Verify release assets exist
+        shell: bash
+        env:
+          VERSION: ${{ needs.preflight.outputs.version }}
+        run: |
+          set -euo pipefail
+          for file in \
+            "dist/CHATSY-STUDIO-${VERSION}-win-x64-portable.zip" \
+            "dist/SHA256SUMS-${VERSION}.txt" \
+            "dist/SHA512SUMS-${VERSION}.txt"; do
+            if [[ ! -s "$file" ]]; then
+              echo "::error::Missing or empty release asset: $file"
+              exit 1
+            fi
+            ls -l "$file"
+          done
+
+      - name: Upload Windows release build artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: chatsy-release-win-${{ needs.preflight.outputs.version }}
+          path: |
+            dist/CHATSY-STUDIO-${{ needs.preflight.outputs.version }}-win-x64-portable.zip
+            dist/SHA256SUMS-${{ needs.preflight.outputs.version }}.txt
+            dist/SHA512SUMS-${{ needs.preflight.outputs.version }}.txt
+          if-no-files-found: error
+          retention-days: 7
+
+  publish-draft:
+    name: Create Draft GitHub Release (manual publish required)
+    needs: [preflight, build-windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: chatsy-release
+    permissions:
+      contents: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .node-version
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
+
+      # Only needed to read releaseInfo.releaseNotes from electron-builder.yml via the yaml package.
+      - name: Install metadata dependency
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Download Windows release build artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: chatsy-release-win-${{ needs.preflight.outputs.version }}
+          path: release-assets
+
+      - name: Verify checksums independently
+        shell: bash
+        env:
+          VERSION: ${{ needs.preflight.outputs.version }}
+        run: |
+          set -euo pipefail
+          cd release-assets
+          sha256sum -c "SHA256SUMS-${VERSION}.txt"
+          sha512sum -c "SHA512SUMS-${VERSION}.txt"
+
+      - name: Generate draft update manifest
+        shell: bash
+        env:
+          VERSION: ${{ needs.preflight.outputs.version }}
+          CHANNEL: ${{ inputs.channel }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          REPOSITORY: ${{ github.repository }}
+          SIGNED: ${{ needs.build-windows.outputs.signed }}
+          REQUIRES_DATA_BACKUP: ${{ inputs.requires_data_backup }}
+          DOWNLOAD_BASE_URL_INPUT: ${{ inputs.download_base_url }}
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs')
+          const path = require('node:path')
+          const crypto = require('node:crypto')
+
+          function hashFile(filePath, algorithm) {
+            return new Promise((resolve, reject) => {
+              const hash = crypto.createHash(algorithm)
+              const stream = fs.createReadStream(filePath)
+              stream.on('data', (chunk) => hash.update(chunk))
+              stream.on('end', () => resolve(hash.digest('hex')))
+              stream.on('error', reject)
+            })
+          }
+
+          async function main() {
+            const version = process.env.VERSION
+            const channel = process.env.CHANNEL
+            const signed = process.env.SIGNED === 'true'
+            const requiresDataBackup = process.env.REQUIRES_DATA_BACKUP === 'true'
+            const tag = process.env.RELEASE_TAG
+            let downloadBase = (process.env.DOWNLOAD_BASE_URL_INPUT || '').trim()
+            if (!downloadBase) downloadBase = `https://github.com/${process.env.REPOSITORY}/releases/download/${tag}`
+            downloadBase = downloadBase.replace(/\/+$/, '')
+            const zipName = `CHATSY-STUDIO-${version}-win-x64-portable.zip`
+            const zipPath = path.join('release-assets', zipName)
+            if (!fs.existsSync(zipPath)) throw new Error(`Missing ZIP: ${zipPath}`)
+            const manifest = {
+              schemaVersion: 1,
+              product: 'CHATSY STUDIO',
+              channel,
+              version,
+              releasedAt: new Date().toISOString(),
+              requiresDataBackup,
+              notesUrl: `https://github.com/${process.env.REPOSITORY}/releases/tag/${tag}`,
+              assets: [
+                {
+                  platform: 'windows',
+                  arch: 'x64',
+                  kind: 'portable-zip',
+                  name: zipName,
+                  url: `${downloadBase}/${zipName}`,
+                  size: fs.statSync(zipPath).size,
+                  sha256: await hashFile(zipPath, 'sha256'),
+                  sha512: await hashFile(zipPath, 'sha512'),
+                  signature: signed
+                    ? { type: 'authenticode', status: 'valid' }
+                    : { type: 'none', status: 'unsigned' }
+                }
+              ]
+            }
+            const outPath = path.join('release-assets', `chatsy-update-manifest-${version}.json`)
+            fs.writeFileSync(outPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8')
+            console.log(`Wrote ${outPath}`)
+          }
+
+          main().catch((error) => {
+            console.error(error)
+            process.exit(1)
+          })
+          NODE
+
+      - name: Sign update manifest with Ed25519 and verify against pinned public key
+        shell: bash
+        env:
+          VERSION: ${{ needs.preflight.outputs.version }}
+          MANIFEST_KEY_ID: ${{ vars.CHATSY_MANIFEST_KEY_ID }}
+          MANIFEST_SIGNING_KEY_PEM_BASE64: ${{ secrets.CHATSY_MANIFEST_SIGNING_KEY_PEM_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$MANIFEST_KEY_ID" || -z "$MANIFEST_SIGNING_KEY_PEM_BASE64" ]]; then
+            echo "::error::CHATSY_MANIFEST_KEY_ID and CHATSY_MANIFEST_SIGNING_KEY_PEM_BASE64 are required"
+            exit 1
+          fi
+          export VERSION MANIFEST_KEY_ID MANIFEST_SIGNING_KEY_PEM_BASE64
+          node <<'NODE'
+          const fs = require('node:fs')
+          const path = require('node:path')
+          const crypto = require('node:crypto')
+          const version = process.env.VERSION
+          const manifestPath = path.join('release-assets', `chatsy-update-manifest-${version}.json`)
+          const manifestBytes = fs.readFileSync(manifestPath)
+          const privateKey = crypto.createPrivateKey(Buffer.from(process.env.MANIFEST_SIGNING_KEY_PEM_BASE64, 'base64').toString('utf8'))
+          if (privateKey.asymmetricKeyType !== 'ed25519') throw new Error('Manifest signing key must be Ed25519')
+          const signature = crypto.sign(null, manifestBytes, privateKey).toString('base64')
+          const sha256 = crypto.createHash('sha256').update(manifestBytes).digest('hex')
+          const signatureObject = {
+            schemaVersion: 1,
+            algorithm: 'ed25519',
+            keyId: process.env.MANIFEST_KEY_ID,
+            file: path.basename(manifestPath),
+            sha256,
+            signature
+          }
+          const signaturePath = path.join('release-assets', `${path.basename(manifestPath)}.sig.json`)
+          fs.writeFileSync(signaturePath, `${JSON.stringify(signatureObject, null, 2)}\n`, 'utf8')
+          const publicKey = crypto.createPublicKey(fs.readFileSync('docs/release/chatsy-release-public-key.pem', 'utf8'))
+          if (!crypto.verify(null, manifestBytes, publicKey, Buffer.from(signature, 'base64'))) {
+            throw new Error('Manifest signature does not verify against docs/release/chatsy-release-public-key.pem')
+          }
+          console.log(`Signed and verified ${path.basename(signaturePath)} (keyId=${process.env.MANIFEST_KEY_ID})`)
+          NODE
+
+      - name: Verify manifest, signature metadata and checksum consistency
+        shell: bash
+        env:
+          VERSION: ${{ needs.preflight.outputs.version }}
+          CHANNEL: ${{ inputs.channel }}
+          SIGNED: ${{ needs.build-windows.outputs.signed }}
+          REQUIRES_DATA_BACKUP: ${{ inputs.requires_data_backup }}
+          MANIFEST_KEY_ID: ${{ vars.CHATSY_MANIFEST_KEY_ID }}
+        run: |
+          set -euo pipefail
+          export VERSION CHANNEL SIGNED REQUIRES_DATA_BACKUP MANIFEST_KEY_ID
+          node <<'NODE'
+          const fs = require('node:fs')
+          const crypto = require('node:crypto')
+          const version = process.env.VERSION
+          const manifestPath = `release-assets/chatsy-update-manifest-${version}.json`
+          const manifestBytes = fs.readFileSync(manifestPath)
+          const manifest = JSON.parse(manifestBytes.toString('utf8'))
+          const sig = JSON.parse(fs.readFileSync(`${manifestPath}.sig.json`, 'utf8'))
+          const sha256 = fs.readFileSync(`release-assets/SHA256SUMS-${version}.txt`, 'utf8').trim().split(/\s+/)[0]
+          const sha512 = fs.readFileSync(`release-assets/SHA512SUMS-${version}.txt`, 'utf8').trim().split(/\s+/)[0]
+          const asset = manifest.assets?.[0]
+          if (!asset) throw new Error('Manifest has no assets')
+          if (manifest.product !== 'CHATSY STUDIO' || manifest.version !== version || manifest.channel !== process.env.CHANNEL) {
+            throw new Error('Manifest header does not match release request')
+          }
+          if (typeof manifest.requiresDataBackup !== 'boolean' || manifest.requiresDataBackup !== (process.env.REQUIRES_DATA_BACKUP === 'true')) {
+            throw new Error('Manifest requiresDataBackup does not match dispatch input')
+          }
+          if (!/^https:\/\//.test(asset.url || '')) throw new Error('Manifest asset URL must be HTTPS')
+          if (asset.sha256 !== sha256 || asset.sha512 !== sha512) throw new Error('Manifest hashes do not match checksum files')
+          const expectedSigStatus = process.env.SIGNED === 'true' ? 'valid' : 'unsigned'
+          if (asset.signature?.status !== expectedSigStatus) throw new Error('Manifest signature status does not match build signing state')
+          if (sig.algorithm !== 'ed25519' || sig.keyId !== process.env.MANIFEST_KEY_ID || sig.file !== `chatsy-update-manifest-${version}.json`) {
+            throw new Error('Detached signature metadata is invalid')
+          }
+          if (sig.sha256 !== crypto.createHash('sha256').update(manifestBytes).digest('hex')) {
+            throw new Error('Detached signature sha256 does not match manifest bytes')
+          }
+          console.log('Manifest, checksums and signature metadata are consistent')
+          NODE
+
+      - name: Prepare release notes
+        shell: bash
+        env:
+          VERSION: ${{ needs.preflight.outputs.version }}
+          CHANNEL: ${{ inputs.channel }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          SIGNED: ${{ needs.build-windows.outputs.signed }}
+          REQUIRES_DATA_BACKUP: ${{ inputs.requires_data_backup }}
+          MANIFEST_KEY_ID: ${{ vars.CHATSY_MANIFEST_KEY_ID }}
+        run: |
+          node <<'NODE' > release-notes.md
+          const fs = require('node:fs')
+          const YAML = require('yaml')
+          const doc = YAML.parse(fs.readFileSync('electron-builder.yml', 'utf8'))
+          const upstreamNotes = (doc?.releaseInfo?.releaseNotes ?? '(release notes not found in electron-builder.yml)').trim()
+          const version = process.env.VERSION
+          const channel = process.env.CHANNEL
+          const tag = process.env.RELEASE_TAG
+          const signed = process.env.SIGNED === 'true'
+          const requiresBackup = process.env.REQUIRES_DATA_BACKUP === 'true'
+          const keyId = process.env.MANIFEST_KEY_ID
+          const lines = [
+            `# CHATSY STUDIO ${tag} — ${channel.toUpperCase()} DRAFT`,
+            '',
+            '> **DRAFT / Do not distribute yet.** Final publication requires explicit owner approval.',
+            '',
+            upstreamNotes,
+            '',
+            '## Release assets',
+            '',
+            `- \`CHATSY-STUDIO-${version}-win-x64-portable.zip\``,
+            `- \`SHA256SUMS-${version}.txt\` / \`SHA512SUMS-${version}.txt\``,
+            `- \`chatsy-update-manifest-${version}.json\` + \`chatsy-update-manifest-${version}.json.sig.json\` (Ed25519, keyId \`${keyId}\`; draft contract for the future Native Updater — **not consumed by the app today**)`,
+            '',
+            '## Integrity / Nota de integridad',
+            '',
+            `- Windows x64 Authenticode: **${signed ? 'signed and verified' : 'UNSIGNED (Authenticode NotSigned — A-02 open)'}**.`,
+            `- Manifest declares \`requiresDataBackup: ${requiresBackup}\`; the future Native Updater must back up chatsy-data before migrations when required or detected.`,
+            '- Verify SHA-256 and SHA-512 against the published checksum files before extracting or running. Never disable antivirus; if Norton blocks execution, stop and report `BLOCKED`.',
+            '- No automatic updates exist in this build (`CHATSY_APP_UPDATES_ENABLED = false`). Use the manual checksum-verified portable update procedure.',
+            '- Live provider validation, clean-VM/second-PC validation, physical USB/SSD validation and Linux x64 validation may remain pending. See SECURITY.md and ROADMAP.md.',
+            '- CHATSY STUDIO is licensed AGPL-3.0-or-later and is not affiliated with or endorsed by Cherry Studio, CherryHQ or CherryAI.',
+            ''
+          ]
+          process.stdout.write(lines.join('\n'))
+          NODE
+
+      - name: Create draft GitHub Release (do not publish)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          CHANNEL: ${{ inputs.channel }}
+        run: |
+          set -euo pipefail
+          args=(
+            --repo "$GITHUB_REPOSITORY"
+            --target "$GITHUB_SHA"
+            --title "CHATSY STUDIO ${RELEASE_TAG} — ${CHANNEL} draft"
+            --notes-file release-notes.md
+            --draft
+          )
+          if [[ "$CHANNEL" != "stable" ]]; then
+            args+=(--prerelease)
+          fi
+          gh release create "$RELEASE_TAG" release-assets/* "${args[@]}"
+          echo "Draft release created; final publication is manual by the owner."
+
+      - name: Write workflow summary
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+          CHANNEL: ${{ inputs.channel }}
+          SIGNED: ${{ needs.build-windows.outputs.signed }}
+          MANIFEST_KEY_ID: ${{ vars.CHATSY_MANIFEST_KEY_ID }}
+        run: |
+          {
+            echo "### Draft release created (not published)"
+            echo "- Tag: \`${RELEASE_TAG}\`"
+            echo "- Channel: \`${CHANNEL}\`"
+            echo "- Windows Authenticode: \`${SIGNED}\`"
+            echo "- Manifest Ed25519 keyId: \`${MANIFEST_KEY_ID}\`"
+            echo "- Final publication requires manual owner approval."
+          } >> "$GITHUB_STEP_SUMMARY"

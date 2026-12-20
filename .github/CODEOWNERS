@@ -1,2 +1,11 @@
-/src/main/core/ @kangfenmao @DeJeune
-/migrations/ @kangfenmao @DeJeune
+# CHATSY STUDIO CODEOWNERS (draft for repository renovation).
+# Owner account pending confirmation; upstream CherryHQ usernames must not be used.
+* @doc-haz
+
+/.github/ @doc-haz
+/docs/ @doc-haz
+/resources/chatsy-branding/ @doc-haz
+/scripts/chatsy/ @doc-haz
+/scripts/packaging/ @doc-haz
+/src/main/core/ @doc-haz
+/migrations/ @doc-haz

@@ -1,0 +1,306 @@
+# DRAFT — CHATSY Upstream Watch. Integrated locally for MISSION 013; NOT ACTIVE until owner authorization and remote push. Actions pinned to full commit SHAs verified 2026-12-20.
+# Permanent upstream watch per docs/UPSTREAM_POLICY.md. Reads public upstream metadata only and
+# opens a report issue when relevant; it never merges, pushes, edits code/docs or modifies the tracker.
+# Activation requirements:
+# - Owner authorization and action pinning by full commit SHA.
+# - Validate GitHub API access for releases, compare and security advisories (advisory API may
+#   require permissions unavailable to GITHUB_TOKEN; manual check remains the fallback and reports
+#   must state "manual check required" instead of assuming none).
+# - Scheduled runs only in the official CHATSY repository.
+name: CHATSY Upstream Watch
+
+on:
+  schedule:
+    - cron: "0 14 * * 1"
+  workflow_dispatch:
+    inputs:
+      force_report:
+        description: "Generate a report even without a new release/tag/advisory (includes commit comparison)"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: chatsy-upstream-watch
+  cancel-in-progress: false
+
+env:
+  UPSTREAM_REPO: CherryHQ/cherry-studio
+  UPSTREAM_URL: https://github.com/CherryHQ/cherry-studio
+
+jobs:
+  watch:
+    name: Watch Cherry Studio upstream
+    if: github.repository == 'doc-haz/chatsy-studio'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Read upstream reference from tracker
+        id: ref
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION=$(grep -m1 '^| Reference version ' docs/UPSTREAM_TRACKER.md | sed -E 's/.*`([^`]+)`.*/\1/')
+          COMMIT=$(grep -m1 '^| Reference commit ' docs/UPSTREAM_TRACKER.md | sed -E 's/.*`([^`]+)`.*/\1/')
+          if [[ -z "$VERSION" || -z "$COMMIT" ]]; then
+            echo "::error::Could not read Reference version/commit from docs/UPSTREAM_TRACKER.md"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+          echo "commit=$COMMIT" >> "$GITHUB_OUTPUT"
+
+      - name: Collect upstream metadata and evaluate relevance
+        id: watch
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF_VERSION: ${{ steps.ref.outputs.version }}
+          REF_TAG: ${{ steps.ref.outputs.tag }}
+          REF_COMMIT: ${{ steps.ref.outputs.commit }}
+          FORCE_REPORT: ${{ inputs.force_report }}
+        run: |
+          set -euo pipefail
+          mkdir -p upstream-report
+
+          RELEASES_STATUS=ok
+          if ! gh api "repos/${UPSTREAM_REPO}/releases?per_page=30" > upstream-report/releases.json 2>upstream-report/releases.err; then
+            RELEASES_STATUS=unavailable
+            echo '[]' > upstream-report/releases.json
+          fi
+
+          ADVISORIES_STATUS=ok
+          if ! gh api "repos/${UPSTREAM_REPO}/security-advisories?state=published&per_page=100" > upstream-report/advisories.json 2>upstream-report/advisories.err; then
+            ADVISORIES_STATUS=unavailable
+            echo '[]' > upstream-report/advisories.json
+          fi
+
+          git ls-remote --tags --refs "https://github.com/${UPSTREAM_REPO}.git" > upstream-report/tags.txt
+          git ls-remote "https://github.com/${UPSTREAM_REPO}.git" HEAD > upstream-report/head.txt
+          HEAD_SHA=$(awk 'NR==1 {print $1}' upstream-report/head.txt)
+          if [[ -z "$HEAD_SHA" ]]; then
+            echo "::error::Could not resolve upstream default branch HEAD"
+            exit 1
+          fi
+
+          COMPARE_STATUS=ok
+          if ! gh api "repos/${UPSTREAM_REPO}/compare/${REF_COMMIT}...${HEAD_SHA}" > upstream-report/compare.json 2>upstream-report/compare.err; then
+            COMPARE_STATUS=unavailable
+            echo '{}' > upstream-report/compare.json
+          fi
+
+          export RELEASES_STATUS ADVISORIES_STATUS COMPARE_STATUS HEAD_SHA FORCE_REPORT
+          node <<'NODE'
+          const fs = require('node:fs')
+
+          const refVersion = process.env.REF_VERSION
+          const refTag = process.env.REF_TAG
+          const refCommit = process.env.REF_COMMIT
+          const headSha = process.env.HEAD_SHA
+          const force = process.env.FORCE_REPORT === 'true'
+          const upstreamUrl = process.env.UPSTREAM_URL || 'https://github.com/CherryHQ/cherry-studio'
+
+          function setOutput(key, value) {
+            const text = String(value).replace(/\r?\n/g, ' ')
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `${key}=${text}\n`)
+          }
+
+          function parseVersion(value) {
+            const match = String(value).replace(/^v/, '').match(/^(\d+)\.(\d+)\.(\d+)$/)
+            return match ? match.slice(1).map(Number) : null
+          }
+
+          function compareVersions(a, b) {
+            for (let i = 0; i < 3; i += 1) {
+              if (a[i] !== b[i]) return a[i] - b[i]
+            }
+            return 0
+          }
+
+          let releases = []
+          try {
+            const parsed = JSON.parse(fs.readFileSync('upstream-report/releases.json', 'utf8'))
+            if (Array.isArray(parsed)) releases = parsed
+          } catch {}
+          const published = releases
+            .filter((release) => !release.draft)
+            .sort((a, b) => new Date(b.published_at || b.created_at || 0) - new Date(a.published_at || a.created_at || 0))
+          const latestRelease = published[0] || null
+
+          let tags = []
+          try {
+            tags = fs
+              .readFileSync('upstream-report/tags.txt', 'utf8')
+              .split(/\r?\n/)
+              .filter(Boolean)
+              .map((line) => line.split('\t')[1])
+              .filter(Boolean)
+              .map((ref) => ref.replace('refs/tags/', ''))
+          } catch {}
+          const refParsed = parseVersion(refVersion)
+          const newerTags = tags
+            .map((tag) => ({ tag, parsed: parseVersion(tag) }))
+            .filter((entry) => entry.parsed && refParsed && compareVersions(entry.parsed, refParsed) > 0)
+            .sort((a, b) => compareVersions(b.parsed, a.parsed))
+
+          let advisories = []
+          try {
+            const parsed = JSON.parse(fs.readFileSync('upstream-report/advisories.json', 'utf8'))
+            if (Array.isArray(parsed)) advisories = parsed
+          } catch {}
+          const advisoriesAvailable = process.env.ADVISORIES_STATUS === 'ok'
+
+          let compareData = {}
+          try {
+            compareData = JSON.parse(fs.readFileSync('upstream-report/compare.json', 'utf8'))
+          } catch {}
+          const commitTotal = typeof compareData.total_commits === 'number' ? compareData.total_commits : null
+          const commits = Array.isArray(compareData.commits) ? compareData.commits : []
+
+          let latestReleaseIsNewer = false
+          if (latestRelease?.tag_name) {
+            const latestParsed = parseVersion(latestRelease.tag_name)
+            if (latestParsed && refParsed) latestReleaseIsNewer = compareVersions(latestParsed, refParsed) > 0
+          }
+
+          const relevant = Boolean(force || newerTags.length > 0 || advisories.length > 0 || latestReleaseIsNewer)
+
+          setOutput('reference_version', refVersion)
+          setOutput('reference_tag', refTag)
+          setOutput('reference_commit', refCommit)
+          setOutput('head_sha', headSha)
+          setOutput('latest_release', latestRelease?.tag_name || 'none')
+          setOutput('newer_tags', newerTags.slice(0, 10).map((entry) => entry.tag).join(', ') || 'none')
+          setOutput('advisories_available', advisoriesAvailable ? 'true' : 'false')
+          setOutput('advisories_count', advisories.length)
+          setOutput('commit_total', commitTotal === null ? 'unknown' : commitTotal)
+          setOutput('relevant', relevant ? 'true' : 'false')
+          setOutput('report_generated', relevant ? 'true' : 'false')
+
+          const summary = [
+            `Reference: ${refTag} (${refCommit})`,
+            `Upstream default branch HEAD: ${headSha}`,
+            `Latest upstream release: ${latestRelease?.tag_name || 'none'}`,
+            `Newer semver tags: ${newerTags.slice(0, 10).map((entry) => entry.tag).join(', ') || 'none'}`,
+            `Releases API: ${process.env.RELEASES_STATUS}`,
+            `Security advisories API: ${process.env.ADVISORIES_STATUS} (count ${advisories.length}; unavailable means manual check required)`,
+            `Compare API: ${process.env.COMPARE_STATUS} (commits: ${commitTotal === null ? 'unknown' : commitTotal})`,
+            `Report relevant: ${relevant}${force ? ' (forced)' : ''}`
+          ].join('\n')
+          fs.writeFileSync('upstream-report/summary.txt', `${summary}\n`)
+
+          if (relevant) {
+            const lines = []
+            lines.push('# CHATSY STUDIO — Upstream Watch report')
+            lines.push('')
+            lines.push(`Generated: ${new Date().toISOString()}`)
+            lines.push('')
+            lines.push(`Reference upstream: **${refVersion}** (\`${refTag}\`, \`${refCommit}\`)`)
+            lines.push(`Upstream repository: ${upstreamUrl}`)
+            lines.push(`Upstream default branch HEAD at run: \`${headSha}\``)
+            lines.push(
+              `Latest upstream release: ${
+                latestRelease
+                  ? `${latestRelease.tag_name} (${latestRelease.published_at || latestRelease.created_at || 'date unknown'})`
+                  : 'none found or releases API unavailable'
+              }`
+            )
+            lines.push('')
+            lines.push('## Detected changes')
+            lines.push('')
+            lines.push(`- Newer semver tags vs reference: ${newerTags.slice(0, 10).map((entry) => `\`${entry.tag}\``).join(', ') || 'none'}`)
+            lines.push(
+              `- Security advisories returned: ${
+                advisoriesAvailable ? advisories.length : '**API unavailable — manual check required; do not assume none**'
+              }`
+            )
+            if (advisoriesAvailable && advisories.length > 0) {
+              for (const advisory of advisories.slice(0, 20)) {
+                lines.push(`  - ${advisory.ghsa_id || 'advisory'} [${advisory.severity || 'unknown'}] ${advisory.summary || ''}`)
+              }
+            }
+            lines.push(
+              `- Commit comparison since reference (${process.env.COMPARE_STATUS}): ${
+                commitTotal === null ? 'unknown' : commitTotal
+              } commits`
+            )
+            if (commits.length > 0) {
+              lines.push('')
+              lines.push('### Upstream commits since reference (first 30)')
+              for (const commit of commits.slice(0, 30)) {
+                const sha = String(commit.sha || '').slice(0, 10)
+                const message = String(commit.commit?.message || '').split('\n')[0]
+                lines.push(`- \`${sha}\` ${message}`)
+              }
+            } else if (process.env.COMPARE_STATUS !== 'ok') {
+              lines.push('')
+              lines.push('Commit comparison API was unavailable; inspect upstream commits manually.')
+            }
+            lines.push('')
+            lines.push('## Triage (NOVA)')
+            lines.push('')
+            lines.push(
+              'Classify every item as **ADOPT / ADAPT / DEFER / REJECT**. Prioritize security fixes. v1.0.0 scope is frozen; new features go to the post-v1.0.0 backlog unless the owner approves a necessary security/stability/compatibility fix.'
+            )
+            lines.push('')
+            lines.push(
+              '| Item | Proposed change | Classification | Security priority | Branding | ALWAYS PORTABLE | Native Updater | Profile Manager | Linux | License/attribution | Instructions for EXTRA | Owner decision |'
+            )
+            lines.push('|---|---|---|---|---|---|---|---|---|---|---|---|')
+            const items = []
+            for (const entry of newerTags.slice(0, 10)) items.push(`Release/tag ${entry.tag}`)
+            for (const advisory of advisories.slice(0, 10)) items.push(`Advisory ${advisory.ghsa_id || advisory.summary || 'unknown'}`)
+            if (latestReleaseIsNewer && latestRelease?.tag_name) items.push(`Latest release ${latestRelease.tag_name}`)
+            if (items.length === 0 && force) {
+              items.push(`Commit drift since ${refTag} (${commitTotal === null ? 'unknown' : commitTotal} commits)`)
+            }
+            for (const item of items) lines.push(`| ${item} |  |  |  |  |  |  |  |  |  |  |  |`)
+            lines.push('')
+            lines.push('## Policy reminders')
+            lines.push('')
+            lines.push('- No automatic merges, no overwriting CHATSY customizations, no upstream code without audit + owner authorization.')
+            lines.push('- Preserve upstream licenses and attributions.')
+            lines.push('- Report only relevant upstream events; update docs/UPSTREAM_TRACKER.md after triage/decision.')
+            lines.push('- If the advisory API was unavailable, perform a manual upstream advisory check before claiming coverage.')
+            lines.push('')
+            fs.writeFileSync('upstream-report/report.md', `${lines.join('\n')}\n`)
+          }
+          NODE
+
+          cat upstream-report/summary.txt >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Create upstream watch report issue
+        if: steps.watch.outputs.relevant == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF_VERSION: ${{ steps.ref.outputs.version }}
+        run: |
+          set -euo pipefail
+          REPORT_DATE=$(date -u +%Y-%m-%d)
+          TITLE="[UPSTREAM WATCH] Upstream activity after v${REF_VERSION} — ${REPORT_DATE}"
+          EXISTING=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "$TITLE" --json number --jq 'length' || echo 0)
+          if [[ "${EXISTING:-0}" != "0" ]]; then
+            echo "An open upstream watch issue with the same title already exists; skipping duplicate."
+            exit 0
+          fi
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body-file upstream-report/report.md
+          echo "Upstream watch report issue created for NOVA triage."
+
+      - name: Upload upstream watch report artifact
+        if: steps.watch.outputs.report_generated == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: chatsy-upstream-watch-${{ github.run_id }}
+          path: upstream-report/
+          if-no-files-found: error
+          retention-days: 30

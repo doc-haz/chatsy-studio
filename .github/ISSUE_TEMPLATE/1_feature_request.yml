@@ -1,77 +1,90 @@
-name: 💡 Feature Request
-description: Suggest an idea for this project
+name: Feature Request
+description: Suggest an idea or improvement for CHATSY STUDIO
 title: "[Feature]: "
 labels: []
-type: Feature
 body:
   - type: markdown
     attributes:
       value: |
-        Thank you for taking the time to submit a feature request!
-        Before submitting this issue, please make sure you have reviewed the [Project Roadmap](https://cherryai.com/docs/en/advanced-basic/capability-map/) and the [Feature Overview](https://cherryai.com/docs/en/cherrystudio/preview/).
+        Thank you for suggesting an improvement. Before submitting, check
+        [FEATURES.md](https://github.com/doc-haz/chatsy-studio/blob/chatsy-development/FEATURES.md) and
+        [ROADMAP.md](https://github.com/doc-haz/chatsy-studio/blob/chatsy-development/ROADMAP.md).
+
+        The v1.0.0 scope is frozen. New feature suggestions are evaluated for the post-v1.0.0 backlog.
+        Product principles include ALWAYS PORTABLE, LOCAL FIRST, PRIVACY FIRST, MULTI-MODEL,
+        NO VENDOR LOCK-IN and NO MANDATORY SUBSCRIPTIONS.
+
+        Do not use this form for security vulnerabilities (use the private Security Advisories channel).
 
   - type: checkboxes
     id: checklist
     attributes:
-      label: Issue Checklist
-      description: |
-        Before submitting an issue, please make sure you have completed the following steps
+      label: Issue checklist
       options:
-        - label: I understand that issues are for reporting problems and requesting features, not for off-topic comments, and I will provide as much detail as possible to help resolve the issue.
+        - label: I searched existing issues and did not find a similar request.
           required: true
-        - label: I have checked the pinned issues and searched through the existing [open issues](https://github.com/CherryHQ/cherry-studio/issues), [closed issues](https://github.com/CherryHQ/cherry-studio/issues?q=is%3Aissue%20state%3Aclosed), and [discussions](https://github.com/CherryHQ/cherry-studio/discussions) and did not find a similar suggestion.
+        - label: I reviewed FEATURES.md and ROADMAP.md and understand the frozen v1.0.0 scope.
           required: true
-        - label: I have provided a short and descriptive title so that developers can quickly understand the issue when browsing the issue list, rather than vague titles like "A suggestion" or "Stuck."
+        - label: I understand this feature is not currently implemented and is not a release commitment.
           required: true
-        - label: The latest version of Cherry Studio does not include the feature I am suggesting.
+        - label: I have not included credentials, personal data or confidential material.
           required: true
 
   - type: dropdown
     id: platform
     attributes:
       label: Platform
-      description: What platform are you using?
+      description: Which platform is this request for?
       options:
-        - Windows
-        - macOS
-        - Linux
+        - Windows 10/11 x64
+        - Linux x64 (not validated/supported yet)
+        - Cross-platform
+        - Other
     validations:
       required: true
 
   - type: input
     id: version
     attributes:
-      label: Version
-      description: What version of Cherry Studio are you running?
-      placeholder: e.g. v1.0.0
+      label: CHATSY STUDIO version
+      description: Version you are using or referring to
+      placeholder: "0.2.2 candidate"
     validations:
       required: true
 
   - type: textarea
     id: problem
     attributes:
-      label: Is your feature request related to an existing issue?
-      description: Please briefly describe the problem you are experiencing. If possible, include screenshots or recordings to help illustrate the current situation or pain points.
-      placeholder: I often feel frustrated because... (Remember to attach screenshots/recordings if applicable)
+      label: Problem or limitation
+      description: What problem are you experiencing today? Include context and, if useful, real sanitized screenshots.
+      placeholder: "I often struggle with..."
     validations:
       required: true
 
   - type: textarea
     id: solution
     attributes:
-      label: Desired Solution
-      description: Please briefly describe what you would like to happen. You can include mockups, screenshots, or screen recordings to better illustrate your proposed solution.
+      label: Desired solution
+      description: Describe what you would like to happen.
+      placeholder: "Describe the proposed behavior..."
     validations:
       required: true
 
   - type: textarea
     id: alternatives
     attributes:
-      label: Alternative Solutions
-      description: Please briefly describe any alternative solutions or features you have considered. Feel free to include screenshots or mockups of alternative approaches.
+      label: Alternatives considered
+      description: What workarounds or alternative solutions have you considered?
+
+  - type: textarea
+    id: principles
+    attributes:
+      label: Product principles impact
+      description: How does this fit ALWAYS PORTABLE, PRIVACY FIRST, LOCAL FIRST, MULTI-MODEL / NO VENDOR LOCK-IN and NO MANDATORY SUBSCRIPTIONS? Does it add network calls, telemetry, credentials or auto-updates?
+      placeholder: "No telemetry; works offline; ..."
 
   - type: textarea
     id: additional
     attributes:
-      label: Additional Information
-      description: Add any other context, screenshots, mockups or recordings that can help us better understand your feature request.
+      label: Additional context
+      description: Mockups, references or related issues (no confidential data)

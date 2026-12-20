@@ -1,0 +1,66 @@
+name: Other
+description: Submit an issue that does not fit the other templates
+title: "[Other]: "
+labels: []
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for contacting the CHATSY STUDIO project. Please keep the report clear and free of
+        credentials, personal data and confidential material. Security vulnerabilities must use the
+        private GitHub Security Advisories channel.
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Pre-submission checklist
+      options:
+        - label: I searched existing issues and did not find a similar report.
+          required: true
+        - label: This does not belong in the bug, feature request or question categories.
+          required: true
+        - label: I have not included credentials, tokens, personal data or sensitive profile content.
+          required: true
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      description: Which platform are you using?
+      options:
+        - Windows 10/11 x64 (portable ZIP)
+        - Windows 10/11 x64 (built from source)
+        - Linux x64 (not validated/supported yet)
+        - macOS (out of scope)
+        - Other
+        - Not applicable
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: CHATSY STUDIO version
+      description: Version you are using, if applicable
+      placeholder: "0.2.2 candidate"
+
+  - type: textarea
+    id: issue
+    attributes:
+      label: Description
+      description: Describe your report or request in detail
+      placeholder: "I would like to report..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Relevant context
+      description: Background, links or sanitized evidence that helps understand the report
+
+  - type: textarea
+    id: additional
+    attributes:
+      label: Additional information
+      description: Any other relevant, non-sensitive information
