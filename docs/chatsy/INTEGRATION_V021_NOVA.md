@@ -178,12 +178,14 @@ credenciales o archivos ajenos. El commit se preparó con `git add` de rutas exp
 
 ## 7. Commit local y estado final del árbol de trabajo
 
-- **Commit local:** *(se registra al crear el commit al cierre de esta misión; ver
-  `git log -1 --oneline` en `chatsy-development`)*.
-- Mensaje previsto: `feat(chatsy): integrate Command Code GOAT session hotfix and v0.2.1 audit corrections`.
-- **Estado final del árbol:** limpio para los archivos del alcance (los artefactos no rastreados
-  de `dist/` y `.portable-build/` permanecen en disco, fuera de Git, sin modificarse).
-- **Sin push, sin release, sin publicación.** El commit es local en `chatsy-development`.
+- **Commit local:** `72a8a6772af3745ceeb4d379917fa8c8133a4435` —
+  `feat(chatsy): integrate Command Code GOAT session hotfix and v0.2.1 audit corrections`
+  (24 archivos, 1,945 inserciones, 72 eliminaciones; hooks de oxfmt/oxlint y pairing en verde).
+- **Estado final del árbol:** limpio (sin archivos modificados ni no rastreados pendientes); los
+  artefactos no rastreados de `dist/` y `.portable-build/` permanecen en disco, fuera de Git, sin
+  modificarse.
+- **Sin push, sin release, sin publicación.** El commit es local en `chatsy-development` sobre
+  `d357f507db`.
 
 ## 8. Veredictos
 

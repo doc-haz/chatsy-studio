@@ -562,6 +562,25 @@ Entorno: Windows 11 Pro x64; Node `v26.15.0` y pnpm `12.6.0` (instalación fnm),
 - **N-02/N-04:** observación local de Norton y loopback de diccionario; sin garantía para otros
   equipos.
 
+## 12. Veredictos finales (MISIÓN 009)
+
+| Dimensión | Veredicto |
+|---|---|
+| Auditoría de v0.2.0 ALWAYS PORTABLE | **APPROVED WITH CONDITIONS** |
+| Integración HOTFIX-001 | **APPROVED WITH CONDITIONS** (condición: validación en vivo del propietario) |
+| Seguridad y privacidad | **APPROVED WITH CONDITIONS** (F-01/F-02 corregidos; residuales documentados) |
+| Regresión funcional | **APPROVED WITH CONDITIONS** (fallos ambientales F-05/F-06 documentados; sin regresiones abiertas en el alcance probado) |
+| Validación real de Command Code | **PENDING VALIDATION** — LIVE PROVIDER VALIDATION PENDING — OWNER ACTION REQUIRED |
+| Uso interno Windows x64 | **APPROVED WITH CONDITIONS** (v0.2.1 a empaquetar por EXTRA en M010) |
+| Preparación para empaquetado por EXTRA | **APPROVED** (aplicar F-03/F-04, bump 0.2.1, regenerar ZIP/checksums y revalidar) |
+| Distribución pública | **PENDING VALIDATION** (A-02, N-07, C-01 y validación en vivo pendientes) |
+
+Las correcciones de auditoría (F-01, F-02, F-07) y el HOTFIX-001 quedaron consolidados en el
+commit local `72a8a6772af3745ceeb4d379917fa8c8133a4435` de la rama `chatsy-development`; el
+detalle de integración, archivos y recomendaciones para MISIÓN 010 está en
+`INTEGRATION_V021_NOVA.md`. El procedimiento de validación en vivo para el propietario está en
+`GOAT_LIVE_SMOKE_TEST.md`.
+
 
 
 
