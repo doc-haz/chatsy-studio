@@ -90,7 +90,7 @@ function shouldRedactLogField(key: string, value: unknown): boolean {
 
 function sanitizeLogValue(value: unknown, depth = 0, seen = new WeakSet<object>()): unknown {
   if (value instanceof Error) return toSafeError(value)
-  if (typeof value === 'string') return maskSecretTokens(value)
+  if (typeof value === 'string') return safeText(value)
   if (value === null || typeof value !== 'object') return value
   if (seen.has(value)) return '[Circular]'
   if (depth >= MAX_NESTED_SANITIZE_DEPTH) return '[Truncated]'
@@ -326,7 +326,7 @@ export class LoggerService {
     // `format.splat()` configured), so collapse caller data + source into one meta.
     const entry: Record<string, unknown> = {}
     const rest: unknown[] = []
-    let fileMessage = maskSecretTokens(message)
+    let fileMessage = safeText(message)
 
     const [first, ...others] = meta
     if (first instanceof Error) {
@@ -374,17 +374,23 @@ export class LoggerService {
       entry.appver = APP_VERSION
     }
 
-    this.logger.log(level, fileMessage, entry)
+    // Defense in depth: every entry path (caller data, Errors, context, source)
+    // passes the same sanitizer again immediately before persistence/observation.
+    const safeEntry = sanitizeLogValue(entry) as Record<string, unknown>
+    this.logger.log(level, fileMessage, safeEntry)
     if (
       source.process === 'main' &&
       (level === LEVEL.ERROR ||
-        entry.failure ||
+        safeEntry.failure ||
         rest.some((item) => item !== null && typeof item === 'object' && 'failure' in item))
     ) {
       if (!this.reporting.active) {
         this.reporting.active = true
         try {
-          this.reporting.observer?.({ error: first instanceof Error ? first : undefined, entry: { ...entry, level } })
+          this.reporting.observer?.({
+            error: first instanceof Error ? first : undefined,
+            entry: { ...safeEntry, level }
+          })
         } catch {
           // Error observation must never interrupt local logging or the caller.
         } finally {

@@ -16,6 +16,9 @@ import path from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+// oxlint-disable-next-line native-platform/explicit-tags -- These fixtures exercise POSIX-only mode semantics.
+const itPosix = it.skipIf(process.platform === 'win32')
+
 import { ContentHashSchema } from '@shared/data/types/file'
 import type { AbsoluteFilePath } from '@shared/types/file'
 
@@ -497,16 +500,14 @@ describe('atomicWriteFile', () => {
     expect(entries.filter((e) => e.includes('.tmp-'))).toEqual([])
   })
 
-  it('applies options.mode from creation (never on disk under a looser mode)', async () => {
-    if (process.platform === 'win32') return
+  itPosix('applies options.mode from creation (never on disk under a looser mode)', async () => {
     const target = path.join(tmp, 'secret.txt') as AbsoluteFilePath
     await atomicWriteFile(target, 'sk-secret', { mode: 0o600 })
     expect(await readFile(target, 'utf-8')).toBe('sk-secret')
     expect((await fsStatPromise(target)).mode & 0o777).toBe(0o600)
   })
 
-  it('tightens a pre-existing looser target mode on overwrite', async () => {
-    if (process.platform === 'win32') return
+  itPosix('tightens a pre-existing looser target mode on overwrite', async () => {
     const target = path.join(tmp, 'was-open.txt') as AbsoluteFilePath
     await writeFile(target, 'old', { mode: 0o644 })
     await atomicWriteFile(target, 'new-secret', { mode: 0o600 })
@@ -514,8 +515,7 @@ describe('atomicWriteFile', () => {
     expect((await fsStatPromise(target)).mode & 0o777).toBe(0o600)
   })
 
-  it('keeps the default (umask) mode when options.mode is omitted', async () => {
-    if (process.platform === 'win32') return
+  itPosix('keeps the default (umask) mode when options.mode is omitted', async () => {
     const target = path.join(tmp, 'plain.txt') as AbsoluteFilePath
     await atomicWriteFile(target, 'hello')
     // Same 0666 & ~umask a plain fs write gets — no accidental tightening.
@@ -524,8 +524,7 @@ describe('atomicWriteFile', () => {
     expect((await fsStatPromise(target)).mode & 0o777).toBe((await fsStatPromise(reference)).mode & 0o777)
   })
 
-  it('keeps a pre-existing target mode when options.mode is omitted', async () => {
-    if (process.platform === 'win32') return
+  itPosix('keeps a pre-existing target mode when options.mode is omitted', async () => {
     // 0o700: the owner-x bit survives every common umask, so the 0o666 & ~umask default can never match it.
     const target = path.join(tmp, 'private.txt') as AbsoluteFilePath
     await writeFile(target, 'old', { mode: 0o700 })
@@ -534,8 +533,7 @@ describe('atomicWriteFile', () => {
     expect((await fsStatPromise(target)).mode & 0o777).toBe(0o700)
   })
 
-  it('keeps a pre-existing target mode through the unchanged-version path', async () => {
-    if (process.platform === 'win32') return
+  itPosix('keeps a pre-existing target mode through the unchanged-version path', async () => {
     const target = path.join(tmp, 'private-occ.txt') as AbsoluteFilePath
     await writeFile(target, 'old', { mode: 0o700 })
     const before = await fsStatPromise(target)
@@ -544,11 +542,10 @@ describe('atomicWriteFile', () => {
     expect((await fsStatPromise(target)).mode & 0o777).toBe(0o700)
   })
 
-  it('cleans up the tmp file when rename fails', async () => {
+  itPosix('cleans up the tmp file when rename fails', async () => {
     // Make the target directory read-only after pre-creating an existing file there,
-    // then attempt to overwrite — rename(tmp → target) cannot succeed because the
-    // directory is read-only on POSIX. Skip on Windows where chmod semantics differ.
-    if (process.platform === 'win32') return
+    // then attempt to overwrite - rename(tmp → target) cannot succeed because the
+    // directory is read-only on POSIX. Skipped on Windows where chmod semantics differ.
     const target = path.join(tmp, 'd.txt') as AbsoluteFilePath
     await atomicWriteFile(target, 'baseline')
     const { chmod } = await import('node:fs/promises')
@@ -1037,8 +1034,7 @@ describe('createAtomicWriteStream', () => {
     expect(entries.filter((e) => e.includes('.tmp-'))).toEqual([])
   })
 
-  it('applies options.mode from tmp creation (stream path)', async () => {
-    if (process.platform === 'win32') return
+  itPosix('applies options.mode from tmp creation (stream path)', async () => {
     const target = path.join(tmp, 'secret.zip') as AbsoluteFilePath
     const stream = createAtomicWriteStream(target, { mode: 0o600 })
     stream.write('backup-bytes')
@@ -1051,8 +1047,7 @@ describe('createAtomicWriteStream', () => {
     expect((await fsStatPromise(target)).mode & 0o777).toBe(0o600)
   })
 
-  it('applies options.mode to the tmp file at open time (prepared pause point)', async () => {
-    if (process.platform === 'win32') return
+  itPosix('applies options.mode to the tmp file at open time (prepared pause point)', async () => {
     const target = path.join(tmp, 'paused.zip') as AbsoluteFilePath
     let observedTmpMode: number | undefined
     const stream = createPreparedAtomicWriteStream(
@@ -1074,8 +1069,7 @@ describe('createAtomicWriteStream', () => {
     expect(observedTmpMode).toBe(0o600)
   })
 
-  it('tightens an existing loose-mode target when stream-overwriting with options.mode', async () => {
-    if (process.platform === 'win32') return
+  itPosix('tightens an existing loose-mode target when stream-overwriting with options.mode', async () => {
     const target = path.join(tmp, 'existing.zip') as AbsoluteFilePath
     await writeFile(target, 'loose-bytes')
     await chmod(target, 0o644)
@@ -1091,8 +1085,7 @@ describe('createAtomicWriteStream', () => {
     expect((await fsStatPromise(target)).mode & 0o777).toBe(0o600)
   })
 
-  it('keeps the default (umask) mode on the stream path when options.mode is omitted', async () => {
-    if (process.platform === 'win32') return
+  itPosix('keeps the default (umask) mode on the stream path when options.mode is omitted', async () => {
     const target = path.join(tmp, 'plain.zip') as AbsoluteFilePath
     const reference = path.join(tmp, 'reference.txt')
     const stream = createAtomicWriteStream(target)

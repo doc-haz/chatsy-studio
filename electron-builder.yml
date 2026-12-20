@@ -157,7 +157,7 @@ extraResources:
     to: "pdfjs/standard_fonts"
 win:
   executableName: CHATSY STUDIO
-  # CHATSY STUDIO 0.2.3 is distributed exclusively as a self-contained portable ZIP.
+  # CHATSY STUDIO 0.2.4 is distributed exclusively as a self-contained portable ZIP.
   # The unpacked directory is staged and zipped by scripts/chatsy/build-portable-zip.mjs.
   artifactName: ${productName}-${version}-${arch}-portable.${ext}
   extraResources:
@@ -248,28 +248,20 @@ artifactBuildCompleted: scripts/packaging/artifact-build-completed.js
 releaseInfo:
   releaseNotes: |
     <!--LANG:en-->
-    CHATSY STUDIO 0.2.3 - Always Portable
+    CHATSY STUDIO 0.2.4 - Privacy hardening and audit closure
 
-    - Build toolchain: Node.js is pinned to 26.15.1, the first 26.x release fixing the critical JSON.parse memory-corruption vulnerability (CVE-2026-143945). Electron and the application runtime are unchanged.
-    - Log privacy: file logs now mask credential-shaped tokens in free text, error messages, stacks and nested values (OpenAI/Anthropic/Google keys, JWT, Bearer/Basic, key=value and PEM), while keeping CHATSY's sensitive-field redaction.
-    - Tool-result media replay: persisted tool images are hydrated for vision models on OpenAI-compatible/Ollama wires; multi-step media budgets protect only post-assistant tool results; structuredContent and business fields are preserved; internal media envelopes are stripped from text-only replays; unreadable persisted media shows a text notice without local paths or file-entry IDs.
-    - Restore and backups: a corrupt restore journal quarantines the restore staging tree instead of deleting the only live-database copy; reset cleans only timestamped restore quarantines. Backup retention is ordered by the timestamp in the filename, ignores symlinks and survives unreadable entries.
-    - Atomic writes: replacing an existing file preserves its POSIX permissions, and writes through a final symlink update the linked file without replacing the link.
-    - Providers and MCP: local-model download fallback reports sanitized per-mirror diagnostics without signed URL queries or local paths; malformed HTTP API host prefixes are rejected; namespaced model IDs merge exactly; orphan custom tool_choice is omitted when no tools are sent; MCP task requests and polling abort when the connection closes; cross-spawn is updated to 7.1.2 for Windows command resolution.
-    - Upgrade: data stays in chatsy-data/ next to the executable; close the app, verify the new ZIP hashes, extract into a new folder and copy (or keep) chatsy-data before starting 0.2.3. No auto-update or NSIS installer is used.
-    - Windows x64 remains a self-contained portable ZIP; the encrypted vault, explicit remote-catalog consent and offline startup are unchanged. Artifacts remain unsigned (Authenticode NotSigned); verify SHA-256/SHA-512 before running; if Norton blocks the ZIP, stop and report BLOCKED.
-    - Live provider validation with real credentials (OpenRouter identity confirmation, SiliconFlow image generation, Command Code GOAT, OpenCode Go and others), physical USB drives, another Windows PC/clean VM, Linux validation and legal review remain pending.
+    - Log privacy: LoggerService now masks/redacts Authorization Basic/Bearer, authentication headers, PEM/ENCRYPTED PRIVATE KEY blocks, Stripe, Slack, GitHub classic/fine-grained, Google OAuth/API, Azure SAS/shared-access credentials, URL credentials/query parameters and additional provider token shapes in messages, nested strings, serialized JSON, context and error stacks. CHATSY sensitive-field redaction and numeric token counters are preserved. Coverage is pattern-based, not a universal DLP guarantee; see PRIVACY.md for limits.
+    - MCP tool replay: unformatted or offline-MCP tool results are reconstructed only from authorized content and structuredContent fields. Arbitrary top-level metadata, paths, internal IDs and file refs are dropped while third-party business fields inside structuredContent are preserved. Unreadable-media notices omit local filenames and paths.
+    - Test and evidence hardening: POSIX-only tests are explicit skips, functional tests cover real file-log redaction, active/inactive MCP replay, restore quarantine, backup retention, atomic writes, local models, host validation, model namespace merge, tool_choice, MCP cancellation and cross-spawn. Validation now stores complete pre/post inventories and distinguishes byte, UTF-8/UTF-16 and code-point measurements.
+    - Upgrade: data stays in chatsy-data/ next to the executable; close 0.2.3, verify the 0.2.4 ZIP hashes, extract into a new folder and copy (or keep) chatsy-data before starting 0.2.4. No auto-update or NSIS installer is used.
+    - Windows x64 remains a self-contained portable ZIP; the encrypted vault, explicit remote-catalog consent and offline startup are unchanged. Artifacts remain unsigned (Authenticode NotSigned); verify SHA-256/SHA-512 before running; if Norton blocks the ZIP, stop and report BLOCKED. Live provider validation, Linux validation, physical USB drives, another PC/clean VM and legal review remain pending.
 
     <!--LANG:zh-CN-->
-    CHATSY STUDIO 0.2.3 - 始终便携
+    CHATSY STUDIO 0.2.4 - 隐私加固与审计收尾
 
-    - 构建工具链：Node.js 固定为 26.15.1，这是 26.x 系列中首个修复 JSON.parse 严重内存破坏漏洞（CVE-2026-143945）的版本。Electron 与应用运行时保持不变。
-    - 日志隐私：文件日志现在会对自由文本、错误消息、堆栈和嵌套值中的凭据形态令牌进行掩码（OpenAI/Anthropic/Google 密钥、JWT、Bearer/Basic、key=value 与 PEM），同时保留 CHATSY 的敏感字段脱敏。
-    - 工具结果媒体重放：在 OpenAI 兼容/Ollama 线路上为视觉模型恢复持久化工具图片；多步媒体预算仅保护 assistant 之后的工具结果；保留 structuredContent 和业务字段；纯文本重放会移除内部媒体封装；无法读取的持久化媒体显示不含本地路径或文件条目 ID 的文本提示。
-    - 恢复与备份：损坏的恢复日志会隔离恢复暂存目录，而不再删除其中唯一的活动数据库副本；重置仅清理带时间戳的恢复隔离目录。备份保留按文件名中的时间戳排序，忽略符号链接并容忍不可读条目。
-    - 原子写入：替换既有文件时保留其 POSIX 权限，并通过最终符号链接写入目标文件而不替换链接。
-    - 提供商与 MCP：本地模型下载回退会报告经净化的各镜像诊断，不泄露签名 URL 查询参数或本地路径；拒绝格式错误的 HTTP API 主机前缀；带命名空间的模型 ID 精确合并；未发送工具时省略孤立的自定义 tool_choice；MCP 任务请求与轮询在连接关闭时中止；cross-spawn 更新至 7.1.2 以恢复 Windows 命令解析。
-    - 升级：数据保留在可执行文件旁的 chatsy-data/。关闭应用，校验新 ZIP 的校验和，解压到新文件夹并复制（或保留）chatsy-data 后再启动 0.2.3。不使用自动更新或 NSIS 安装程序。
-    - Windows x64 继续使用自包含便携 ZIP；加密保险库、远程目录显式同意和离线启动保持不变。制品仍未签名（Authenticode NotSigned）；运行前请校验 SHA-256/SHA-512；若 Norton 阻止 ZIP，请停止并报告 BLOCKED。
-    - 使用真实凭据的在线提供商验证（OpenRouter 身份确认、SiliconFlow 图像生成、Command Code GOAT、OpenCode Go 等）、物理 USB、另一台 Windows 电脑/干净虚拟机、Linux 验证和法律审查仍待完成。
+    - 日志隐私：LoggerService 现会在消息、嵌套字符串、序列化 JSON、上下文和错误堆栈中对 Authorization Basic/Bearer、认证头、PEM/ENCRYPTED PRIVATE KEY 块、Stripe、Slack、GitHub 经典/细粒度令牌、Google OAuth/API、Azure SAS/共享访问凭据、URL 凭据/查询参数及更多提供商令牌形态进行掩码/脱敏，同时保留 CHATSY 敏感字段脱敏和数字令牌计数器。该覆盖基于模式，不是通用 DLP 保证；限制见 PRIVACY.md。
+    - MCP 工具重放：未格式化或离线 MCP 工具结果仅从获准的 content 与 structuredContent 字段重建。任意顶层元数据、路径、内部 ID 和文件引用会被丢弃，structuredContent 内的第三方业务字段则完整保留。不可读媒体提示不包含本地文件名或路径。
+    - 测试与证据加固：仅 POSIX 的测试已显式跳过；功能测试覆盖真实文件日志脱敏、活动/非活动 MCP 重放、恢复隔离、备份保留、原子写入、本地模型、主机校验、模型命名空间合并、tool_choice、MCP 取消和 cross-spawn。验证现保存完整前后清单，并区分字节、UTF-8/UTF-16 与码点计量。
+    - 升级：数据保留在可执行文件旁的 chatsy-data/。关闭 0.2.3，校验 0.2.4 ZIP 的校验和，解压到新文件夹并复制（或保留）chatsy-data 后再启动 0.2.4。不使用自动更新或 NSIS 安装程序。
+    - Windows x64 继续使用自包含便携 ZIP；加密保险库、远程目录显式同意和离线启动保持不变。制品仍未签名（Authenticode NotSigned）；运行前请校验 SHA-256/SHA-512；若 Norton 阻止 ZIP，请停止并报告 BLOCKED。真实凭据在线验证、Linux 验证、物理 USB、另一台电脑/干净虚拟机和法律审查仍待完成。
     <!--LANG:END-->

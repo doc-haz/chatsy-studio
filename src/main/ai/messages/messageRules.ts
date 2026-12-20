@@ -553,13 +553,13 @@ async function hydratePersistedToolMediaForModel<T extends UIMessage>(
           }
         } catch {
           // Persisted media file is missing or unreadable; emit an unavailable notice
-          // instead of falling back to a non-vision placeholder or raw ref JSON.
+          // instead of falling back to a non-vision placeholder or raw ref JSON. Do not
+          // include the local basename, path, fileEntryId or exception detail.
           const modality = ref.type === 'image_ref' ? 'image' : ref.type === 'audio_ref' ? 'audio' : 'video'
           return {
             type: 'text',
             text: formatUnavailableMediaPlaceholder({
               modality,
-              name: ref.sourcePath ? path.basename(ref.sourcePath) : undefined,
               mimeType: ref.mimeType,
               width: ref.type === 'image_ref' ? ref.width : undefined,
               height: ref.type === 'image_ref' ? ref.height : undefined

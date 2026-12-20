@@ -1,18 +1,18 @@
-# CHATSY STUDIO — Identidad de producto (v0.2.3)
+# CHATSY STUDIO — Identidad de producto (v0.2.4)
 
 ## Valores oficiales
 
 | Campo | Valor |
 |---|---|
 | Nombre visible | `CHATSY STUDIO` |
-| Versión de producto | `0.2.3` (campo `version` de `package.json`; `CHATSY_VERSION`) |
+| Versión de producto | `0.2.4` (campo `version` de `package.json`; `CHATSY_VERSION`) |
 | Versión upstream de referencia | `2.2.8` (`CHATSY_UPSTREAM_VERSION` en `src/shared/utils/constants.ts`) |
 | `appId` | `com.chatsy.studio` |
 | Identidad del paquete | `name: chatsy-studio`, `author: CHATSY STUDIO`, `license: AGPL-3.0-or-later`, `productName: CHATSY STUDIO` |
 | Producto / ejecutable Windows | `CHATSY STUDIO` (`CHATSY STUDIO.exe`) |
-| Distribución oficial Windows x64 | ZIP portable autocontenido `CHATSY-STUDIO-0.2.3-win-x64-portable.zip` (`win-unpacked` + `chatsy-portable.json`); sin instalador NSIS ni SFX |
+| Distribución oficial Windows x64 | ZIP portable autocontenido `CHATSY-STUDIO-0.2.4-win-x64-portable.zip` (`win-unpacked` + `chatsy-portable.json`); sin instalador NSIS ni SFX |
 | Ejecutable Linux | `chatsy-studio` (`chatsy-studio.desktop`) |
-| GUID NSIS histórico v0.1.x | `9d3c3f64-2b7e-5b41-8f8d-7a1e6c9b2f30` (solo trazabilidad histórica; v0.2.0, v0.2.1, v0.2.2 y v0.2.3 no generan instalador NSIS) |
+| GUID NSIS histórico v0.1.x | `9d3c3f64-2b7e-5b41-8f8d-7a1e6c9b2f30` (solo trazabilidad histórica; v0.2.0, v0.2.1, v0.2.2, v0.2.3 y v0.2.4 no generan instalador NSIS) |
 | Protocolo principal | `chatsy://` (único registrado en el sistema operativo, instalador y `.desktop` Linux) |
 | Protocolo heredado | `cherrystudio://` (ya no se registra; solo se acepta si llega por argv/CLI por compatibilidad) |
 | Directorio de datos portable | `chatsy-data/` junto al ejecutable (`profile`, `home`, `config`, `credentials`, `logs`, `temp`, `backups`, `crashDumps`) |
@@ -34,7 +34,8 @@
 - v0.2.1 conserva la arquitectura ALWAYS PORTABLE e integra HOTFIX-001 Command Code GOAT SESSION, las correcciones de auditoría F-01/F-02/F-07, las mejoras de empaquetado F-03/F-04 y la corrección de localización/UTF-8 UNICODE-001; no cambia `appId`, protocolo, layout portable ni identidad visual.
 - v0.2.2 consolida tres hotfixes sobre v0.2.1 sin cambios de `appId`, protocolo, layout portable, identidad visual ni autenticación: SiliconFlow global por defecto (`https://api.siliconflow.com` sin `/v1`) con `silicon-cn` regional opcional; detección de capacidades/modalidades desde metadatos oficiales de proveedores con la metadata oficial prioritaria sobre el catálogo estático y preservación de ajustes manuales; e identificación de CHATSY STUDIO en OpenRouter (`HTTP-Referer: https://github.com/doc-haz/chatsy-studio`, `X-OpenRouter-Title: CHATSY STUDIO` y `X-Title` como alias) solo para proveedores canónicos, manteniendo CHATSY HOME y proveedores personalizados independientes. El favicon propio de OpenRouter queda pendiente de acción del propietario/OpenRouter Support; no se inventó ningún dominio y el historial previo atribuido a Cherry Studio no se migra automáticamente.
 - v0.2.3 consolida selectivamente 17 commits posteriores de Cherry Studio `main` (seguridad, privacidad, integridad de datos y compatibilidad) sin actualizar la versión upstream de referencia (`2.2.8`), sin merge de v2.2.9 y sin cambios de `appId`, protocolo, layout portable, identidad visual, formato del vault ni autenticación: toolchain Node 26.15.1 (CVE-2026-143945) y cross-spawn 7.1.2; enmascarado de tokens en logs; cadena de replay de media de herramientas con presupuesto multi-paso, `structuredContent` y sin rutas locales; cuarentena del staging de restauración; retención de backups por timestamp del nombre; escritura atómica con preservación de modo y seguimiento de symlinks; fallback de modelos locales saneado; validación estricta de prefijos HTTP; merge exacto de IDs con namespace; omisión de `tool_choice` huérfano; y aborto de tareas MCP al cerrar. El detalle y la matriz están en `UPSTREAM_ADOPTION_MATRIX.md` y `RELEASE_V023.md`.
-- Los artefactos 0.2.x (v0.2.0, v0.2.1, v0.2.2 y v0.2.3) usan metadatos propios en el paquete y ejecutables (`ProductName`, `CompanyName`, `LegalCopyright`, `FileDescription`); el empaquetado excluye `release-history.json` y `app-update.yml`, conserva licencias de Electron/Chromium y de dependencias, e incluye `LICENSE`, `THIRD_PARTY_NOTICES.md`, documentación portable y `SHA256SUMS.txt` interno.
+- v0.2.4 endurece la privacidad de logs (Basic/Bearer, cabeceras, PEM/ENCRYPTED PRIVATE KEY, Stripe, Slack, GitHub, Google OAuth/API, Azure SAS, URLs y prefijos de proveedores) y el replay MCP (solo `content` + `structuredContent`; sin metadatos superiores, rutas ni basenames de media ilegible), sin cambiar `appId`, protocolo, layout portable, identidad visual, vault ni autenticación. Detalle en `DIESEL_FINDINGS_RESOLUTION.md` y `RELEASE_V024.md`.
+- Los artefactos 0.2.x (v0.2.0, v0.2.1, v0.2.2, v0.2.3 y v0.2.4) usan metadatos propios en el paquete y ejecutables (`ProductName`, `CompanyName`, `LegalCopyright`, `FileDescription`); el empaquetado excluye `release-history.json` y `app-update.yml`, conserva licencias de Electron/Chromium y de dependencias, e incluye `LICENSE`, `THIRD_PARTY_NOTICES.md`, documentación portable y `SHA256SUMS.txt` interno.
 - Enlaces visibles de Ayuda/Acerca de, menú, actualizador, notificaciones y documentación se dirigen a canales CHATSY o referencias upstream explícitas, no a sitios comerciales CherryHQ/CherryAI (N-06).
 - La licencia declarada es `AGPL-3.0-or-later`, coherente con `package.json`, `app.asar`, `LICENSE` (AGPLv3) y la documentación raíz; las atribuciones a Cherry Studio 2.2.8 se conservan.
 

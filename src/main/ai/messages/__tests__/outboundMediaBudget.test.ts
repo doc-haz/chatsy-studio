@@ -298,21 +298,26 @@ describe('pruneOutboundMedia', () => {
     expect(unmanagedPlaceholder).not.toContain('read_file')
   })
 
-  it('formats unavailable media placeholders with optional name and dimensions without local paths', () => {
+  it('formats unavailable media placeholders with optional dimensions and never a local name or path', () => {
     expect(formatUnavailableMediaPlaceholder({ modality: 'image', mimeType: 'image/png' })).toBe(
       '[image attachment unavailable: the stored image file could not be read; "media" (image/png).]'
     )
     expect(
       formatUnavailableMediaPlaceholder({
         modality: 'image',
-        name: 'chart.png',
         mimeType: 'image/png',
         width: 800,
         height: 600
       })
-    ).toBe(
-      '[image attachment unavailable: the stored image file could not be read; "chart.png" (image/png, 800x600px).]'
-    )
+    ).toBe('[image attachment unavailable: the stored image file could not be read; "media" (image/png, 800x600px).]')
+    expect(
+      formatUnavailableMediaPlaceholder({
+        modality: 'pdf',
+        mimeType: 'application/pdf',
+        name: 'diagnostico-clinico.pdf',
+        sourcePath: '/Users/synthetic/private/diagnostico-clinico.pdf'
+      } as Parameters<typeof formatUnavailableMediaPlaceholder>[0] & { name: string; sourcePath: string })
+    ).toBe('[pdf attachment unavailable: the stored pdf file could not be read; "media" (application/pdf).]')
     expect(formatUnavailableMediaPlaceholder({ modality: 'audio', mimeType: 'audio/mpeg' })).toBe(
       '[audio attachment unavailable: the stored audio file could not be read; "media" (audio/mpeg).]'
     )

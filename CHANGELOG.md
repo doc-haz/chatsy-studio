@@ -1,5 +1,87 @@
 # CHATSY STUDIO — Changelog
 
+## 0.2.4 — 2026-12-20
+
+> Candidato integrado en la rama `chatsy-development` para reauditoría dirigida de DIESEL y
+> aceptación del propietario; no es una autorización de distribución pública. Cierra los hallazgos
+> F-01..F-06 de la auditoría 014-B (`DIESEL_AUDIT_V023.md`) sin funciones nuevas, sin cambios de
+> branding y sin Native Updater. Commit base: `1613bcacaca9bf541f174af0b0c2d4c436f34d72` (v0.2.3).
+> Artefacto final: `dist/CHATSY-STUDIO-0.2.4-win-x64-portable.zip` (449,391,837 bytes;
+> SHA-256 `9278a21a1184e6f3d83e69db2df2ae270e05dd9e1d5ebd65b253e197edcab2ad`; SHA-512
+> `bbf3d8f9072bc5db08f865f75808237644c2d1701c903b8641630af8ee13a6546541d5d8bbd2e5466ce62e8ccc6ab96389cc0043f7491fd8933c8be8616c79b0`).
+> Históricos v0.1.2, v0.2.0, v0.2.1, v0.2.2 y v0.2.3 intactos; sin push ni release público.
+
+### F-01 — Privacidad de logs endurecida
+
+- `src/shared/utils/redaction.ts` y `LoggerService` cubren Authorization/Proxy-Authorization Basic
+  y Bearer, cabeceras de autenticación, PEM y `ENCRYPTED PRIVATE KEY`, Stripe, Slack, GitHub
+  clásico/fine-grained, Google API/OAuth, Azure SAS y claves compartidas, credenciales en URL y
+  query params, JWT, AWS y prefijos de proveedores compatibles en mensajes, strings anidados, JSON
+  serializado, contexto, errores y stacks.
+- Se conservan `isSensitiveKey`, la exención numérica de contadores y los diagnósticos benignos
+  (`promptTokens=123`, `author:`); `LoggerService` aplica una pasada final antes de persistir u
+  observar. `PRIVACY.md` y `docs/chatsy/SECURITY.md` documentan solo garantías demostradas y sus
+  límites: es defensa por campos/patrones, no DLP universal.
+- Pruebas: `redaction.test.ts` 79 passed; `LoggerService.test.ts` 16 passed; nuevo
+  `LoggerService.fileRedaction.test.ts` 2 passed con `DailyRotateFile` real y lectura de archivos
+  generados 100 % sintéticos.
+
+### F-02 — Replay MCP por allowlist y sin basename de media ilegible
+
+- El replay MCP sin herramientas vinculadas reconstruye solo `content` + `structuredContent`;
+  descarta metadatos internos conocidos y hermanos superiores arbitrarios (rutas, IDs, refs) en
+  vez de usar una denylist, y conserva sin filtrar los campos de negocio dentro de
+  `structuredContent`. También cubre resultados MCP solo texto cuando el servidor está
+  deshabilitado/desconectado.
+- El aviso de media ilegible omite también el basename: solo modalidad, MIME y dimensiones; sin
+  ruta, nombre, `fileEntryId` ni excepción. Documentado en `DIESEL_FINDINGS_RESOLUTION.md`.
+
+### F-04, F-05, F-06, F-03 y deuda técnica
+
+- **F-04:** las pruebas POSIX que retornaban temprano en Windows ahora usan `it.skipIf`/`itPosix`
+  (`fs.test.ts` 10, `dataReset.test.ts` 5) y se reportan como skipped; la validación dinámica
+  POSIX/symlink/fsync queda trasladada a la misión Linux (C-01), sin declarar soporte Linux.
+- **F-05:** el validador v0.2.4 guarda inventarios completos pre/post, delta clasificado
+  (Chromium/LevelDB, respaldo del validador, logs/sidecars), bytes reales vs UTF-16/code points y
+  hash del reporte; conserva sin reescribir la evidencia v0.2.3 y corrige el conteo 272→280/282 y
+  los 109,261 caracteres UTF-16 frente a bytes reales.
+- **F-06:** pruebas dirigidas para las 12 unidades, incluidas redacción real en archivos, replay
+  MCP activo/inactivo con visión y solo texto, cuarentena/restauración, retención, escritura
+  atómica, fallback local, validación de hosts, namespace de modelos, `tool_choice`, cancelación
+  MCP y ejecución real de shim `.cmd` con cross-spawn 7.1.2; matriz y niveles en
+  `DIESEL_FINDINGS_RESOLUTION.md` §7.
+- **F-03:** incidente `0xC0000005` del lote renderer registrado como no reproducido y de causa
+  indeterminada; evidencia original preservada; sin cambio de código productivo.
+- **AiService:** 2 fallos preexistentes ajenos a U-09 registrados como deuda técnica; no se
+  alteraron expectativas ni se deshabilitaron pruebas.
+- Versión `0.2.4` en `package.json`, `CHATSY_VERSION`, `product-manifest.json`, notas bilingües de
+  `electron-builder.yml`/`release-history.json` y documentos portables; `appId`, protocolo
+  `chatsy://`, layout `chatsy-data/`, vault, branding y defaults de privacidad sin cambios.
+
+### Verificación v0.2.4
+
+- **Build y checks:** `pnpm chatsy:portable:build` **exit 0**; `check-chatsy-artifacts` **OK**
+  (20,498 entradas en `app.asar`, 432 licencias/avisos, 4,555 archivos de texto, 1,400 archivos
+  verificados, 14 marcadores prohibidos ausentes); `chatsy:i18n:check` OK (7,822 claves renderer y
+  425 main, UTF-8 estricto); `chatsy:branding:check` OK (46 assets/19 recursos);
+  `chatsy:providers:check` OK (71 proveedores/44 OpenAI-compatible);
+  `build:builtin-knowledge:check` OK; `typecheck:node`/`typecheck:web` exit 0; `oxlint
+  --deny-warnings` y `oxfmt --check` OK sobre 14 archivos TS modificados.
+- **Pruebas dirigidas finales (sin solapes):** main 22 archivos **1,020 passed, 32 skipped, 2
+  failed** (solo los 2 fallos preexistentes de `AiService.test.ts`); shared `redaction.test.ts`
+  **79 passed**; scripts `chatsy-014c-hardening.test.ts` **3 passed**; renderer 3 archivos
+  **116 passed**. Total **1,218 passed, 32 skipped** más los 2 fallos de deuda técnica de
+  `AiService`.
+- **Validación portable real:** `validate-portable-024.mjs` **PASS**, 109 aserciones, 0 fallos;
+  reporte SHA-256
+  `426f9e4bdd4325b10c239cf26b9958f766bb29c3b9a984e490cdac3cdf1862d5`; inventarios 271→280
+  archivos, 0 faltantes inesperados, 5 preservados; 2 logs = 93,153 bytes/92,813 unidades UTF-16
+  y 4 sidecars = 2,528 bytes, 0 fugas; actualización 0.2.3→0.2.4, vault, backup y restore
+  comprobados.
+- **Evidencia y límites:** detalle en `docs/chatsy/RELEASE_V024.md`,
+  `docs/chatsy/DIESEL_FINDINGS_RESOLUTION.md` y `docs/chatsy/PORTABLE_VALIDATION.md`; artefactos
+  históricos y evidencia v0.2.3 intactos; sin push ni release público.
+
 ## 0.2.3 — 2026-12-20
 
 > Candidato integrado en la rama `chatsy-development` para validación interna y aceptación del

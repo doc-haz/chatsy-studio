@@ -1,8 +1,8 @@
-# CHATSY STUDIO v0.2.3 — Almacén de credenciales cifrado
+# CHATSY STUDIO v0.2.4 — Almacén de credenciales cifrado
 
-> Arquitectura introducida en v0.2.0, vigente en v0.2.1, v0.2.2 y v0.2.3 con validación
-> reforzada de parámetros scrypt. v0.2.3 no modifica el formato del vault ni el alcance de
-> cifrado; añade enmascarado de tokens en los logs de la aplicación.
+> Arquitectura introducida en v0.2.0, vigente en v0.2.1, v0.2.2, v0.2.3 y v0.2.4 con validación
+> reforzada de parámetros scrypt. v0.2.4 no modifica el formato del vault ni el alcance de
+> cifrado; endurece el enmascarado de tokens en los logs de la aplicación.
 
 ## 1. Resumen
 
@@ -52,7 +52,7 @@ sistema de archivos lo permite.
 cifrados (`chatsy-credential-backup` v1) antes de derivar la KEK. Un archivo o respaldo
 local manipulado con `N`/`r` enormes, salt inválido o una combinación que exceda el
 presupuesto de 64 MiB se rechaza con `VAULT_MALFORMED_FILE` sin reservar memoria
-desmesurada. Los vaults y respaldos legítimos creados por v0.2.0/v0.2.1/v0.2.2/v0.2.3 usan los valores
+desmesurada. Los vaults y respaldos legítimos creados por v0.2.0/v0.2.1/v0.2.2/v0.2.3/v0.2.4 usan los valores
 por defecto (`N=32768`, `r=8`, `p=1`, sal de 16 bytes) y siguen siendo compatibles; no se
 debilita AES-256-GCM ni scrypt.
 
@@ -138,7 +138,7 @@ El panel muestra estado, formularios de inicializar/desbloquear/cambiar contrase
 botón de bloqueo, exportación de respaldo, lista de respaldos y restauración. Un
 banner en la ventana principal avisa cuando el almacén está bloqueado o sin inicializar
 y ofrece acceso directo al panel. El bloqueo es manual; no hay temporizador de
-inactividad automático en v0.2.3.
+inactividad automático en v0.2.4.
 
 ## 6. Respaldo cifrado y recuperación
 
@@ -174,11 +174,11 @@ Procedimiento de recuperación:
 - La DEK y los secretos descifrados existen en memoria del proceso mientras el almacén
   está desbloqueado; malware con acceso al proceso o a la sesión del usuario puede
   leerlos.
-- No hay auto-bloqueo por inactividad en v0.2.3.
+- No hay auto-bloqueo por inactividad en v0.2.4.
 - La contraseña mínima de 8 caracteres es una política de producto, no una garantía de
   entropía; se recomienda una contraseña larga y única.
-- Los logs se redactan con el sanitizador existente, pero pueden contener rutas o
-  metadatos; revisarlos antes de compartirlos.
+- Los logs pasan por el sanitizador de campos y patrones reconocidos, pero pueden contener
+  rutas, texto de usuario o metadatos; revisarlos antes de compartirlos. No es DLP completo.
 - El archivo `vault.json` no se sincroniza automáticamente; el usuario debe respaldarlo
   junto con la carpeta o exportar respaldos cifrados periódicamente.
 - El diseño criptográfico fue auditado por NOVA en la MISIÓN 009 (`AUDIT_V020_NOVA.md`)

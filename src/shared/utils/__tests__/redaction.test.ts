@@ -417,3 +417,167 @@ describe('maskSecretTokens', () => {
     expect(redactSecretTokens(`key ${openai}`, '[hidden]')).toBe('key [hidden]')
   })
 })
+
+// Synthetic-only fixtures for the 014-C hardening (F-01). None are live credentials.
+describe('credential-shape hardening (MISSION 014-C)', () => {
+  const basicToken = ['c3ludG', 'hldGlj', 'OnNlY3', 'JldA=='].join('')
+  const bearerToken = ['synthetic', 'BearerToken', '1234567890'].join('-')
+  const pemEncrypted = [
+    '-----BEGIN ENCRYPTED PRIVATE KEY-----',
+    'U1lOVEhFVElD',
+    '-----END ENCRYPTED PRIVATE KEY-----'
+  ].join('\n')
+  const pemRsaEncrypted = [
+    '-----BEGIN RSA ENCRYPTED PRIVATE KEY-----',
+    'U1lOVEhFVElD',
+    '-----END RSA ENCRYPTED PRIVATE KEY-----'
+  ].join('\n')
+  const stripeSecret = ['sk_', 'live_', 'syntheticStripeKey0123456789'].join('')
+  const stripeRestricted = ['rk_', 'test_', 'syntheticRestrictedKey012345'].join('')
+  const stripeWebhook = ['whsec_', 'syntheticWebhookSecret0123456789'].join('')
+  const slackBot = ['xoxb-', '123456789012-', '123456789012-', 'syntheticSlackTokenABC'].join('')
+  const slackApp = ['xapp-', '1-A1234567890-', '1234567890-', 'syntheticSlackAppToken'].join('')
+  const githubClassic = ['ghp_', 'syntheticGitHubClassicToken0123456789'].join('')
+  const githubFineGrained = ['github_pat_', 'synthetic_fine_grained_token_0123456789'].join('')
+  const googleOAuth = ['ya29.', 'synthetic-google-oauth-token-1234567890'].join('')
+  const googleClientSecret = ['GOCSPX-', 'synthetic-client-secret-123456'].join('')
+  const googleApiKey = ['AIza', 'syntheticGoogleApiKey0123456789abcd'].join('')
+  const azureSig = 'syntheticAzureSasSignature0123456789ABCDEF'
+  const azureSharedKey = 'syntheticAzureSharedAccessKey0123456789+/='
+  const xaiKey = ['xai-', 'syntheticXaiProviderKey0123456789'].join('')
+  const groqKey = ['gsk_', 'syntheticGroqProviderKey0123456789'].join('')
+  const perplexityKey = ['pplx-', 'syntheticPerplexityProviderKey0123456789'].join('')
+  const hfToken = ['hf_', 'syntheticHuggingFaceToken0123456789'].join('')
+  const gitlabToken = ['glpat-', 'syntheticGitLabToken0123456789'].join('')
+
+  it.each([
+    ['Basic authorization', `Authorization: Basic ${basicToken}`, basicToken],
+    ['Bearer authorization', `Authorization: Bearer ${bearerToken}`, bearerToken],
+    ['ENCRYPTED PRIVATE KEY PEM', pemEncrypted, 'U1lOVEhFVElD'],
+    ['RSA ENCRYPTED PRIVATE KEY PEM', pemRsaEncrypted, 'U1lOVEhFVElD'],
+    ['Stripe secret key', stripeSecret, stripeSecret],
+    ['Stripe restricted key', stripeRestricted, stripeRestricted],
+    ['Stripe webhook secret', stripeWebhook, stripeWebhook],
+    ['Slack bot token', slackBot, slackBot],
+    ['Slack app token', slackApp, slackApp],
+    ['GitHub classic token', githubClassic, githubClassic],
+    ['GitHub fine-grained token', githubFineGrained, githubFineGrained],
+    ['Google OAuth access token', googleOAuth, googleOAuth],
+    ['Google OAuth client secret', googleClientSecret, googleClientSecret],
+    ['Google API key', googleApiKey, googleApiKey],
+    ['Azure SAS signature', `sig=${azureSig}`, azureSig],
+    ['Azure shared access key', `SharedAccessKey=${azureSharedKey}`, azureSharedKey],
+    ['xAI provider key', xaiKey, xaiKey],
+    ['Groq provider key', groqKey, groqKey],
+    ['Perplexity provider key', perplexityKey, perplexityKey],
+    ['Hugging Face token', hfToken, hfToken],
+    ['GitLab token', gitlabToken, gitlabToken]
+  ])('never leaves %s intact in text, even outside key=value context', (_label, secretInput, rawSecret) => {
+    const message = `before\n${secretInput}\nafter`
+    const masked = maskSecretTokens(message)
+    const redacted = redactSecretText(message)
+    expect(masked).not.toContain(rawSecret)
+    expect(redacted).not.toContain(rawSecret)
+    expect(masked).toContain('before')
+    expect(masked).toContain('after')
+    expect(redacted).toContain('before')
+    expect(redacted).toContain('after')
+  })
+
+  it('redacts PEM blocks of every supported private-key label as a whole', () => {
+    for (const label of [
+      'PRIVATE KEY',
+      'RSA PRIVATE KEY',
+      'EC PRIVATE KEY',
+      'DSA PRIVATE KEY',
+      'OPENSSH PRIVATE KEY',
+      'ENCRYPTED PRIVATE KEY'
+    ]) {
+      const block = [`-----BEGIN ${label}-----`, 'U1lOVEhFVElD', `-----END ${label}-----`].join('\n')
+      expect(maskSecretTokens(`before ${block} after`)).toBe(`before ${REDACTED} after`)
+      expect(redactSecretText(`before ${block} after`)).toBe(`before ${REDACTED} after`)
+    }
+  })
+
+  it('redacts URL userinfo and sensitive query parameters while keeping route and benign params', () => {
+    const url =
+      `https://synthetic-user:synthetic-pass@api.example.test/v1/models?api_key=${stripeSecret}` +
+      `&model=diagnostic-model&sig=${azureSig}&x=1`
+    for (const output of [maskSecretTokens(url), redactSecretText(url)]) {
+      expect(output).not.toContain('synthetic-user')
+      expect(output).not.toContain('synthetic-pass')
+      expect(output).not.toContain(stripeSecret)
+      expect(output).not.toContain(azureSig)
+      expect(output).toContain('api.example.test/v1/models')
+      expect(output).toContain('model=diagnostic-model')
+      expect(output).toContain('x=1')
+    }
+    const parsed = new URL(redactUrlParams(url))
+    expect(parsed.username).toBe(encodeURIComponent(REDACTED))
+    expect(parsed.password).toBe(encodeURIComponent(REDACTED))
+    expect(parsed.searchParams.get('api_key')).toBe(REDACTED)
+    expect(parsed.searchParams.get('sig')).toBe(REDACTED)
+    expect(parsed.searchParams.get('model')).toBe('diagnostic-model')
+    expect(parsed.searchParams.get('x')).toBe('1')
+  })
+
+  it('redacts serialized JSON secrets without discarding sibling diagnostic fields', () => {
+    const body = JSON.stringify({
+      headers: {
+        Authorization: `Basic ${basicToken}`,
+        'X-API-Key': stripeSecret
+      },
+      nested: { note: `Bearer ${bearerToken}`, pem: pemEncrypted },
+      apiKey: stripeSecret,
+      promptTokens: 123,
+      author: 'Jane Doe',
+      model: 'gpt-4'
+    })
+    const redacted = redactSecretText(body)
+    for (const raw of [basicToken, stripeSecret, bearerToken, 'U1lOVEhFVElD']) {
+      expect(redacted).not.toContain(raw)
+      expect(maskSecretTokens(body)).not.toContain(raw)
+    }
+    expect(JSON.parse(redacted)).toMatchObject({
+      promptTokens: 123,
+      author: 'Jane Doe',
+      model: 'gpt-4'
+    })
+  })
+
+  it('redacts authentication headers and unknown scheme tokens without losing unrelated lines', () => {
+    const text = [
+      'X-API-Key: synthetic-header-secret-123456',
+      'X-Auth-Token: synthetic-auth-header-value-123456',
+      'Authorization: Token synthetic-opaque-auth-secret-123456',
+      'Proxy-Authorization: Basic ' + basicToken,
+      'x-goog-api-key: ' + googleApiKey,
+      'Cookie: session=synthetic-cookie-value-123456',
+      'diagnostic-visible-line'
+    ].join('\n')
+    for (const output of [maskSecretTokens(text), redactSecretText(text)]) {
+      expect(output).not.toContain('synthetic-header-secret-123456')
+      expect(output).not.toContain('synthetic-auth-header-value-123456')
+      expect(output).not.toContain('synthetic-opaque-auth-secret-123456')
+      expect(output).not.toContain(basicToken)
+      expect(output).not.toContain(googleApiKey)
+      expect(output).not.toContain('synthetic-cookie-value-123456')
+      expect(output).toContain('diagnostic-visible-line')
+    }
+  })
+
+  it('leaves benign diagnostic lines and count metrics intact', () => {
+    const lines = [
+      'GET /v1/models 200 in 42ms promptTokens=123 hash=xxh3-64:0c44f40705618cba id=sk-short',
+      'author: Jane Doe, model: gpt-4',
+      'author: JaneDoeLongValue123',
+      'retry used Bearer authentication after 250ms',
+      'tests PASSED = 42, MONKEY = enabled',
+      'session counts: 42 total tokens: 900'
+    ]
+    for (const line of lines) {
+      expect(maskSecretTokens(line)).toBe(line)
+      expect(redactSecretText(line)).toBe(line)
+    }
+  })
+})

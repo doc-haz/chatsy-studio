@@ -1,8 +1,8 @@
-# CHATSY STUDIO — Privacidad (v0.2.3)
+# CHATSY STUDIO — Privacidad (v0.2.4)
 
 **Actualizado:** 2026-12-20
 
-Este documento describe el tratamiento de datos en CHATSY STUDIO v0.2.3, un derivado
+Este documento describe el tratamiento de datos en CHATSY STUDIO v0.2.4, un derivado
 independiente basado en Cherry Studio 2.2.8 (atribución conservada). Sustituye a la
 política heredada de Cherry Studio en la raíz del repositorio. No es asesoría legal.
 
@@ -30,7 +30,7 @@ política heredada de Cherry Studio en la raíz del repositorio. No es asesoría
 | `chatsy-data/config/` | Configuración de arranque, MCP, Copilot y ajustes portable |
 | `chatsy-data/credentials/vault.json` | Almacén cifrado: DEK envuelta, sal y parámetros scrypt; nunca la contraseña maestra |
 | `chatsy-data/credentials/backups/` | Respaldos cifrados exportados por el usuario |
-| `chatsy-data/logs/` | Logs locales con redacción de claves sensibles; pueden contener rutas o metadatos |
+| `chatsy-data/logs/` | Logs locales con redacción por campo sensible y patrones de credenciales reconocidos; los sidecars `.*-audit.json` de rotación pueden contener rutas y hashes; pueden persistir rutas, prompts o metadatos |
 | `chatsy-data/temp/`, `backups/`, `crashDumps/` | Temporales, backups locales del usuario y volcados de fallos (sin subida automática) |
 
 La aplicación no escribe en el Registro de Windows ni requiere permisos de
@@ -77,13 +77,31 @@ Las funciones opcionales del ecosistema (p. ej. CHATSY HOME, Command Code, OpenC
 relay self-hosted si el usuario los configura) solo se contactan si el usuario los
 configura. No hay ofertas comerciales ni llamadas a Cherry Cloud/CherryAI.
 
-Los registros locales (`chatsy-data/logs/`) se redactan por nombre de campo sensible y,
-desde v0.2.3, también enmascaran tokens con formato reconocido (OpenAI/Anthropic/Google,
-JWT, Bearer/Basic, `key=value` y PEM) en mensajes, errores, stacks y valores anidados. No es
-un sistema DLP completo: secretos arbitrarios sin formato conocido o texto escrito por el
-usuario en prompts/mensajes pueden persistir; revisa los logs antes de compartirlos.
+Los registros locales (`chatsy-data/logs/`) pasan antes de escribirse a disco por
+`LoggerService` y su módulo central de redacción:
 
-En v0.2.3, SiliconFlow usa por defecto el host global `https://api.siliconflow.com` (la
+- **Campos sensibles:** `isSensitiveKey` redacta valores bajo nombres con tallos como
+  `KEY`, `TOKEN`, `SECRET`, `AUTH`, `CREDENTIAL`, `PASS`, `COOKIE`, `SESSION`, `env` y
+  `args`; los contadores numéricos de tokens (`promptTokens`, `totalTokens`, etc.) se
+  conservan para diagnóstico.
+- **Patrones reconocidos:** se enmascaran o redactan Authorization/Proxy-Authorization
+  Basic y Bearer, cabeceras de autenticación comunes, bloques PEM (incluido
+  `ENCRYPTED PRIVATE KEY`), claves Stripe, tokens Slack, tokens GitHub clásicos y
+  fine-grained, Google API/OAuth (`AIza…`, `ya29.…`, `GOCSPX-…`), Azure SAS y claves de
+  acceso compartido (`sig`, `signature`, `SharedAccessKey`, `AccountKey`,
+  `SharedAccessSignature`), credenciales en URLs y parámetros sensibles, JWT, claves AWS y
+  prefijos de proveedores compatibles (`sk-`, `gsk_`, `xai-`, `pplx-`, `hf_`, `glpat-`)
+  en mensajes, strings anidados, objetos serializados, contexto, errores y stacks.
+
+Esta cobertura es una defensa por campos y patrones, **no un sistema DLP ni una garantía
+de detección universal**. Secretos arbitrarios sin prefijo o formato reconocido,
+contraseñas o tokens libres escritos en prompts/mensajes, valores bajo campos con nombres
+no sensibles o formatos no incluidos pueden persistir en los logs. Los logs también pueden
+contener rutas, texto de usuario o metadatos; revísalos antes de compartirlos y no adjuntes
+logs crudos con secretos. Los sidecars `.*-audit.json` de rotación conservan rutas locales y hashes
+de archivos (no credenciales) y deben tratarse también como metadatos sensibles.
+
+En v0.2.4, SiliconFlow usa por defecto el host global `https://api.siliconflow.com` (la
 variante regional `silicon-cn` usa `https://api.siliconflow.cn` solo si el usuario la
 configura y usa). Las capacidades de modelos se extraen de las respuestas `/models` de los
 proveedores ya configurados, sin destinos adicionales. Las solicitudes a proveedores
@@ -105,15 +123,17 @@ reciben esa atribución automática. No se añadió telemetría ni rastreo.
 ## Retención, seguridad y límites
 
 - Los datos permanecen en el dispositivo del usuario hasta que éste los elimine.
-- Los logs pueden contener rutas o metadatos; revísalos antes de compartirlos. La
-  redacción de claves sensibles es una mejor esfuerza, no una garantía absoluta.
+- Los logs pueden contener rutas, texto de usuario o metadatos; revísalos antes de
+  compartirlos. La redacción por campos y patrones reconocidos es una mejor esfuerzo, no una
+  garantía absoluta ni DLP.
 - Los artefactos Windows x64 no están firmados Authenticode; verifica SHA-256/SHA-512.
-- v0.2.3 fue validado en copia local Windows x64 con perfil aislado y una prueba real de
-  actualización desde v0.2.2 conservando `chatsy-data` (sin red externa automática); además,
-  el replay de media de herramientas elimina rutas locales/`fileEntryId` y el aviso de media
-  ilegible solo muestra el nombre del archivo. Las cuarentenas de restauración
-  (`restore-staging.corrupt-<epoch>`) pueden contener datos sensibles y no se borran solas
-  hasta Reset App Data. No se ha realizado validación en Linux, USB físico, otra PC o VM
-  limpia; ver `docs/chatsy/PORTABLE_VALIDATION.md` y `docs/chatsy/RELEASE_V023.md`.
+- v0.2.4 fue validado en copia local Windows x64 con perfil aislado y una prueba real de
+  actualización desde v0.2.3 conservando `chatsy-data` (sin red externa automática); además,
+  el replay de herramientas no reenvía metadatos superiores arbitrarios, rutas ni nombres de
+  archivo de media ilegible y conserva `structuredContent` como carga de negocio del servidor.
+  Las cuarentenas de restauración (`restore-staging.corrupt-<epoch>`) pueden contener datos
+  sensibles y no se borran solas hasta Reset App Data. No se ha realizado validación en Linux,
+  USB físico, otra PC o VM limpia; ver `docs/chatsy/PORTABLE_VALIDATION.md` y
+  `docs/chatsy/RELEASE_V024.md`.
 - Atribución: CHATSY STUDIO se basa en Cherry Studio 2.2.8 (AGPL-3.0) y conserva
   licencias/avisos de terceros; ver `LICENSE` y `THIRD_PARTY_NOTICES.md`.

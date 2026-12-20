@@ -1035,10 +1035,13 @@ describe('toolMediaStore', () => {
       input: {},
       output: {
         content: [{ type: 'image', mimeType: 'image/png', data }],
-        structuredContent,
+        structuredContent: { ...structuredContent, stock: 2, businessTag: 'inventory-snapshot' },
         _meta: { viewOnly: 'private' },
         metadata: { type: 'mcp', serverId: 'internal' },
-        isError: false
+        isError: false,
+        sourcePath: '/Users/synthetic/private/medical-report.png',
+        internalNote: 'ARBITRARY-TOP-LEVEL-SENTINEL',
+        fileEntryId: 'external-internal-file-ref'
       }
     }
     const tools = bound
@@ -1102,11 +1105,15 @@ describe('toolMediaStore', () => {
         }).chatModel('inventory')
         await generateText({ model, messages, maxRetries: 0 })
       }
-      expect(body).not.toMatch(/_meta|viewOnly|private|metadata|internal|isError|image_ref|fileEntryId|sourcePath/)
+      expect(body).not.toMatch(
+        /_meta|viewOnly|private|metadata|internal|isError|image_ref|fileEntryId|sourcePath|internalNote|ARBITRARY|medical-report/
+      )
       expect(body).not.toMatch(/"type":"image(-data|_url)?"/)
       expect(body).not.toContain(data)
       expect(body.match(/inventoryId/g)).toHaveLength(1)
       expect(body.match(/INV-123/g)).toHaveLength(1)
+      expect(body).toContain('businessTag')
+      expect(body).toContain('inventory-snapshot')
       if (scenario === 'budget') expect(body).toContain('media omitted from this request to fit budget')
       if (scenario === 'missing') expect(body).toContain('image attachment unavailable')
     }
@@ -1150,10 +1157,14 @@ describe('toolMediaStore', () => {
             wire === 'openai'
               ? { type: 'text', text: expect.stringContaining('attached in the following user message') }
               : { type: 'image-data', data, mediaType: 'image/png' },
-            { type: 'text', text: JSON.stringify(structuredContent) }
+            {
+              type: 'text',
+              text: JSON.stringify({ ...structuredContent, stock: 2, businessTag: 'inventory-snapshot' })
+            }
           ]
         }
       })
+      expect(serialized).not.toMatch(/sourcePath|internalNote|ARBITRARY|medical-report|external-internal-file-ref/)
       expect(serialized.match(/INV-123/g)).toHaveLength(1)
     }
 
@@ -1344,10 +1355,12 @@ describe('toolMediaStore', () => {
       expect(toolText).toContain('Comparison notes')
       expect(serialized).toContain(readableB64)
       expect(toolText).toMatch(/image attachment unavailable.*could not be read/i)
-      expect(toolText).toContain('"missing.png"')
+      expect(toolText).not.toContain('"missing.png"')
+      expect(toolText).not.toContain('missing.png')
       expect(toolText).not.toContain(missingSourcePath)
       expect(toolText).not.toContain('Original path')
       expect(serialized).not.toContain(missingSourcePath)
+      expect(serialized).not.toContain('missing.png')
       expect(serialized).not.toContain(missingRef.fileEntryId)
       expect(serialized).not.toContain('the model cannot see this content')
       if (wire === 'openai') {

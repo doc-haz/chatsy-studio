@@ -1,5 +1,113 @@
 # CHATSY STUDIO — Validación portable y evidencia
 
+## v0.2.4 «ALWAYS PORTABLE» — Validación final (2026-12-20)
+
+> Entorno: Windows 11 Pro x64 (10.0.26300), Node 26.15.1, pnpm 12.6.0, git 2.56.1.
+> Rama: `chatsy-development`, base v0.2.3 `1613bcacaca9bf541f174af0b0c2d4c436f34d72`; los commits
+> concurrentes de NOVA permanecen separados. Candidato interno para reauditoría dirigida de DIESEL y
+> aceptación del propietario; sin push ni release público. Informe completo:
+> `docs/chatsy/RELEASE_V024.md`; cierre de hallazgos: `docs/chatsy/DIESEL_FINDINGS_RESOLUTION.md`.
+> Evidencia: `C:\Users\doc_haz\AppData\Local\Temp\opencode\portable-val-024\evidence\`
+> (`validation-report.json`, `validation-report.sha256.txt`, `pre-update-manifest.json`,
+> `post-update-manifest.json`, `updated-manifest-delta.json`, `netlog-*.json`, `fresh-welcome.png`,
+> `fresh-main.png`, `source-023-chat.png`, `updated-chat.png`, `stdout-*.log`, `stderr-*.log`).
+
+### A.1 Artefacto final, hashes y artefactos históricos
+
+- `dist/CHATSY-STUDIO-0.2.4-win-x64-portable.zip` — **449,391,837 bytes**.
+  - SHA-256: `9278a21a1184e6f3d83e69db2df2ae270e05dd9e1d5ebd65b253e197edcab2ad`
+  - SHA-512: `bbf3d8f9072bc5db08f865f75808237644c2d1701c903b8641630af8ee13a6546541d5d8bbd2e5466ce62e8ccc6ab96389cc0043f7491fd8933c8be8616c79b0`
+- `dist/SHA256SUMS-0.2.4.txt` y `dist/SHA512SUMS-0.2.4.txt` generados por
+  `scripts/chatsy/build-portable-zip.mjs`; hashes recalculados de forma independiente con
+  `Get-FileHash` (SHA-256 y SHA-512) y coincidentes (`match=True` en ambos).
+- ZIP extraído limpiamente con 7-Zip: **1,401 archivos, 301 carpetas, 1,115,417,256 bytes**
+  descomprimidos; `SHA256SUMS.txt` interno cubre **1,400 archivos**; presentes `chatsy-portable.json`,
+  `LEEME.txt` (v0.2.4), `README-PORTABLE.txt`, `LICENSE`, `THIRD_PARTY_NOTICES.md`,
+  `LICENSE.electron.txt`, `LICENSES.chromium.html`, `docs/` y `SHA256SUMS.txt`; sin `chatsy-data`
+  preexistente ni `resources/app-update.yml`.
+- `node scripts/chatsy/check-chatsy-artifacts.mjs --unpacked .portable-build/win-unpacked`:
+  **OK** — **20,498 entradas** en `app.asar`, **432 entradas de licencias/avisos**, **4,555
+  archivos de texto**, **1,400 archivos verificados** contra `SHA256SUMS.txt` interno, **14
+  marcadores prohibidos ausentes**; `app.asar` con versión `0.2.4`, `name=chatsy-studio`,
+  `license=AGPL-3.0-or-later`.
+- Inspección independiente de `app.asar`: `package.json` interno con `name=chatsy-studio`,
+  `version=0.2.4`, `productName=CHATSY STUDIO`, `license=AGPL-3.0-or-later`; 20,498 entradas y
+  279 archivos JS en `out/main`; presentes los marcadores de F-01/F-02 (`gsk_`, `github_pat_`,
+  `xox`, `ENCRYPTED`, `stripe-secret-key`, `azure-sas-signature`, `sensitive-url-parameter`,
+  `authorization-header`, `structuredContent`) y ausente `Original path:`; el registro de
+  proveedores incluye `silicon-cn` y el host global `.com`.
+- **Históricos intactos:** `dist/SHA256SUMS.txt` (`23711690…`), v0.1.2 (`setup` `e75a910c…`,
+  `portable` `ddcbd9e3…`, `blockmap` `46798050…`, `latest.yml` `374b2309…`,
+  `win-unpacked/resources/app.asar` `d156017e…`), v0.2.0 (`da48dfc4…`, `6573e55a…`, `80e36a6d…`),
+  v0.2.1 (`20c73186…`, `16238d8d…`, `81ef96b6…`), v0.2.2 (`dd16b8b1…`, `4399bb33…`, `6b368fb6…`) y
+  v0.2.3 (ZIP `f1de6b22727035af…` con `checksum_match=True` frente a `SHA256SUMS-0.2.3.txt`;
+  `SHA256SUMS-0.2.3.txt` `eaf15ef6…`; `SHA512SUMS-0.2.3.txt` `7c48f16d…`) sin cambios.
+
+### A.2 Construcción, calidad y pruebas funcionales
+
+- `pnpm chatsy:portable:build` **exit 0** (incluye `pnpm build`, typechecks raíz y de paquetes,
+  `chatsy:i18n:check` OK con 7,822 claves renderer y 425 main, empaquetado `dir`,
+  `check-chatsy-artifacts` OK y staging/ZIP). Verificación independiente final:
+  `pnpm typecheck:node` y `pnpm typecheck:web` exit 0; `chatsy:branding:check` OK (46 assets/19
+  recursos); `chatsy:providers:check` OK (71 proveedores/44 OpenAI-compatible);
+  `build:builtin-knowledge:check` OK; `oxlint --deny-warnings` exit 0 y `oxfmt --check` OK sobre
+  14 archivos TS; `git diff --check` sin errores.
+- **Pruebas dirigidas finales (sin solapes):** main 22 archivos **1,020 passed, 32 skipped, 2
+  failed**; shared `redaction.test.ts` **79 passed**; scripts
+  `chatsy-014c-hardening.test.ts` **3 passed**; renderer 3 archivos **116 passed**. Total
+  **1,218 passed, 32 skipped**; los 2 fallos son exclusivamente la deuda técnica preexistente de
+  `AiService.test.ts` (CherryIN `image/webp` vs `image/png`; imagen Google vacía localizada en
+  español vs inglés) y no se ocultaron ni deshabilitaron.
+- **Por unidad:** F-01 (`redaction` 79 + `LoggerService` 16 + archivo real 2), F-02 (replay
+  MCP/media y presupuesto), F-04 (POSIX `skipped` explícitos en `fs.test.ts`/`dataReset.test.ts`),
+  F-06 (`chatsy-014c-hardening`: pins Node y shim `.cmd` real con cross-spawn 7.1.2). Matriz
+  completa U-01..U-12 en `DIESEL_FINDINGS_RESOLUTION.md` §7.
+
+### A.3 Validación real, inventarios completos y logs (F-05)
+
+- `validate-portable-024.mjs`: **PASS**, **109 aserciones**, **0 fallos**; `validation-report.json`
+  209,864 bytes, SHA-256 `426f9e4bdd4325b10c239cf26b9958f766bb29c3b9a984e490cdac3cdf1862d5`
+  (coincide con `validation-report.sha256.txt`). Tres lanzamientos reales del `.exe` empaquetado en
+  perfil aislado, todos con código de salida 0 y cierre limpio (sin `forcedClose`):
+  `fresh-024` 18.5 s, `source-023` 41.4 s y `updated-024` 29.0 s. Sin errores de consola; todo el
+  tráfico observado es loopback (`127.0.0.1`, `127.0.0.1:9`, `127.0.0.1:18141`), sin peticiones
+  externas ni proxy. Capturas: `fresh-welcome.png`, `fresh-main.png`, `source-023-chat.png`,
+  `updated-chat.png`.
+- **Instalación limpia 0.2.4:** `version=0.2.4`, `isPackaged=true`, `isPortable=true`, rutas bajo
+  la carpeta extraída `...\chatsy-data\`; defaults de privacidad conservados
+  (`remote_catalogs=false`, `data_collection=false`, `auto_update=false`,
+  `notification.center.official=false`, `spell_check=false`); vault sin inicializar en perfil
+  limpio; sin residuos en `%APPDATA%`/`%LOCALAPPDATA%`/home de la app.
+- **Datos 0.2.3 y actualización a 0.2.4:** el perfil 0.2.3 creó vault con contraseña maestra,
+  asistente importado, servidor MCP, base de conocimiento e ítem, skill local, nota, archivos de
+  usuario con Unicode/Ñandú y exportación con emoji; todo se conservó tras sustituir la app por
+  0.2.4. En 0.2.4: desbloqueo del vault con la misma contraseña, respaldo cifrado
+  (`chatsy-credentials-….chatsy-backup.json`, 7,442 bytes, formato `chatsy-credential-backup` v1,
+  `plaintextLeak=false`), restauración con 73 proveedores/13 preferencias, rechazo de contraseña
+  incorrecta y preferencia sensible restaurada; DataApi devolvió asistente, ítem de conocimiento,
+  skill y archivos/notas con los hashes esperados.
+- **F-05 (inventarios completos y logs):** pre **271** archivos, post **280**; **11 añadidos**
+  (1 respaldo del validador, 2 sidecars de auditoría, 7 `LOG.old` de rotación, 1 estado de perfil),
+  **46 cambiados** por uso normal y **2 eliminados** (solo `cherrystudio.sqlite-shm`/`-wal`
+  efímeros, categoría `sqlite-ephemeral-sidecar`); **ningún** archivo de usuario/notas/exportaciones/
+  vault cambió o faltó (5 entradas preservadas con hash idéntico). Logs: 2 `.log` = **93,153 bytes**
+  en disco/UTF-8, **92,813 unidades UTF-16**, **92,813 code points**; 4 sidecars `*-audit.json` =
+  2,528 bytes; 6 archivos escaneados, **0 fugas** de las credenciales sintéticas. Evidencia:
+  `pre-update-manifest.json`, `post-update-manifest.json`, `updated-manifest-delta.json`,
+  `netlog-*.json`, `stdout-*.log`, `stderr-*.log`.
+
+### A.4 Actualización segura y pendientes preservados (v0.2.4)
+
+- Procedimiento seguro en `docs/chatsy/PORTABLE_UPDATE_GUIDE.md`, `LEEME.txt` y
+  `README-PORTABLE.txt`: cerrar 0.2.3, rollback, verificar hashes 0.2.4, extraer en carpeta nueva y
+  copiar `chatsy-data/` (o conservar la carpeta de datos reemplazando solo archivos de app). Probado
+  en vivo 0.2.3 → 0.2.4.
+- **Pendientes:** proveedores reales con credenciales del propietario, Linux real (C-01),
+  A-02 Authenticode (`NotSigned`), USB físicos/segunda PC/VM limpia, Norton en entorno limpio,
+  N-07 revisión legal, riesgos heredados A-06/B-01/B-02 y Native Updater (no implementado;
+  `CHATSY_APP_UPDATES_ENABLED=false`). Las pruebas POSIX/symlink/fsync se omiten explícitamente en
+  Windows y quedan trasladadas a Linux.
+
 ## v0.2.3 «ALWAYS PORTABLE» — Validación final (2026-12-20)
 
 > Entorno: Windows 11 Pro x64 (10.0.26300), Node 26.15.1, pnpm 12.6.0, git 2.56.1.

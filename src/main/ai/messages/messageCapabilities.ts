@@ -198,27 +198,43 @@ function toContentItemFromUnformattedBlock(rawItem: unknown): ToolResultContentI
   return { type: 'text', text: typeof rawItem === 'string' ? rawItem : JSON.stringify(rawItem) }
 }
 
-const IGNORED_UNFORMATTED_ENVELOPE_KEYS = new Set(['content', 'structuredContent', 'isError', '_meta', 'metadata'])
-
 function unformattedMediaContent(raw: unknown): ToolResultContentItem[] {
   if (!isObjectRecord(raw) || !Array.isArray(raw.content)) {
     return (Array.isArray(raw) ? raw : [raw]).map(toContentItemFromUnformattedBlock)
   }
 
-  const content = mcpModelContent({
+  // Reconstruct the MCP business payload explicitly from the two protocol fields that
+  // may reach the model (`content` blocks and `structuredContent`). Every other
+  // top-level sibling is an internal envelope or non-standard metadata and must not be
+  // replayed: `_meta`, `metadata`, `isError` and media refs are known internals, while a
+  // denylist cannot predict arbitrary top-level names carrying paths/IDs. Legitimate
+  // third-party business fields live inside `structuredContent` and are preserved
+  // wholesale, without key-based filtering.
+  return mcpModelContent({
     content: raw.content.map(toContentItemFromUnformattedBlock),
     structuredContent: raw.structuredContent
   })
-  // Non-standard tool results can carry business fields alongside the MCP envelope.
-  const extraFields = Object.entries(raw).filter(
-    ([key, value]) => !IGNORED_UNFORMATTED_ENVELOPE_KEYS.has(key) && value !== undefined
-  )
-  return extraFields.length ? mcpModelContent({ content, structuredContent: Object.fromEntries(extraFields) }) : content
 }
 
 /**
- * Absent tools skip toModelOutput. Convert inline media, persisted references and
- * hydration placeholders to text or content without exposing the tool envelope.
+ * Detect an unformatted MCP-style result that needs envelope reconstruction even when it
+ * carries no media. Plain `{content}` and standard-only `{content, structuredContent}`
+ * remain untouched; explicit MCP markers, or a standard structuredContent alongside a
+ * non-protocol sibling, trigger reconstruction. Arbitrary content+field objects without
+ * MCP markers are left alone so non-MCP business fields are not dropped indiscriminately.
+ */
+function hasUnformattedEnvelopeMetadata(value: unknown): boolean {
+  if (!isObjectRecord(value) || !Array.isArray(value.content)) return false
+  if ('metadata' in value || '_meta' in value || 'isError' in value) return true
+  return (
+    'structuredContent' in value && Object.keys(value).some((key) => key !== 'content' && key !== 'structuredContent')
+  )
+}
+
+/**
+ * Absent tools skip toModelOutput. Convert inline media, persisted references,
+ * hydration placeholders and unformatted MCP envelopes to text or content without
+ * exposing the tool envelope.
  */
 export function normalizeUnformattedToolMediaOutputs(
   messages: ModelMessage[],
@@ -233,7 +249,8 @@ export function normalizeUnformattedToolMediaOutputs(
       if (
         !hasInlineToolMedia(rawValue) &&
         !hasPersistedToolMediaRef(rawValue) &&
-        !normalizedMediaToolCallIds?.has(part.toolCallId)
+        !normalizedMediaToolCallIds?.has(part.toolCallId) &&
+        !hasUnformattedEnvelopeMetadata(rawValue)
       ) {
         return part
       }

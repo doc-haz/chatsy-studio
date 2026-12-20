@@ -27,6 +27,14 @@ export function isSensitiveKey(key: string): boolean {
   return isCredentialFieldKey(key) || SENSITIVE_KEY_EXACT.includes(lower) || REDACTED_CONTAINER_KEYS.includes(lower)
 }
 
+const EXTRA_SENSITIVE_URL_PARAM_KEY =
+  /^(?:sig|signature|sas|sas[_-]?token|shared[_-]?access(?:[_-]?(?:signature|key))?|account[_-]?key|x-amz-(?:signature|credential|security-token)|x-goog-(?:signature|credential)|x-goog-signature)$/i
+
+/** URL parameter names that are credentials even though they carry no generic key/token stem. */
+export function isSensitiveUrlParamKey(key: string): boolean {
+  return isSensitiveKey(key) || EXTRA_SENSITIVE_URL_PARAM_KEY.test(key)
+}
+
 /** Shallow redaction of a flat string map (env vars, headers). */
 export function redactRecord(record: Record<string, string>): Record<string, string> {
   const out: Record<string, string> = {}
@@ -138,7 +146,7 @@ export function redactUrlParams(rawUrl: string, extraKeys: readonly string[] = [
     if (url.username) url.username = REDACTED
     if (url.password) url.password = REDACTED
     for (const key of [...url.searchParams.keys()]) {
-      if (isSensitiveKey(key) || extraKeys.includes(key.toLowerCase())) {
+      if (isSensitiveUrlParamKey(key) || extraKeys.some((extra) => extra.toLowerCase() === key.toLowerCase())) {
         url.searchParams.set(key, REDACTED)
       }
     }
@@ -148,56 +156,141 @@ export function redactUrlParams(rawUrl: string, extraKeys: readonly string[] = [
   }
 }
 
-// Curated alternation (not the bare stems — those over-match English words); ordering
+// Curated alternation (not the bare stems - those over-match English words); ordering
 // and value-alternative rationale lives with the edge-case tests in redaction.test.ts.
-const SECRET_KEY_VALUE_PATTERN =
-  /(["']?(?:api[_-]?key|api\s+key(?:\s+provided)?|apikey|token|secret|password|passphrase|auth|credential|cookie|session)\w*["']?\s*[:=]\s*)("""[\s\S]*?"""|'''[\s\S]*?'''|[^\r\n]*)/gi
+// Key names are matched from a non-alphanumeric boundary so camelCase diagnostics such as
+// `promptTokens=123` and ordinary words such as `author:` are not mistaken for secrets;
+// plural `tokens` is reserved for token-count metrics instead of credentials.
+const PEM_PRIVATE_KEY_PATTERN =
+  /-----BEGIN\s+(?:(?:RSA|EC|DSA|OPENSSH|ENCRYPTED|RSA ENCRYPTED|EC ENCRYPTED|DSA ENCRYPTED)\s+)?PRIVATE\s+KEY(?:\s+BLOCK)?-----[\s\S]{0,65536}?-----END\s+(?:(?:RSA|EC|DSA|OPENSSH|ENCRYPTED|RSA ENCRYPTED|EC ENCRYPTED|DSA ENCRYPTED)\s+)?PRIVATE\s+KEY(?:\s+BLOCK)?-----/gi
 
-// Bearer/Basic must run before the key=value pass — see the tests for why.
+const SECRET_KEY_VALUE_PATTERN =
+  /(?<![A-Za-z0-9])([\\]?["']?(?:api[_-]?key|api\s+key(?:\s+provided)?|apikey|access[_-]?key(?:[_-]?id)?|access[_-]?token|auth[_-]?token|refresh[_-]?token|id[_-]?token|session[_-]?token|sas[_-]?token|shared[_-]?access[_-]?(?:signature|key)|account[_-]?key|secret[_-]?access[_-]?key|secret[_-]?key|private[_-]?key|client[_-]?secret|subscription[_-]?key|functions[_-]?key|ocp-apim-subscription-key|token(?!s\b)|secret|password|passwd|passphrase|pwd|authorization|auth|credentials?|cookie|session|signature)[\\]?["']?\s*[:=]\s*)(?:"""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\])*"(?=[ \t]*(?:[,;}\]&]|$|\r?\n))|'(?:\\.|[^'\\])*'(?=[ \t]*(?:[,;}\]&]|$|\r?\n))|[^\r\n]*)/gi
+
+// Bearer/Basic must run before the key=value pass - see the tests for why.
 const BEARER_SCHEME_PATTERN = /\b(Bearer|Basic)\s+("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s"',;}\]]+)/gi
+const SCHEME_PROSE_WORDS = new Set([
+  'authentication',
+  'authorization',
+  'credential',
+  'credentials',
+  'header',
+  'missing',
+  'required',
+  'scheme',
+  'token',
+  'tokens',
+  'invalid',
+  'failed'
+])
+
+function isLikelySchemeCredential(rawToken: string): boolean {
+  const token = rawToken.trim()
+  if ((token.startsWith('"') && token.endsWith('"')) || (token.startsWith("'") && token.endsWith("'"))) {
+    return true
+  }
+  return token.length >= 8 && !SCHEME_PROSE_WORDS.has(token.toLowerCase())
+}
 
 const URL_USERINFO_PATTERN = /((?:\b[a-z][a-z\d+.-]*:)?\/\/)[^\s/\\?#]+@/gi
+const URL_QUERY_PAIR_PATTERN = /([?&])([^=&#\s"'<>]+)=([^&#\s"'<>]*)/g
+
+function decodeParamKey(raw: string): string {
+  try {
+    return decodeURIComponent(raw.replace(/\+/g, ' '))
+  } catch {
+    return raw
+  }
+}
 
 /**
  * Redact likely-secret fragments embedded in free text: `key = value`,
- * `"key": value`, URL userinfo, and `Bearer <token>` schemes. `extraKeys` extends the key
- * alternation for scope-limited names like OAuth's `code`.
+ * `"key": value`, URL userinfo/query credentials, and `Bearer`/`Basic` schemes.
+ * `extraKeys` extends the key alternation for scope-limited names like OAuth's `code`.
  */
 export function redactSecretText(text: string, extraKeys: readonly string[] = []): string {
-  // Escape each extra key — raw insertion of regex metacharacters would silently break the alternation.
+  // Escape each extra key - raw insertion of regex metacharacters would silently break the alternation.
   const escaped = extraKeys.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
   const withExtras =
     escaped.length === 0
       ? SECRET_KEY_VALUE_PATTERN
       : new RegExp(SECRET_KEY_VALUE_PATTERN.source.replace('|apikey', `|apikey|${escaped.join('|')}`), 'gi')
-  return text
-    .replace(URL_USERINFO_PATTERN, `$1${REDACTED}@`)
-    .replace(BEARER_SCHEME_PATTERN, `$1 ${REDACTED}`)
-    .replace(withExtras, `$1"${REDACTED}"`)
+  const extraLower = new Set(extraKeys.map((key) => key.toLowerCase()))
+  const isSensitiveParam = (rawKey: string): boolean => {
+    const key = decodeParamKey(rawKey)
+    return isSensitiveUrlParamKey(key) || extraLower.has(key.toLowerCase())
+  }
+  // PEM is multiline: redact it before line-oriented key=value/scheme passes can consume
+  // only the BEGIN line and leave the key body behind.
+  return maskSecretTokens(
+    text
+      .replace(PEM_PRIVATE_KEY_PATTERN, REDACTED)
+      .replace(URL_USERINFO_PATTERN, `$1${REDACTED}@`)
+      .replace(URL_QUERY_PAIR_PATTERN, (match, separator: string, rawKey: string) =>
+        isSensitiveParam(rawKey) ? `${separator}${rawKey}="${REDACTED}"` : match
+      )
+      .replace(BEARER_SCHEME_PATTERN, (match, scheme: string, token: string) =>
+        isLikelySchemeCredential(token) ? `${scheme} ${REDACTED}` : match
+      )
+      .replace(withExtras, `$1"${REDACTED}"`)
+  )
 }
 
 /** Well-known credential shapes that carry no key name, e.g. a bare `sk-…` inside an error body. */
 export const SECRET_TOKEN_PATTERNS: ReadonlyArray<{ name: string; re: RegExp }> = [
   {
     name: 'pem-private-key',
-    re: /-----BEGIN\s+(?:RSA\s+|EC\s+|OPENSSH\s+)?PRIVATE\s+KEY-----[\s\S]*?-----END\s+(?:RSA\s+|EC\s+|OPENSSH\s+)?PRIVATE\s+KEY-----/g
+    re: PEM_PRIVATE_KEY_PATTERN
   },
-  { name: 'aws-access-key', re: /\bAKIA[0-9A-Z]{16}\b/g },
+  { name: 'aws-access-key', re: /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g },
   { name: 'aws-secret-key', re: /(?<=aws_secret_access_key\s*[=:]\s*)[A-Za-z0-9/+=]{40}/gi },
-  { name: 'bearer-token', re: /Bearer\s+[A-Za-z0-9_\-.~+/]+=*(?:\s|$)/g },
+  { name: 'bearer-token', re: /\bBearer\s+[A-Za-z0-9_\-.~+/]{8,}=*/gi },
   {
-    name: 'key-value-secret',
-    re: /(?:api[_-]?key|api[_-]?secret|secret[_-]?key|password|passwd|token|access[_-]?token|client[_-]?secret)\s*[=:]\s*['"]?([^\s'"]{16,})['"]?/gi
+    name: 'basic-token',
+    re: /\bBasic\s+(?=[A-Za-z0-9+/]*[A-Z0-9+/=])[A-Za-z0-9+/]{8,}={0,2}(?![A-Za-z0-9+/=])/g
   },
-  { name: 'github-pat', re: /\bghp_[A-Za-z0-9]{36,}\b/g },
+  {
+    name: 'authorization-header',
+    re: /(?<![A-Za-z0-9])(?:Proxy-)?Authorization[ \t]*:(?!\s*(?:Bearer|Basic)\b)[ \t]*("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\r\n]+)/gi
+  },
+  { name: 'stripe-secret-key', re: /\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}(?![A-Za-z0-9])/g },
+  { name: 'stripe-webhook-secret', re: /\bwhsec_[A-Za-z0-9]{16,}(?![A-Za-z0-9])/g },
+  { name: 'slack-token', re: /\bxox[a-z]-[A-Za-z0-9-]{10,}(?![A-Za-z0-9-])/g },
+  { name: 'slack-app-token', re: /\bxapp-\d-[A-Za-z0-9-]{10,}(?![A-Za-z0-9-])/g },
+  {
+    name: 'github-pat',
+    re: /\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})(?![A-Za-z0-9_])/g
+  },
+  { name: 'google-api-key', re: /\bAIza[0-9A-Za-z_-]{35}(?![0-9A-Za-z_-])/g },
+  { name: 'google-oauth-token', re: /\bya29\.[0-9A-Za-z._-]{10,}(?![0-9A-Za-z._-])/g },
+  { name: 'google-oauth-client-secret', re: /\bGOCSPX-[0-9A-Za-z_-]{10,}(?![0-9A-Za-z_-])/g },
+  { name: 'azure-sas-signature', re: /\b(?:sig|signature)=([A-Za-z0-9%._~+/-]{16,}=*)/gi },
+  {
+    name: 'azure-shared-access-key',
+    re: /\b(?:SharedAccessKey|AccountKey|SharedAccessSignature)=([A-Za-z0-9+/=_%&.-]{16,})/gi
+  },
+  { name: 'groq-key', re: /\bgsk_[A-Za-z0-9]{20,}(?![A-Za-z0-9])/g },
+  { name: 'xai-key', re: /\bxai-[A-Za-z0-9_-]{20,}(?![A-Za-z0-9_-])/g },
+  { name: 'perplexity-key', re: /\bpplx-[A-Za-z0-9_-]{20,}(?![A-Za-z0-9_-])/g },
+  { name: 'huggingface-token', re: /\bhf_[A-Za-z0-9]{20,}(?![A-Za-z0-9])/g },
+  { name: 'gitlab-token', re: /\bglpat-[A-Za-z0-9_-]{20,}(?![A-Za-z0-9_-])/g },
   { name: 'anthropic-key', re: /\bsk-ant-[A-Za-z0-9_-]{20,}\b/g },
   { name: 'openai-key', re: /\bsk-(?:proj-)?[A-Za-z0-9_-]{20,}/g },
-  { name: 'google-api-key', re: /\bAIza[0-9A-Za-z_-]{35}(?![0-9A-Za-z_-])/g },
   { name: 'jwt', re: /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g },
   // Mixed case required so uniform strings are not mistaken for SSH key content.
   {
     name: 'ssh-key-content',
     re: /\bAAAA(?=[A-Za-z0-9+/]*[a-z])(?=[A-Za-z0-9+/]*[A-Z])(?=[A-Za-z0-9+/]*[0-9])[A-Za-z0-9+/]{100,}={0,2}\b/g
+  },
+  // URL userinfo / query values: capture only the value (group 1) so masking keeps the URL shape.
+  { name: 'url-userinfo', re: /(?<=\/\/)[^\s/@]+(?=@)/g },
+  {
+    name: 'sensitive-url-parameter',
+    re: /(?:[?&][^=&#\s"'<>]*?(?:key|token(?!s\b)|secret|auth|credential|pass(?:word|wd)?|pwd|cookie|session|sig(?:nature)?|sas|shared[_-]?access)[^=&#\s"'<>]*=)([^&#\s"'<>]+)/gi
+  },
+  {
+    name: 'key-value-secret',
+    re: /(?<![A-Za-z0-9])(?:api[_-]?key|api[_-]?secret|secret[_-]?key|password|passwd|passphrase|authorization|auth|auth[_-]?token|refresh[_-]?token|id[_-]?token|session[_-]?token|sas[_-]?token|credentials?|token(?!s\b)|access[_-]?token|client[_-]?secret|shared[_-]?access[_-]?(?:key|signature)|account[_-]?key|signature|cookie|session)["']?\s*[:=]\s*["']?((?:(?!&[A-Za-z0-9_.-]+=)[^\s"',;}\]]){16,})["']?/gi
   }
 ]
 
@@ -221,9 +314,15 @@ function maskToken(token: string): string {
 }
 
 function maskRecognizedToken(match: string, value: string | undefined): string {
+  // Idempotence: caller data may already contain a placeholder from `redactSecretText`
+  // or from an earlier pass; never mask a marker again.
+  if (match.includes(REDACTED) || match.includes('****')) return match
   if (value !== undefined) return match.replace(value, () => maskToken(value))
   const scheme = SCHEME_TOKEN_RE.exec(match.trim())
-  if (scheme) return `${scheme[1]} ${maskToken(scheme[2])}`
+  if (scheme) {
+    if (!isLikelySchemeCredential(scheme[2])) return match
+    return `${scheme[1]} ${maskToken(scheme[2])}`
+  }
   if (match.startsWith('-----')) return REDACTED
   return maskToken(match)
 }

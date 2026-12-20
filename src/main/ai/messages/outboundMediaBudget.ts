@@ -317,14 +317,14 @@ export function formatRejectedMediaPlaceholder(meta: {
 
 export function formatUnavailableMediaPlaceholder(meta: {
   modality: 'image' | 'pdf' | 'video' | 'audio'
-  name?: string
   mimeType: string
   width?: number
   height?: number
 }): string {
-  const identity = meta.name ? JSON.stringify(meta.name) : '"media"'
+  // Never include a stored or original filename here: filenames can carry sensitive
+  // local context even without the absolute path.
   const details = formatMediaDetails(meta)
-  return `[${meta.modality} attachment unavailable: the stored ${meta.modality} file could not be read; ${identity} (${details}).]`
+  return `[${meta.modality} attachment unavailable: the stored ${meta.modality} file could not be read; "media" (${details}).]`
 }
 
 /** Extracts a readable file path from tool arguments objects (`read`, `view_image`, etc.). */

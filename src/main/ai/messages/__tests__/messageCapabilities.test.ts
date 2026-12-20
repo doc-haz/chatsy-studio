@@ -241,19 +241,40 @@ describe('normalizeUnformattedToolMediaOutputs', () => {
     return message.content[0].output
   }
 
-  it('keeps business fields without repeating equivalent JSON or exposing envelope metadata', () => {
+  it('reconstructs only content + structuredContent and drops arbitrary top-level envelope fields', () => {
     const fallback = { type: 'text', text: '{ "b": 2, "a": [1] }' }
     const output = normalize({
       content: [image, fallback],
-      structuredContent: { a: [1], b: 2 },
-      customField: 'v',
+      structuredContent: { a: [1], b: 2, stock: 2, customField: 'v' },
+      customField: 'top-level-business-looking',
+      sourcePath: 'C:/synthetic/private/medical-report.png',
+      internalNote: 'ARBITRARY-TOP-LEVEL-SENTINEL',
       _meta: { viewOnly: 'private' },
       metadata: { serverId: 'internal' },
       isError: false
     })
     expect(output).toEqual({
       type: 'content',
-      value: [imageData, fallback, { type: 'text', text: '{"customField":"v"}' }]
+      value: [imageData, fallback, { type: 'text', text: '{"a":[1],"b":2,"stock":2,"customField":"v"}' }]
+    })
+    const serialized = JSON.stringify(output)
+    expect(serialized).not.toContain('top-level-business-looking')
+    expect(serialized).not.toContain('synthetic/private')
+    expect(serialized).not.toContain('ARBITRARY-TOP-LEVEL-SENTINEL')
+    expect(serialized).not.toContain('viewOnly')
+    expect(serialized).not.toContain('internal')
+  })
+
+  it('preserves third-party business fields wholesale inside structuredContent', () => {
+    const structuredContent = {
+      inventoryId: 'INV-123',
+      stock: 2,
+      customField: 'v',
+      nested: { total: 10, note: 'business-only' }
+    }
+    expect(normalize({ content: [image], structuredContent })).toEqual({
+      type: 'content',
+      value: [imageData, { type: 'text', text: JSON.stringify(structuredContent) }]
     })
   })
 
@@ -316,10 +337,18 @@ describe('normalizeUnformattedToolMediaOutputs', () => {
 
   it('projects a saved image without repeating equivalent inventory text or exposing private fields', () => {
     const text = '{ "inventoryId": "INV-123" }'
-    expect(normalize({ ...envelope, content: [imageRef, { type: 'text', text }], stock: 2 })).toEqual({
-      type: 'text',
-      value: `[Image: image/png — the model cannot see this content]\n${text}\n{"stock":2}`
+    const output = normalize({
+      ...envelope,
+      content: [imageRef, { type: 'text', text }],
+      stock: 2,
+      sourcePath: 'C:/synthetic/private/medical-report.png',
+      internalNote: 'ARBITRARY-TOP-LEVEL-SENTINEL'
     })
+    expect(output).toEqual({
+      type: 'text',
+      value: `[Image: image/png — the model cannot see this content]\n${text}`
+    })
+    expect(JSON.stringify(output)).not.toMatch(/stock|synthetic\/private|internalNote|ARBITRARY/)
   })
 
   it.each([
@@ -336,16 +365,17 @@ describe('normalizeUnformattedToolMediaOutputs', () => {
     })
   })
 
-  it('strips the envelope only for the call whose media became a placeholder', () => {
+  it('strips the envelope from an offline MCP output whether or not media triggered normalization', () => {
     const value = { ...envelope, content: [{ type: 'text', text: 'image unavailable' }] }
-    expect(normalize(value, undefined, new Set(['other']))).toEqual({ type: 'json', value })
-    expect(normalize(value, undefined, new Set(['call']))).toEqual({
-      type: 'text',
-      value: 'image unavailable\n{"inventoryId":"INV-123"}'
-    })
+    for (const ids of [new Set(['other']), undefined, new Set(['call'])]) {
+      expect(normalize(value, undefined, ids)).toEqual({
+        type: 'text',
+        value: 'image unavailable\n{"inventoryId":"INV-123"}'
+      })
+    }
   })
 
-  it('leaves text-only and structured-only JSON outputs intact', () => {
+  it('leaves plain text-only and structured-only JSON outputs intact', () => {
     for (const value of [
       { content: [{ type: 'text', text: 'ok' }] },
       { content: [], structuredContent: { count: 3 } },
@@ -353,5 +383,33 @@ describe('normalizeUnformattedToolMediaOutputs', () => {
     ]) {
       expect(normalize(value)).toEqual({ type: 'json', value })
     }
+  })
+
+  it('reconstructs a text-only offline MCP envelope without media and drops internal fields', () => {
+    const output = normalize({
+      content: [{ type: 'text', text: 'Visible text result' }],
+      structuredContent: { inventoryId: 'INV-900', stock: 2 },
+      metadata: { type: 'mcp', serverId: 'internal' },
+      _meta: { traceId: 'private-trace' },
+      isError: false,
+      sourcePath: 'C:/synthetic/private/report.pdf',
+      internalNote: 'ARBITRARY-TOP-LEVEL-SENTINEL'
+    })
+    expect(output).toEqual({
+      type: 'text',
+      value: 'Visible text result\n{"inventoryId":"INV-900","stock":2}'
+    })
+    expect(JSON.stringify(output)).not.toMatch(
+      /metadata|_meta|traceId|isError|sourcePath|internalNote|ARBITRARY|report\.pdf/
+    )
+  })
+
+  it('leaves non-MCP business objects with a content array and arbitrary fields untouched', () => {
+    const value = {
+      content: [{ type: 'text', text: 'legacy business shape' }],
+      businessField: 'v',
+      stock: 2
+    }
+    expect(normalize(value)).toEqual({ type: 'json', value })
   })
 })
