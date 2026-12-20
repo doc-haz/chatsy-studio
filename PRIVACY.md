@@ -1,8 +1,8 @@
-# CHATSY STUDIO — Privacidad (v0.2.0)
+# CHATSY STUDIO — Privacidad (v0.2.1)
 
-**Actualizado:** 2026-12-19
+**Actualizado:** 2026-12-20
 
-Este documento describe el tratamiento de datos en CHATSY STUDIO v0.2.0, un derivado
+Este documento describe el tratamiento de datos en CHATSY STUDIO v0.2.1, un derivado
 independiente basado en Cherry Studio 2.2.8 (atribución conservada). Sustituye a la
 política heredada de Cherry Studio en la raíz del repositorio. No es asesoría legal.
 
@@ -42,7 +42,9 @@ recientes del shell, certificados) fuera de la carpeta.
 
 - El almacén usa AES-256-GCM autenticado con una DEK aleatoria envuelta por una clave
   derivada de la contraseña maestra con scrypt (`N=32768`, `r=8`, `p=1`). La contraseña
-  maestra no se almacena y no es recuperable si se olvida sin un respaldo cifrado.
+  maestra no se almacena y no es recuperable si se olvida sin un respaldo cifrado. Desde
+  v0.2.1 la validación de parámetros KDF también acota la memoria máxima a 64 MiB y valida
+  la sal tanto en `vault.json` como en respaldos cifrados.
 - Se cifran: claves y configuración de autenticación de proveedores, preferencias
   sensibles explícitas (tokens de backup/integraciones, API key del gateway, overrides
   sensibles), variables de agentes locales, credenciales OAuth de MCP, token de Copilot,
@@ -91,7 +93,8 @@ configura. No hay ofertas comerciales ni llamadas a Cherry Cloud/CherryAI.
 - Los logs pueden contener rutas o metadatos; revísalos antes de compartirlos. La
   redacción de claves sensibles es una mejor esfuerza, no una garantía absoluta.
 - Los artefactos Windows x64 no están firmados Authenticode; verifica SHA-256/SHA-512.
-- No se ha realizado validación en Linux, USB físico, otra PC o VM limpia; ver
-  `docs/chatsy/PORTABLE_VALIDATION.md`.
+- v0.2.1 fue validado en copia local Windows x64 con perfil aislado (sin red externa
+  automática); no se ha realizado validación en Linux, USB físico, otra PC o VM limpia;
+  ver `docs/chatsy/PORTABLE_VALIDATION.md`.
 - Atribución: CHATSY STUDIO se basa en Cherry Studio 2.2.8 (AGPL-3.0) y conserva
   licencias/avisos de terceros; ver `LICENSE` y `THIRD_PARTY_NOTICES.md`.

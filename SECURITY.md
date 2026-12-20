@@ -1,4 +1,4 @@
-# CHATSY STUDIO — Política de seguridad (v0.2.0)
+# CHATSY STUDIO — Política de seguridad (v0.2.1)
 
 Este documento es la política de seguridad de CHATSY STUDIO en la raíz del repositorio.
 El detalle técnico de controles, amenazas y riesgos residuales está en
@@ -9,13 +9,14 @@ El detalle técnico de controles, amenazas y riesgos residuales está en
 
 | Versión | Estado |
 |---|---|
-| `0.2.0` (candidato portable Windows x64) | Soportada para auditoría y uso interno controlado; no es release pública |
+| `0.2.1` (candidato portable Windows x64) | Soportada para validación del propietario, auditoría y uso interno controlado; no es release pública |
+| `0.2.0` (histórico) | Sin soporte activo; ZIP y checksums conservados sin modificar en `dist/` |
 | `0.1.x` (histórico) | Sin soporte; artefactos v0.1.2 conservados solo como referencia en `dist/` |
 | Linux x64 | Sin validación real (C-01); no se declara soporte |
 
 Los artefactos Windows x64 **no están firmados con Authenticode** (`NotSigned`).
 Antes de ejecutar cualquier ZIP o ejecutable, verifica SHA-256/SHA-512 con los archivos
-versionados `dist/SHA256SUMS-0.2.0.txt` y `dist/SHA512SUMS-0.2.0.txt`, y el
+versionados `dist/SHA256SUMS-0.2.1.txt` y `dist/SHA512SUMS-0.2.1.txt`, y el
 `SHA256SUMS.txt` interno del ZIP.
 
 ## Cómo reportar una vulnerabilidad
@@ -26,7 +27,7 @@ versionados `dist/SHA256SUMS-0.2.0.txt` y `dist/SHA512SUMS-0.2.0.txt`, y el
   `https://github.com/doc-haz/chatsy-studio/security/advisories/new` (GitHub Security
   Advisories). Si el repositorio no está accesible, contacta al propietario del proyecto
   por el canal privado habitual.
-- Incluye versión (`0.2.0`), hash del artefacto, pasos de reproducción, impacto y
+- Incluye versión (`0.2.1`), hash del artefacto, pasos de reproducción, impacto y
   evidencia sanitizada. No se ofrece un SLA formal mientras el proyecto sea un candidato
   interno; se acusará recibo y coordinará la divulgación.
 
@@ -48,7 +49,7 @@ versionados `dist/SHA256SUMS-0.2.0.txt` y `dist/SHA512SUMS-0.2.0.txt`, y el
   y espacio libre (mínimo 64 MiB). Ver `docs/chatsy/PORTABLE_ARCHITECTURE.md`.
 - **Antivirus / Norton:** no se desactiva Norton ni se crean exclusiones automáticas. La
   detección `IDP.HELU.PSD11` del SFX 0.1.2 está documentada en
-  `docs/chatsy/NORTON_DETECTIONS.md`. Si Norton bloquea el ZIP 0.2.0, detente y
+  `docs/chatsy/NORTON_DETECTIONS.md`. Si Norton bloquea el ZIP 0.2.1, detente y
   documenta el caso como `BLOCKED`.
 - **Riesgos heredados:** CORS abierto del Unified Gateway, broadcast de deep links
   desconocidos, secretos de cliente en renderer de algunos flujos OAuth, dependencias

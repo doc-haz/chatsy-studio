@@ -462,3 +462,103 @@ Requisito de aceptación de v0.1.0 (no mejora futura):
 - A-02 (Authenticode), VM limpia/segunda PC, USB físicos CHATSY PRIME/LAB, C-01 (Linux real),
   N-07 (revisión legal), proveedores en vivo y riesgos residuales A-06/B-01/B-02.
 - EXTRA (MISIÓN 010): bump a 0.2.1, nuevo ZIP/checksums, aplicar F-03/F-04 y revalidación.
+
+## MISIÓN 010 — CHATSY STUDIO v0.2.1 ALWAYS PORTABLE (EXTRA)
+
+- **Fecha:** 2026-12-20. **Base:** `9a3021e5d7` (sobre `d357f507db` y `72a8a6772a`).
+- **Estado:** release candidate Windows x64 construido, empaquetado, validado y documentado para
+  aceptación del propietario y auditoría independiente; **sin push ni release público**.
+- **Estado inicial:** rama `chatsy-development`, árbol limpio; entorno Windows 11 Pro x64
+  (10.0.26300), Node 26.15.0, pnpm 12.6.0, git 2.56.1. Históricos v0.1.2 y v0.2.0 verificados.
+
+### Auditoría independiente de NOVA y hallazgos
+
+- **F-01 (HIGH, corregido/verificado):** `app.notification.center.official.enabled=false` en
+  `target-key-definitions.json` y `preferenceSchemas.ts`; regeneración ejecutada de nuevo
+  (solo cambió timestamp, default permaneció `false`); perfil nuevo en vivo `false`.
+- **F-02 + F-08 (LOW, corregido):** `isValidScryptParams` compartido para vault/respaldos;
+  M010 añadió presupuesto de memoria `128*N*r <= 64 MiB` y validación de salt base64 16–64 bytes
+  para impedir DoS por respaldos manipulados; compatible con vaults/respaldos legítimos.
+- **F-07 (MEDIUM, corregido/verificado):** `ipc/handlers/app.ts` usa el registro de rutas sin
+  importar `constants.ts`; `app.test.ts` 12/12.
+- **F-03/F-04 (informativos, corregidos):** `build-portable-zip.mjs` valida staging con
+  `check-chatsy-artifacts` antes de escribir en `dist/`, calcula SHA-256/SHA-512 en streaming,
+  limpia parciales de la versión actual si falla el ZIP/checksums y ejecuta i18n check antes de
+  electron-builder. Prueba añadida en `desktop-packaging.test.ts`.
+- **HOTFIX-001:** paridad funcional auditada extremo a extremo (helper de encabezado, preset
+  Command Code, `buildAgentParams`, compresión, gateway HTTP/Pi Durable, persistencia SQLite);
+  sin duplicación de chat ni fallback silencioso; proveedores ajenos intactos. Suite focalizada
+  9 archivos / 829 passed. **LIVE PROVIDER VALIDATION PENDING — OWNER ACTION REQUIRED.**
+- **F-05:** con `C:\Program Files\Git\bin` en PATH solo del proceso: 105 passed, 3 skipped,
+  2 fallos por `jq` ausente en Git Bash (antes 13 fallos por bash ENOENT). No se modificó el
+  entorno global. **F-06:** puerto 1001 sigue ocupado por PID 4; gateway 279 passed + 1 fallo
+  ambiental EADDRINUSE. Fallos ajenos adicionales documentados: watcher `workspace.file_changed`
+  (timeout 6 s), symlinks `EPERM` y timeout de lote en `MarketplacePage.test.tsx` (3/3 aislado).
+
+### UNICODE-001 (Addendum M010)
+
+- **Causa raíz:** PowerShell 5.1 con `$OutputEncoding=us-ascii` (CP20127) al canalizar scripts a
+  `node -` sustituyó por `?` acentos/ñ/diéresis/`→`; se reprodujo `canción → niño` como
+  `canci?n ? ni?o`. M008 introdujo así 34 cadenas `es-MX` corruptas, `→`→`?` en
+  `local_note` de 19 locales y 46 claves nuevas de `es-ES` en inglés.
+- **Corrección:** textos `es-MX` reparados (tildes/ñ/diéresis/¿…?/`→`), 46 claves nuevas +
+  resumen de privacidad traducidos en `es-ES`, `→` restaurado en los 19 locales; sin reemplazos
+  globales de `?`. Nuevo `scripts/chatsy/i18n-integrity.mjs` + prueba + integración en
+  `chatsy:i18n:check` (UTF-8 estricto, U+FFFD, mojibake, `?` dentro de palabra, preguntas
+  desbalanceadas, paridad de flechas). `StringDecoder` en matcher de terminal para multibyte
+  fragmentado. Pruebas añadidas con el texto exacto de aceptación en SSE, API Gateway, terminal
+  Ghostty, matcher, SQLite+reapertura y archivos/JSON; scripts de release con UTF-8
+  explícito.
+- **Verificación empaquetada:** el texto exacto permaneció íntegro en UI, streaming SSE partido
+  en fragmentos de 5 bytes, SQLite (usuario y asistente), exportación Markdown real y
+  reapertura tras mover la carpeta; menús/bienvenida/gate/vault en español sin `?` corruptos ni
+  U+FFFD; capturas en la evidencia.
+
+### Versionado, empaquetado y validación
+
+- Versión `0.2.1` en `package.json`, `CHATSY_VERSION`, `product-manifest.json`, notas bilingües
+  `electron-builder.yml`/`release-history.json`, documentación y nombres de artefactos.
+- Build/calidad: `pnpm typecheck:node`/`typecheck:web` exit 0; `pnpm build` completo exit 0;
+  `oxlint --deny-warnings` 0 diagnósticos; `oxfmt --check .` OK (10,901 archivos);
+  `git diff --check` exit 0; checks i18n (7,821/425, es-MX/es-ES), branding (46/19), providers
+  (70/43) y artifacts OK.
+- Pruebas: HOTFIX+F-01/F-02/F-07+app 9/829; regresión main 26/610 + 1 skipped; gateway 279 +
+  1 ambiental; renderer 17/159 (timeout de lote reejecutado 3/3); scripts i18n/empaquetado 53;
+  `release-workflow` con Git Bash 105+3 skipped+2 fallos `jq`.
+- **ZIP final:** `dist/CHATSY-STUDIO-0.2.1-win-x64-portable.zip` — **449,380,950 bytes**;
+  SHA-256 `20c73186c2693d803948ca27f0b09c14eaae50be098a7cd66ccb93d6ab9802ec`;
+  SHA-512 `8aacdb9a07b57038ecb73dbd9ffe745025e38a76bfd9f4638ed464fd06ad5e7b02d7ca565ae8da761fcb46c251cc27264c79b0363888313d2f270493de6bfb4f`.
+  Checksums `dist/SHA256SUMS-0.2.1.txt` y `dist/SHA512SUMS-0.2.1.txt`, recalculados con
+  `Get-FileHash`. 7-Zip: 1,401 archivos, 301 carpetas, 1,115,245,082 bytes. Check de artefactos
+  OK (20,498 entradas asar, 432 licencias, 4,555 textos, 1,400 hashes internos, 14 marcadores
+  ausentes). `app.asar` contiene `0.2.1`, HOTFIX y textos es-MX/es-ES íntegros.
+- **Históricos:** v0.1.2 (hashes y `app.asar` `d156017e…`) y v0.2.0 (ZIP `da48dfc4…` y
+  checksums) sin cambios.
+- **Validación real:** ZIP extraído en ruta con espacios y `Ñ`, perfil aislado, proxy trampa
+  502, NetLog/netstat/CDP: **115/115 aserciones, 3 arranques, cierres código 0 sin forzar**,
+  sin hosts externos, conexiones TCP externas ni peticiones al proxy; únicos hosts NetLog:
+  loopback `127.0.0.1:9`/`127.0.0.1` y `127.0.0.1:18131` (mock local de la prueba Unicode).
+  Sin `.chatsy-studio`/`ChatsyStudio` en perfil aislado; único archivo externo:
+  `AppData/Local/Microsoft/Windows/PowerShell/StartupProfileData-NonInteractive`. Norton activo
+  sin bloqueo observado en el entorno del propietario. Evidencia en
+  `C:\Users\doc_haz\AppData\Local\Temp\opencode\portable-val-021\evidence\`.
+
+### Entregables
+
+- `docs/chatsy/AUDIT_V021_EXTRA.md`, `docs/chatsy/RELEASE_CANDIDATE_V021.md`,
+  `docs/chatsy/OWNER_ACCEPTANCE_V021.md`.
+- `docs/chatsy/PORTABLE_VALIDATION.md` (v0.2.1 + histórico v0.2.0), `docs/chatsy/SECURITY.md`,
+  `docs/chatsy/NORTON_DETECTIONS.md`, `docs/chatsy/IDENTITY.md`,
+  `docs/chatsy/CREDENTIAL_VAULT.md`, `docs/chatsy/PORTABLE_ARCHITECTURE.md`,
+  `docs/chatsy/PORTABLE_UPDATE_GUIDE.md`, `docs/chatsy/portable/LEEME.txt`,
+  `docs/chatsy/portable/README-PORTABLE.txt`, `THIRD_PARTY_NOTICES.md`, `README.md`,
+  `PRIVACY.md`, `SECURITY.md`, `CHANGELOG.md` y este documento.
+- Commit local de cierre de MISIÓN 010 en `chatsy-development` (sin push ni release público).
+
+### Pendientes preservados
+
+- **LIVE PROVIDER VALIDATION PENDING — OWNER ACTION REQUIRED:** Command Code GOAT, OpenCode Go,
+  CHATSY HOME y otros proveedores; `GOAT_LIVE_SMOKE_TEST.md` / `OWNER_ACCEPTANCE_V021.md`.
+- A-02 Authenticode, segunda PC/VM limpia, USB físicos CHATSY PRIME/LAB, C-01 Linux real,
+  N-07 revisión legal, A-06/B-01/B-02, F-05 (`jq`), F-06 (puerto 1001 PID 4), Norton en
+  entorno limpio y distribución pública.

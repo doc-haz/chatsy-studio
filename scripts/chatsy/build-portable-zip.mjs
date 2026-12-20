@@ -43,8 +43,8 @@ function listFiles(dir) {
   return files
 }
 
-function sha256File(filePath) {
-  const hash = createHash('sha256')
+function hashFile(filePath, algorithm) {
+  const hash = createHash(algorithm)
   const fd = fs.openSync(filePath, 'r')
   try {
     const buffer = Buffer.allocUnsafe(1024 * 1024)
@@ -58,10 +58,18 @@ function sha256File(filePath) {
   return hash.digest('hex')
 }
 
+function sha256File(filePath) {
+  return hashFile(filePath, 'sha256')
+}
+
 function sha512File(filePath) {
-  const hash = createHash('sha512')
-  hash.update(fs.readFileSync(filePath))
-  return hash.digest('hex')
+  return hashFile(filePath, 'sha512')
+}
+
+function cleanupCurrentVersionOutputs() {
+  for (const output of [zipPath, externalSha256Path, externalSha512Path]) {
+    fs.rmSync(output, { force: true })
+  }
 }
 
 function stagePortableFiles() {
@@ -150,6 +158,8 @@ async function main() {
   fs.mkdirSync(buildDir, { recursive: true })
   fs.mkdirSync(distDir, { recursive: true })
 
+  run(process.execPath, [path.join(projectRoot, 'scripts/chatsy/check-es-mx-i18n.mjs')])
+
   const electronBuilderCli = require.resolve('electron-builder/out/cli/cli.js')
   run(process.execPath, [
     electronBuilderCli,
@@ -168,17 +178,24 @@ async function main() {
   stagePortableFiles()
   const checksummedFiles = writeInternalChecksums()
 
-  for (const stale of [zipPath, externalSha256Path, externalSha512Path]) {
-    fs.rmSync(stale, { force: true })
-  }
-  await createZip()
-  const digest = writeExternalChecksums()
-
+  // Validate the complete staging tree (including internal checksums) before writing
+  // any ZIP or external checksum into dist/. A failed check leaves historical and
+  // previously published outputs untouched.
   run(process.execPath, [
     path.join(projectRoot, 'scripts/chatsy/check-chatsy-artifacts.mjs'),
     '--unpacked',
     unpackedDir
   ])
+
+  cleanupCurrentVersionOutputs()
+  let digest
+  try {
+    await createZip()
+    digest = writeExternalChecksums()
+  } catch (error) {
+    cleanupCurrentVersionOutputs()
+    throw error
+  }
 
   console.log(`[portable-zip] Staged files checksummed: ${checksummedFiles}`)
   console.log(`[portable-zip] Output: ${path.relative(projectRoot, zipPath)} (${digest.size} bytes)`)

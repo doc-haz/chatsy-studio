@@ -1,18 +1,18 @@
-# CHATSY STUDIO — Identidad de producto (v0.2.0)
+# CHATSY STUDIO — Identidad de producto (v0.2.1)
 
 ## Valores oficiales
 
 | Campo | Valor |
 |---|---|
 | Nombre visible | `CHATSY STUDIO` |
-| Versión de producto | `0.2.0` (campo `version` de `package.json`; `CHATSY_VERSION`) |
+| Versión de producto | `0.2.1` (campo `version` de `package.json`; `CHATSY_VERSION`) |
 | Versión upstream de referencia | `2.2.8` (`CHATSY_UPSTREAM_VERSION` en `src/shared/utils/constants.ts`) |
 | `appId` | `com.chatsy.studio` |
 | Identidad del paquete | `name: chatsy-studio`, `author: CHATSY STUDIO`, `license: AGPL-3.0-or-later`, `productName: CHATSY STUDIO` |
 | Producto / ejecutable Windows | `CHATSY STUDIO` (`CHATSY STUDIO.exe`) |
-| Distribución oficial Windows x64 | ZIP portable autocontenido `CHATSY-STUDIO-0.2.0-win-x64-portable.zip` (`win-unpacked` + `chatsy-portable.json`); sin instalador NSIS ni SFX |
+| Distribución oficial Windows x64 | ZIP portable autocontenido `CHATSY-STUDIO-0.2.1-win-x64-portable.zip` (`win-unpacked` + `chatsy-portable.json`); sin instalador NSIS ni SFX |
 | Ejecutable Linux | `chatsy-studio` (`chatsy-studio.desktop`) |
-| GUID NSIS histórico v0.1.x | `9d3c3f64-2b7e-5b41-8f8d-7a1e6c9b2f30` (solo trazabilidad histórica; v0.2.0 no genera instalador NSIS) |
+| GUID NSIS histórico v0.1.x | `9d3c3f64-2b7e-5b41-8f8d-7a1e6c9b2f30` (solo trazabilidad histórica; v0.2.0 y v0.2.1 no generan instalador NSIS) |
 | Protocolo principal | `chatsy://` (único registrado en el sistema operativo, instalador y `.desktop` Linux) |
 | Protocolo heredado | `cherrystudio://` (ya no se registra; solo se acepta si llega por argv/CLI por compatibilidad) |
 | Directorio de datos portable | `chatsy-data/` junto al ejecutable (`profile`, `home`, `config`, `credentials`, `logs`, `temp`, `backups`, `crashDumps`) |
@@ -31,13 +31,14 @@
 - Los recursos visuales de Cherry Studio usados como identidad de la app fueron sustituidos por la identidad oficial CHATSY en el commit `e462e59e21` (`feat(branding): implement official CHATSY visual identity`) y su cobertura se extendió a todas las ventanas Linux, ventanas de arranque, notificaciones y pantalla de actualización de base de datos. `pnpm chatsy:branding:check` verifica los recursos generados y detecta restauraciones accidentales desde upstream.
 - v0.1.2 retiró el registro de `cherrystudio://`, el puente legacy de actualización de Cherry Studio y la integración Cherry Cloud/CherryAI (incluido `@cherryinternal/accounts-portal`); los callbacks `cherry-cloud` se ignoran.
 - v0.2.0 convierte la distribución Windows x64 en ZIP portable autocontenido: detecta `chatsy-portable.json` (o `CHATSY_PORTABLE_ROOT` válido), redirige todos los datos persistentes a `chatsy-data/`, usa binarios integrados en sitio, deshabilita reubicación de perfil y no escribe Registro de Windows ni requiere administrador.
-- Los artefactos 0.2.0 usan metadatos propios en el paquete y ejecutables (`ProductName`, `CompanyName`, `LegalCopyright`, `FileDescription`); el empaquetado excluye `release-history.json` y `app-update.yml`, conserva licencias de Electron/Chromium y de dependencias, e incluye `LICENSE`, `THIRD_PARTY_NOTICES.md`, documentación portable y `SHA256SUMS.txt` interno.
+- v0.2.1 conserva la arquitectura ALWAYS PORTABLE e integra HOTFIX-001 Command Code GOAT SESSION, las correcciones de auditoría F-01/F-02/F-07, las mejoras de empaquetado F-03/F-04 y la corrección de localización/UTF-8 UNICODE-001; no cambia `appId`, protocolo, layout portable ni identidad visual.
+- Los artefactos 0.2.x (v0.2.0 y v0.2.1) usan metadatos propios en el paquete y ejecutables (`ProductName`, `CompanyName`, `LegalCopyright`, `FileDescription`); el empaquetado excluye `release-history.json` y `app-update.yml`, conserva licencias de Electron/Chromium y de dependencias, e incluye `LICENSE`, `THIRD_PARTY_NOTICES.md`, documentación portable y `SHA256SUMS.txt` interno.
 - Enlaces visibles de Ayuda/Acerca de, menú, actualizador, notificaciones y documentación se dirigen a canales CHATSY o referencias upstream explícitas, no a sitios comerciales CherryHQ/CherryAI (N-06).
 - La licencia declarada es `AGPL-3.0-or-later`, coherente con `package.json`, `app.asar`, `LICENSE` (AGPLv3) y la documentación raíz; las atribuciones a Cherry Studio 2.2.8 se conservan.
 
 ## Localización es-MX
 
-- Archivos independientes: `src/renderer/i18n/locales/es-mx.json` y `src/main/i18n/locales/es-mx.json`. `es-es.json` de upstream no se modifica.
+- Archivos independientes: `src/renderer/i18n/locales/es-mx.json` y `src/main/i18n/locales/es-mx.json`. `es-es.json` se conserva y, desde v0.2.1, se traducen las claves nuevas de CHATSY que habían quedado en inglés; las traducciones existentes no se sobrescriben. `pnpm chatsy:i18n:check` valida integridad UTF-8/Unicode y ausencia de corrupción por `?` en ambos locales españoles.
 - `es-MX` es el idioma predeterminado en instalaciones nuevas (`app.language` default `'es-MX'`); `en-US` sigue disponible y todos los idiomas originales se conservan.
 - La preferencia global de idioma de respuesta de asistentes (`agent.language`) se inicializa en `'Español de México'` y es configurable en Configuración → General; `null` sigue permitiendo "Seguir idioma de la conversación".
 - Formatos regionales: `es-MX` se usa en `Intl.*` a través del código de idioma de la app y dayjs usa el locale `es-mx` (fechas, horas, números y moneda siguen las convenciones de México).

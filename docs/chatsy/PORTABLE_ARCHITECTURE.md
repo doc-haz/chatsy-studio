@@ -1,13 +1,13 @@
-# CHATSY STUDIO v0.2.0 — Arquitectura portable (`ALWAYS PORTABLE`)
+# CHATSY STUDIO v0.2.1 — Arquitectura portable (`ALWAYS PORTABLE`)
 
-> Estado: implementado y empaquetado como ZIP portable Windows x64. La validación en
-> USB físico, otra PC Windows y Linux x64 sigue pendiente; ver
-> `PORTABLE_VALIDATION.md`.
+> Estado: arquitectura introducida en v0.2.0, vigente en v0.2.1 y empaquetada como ZIP
+> portable Windows x64. La validación en USB físico, otra PC Windows y Linux x64 sigue
+> pendiente; ver `PORTABLE_VALIDATION.md`.
 
 ## 1. Objetivo y contrato de distribución
 
 - La distribución oficial de Windows x64 es un único ZIP portable autocontenido:
-  `CHATSY-STUDIO-0.2.0-win-x64-portable.zip`.
+  `CHATSY-STUDIO-0.2.1-win-x64-portable.zip`.
 - No se genera instalador NSIS ni autoextraíble (SFX) de 7z/NSIS. El ZIP contiene
   directamente el árbol `win-unpacked` de Electron más el marcador portable y la
   documentación.
@@ -16,8 +16,8 @@
 - No se escribe en el Registro de Windows, no se registran protocolos ni accesos
   directos, no se requieren permisos de administrador y no hay actualizaciones
   automáticas (`CHATSY_APP_UPDATES_ENABLED = false`).
-- Los artefactos históricos v0.1.2 de `dist/` no se sobrescriben al empaquetar: el
-  build v0.2.0 usa `.portable-build/` como salida intermedia y solo agrega el ZIP y
+- Los artefactos históricos v0.1.2 y v0.2.0 de `dist/` no se sobrescriben al empaquetar:
+  el build v0.2.1 usa `.portable-build/` como salida intermedia y solo agrega el ZIP y
   sus checksums versionados a `dist/`.
 
 ## 2. Detección del modo portable
@@ -50,7 +50,7 @@ se conserva `CS_DEV_PROFILE_ROOT`/perfil de desarrollo.
 ## 3. Layout de la carpeta portable
 
 ```
-CHATSY-STUDIO-0.2.0-win-x64-portable/
+CHATSY-STUDIO-0.2.1-win-x64-portable/
 ├─ CHATSY STUDIO.exe
 ├─ chatsy-portable.json
 ├─ LEEME.txt
@@ -169,12 +169,14 @@ pnpm chatsy:artifacts:check
 3. Copia marcador, `LEEME.txt`, `README-PORTABLE.txt`, `LICENSE`,
    `THIRD_PARTY_NOTICES.md` y documentación seleccionada a `.portable-build/win-unpacked/`.
 4. Genera `SHA256SUMS.txt` interno para todos los archivos del árbol.
-5. Crea `dist/CHATSY-STUDIO-0.2.0-win-x64-portable.zip` (raíz del ZIP = contenido de
-   `win-unpacked`), `dist/SHA256SUMS-0.2.0.txt` y `dist/SHA512SUMS-0.2.0.txt` sin tocar
-   los artefactos históricos v0.1.2.
-6. Ejecuta `scripts/chatsy/check-chatsy-artifacts.mjs --unpacked .portable-build/win-unpacked`,
-   que valida versión `0.2.0`, marcadores prohibidos, ausencia de recursos heredados,
+5. Ejecuta `scripts/chatsy/check-chatsy-artifacts.mjs --unpacked .portable-build/win-unpacked`
+   **antes** de escribir en `dist/`; valida la versión dinámica de `package.json`
+   (`0.2.1` en este candidato), marcadores prohibidos, ausencia de recursos heredados,
    licencias de Electron/Chromium/dependencias y la integridad de `SHA256SUMS.txt`.
+6. Crea `dist/CHATSY-STUDIO-0.2.1-win-x64-portable.zip` (raíz del ZIP = contenido de
+   `win-unpacked`), `dist/SHA256SUMS-0.2.1.txt` y `dist/SHA512SUMS-0.2.1.txt` calculando
+   ambos hashes en streaming, sin tocar los artefactos históricos v0.1.2 ni v0.2.0. Si
+   falla la creación del ZIP/checksums, elimina solo las salidas parciales de 0.2.1.
 
 ## 8. Límites conocidos y pendientes de portabilidad
 

@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
 import path from 'node:path'
+import { StringDecoder } from 'node:string_decoder'
 
 import type * as z from 'zod'
 
@@ -65,6 +66,7 @@ interface TerminalOutputMatcher {
   resourceId?: string
   conversationId?: string
   lineBuffers: Map<string, string>
+  lineDecoders: Map<string, StringDecoder>
   emit: (payload: {
     resourceId: string
     conversationId: string
@@ -231,6 +233,7 @@ export class TerminalService extends BaseService {
       ...(typeof args?.resourceId === 'string' ? { resourceId: args.resourceId } : {}),
       ...(typeof args?.conversationId === 'string' ? { conversationId: args.conversationId } : {}),
       lineBuffers: new Map(),
+      lineDecoders: new Map(),
       emit
     }
     this.outputMatchers.add(matcher)
@@ -238,6 +241,7 @@ export class TerminalService extends BaseService {
       dispose: () => {
         this.outputMatchers.delete(matcher)
         matcher.lineBuffers.clear()
+        matcher.lineDecoders.clear()
       }
     }
   }
@@ -250,10 +254,17 @@ export class TerminalService extends BaseService {
     source: 'stdout' | 'stderr' | 'terminal'
   ): void {
     if (this.outputMatchers.size === 0 || chunk.length === 0) return
-    const text = Buffer.from(chunk).toString('utf8')
+    const bytes = Buffer.from(chunk)
     for (const matcher of [...this.outputMatchers]) {
       if (matcher.resourceId && matcher.resourceId !== resourceId) continue
       if (matcher.conversationId && matcher.conversationId !== conversationId) continue
+      let decoder = matcher.lineDecoders.get(resourceId)
+      if (!decoder) {
+        decoder = new StringDecoder('utf8')
+        matcher.lineDecoders.set(resourceId, decoder)
+      }
+      const text = decoder.write(bytes)
+      if (!text) continue
       const combined = (matcher.lineBuffers.get(resourceId) ?? '') + text
       const lines = combined.split('\n')
       let remainder = lines.pop() ?? ''
@@ -278,7 +289,9 @@ export class TerminalService extends BaseService {
     for (const matcher of [...this.outputMatchers]) {
       if (matcher.resourceId && matcher.resourceId !== resourceId) continue
       if (matcher.conversationId && matcher.conversationId !== conversationId) continue
-      const remaining = matcher.lineBuffers.get(resourceId)
+      const decoder = matcher.lineDecoders.get(resourceId)
+      matcher.lineDecoders.delete(resourceId)
+      const remaining = (matcher.lineBuffers.get(resourceId) ?? '') + (decoder?.end() ?? '')
       matcher.lineBuffers.delete(resourceId)
       if (!remaining) continue
       const line = remaining.endsWith('\r') ? remaining.slice(0, -1) : remaining

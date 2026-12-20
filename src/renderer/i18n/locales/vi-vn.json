@@ -2071,7 +2071,7 @@
   "extensions.remote_catalog.disable": "Disable remote catalogs",
   "extensions.remote_catalog.load_notice": "Remote catalog requests are paused. Nothing is fetched until you choose to load.",
   "extensions.remote_catalog.load_now": "Load remote catalogs now",
-  "extensions.remote_catalog.local_note": "This consent does not affect AI providers you configure, and it can be revoked at any time in Settings ? General.",
+  "extensions.remote_catalog.local_note": "This consent does not affect AI providers you configure, and it can be revoked at any time in Settings → General.",
   "extensions.remote_catalog.setting_label": "Allow optional remote extension catalogs",
   "extensions.remote_catalog.title": "Optional remote catalogs are disabled",
   "extensions.scan.description": "Khám phá và nhập plugin, kỹ năng và máy chủ MCP từ các công cụ AI cục bộ.",

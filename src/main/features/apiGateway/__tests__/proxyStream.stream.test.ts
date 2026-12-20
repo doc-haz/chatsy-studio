@@ -791,6 +791,25 @@ describe('processMessage (streaming)', () => {
     expect(text).toContain('data: [DONE]')
   })
 
+  it('preserves the exact multibyte Unicode acceptance text in streamed text-delta output', async () => {
+    const text =
+      'El médico realizó una valoración clínica. La canción del niño tenía emoción. ¡Qué magnífico día! ¿Cómo estás? ÁÉÍÓÚ áéíóú Ññ Üü. 日本語 中文 한국어 🚀🧠'
+    const { response, listener } = await startStreaming()
+    for (const character of text) {
+      listener.onChunk({ type: 'text-delta', id: 't-unicode', delta: character } as any)
+    }
+    await listener.onDone({ status: 'success' } as any)
+    const res = await response
+    const body = await readAll(res.body)
+    const deltas = body
+      .split('\n')
+      .filter((line) => line.startsWith('data: ') && line !== 'data: [DONE]')
+      .map((line) => JSON.parse(line.slice('data: '.length)) as { type?: string; delta?: string })
+      .filter((chunk) => chunk.type === 'text-delta')
+    expect(deltas.map((chunk) => chunk.delta).join('')).toBe(text)
+    expect(body).toContain('data: [DONE]')
+  })
+
   it.each([
     'text-start',
     'text-delta',

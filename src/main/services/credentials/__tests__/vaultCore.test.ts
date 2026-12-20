@@ -82,7 +82,11 @@ describe('credential vault cryptography', () => {
     for (const kdf of [
       { ...backup.kdf, N: 1 << 30 },
       { ...backup.kdf, r: 64 },
-      { ...backup.kdf, N: 100000 }
+      { ...backup.kdf, N: 100000 },
+      { ...backup.kdf, N: 1 << 20, r: 8 },
+      { ...backup.kdf, N: 32768, r: 32 },
+      { ...backup.kdf, salt: '' },
+      { ...backup.kdf, salt: 'not-base64!' }
     ]) {
       try {
         decryptCredentialBackup({ ...backup, kdf }, 'backup password 123')

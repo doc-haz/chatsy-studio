@@ -157,7 +157,7 @@ extraResources:
     to: "pdfjs/standard_fonts"
 win:
   executableName: CHATSY STUDIO
-  # CHATSY STUDIO 0.2.0 is distributed exclusively as a self-contained portable ZIP.
+  # CHATSY STUDIO 0.2.1 is distributed exclusively as a self-contained portable ZIP.
   # The unpacked directory is staged and zipped by scripts/chatsy/build-portable-zip.mjs.
   artifactName: ${productName}-${version}-${arch}-portable.${ext}
   extraResources:
@@ -248,28 +248,28 @@ artifactBuildCompleted: scripts/packaging/artifact-build-completed.js
 releaseInfo:
   releaseNotes: |
     <!--LANG:en-->
-    CHATSY STUDIO 0.2.0 - Always Portable
+    CHATSY STUDIO 0.2.1 - Always Portable
 
-    - Official Windows x64 distribution is now a self-contained portable ZIP (no NSIS installer or self-extracting stub).
-    - All persistent data stays inside the portable folder: chatsy-data/profile, home, config, credentials, logs, temp, backups and crashDumps.
-    - Bundled binaries run in place from the package; no binaries are copied to %USERPROFILE%\.chatsy-studio and no Windows registry entries or administrator rights are required.
-    - Encrypted credential vault with authenticated AES-256-GCM, scrypt key derivation, manual lock, non-destructive migration and password-protected encrypted backups. Conversations, attachments and knowledge-base content are not encrypted by this vault.
-    - Remote catalogs are disabled by default and only load after explicit consent and a manual load action; destinations are listed before enabling. Offline startup makes no automatic catalog requests.
-    - Network Error Logging disabled, spellcheck disabled before session creation, and only chatsy:// is registered in Linux desktop metadata.
-    - Help/About links, README/PRIVACY/SECURITY documents and legal notices updated for CHATSY STUDIO; Electron and Chromium license notices are included in the package.
+    - Command Code GOAT integration (HOTFIX-001): sends a stable CommandCode-Session-Id per conversation/agent session across chat, agent runtimes, context compression and the API gateway.
+    - Privacy: the official announcements preference is disabled (false) by default in the source definition and the generated preference schema.
+    - Security: the encrypted credential vault and its backups validate scrypt KDF memory bounds and salts consistently, rejecting manipulated high-resource parameters while keeping legacy credentials compatible.
+    - Packaging: the portable ZIP staging tree is validated before writing artifacts; SHA-256/SHA-512 checksums are computed in streaming mode.
+    - Localization (UNICODE-001): fixed corrupted Spanish (es-MX/es-ES) menu, vault and consent strings and the settings arrow; automated UTF-8/Unicode translation integrity checks were added to chatsy:i18n:check.
+    - IPC: the app info handler no longer imports Electron side-effect path constants.
+    - Windows x64 distribution remains a self-contained portable ZIP; the encrypted vault, explicit remote-catalog consent and offline startup are unchanged.
     - Windows x64 artifacts remain unsigned (Authenticode NotSigned); verify SHA-256/SHA-512 before running. Norton detection IDP.HELU.PSD11 is documented; if Norton blocks the ZIP, stop and report BLOCKED.
-    - Linux validation and physical USB/another-PC tests remain pending.
+    - Live provider validation (Command Code GOAT, OpenCode Go and others), physical USB drives, another Windows PC, Linux validation and legal review remain pending.
 
     <!--LANG:zh-CN-->
-    CHATSY STUDIO 0.2.0 - 始终便携
+    CHATSY STUDIO 0.2.1 - 始终便携
 
-    - Windows x64 官方分发改为自包含便携 ZIP（不再提供 NSIS 安装程序或自解压存根）。
-    - 所有持久数据保存在便携目录内：chatsy-data/profile、home、config、credentials、logs、temp、backups 与 crashDumps。
-    - 随包二进制直接从包内运行，不再复制到 %USERPROFILE%\.chatsy-studio，无需 Windows 注册表项或管理员权限。
-    - 新增基于 scrypt 与 AES-256-GCM 的加密凭据保险库，支持手动锁定、非破坏性迁移和独立密码的加密备份。该保险库不加密对话、附件或知识库内容。
-    - 远程目录默认关闭，仅在明确同意并手动点击加载后访问；启用前列出目标站点。离线启动不自动请求远程目录。
-    - 禁用网络错误日志（NEL），在创建会话前禁用拼写检查，Linux 桌面元数据仅注册 chatsy:// 协议。
-    - 更新 CHATSY STUDIO 的帮助/关于链接、README/PRIVACY/SECURITY 与法律声明；包内包含 Electron 和 Chromium 许可证。
+    - 集成 Command Code GOAT（HOTFIX-001）：在聊天、智能体运行时、上下文压缩和 API 网关中按对话/智能体会话发送稳定的 CommandCode-Session-Id。
+    - 隐私：在源定义和生成的偏好设置架构中恢复“官方公告”默认关闭（false）。
+    - 安全：加密凭据保险库与备份统一校验 scrypt KDF 内存上限和盐值，拒绝被篡改的高资源参数；兼容既有凭据。
+    - 打包：在写入制品前验证便携 ZIP 暂存目录；SHA-256/SHA-512 校验和采用流式计算。
+    - 本地化（UNICODE-001）：修复西班牙语（es-MX/es-ES）菜单、保险库和同意文本中的损坏字符及设置箭头；在 chatsy:i18n:check 中加入自动化 UTF-8/Unicode 翻译完整性检查。
+    - IPC：应用信息处理器不再导入带副作用的 Electron 路径常量。
+    - Windows x64 继续使用自包含便携 ZIP；加密保险库、远程目录显式同意和离线启动保持不变。
     - Windows x64 制品仍未签名（Authenticode NotSigned）；运行前请校验 SHA-256/SHA-512。已记录 Norton 检测 IDP.HELU.PSD11；若 Norton 阻止 ZIP，请停止并报告 BLOCKED。
-    - Linux 验证及物理 USB/另一台电脑测试仍待完成。
+    - 实际提供商验证（Command Code GOAT、OpenCode Go 等）、物理 USB、另一台 Windows 电脑、Linux 验证和法律审查仍待完成。
     <!--LANG:END-->

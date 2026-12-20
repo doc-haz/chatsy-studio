@@ -1,4 +1,7 @@
-# CHATSY STUDIO v0.2.0 — Almacén de credenciales cifrado
+# CHATSY STUDIO v0.2.1 — Almacén de credenciales cifrado
+
+> Arquitectura introducida en v0.2.0 y vigente en v0.2.1 con validación reforzada de
+> parámetros scrypt.
 
 ## 1. Resumen
 
@@ -30,6 +33,7 @@ Archivos principales:
 | Cifrado | AES-256-GCM autenticado (`aes-256-gcm`) |
 | DEK | 32 bytes aleatorios (`randomBytes(32)`) |
 | KDF de la contraseña maestra | scrypt, `N=32768`, `r=8`, `p=1`, `keyLength=32`, sal aleatoria de 16 bytes por vault |
+| Límites de validación KDF | `N` potencia de 2 entre 16384 y 1048576, `r` 8–32, `p` 1–4, `keyLength=32`, sal base64 de 16–64 bytes y presupuesto de memoria `128 * N * r <= 64 MiB` (el valor por defecto usa ~32 MiB) |
 | Envoltura de DEK | AES-256-GCM con KEK derivada, AAD `chatsy-vault:v1:wrap-key` |
 | IV | 96 bits aleatorios por cada operación de cifrado |
 | Token de secreto | prefijo `CV1:` + JSON `{v,iv,tag,data}` en base64url |
@@ -42,6 +46,14 @@ la contraseña maestra ni la DEK sin envolver. La DEK se mantiene en memoria mie
 almacén está desbloqueado y se sobrescribe con ceros (`fill(0)`) al bloquear o cerrar.
 El archivo se escribe de forma atómica (`tmp` + `rename`) y con permisos `0600` cuando el
 sistema de archivos lo permite.
+
+`isValidScryptParams` se aplica de forma consistente a `vault.json` y a los respaldos
+cifrados (`chatsy-credential-backup` v1) antes de derivar la KEK. Un archivo o respaldo
+local manipulado con `N`/`r` enormes, salt inválido o una combinación que exceda el
+presupuesto de 64 MiB se rechaza con `VAULT_MALFORMED_FILE` sin reservar memoria
+desmesurada. Los vaults y respaldos legítimos creados por v0.2.0/v0.2.1 usan los valores
+por defecto (`N=32768`, `r=8`, `p=1`, sal de 16 bytes) y siguen siendo compatibles; no se
+debilita AES-256-GCM ni scrypt.
 
 ## 3. Alcance: qué cifra y qué no
 
@@ -125,7 +137,7 @@ El panel muestra estado, formularios de inicializar/desbloquear/cambiar contrase
 botón de bloqueo, exportación de respaldo, lista de respaldos y restauración. Un
 banner en la ventana principal avisa cuando el almacén está bloqueado o sin inicializar
 y ofrece acceso directo al panel. El bloqueo es manual; no hay temporizador de
-inactividad automático en v0.2.0.
+inactividad automático en v0.2.1.
 
 ## 6. Respaldo cifrado y recuperación
 
@@ -161,12 +173,13 @@ Procedimiento de recuperación:
 - La DEK y los secretos descifrados existen en memoria del proceso mientras el almacén
   está desbloqueado; malware con acceso al proceso o a la sesión del usuario puede
   leerlos.
-- No hay auto-bloqueo por inactividad en v0.2.0.
+- No hay auto-bloqueo por inactividad en v0.2.1.
 - La contraseña mínima de 8 caracteres es una política de producto, no una garantía de
   entropía; se recomienda una contraseña larga y única.
 - Los logs se redactan con el sanitizador existente, pero pueden contener rutas o
   metadatos; revisarlos antes de compartirlos.
 - El archivo `vault.json` no se sincroniza automáticamente; el usuario debe respaldarlo
   junto con la carpeta o exportar respaldos cifrados periódicamente.
-- La revisión de seguridad independiente del diseño criptográfico queda pendiente para
-  la auditoría de NOVA.
+- El diseño criptográfico fue auditado por NOVA en la MISIÓN 009 (`AUDIT_V020_NOVA.md`)
+  y revisado por EXTRA en la MISIÓN 010 (`AUDIT_V021_EXTRA.md`); no sustituye una
+  auditoría criptográfica formal externa ni una revisión legal.

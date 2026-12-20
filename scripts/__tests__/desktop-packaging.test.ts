@@ -39,6 +39,18 @@ describe('desktop packaging', () => {
     expect(config.files.join('\n')).not.toMatch(/LICENSE/)
   })
 
+  it('validates portable staging before writing the ZIP and streams external checksums', () => {
+    const script = readFileSync(path.join(projectRoot, 'scripts/chatsy/build-portable-zip.mjs'), 'utf8')
+    const internalChecksums = script.indexOf('const checksummedFiles = writeInternalChecksums()')
+    const artifactCheck = script.indexOf("path.join(projectRoot, 'scripts/chatsy/check-chatsy-artifacts.mjs')")
+    const createZip = script.indexOf('await createZip()')
+    expect(internalChecksums).toBeGreaterThan(-1)
+    expect(artifactCheck).toBeGreaterThan(internalChecksums)
+    expect(createZip).toBeGreaterThan(artifactCheck)
+    expect(script).not.toContain('hash.update(fs.readFileSync')
+    expect(script).toContain("return hashFile(filePath, 'sha512')")
+  })
+
   it.each([
     ['2.1.0', 'latest'],
     ['2.1.0-rc.1', 'rc'],

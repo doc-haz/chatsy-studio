@@ -1,4 +1,4 @@
-CHATSY STUDIO 0.2.0 — ALWAYS PORTABLE (Windows x64)
+CHATSY STUDIO 0.2.1 — ALWAYS PORTABLE (Windows x64)
 
 Esta distribución es un ZIP portable autocontenido. No hay instalador NSIS, no hay
 autoextraíble (SFX), no se escribe en el Registro de Windows, no requiere permisos de
@@ -64,7 +64,7 @@ CATÁLOGOS REMOTOS Y RED
 
 SEGURIDAD Y NORTON
 - Los artefactos Windows x64 no están firmados con Authenticode (NotSigned). Verifica
-  SHA-256 y SHA-512 con los archivos SHA256SUMS-0.2.0.txt / SHA512SUMS-0.2.0.txt antes
+  SHA-256 y SHA-512 con los archivos SHA256SUMS-0.2.1.txt / SHA512SUMS-0.2.1.txt antes
   de ejecutar.
 - La detección previa IDP.HELU.PSD11 de Norton sobre el portable 0.1.2 (SFX) está
   documentada en docs/NORTON_DETECTIONS.md. Esta versión usa un ZIP con win-unpacked sin

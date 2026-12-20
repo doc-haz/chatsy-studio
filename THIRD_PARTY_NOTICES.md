@@ -1,4 +1,4 @@
-# CHATSY STUDIO — Third-party notices (v0.2.0)
+# CHATSY STUDIO — Third-party notices (v0.2.1)
 
 CHATSY STUDIO is a derivative distribution based on Cherry Studio 2.2.8 (upstream
 reference, AGPL-3.0). CHATSY STUDIO itself is distributed under the GNU Affero General

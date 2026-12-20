@@ -854,6 +854,25 @@ describe('headless Ghostty engine', () => {
     expect(screen.rowData[1].cells[0]).toMatchObject({ text: 'B', bold: true, foreground: { r: 10, g: 20, b: 30 } })
   })
 
+  it('retains the UNICODE-001 acceptance text across byte-fragmented input', () => {
+    const core = GhosttyTerminalCore.create({
+      runtime,
+      cols: 200,
+      rows: 4,
+      cellWidth: 8,
+      cellHeight: 16,
+      scrollbackBytes: 8 * 1024 * 1024,
+      theme,
+      onPtyData: () => {}
+    })
+    terminals.push(core)
+    const text =
+      'El médico realizó una valoración clínica. La canción del niño tenía emoción. ¡Qué magnífico día! ¿Cómo estás? ÁÉÍÓÚ áéíóú Ññ Üü. 日本語 中文 한국어 🚀🧠'
+    const bytes = new TextEncoder().encode(text)
+    for (let index = 0; index < bytes.length; index += 1) core.write(bytes.subarray(index, index + 1))
+    expect(rowText(core.snapshot(), 0)).toBe(text)
+  })
+
   it('answers terminal queries immediately and routes replies only to their owning terminal', () => {
     const firstReplies: string[] = []
     const secondReplies: string[] = []

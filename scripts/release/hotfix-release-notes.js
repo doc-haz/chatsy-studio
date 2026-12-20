@@ -149,8 +149,8 @@ function updateHotfixReleaseMetadata({ builderPath, historyPath, prBody, version
     updatedHistory = `${JSON.stringify(history, null, 2)}\n`
   }
 
-  fs.writeFileSync(builderPath, updatedBuilder)
-  if (updatedHistory) fs.writeFileSync(historyPath, updatedHistory)
+  fs.writeFileSync(builderPath, updatedBuilder, 'utf8')
+  if (updatedHistory) fs.writeFileSync(historyPath, updatedHistory, 'utf8')
 
   return note
 }
@@ -176,7 +176,7 @@ if (require.main === module) {
     main()
   } catch (error) {
     if (process.env.RUNNER_TEMP) {
-      fs.writeFileSync(`${process.env.RUNNER_TEMP}/backport-failure-message`, error.message)
+      fs.writeFileSync(`${process.env.RUNNER_TEMP}/backport-failure-message`, error.message, 'utf8')
     }
     console.error(error.message)
     process.exitCode = 1

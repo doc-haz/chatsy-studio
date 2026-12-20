@@ -257,6 +257,27 @@ describe('cherry-events inverted SEP-3415 registry & provider integration', () =
       })
     }
 
+    const unicodeStream = await connection.openEventStream({
+      name: 'terminal.output_matched',
+      arguments: { pattern: '^UNICODE:', resourceId: 'res-unicode' }
+    })
+    const expectedLine = 'UNICODE: canción 日本語 🚀'
+    const encoded = Buffer.from(`${expectedLine}\n`, 'utf8')
+    for (const byte of encoded) {
+      terminalService.processTerminalOutputForMatchers('res-unicode', 'conv-1', Uint8Array.of(byte), 'stdout')
+    }
+    await vi.waitFor(() =>
+      expect(notifications.some((n) => n.kind === 'event' && n.streamId === unicodeStream.streamId)).toBe(true)
+    )
+    const unicodeEvent = notifications.find((n) => n.kind === 'event' && n.streamId === unicodeStream.streamId)
+    expect(unicodeEvent?.kind === 'event' && unicodeEvent.event.data).toEqual({
+      resourceId: 'res-unicode',
+      conversationId: 'conv-1',
+      pattern: '^UNICODE:',
+      line: expectedLine,
+      source: 'stdout'
+    })
+
     await terminalService._doStop()
     const afterStopNames = (await connection.listEvents()).map((d) => d.name)
     expect(afterStopNames).not.toContain('terminal.exited')

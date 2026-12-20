@@ -139,25 +139,38 @@ function decryptAead(key: Buffer, payload: AeadPayload, aad: string): Buffer {
   }
 }
 
+const SCRYPT_MAX_MEMORY_BYTES = 64 * 1024 * 1024
+
+function isValidScryptSalt(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(value)) return false
+  const decoded = Buffer.from(value, 'base64')
+  return decoded.length >= 16 && decoded.length <= 64
+}
+
 function isValidScryptParams(kdf: unknown): kdf is ScryptParams {
   if (!kdf || typeof kdf !== 'object') return false
   const params = kdf as Partial<ScryptParams>
-  return (
-    params.name === VAULT_KDF &&
-    typeof params.salt === 'string' &&
-    Number.isInteger(params.N) &&
-    Number.isInteger(params.r) &&
-    Number.isInteger(params.p) &&
-    Number.isInteger(params.keyLength) &&
-    (params.N as number) >= 16384 &&
-    (params.N as number) <= 1048576 &&
-    ((params.N as number) & ((params.N as number) - 1)) === 0 &&
-    (params.r as number) >= 8 &&
-    (params.r as number) <= 32 &&
-    (params.p as number) >= 1 &&
-    (params.p as number) <= 4 &&
-    params.keyLength === 32
-  )
+  if (
+    params.name !== VAULT_KDF ||
+    !isValidScryptSalt(params.salt) ||
+    !Number.isInteger(params.N) ||
+    !Number.isInteger(params.r) ||
+    !Number.isInteger(params.p) ||
+    !Number.isInteger(params.keyLength) ||
+    (params.N as number) < 16384 ||
+    (params.N as number) > 1048576 ||
+    ((params.N as number) & ((params.N as number) - 1)) !== 0 ||
+    (params.r as number) < 8 ||
+    (params.r as number) > 32 ||
+    (params.p as number) < 1 ||
+    (params.p as number) > 4 ||
+    params.keyLength !== 32
+  ) {
+    return false
+  }
+  // scrypt uses approximately 128 * N * r bytes. Keep manipulated local vaults/backups
+  // from forcing multi-gigabyte allocations while preserving the default 32 MiB cost.
+  return 128 * (params.N as number) * (params.r as number) <= SCRYPT_MAX_MEMORY_BYTES
 }
 
 export function isValidVaultFile(value: unknown): value is VaultFileV1 {

@@ -1,17 +1,17 @@
-# CHATSY STUDIO v0.2.0 — Guía portable: uso, actualización, respaldo y recuperación
+# CHATSY STUDIO v0.2.1 — Guía portable: uso, actualización, respaldo y recuperación
 
 ## 1. Verificar e iniciar
 
-1. Descarga el ZIP oficial `CHATSY-STUDIO-0.2.0-win-x64-portable.zip` y los archivos
-   `SHA256SUMS-0.2.0.txt` / `SHA512SUMS-0.2.0.txt` desde la misma fuente.
+1. Descarga el ZIP oficial `CHATSY-STUDIO-0.2.1-win-x64-portable.zip` y los archivos
+   `SHA256SUMS-0.2.1.txt` / `SHA512SUMS-0.2.1.txt` desde la misma fuente.
 2. Verifica el hash antes de extraer (PowerShell):
 
    ```powershell
-   Get-FileHash .\CHATSY-STUDIO-0.2.0-win-x64-portable.zip -Algorithm SHA256
-   Get-FileHash .\CHATSY-STUDIO-0.2.0-win-x64-portable.zip -Algorithm SHA512
+   Get-FileHash .\CHATSY-STUDIO-0.2.1-win-x64-portable.zip -Algorithm SHA256
+   Get-FileHash .\CHATSY-STUDIO-0.2.1-win-x64-portable.zip -Algorithm SHA512
    ```
 
-   Compara con `dist/SHA256SUMS-0.2.0.txt` y `dist/SHA512SUMS-0.2.0.txt`.
+   Compara con `dist/SHA256SUMS-0.2.1.txt` y `dist/SHA512SUMS-0.2.1.txt`.
 3. Extrae **todo** el contenido en una carpeta escribible (disco local o USB). No
    ejecutes desde dentro del ZIP ni desde una ruta de solo lectura.
 4. Ejecuta `CHATSY STUDIO.exe`. En el primer arranque se crea `chatsy-data/` junto al
@@ -54,10 +54,10 @@
    carpeta.
 6. Si la app se abrió antes en modo no portable (por ejemplo, un `win-unpacked` sin
    marcador), su perfil estaba en `%APPDATA%\ChatsyStudio` y `~/.chatsy-studio`; la
-   distribución oficial v0.2.0 no usa esas rutas cuando el marcador portable está
-   presente.
+   distribución oficial v0.2.1 (igual que v0.2.0) no usa esas rutas cuando el marcador
+   portable está presente.
 
-## 4. Actualizar a una nueva versión (por ejemplo 0.2.0 → 0.2.1)
+## 4. Actualizar a una nueva versión (por ejemplo 0.2.0 → 0.2.1 o 0.2.1 → 0.3.0)
 
 1. Cierra la aplicación.
 2. Haz una copia completa de la carpeta portable actual (o al menos de `chatsy-data/`)

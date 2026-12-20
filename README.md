@@ -1,22 +1,27 @@
 # CHATSY STUDIO
 
 Estación de trabajo de inteligencia artificial local y en la nube, distribuida para
-Windows x64 como **ZIP portable autocontenido**. CHATSY STUDIO v0.2.0 («ALWAYS
+Windows x64 como **ZIP portable autocontenido**. CHATSY STUDIO v0.2.1 («ALWAYS
 PORTABLE») es un derivado independiente basado en Cherry Studio 2.2.8 como referencia
-upstream; conserva las atribuciones y licencias de terceros.
+upstream; conserva las atribuciones y licencias de terceros. Incluye HOTFIX-001 Command
+Code GOAT SESSION, correcciones de auditoría F-01/F-02/F-07/F-08, mejoras de empaquetado
+F-03/F-04 y la corrección UNICODE-001 de localización/UTF-8.
 
-> **Estado del candidato:** candidato portable Windows x64 v0.2.0 listo para auditoría
-> independiente de NOVA. Los artefactos Windows x64 no están firmados con Authenticode
-> (`NotSigned`). Linux x64, USB físico, otra PC Windows y VM limpia siguen pendientes de
-> validación real. No es una release pública.
+> **Estado del candidato:** candidato portable Windows x64 v0.2.1 validado en copia local
+> con perfil aislado (3 arranques, 115/115 aserciones) y listo para aceptación del
+> propietario y auditoría independiente. Los artefactos Windows x64 no están firmados con
+> Authenticode (`NotSigned`). La validación en vivo de proveedores con credenciales
+> reales, Linux x64, USB físico, otra PC Windows y VM limpia sigue pendiente. No es una
+> release pública.
 
 ## Distribución oficial (Windows x64)
 
-- `dist/CHATSY-STUDIO-0.2.0-win-x64-portable.zip` — ZIP portable autocontenido
+- `dist/CHATSY-STUDIO-0.2.1-win-x64-portable.zip` — ZIP portable autocontenido
   (`win-unpacked` + `chatsy-portable.json`, sin instalador NSIS ni SFX).
-- `dist/SHA256SUMS-0.2.0.txt` y `dist/SHA512SUMS-0.2.0.txt` — hashes externos del ZIP.
-- Artefactos históricos v0.1.2 conservados sin modificar en `dist/` (setup, portable,
-  blockmap, `latest.yml`, `SHA256SUMS.txt` y `win-unpacked`).
+- `dist/SHA256SUMS-0.2.1.txt` y `dist/SHA512SUMS-0.2.1.txt` — hashes externos del ZIP
+  (SHA-256 `20c73186c2693d803948ca27f0b09c14eaae50be098a7cd66ccb93d6ab9802ec`).
+- Artefactos históricos v0.1.2 y v0.2.0 conservados sin modificar en `dist/` (setup,
+  portable, blockmap, `latest.yml`, `SHA256SUMS.txt`, `win-unpacked` y el ZIP 0.2.0).
 
 ### Inicio rápido
 
@@ -51,7 +56,10 @@ incluidos en el ZIP.
   el SFX 0.1.2 está documentada en `docs/chatsy/NORTON_DETECTIONS.md`; si Norton bloquea
   el ZIP, detente, no desactives Norton y documenta el caso como `BLOCKED`.
 - Riesgos residuales y condiciones de auditoría: `docs/chatsy/SECURITY.md`,
-  `docs/chatsy/PORTABLE_VALIDATION.md` y `docs/chatsy/IMPLEMENTATION_V020_EXTRA.md`.
+  `docs/chatsy/PORTABLE_VALIDATION.md`, `docs/chatsy/AUDIT_V021_EXTRA.md` y
+  `docs/chatsy/RELEASE_CANDIDATE_V021.md`.
+- Instrucciones de aceptación del propietario: `docs/chatsy/OWNER_ACCEPTANCE_V021.md`
+  (incluye la prueba de humo `GOAT_LIVE_SMOKE_TEST.md`).
 
 ## Desarrollo y verificación
 
@@ -87,8 +95,11 @@ Notas:
 - `docs/chatsy/PORTABLE_ARCHITECTURE.md` — arquitectura portable y rutas.
 - `docs/chatsy/CREDENTIAL_VAULT.md` — diseño y alcance del almacén cifrado.
 - `docs/chatsy/PORTABLE_UPDATE_GUIDE.md` — uso, actualización, respaldo y recuperación.
-- `docs/chatsy/PORTABLE_VALIDATION.md` — evidencia de validación y pendientes.
+- `docs/chatsy/PORTABLE_VALIDATION.md` — evidencia de validación v0.2.1 y v0.2.0 y pendientes.
 - `docs/chatsy/IMPLEMENTATION_V020_EXTRA.md` — informe de implementación v0.2.0.
+- `docs/chatsy/AUDIT_V021_EXTRA.md` — auditoría independiente de integración y release candidate v0.2.1.
+- `docs/chatsy/RELEASE_CANDIDATE_V021.md` — manifiesto y hashes del candidato v0.2.1.
+- `docs/chatsy/OWNER_ACCEPTANCE_V021.md` — procedimiento de aceptación del propietario.
 - `docs/chatsy/REMEDIATION_V012_RECONSTRUCTED.md` — reconstrucción retrospectiva de la
   remediación v0.1.2.
 - `docs/chatsy/SECURITY.md` y `docs/chatsy/NORTON_DETECTIONS.md` — seguridad y
