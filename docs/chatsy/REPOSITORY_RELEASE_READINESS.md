@@ -1,8 +1,8 @@
 # CHATSY STUDIO — Repository Release Readiness (MISIÓN 013-C)
 
-**Responsable:** NOVA (Arquitecto de Software Senior, Ingeniero de Integración y Auditor de Seguridad)  
-**Fecha:** 2026-12-20  
-**Baseline verificado:** rama `chatsy-development`, HEAD `223be73508` (`release(chatsy): v0.2.4 DIESEL F-01..F-06 hardening and portable validation`), árbol limpio al inicio de la misión.  
+**Responsable:** NOVA (Arquitecto de Software Senior, Ingeniero de Integración y Auditor de Seguridad)
+**Fecha:** 2026-12-20
+**Baseline verificado:** rama `chatsy-development`, HEAD `223be73508` (`release(chatsy): v0.2.4 DIESEL F-01..F-06 hardening and portable validation`), árbol limpio al inicio de la misión.
 **Estado:** preparación local completada para **futura** sincronización controlada; **sin `git push`, sin publicación de releases, sin cambio de visibilidad y sin activar workflows**. Esperando autorización expresa del propietario.
 
 **Documentos de esta misión:** [SIGNING_AND_KEY_MANAGEMENT.md](SIGNING_AND_KEY_MANAGEMENT.md) · [FIRST_PUSH_CHECKLIST.md](FIRST_PUSH_CHECKLIST.md) · [OWNER_BLOCKERS_MATRIX.md](OWNER_BLOCKERS_MATRIX.md) · [DISABLED_WORKFLOWS_INVENTORY.md](DISABLED_WORKFLOWS_INVENTORY.md) · [NATIVE_UPDATER_SPEC.md](NATIVE_UPDATER_SPEC.md) (actualizado) · [MISSION_013C_CHECKPOINT_NOVA.md](MISSION_013C_CHECKPOINT_NOVA.md) (checkpoint por bloques).
