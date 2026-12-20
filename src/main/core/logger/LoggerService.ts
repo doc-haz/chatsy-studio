@@ -14,7 +14,7 @@ import { IpcChannel } from '@shared/IpcChannel'
 import type { ErrorObservation } from '@shared/types/errorReporting'
 import type { LogContextData, LogLevel, LogSourceWithContext } from '@shared/types/logger'
 import { LEVEL, LEVEL_MAP, MAX_LOG_RETENTION_DAYS } from '@shared/types/logger'
-import { isSensitiveKey, REDACTED, redactSecretText } from '@shared/utils/redaction'
+import { isSensitiveKey, maskSecretTokens, REDACTED, redactSecretText } from '@shared/utils/redaction'
 
 const ANSICOLORS = {
   RED: '\x1b[31m',
@@ -51,33 +51,46 @@ const MAX_ERROR_STACK_CHARS = 4000
 const MAX_SAFE_ERROR_TAG_CHARS = 100
 const MAX_NESTED_SANITIZE_DEPTH = 5
 
+function safeText(value: unknown): string {
+  return maskSecretTokens(redactSecretText(String(value ?? '')))
+}
+
 function safeErrorText(value: unknown): string {
-  const redacted = redactSecretText(String(value ?? ''))
+  const redacted = safeText(value)
   return redacted.length > MAX_ERROR_MESSAGE_CHARS ? `${redacted.slice(0, MAX_ERROR_MESSAGE_CHARS)}…` : redacted
 }
 
 function toSafeError(error: Error): Record<string, unknown> {
   const safe: Record<string, unknown> = {
-    name: redactSecretText(String(error.name ?? 'Error')).slice(0, MAX_SAFE_ERROR_TAG_CHARS),
+    name: safeText(error.name ?? 'Error').slice(0, MAX_SAFE_ERROR_TAG_CHARS),
     message: safeErrorText(error.message)
   }
-  if (typeof error.stack === 'string') safe.stack = redactSecretText(error.stack).slice(0, MAX_ERROR_STACK_CHARS)
+  if (typeof error.stack === 'string') safe.stack = safeText(error.stack).slice(0, MAX_ERROR_STACK_CHARS)
   const source = error as unknown as Record<string, unknown>
   if (source.reportingHandled === true) safe.reportingHandled = true
   if (typeof source.code === 'string' && source.code.length <= MAX_SAFE_ERROR_TAG_CHARS) {
-    safe.code = redactSecretText(source.code)
+    safe.code = safeText(source.code)
   }
   if (typeof source.statusCode === 'number') safe.statusCode = source.statusCode
   if (typeof source.status === 'number') safe.status = source.status
   if (typeof source.reason === 'string' && source.reason.length <= MAX_SAFE_ERROR_TAG_CHARS) {
-    safe.reason = redactSecretText(source.reason)
+    safe.reason = safeText(source.reason)
   }
   if (typeof source.isRetryable === 'boolean') safe.isRetryable = source.isRetryable
   return safe
 }
 
+const NUMERIC_TOKEN_METRIC_KEY = /^(?:prompt|completion|total|cached|reasoning|input|output)_?tokens$/
+
+function shouldRedactLogField(key: string, value: unknown): boolean {
+  if (!isSensitiveKey(key)) return false
+  // Token counters (e.g. promptTokens: 123) are diagnostics, not credentials.
+  return !(typeof value === 'number' && NUMERIC_TOKEN_METRIC_KEY.test(key.toLowerCase()))
+}
+
 function sanitizeLogValue(value: unknown, depth = 0, seen = new WeakSet<object>()): unknown {
   if (value instanceof Error) return toSafeError(value)
+  if (typeof value === 'string') return maskSecretTokens(value)
   if (value === null || typeof value !== 'object') return value
   if (seen.has(value)) return '[Circular]'
   if (depth >= MAX_NESTED_SANITIZE_DEPTH) return '[Truncated]'
@@ -85,7 +98,7 @@ function sanitizeLogValue(value: unknown, depth = 0, seen = new WeakSet<object>(
   if (Array.isArray(value)) return value.map((item) => sanitizeLogValue(item, depth + 1, seen))
   const out: Record<string, unknown> = {}
   for (const [key, nested] of Object.entries(value)) {
-    out[key] = isSensitiveKey(key) ? REDACTED : sanitizeLogValue(nested, depth + 1, seen)
+    out[key] = shouldRedactLogField(key, nested) ? REDACTED : sanitizeLogValue(nested, depth + 1, seen)
   }
   return out
 }
@@ -313,7 +326,7 @@ export class LoggerService {
     // `format.splat()` configured), so collapse caller data + source into one meta.
     const entry: Record<string, unknown> = {}
     const rest: unknown[] = []
-    let fileMessage = message
+    let fileMessage = maskSecretTokens(message)
 
     const [first, ...others] = meta
     if (first instanceof Error) {
@@ -321,10 +334,10 @@ export class LoggerService {
       // enumerable props (e.g. AI SDK requestBodyValues) never reach disk (#20363).
       Object.assign(entry, toSafeError(first))
       entry.errorMessage = entry.message
-      fileMessage = `${message} ${String(entry.message)}`
+      fileMessage = `${fileMessage} ${String(entry.message)}`
     } else if (first !== null && typeof first === 'object') {
       Object.assign(entry, sanitizeLogValue(first) as Record<string, unknown>)
-      if (typeof entry.errorMessage === 'string') fileMessage = `${message} ${entry.errorMessage}`
+      if (typeof entry.errorMessage === 'string') fileMessage = `${fileMessage} ${entry.errorMessage}`
     } else if (first !== undefined) {
       rest.push(first)
     }

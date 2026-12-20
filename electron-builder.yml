@@ -157,7 +157,7 @@ extraResources:
     to: "pdfjs/standard_fonts"
 win:
   executableName: CHATSY STUDIO
-  # CHATSY STUDIO 0.2.2 is distributed exclusively as a self-contained portable ZIP.
+  # CHATSY STUDIO 0.2.3 is distributed exclusively as a self-contained portable ZIP.
   # The unpacked directory is staged and zipped by scripts/chatsy/build-portable-zip.mjs.
   artifactName: ${productName}-${version}-${arch}-portable.${ext}
   extraResources:
@@ -248,24 +248,28 @@ artifactBuildCompleted: scripts/packaging/artifact-build-completed.js
 releaseInfo:
   releaseNotes: |
     <!--LANG:en-->
-    CHATSY STUDIO 0.2.2 - Always Portable
+    CHATSY STUDIO 0.2.3 - Always Portable
 
-    - SiliconFlow: the default provider now uses the global endpoint (https://api.siliconflow.com, without /v1) across chat, embeddings, Anthropic Messages and image generation; a separate optional SiliconFlow CN regional preset keeps the China endpoint and links. Existing keys, models and custom endpoints are preserved.
-    - Model capabilities: official provider metadata (OpenRouter, SiliconFlow, AIHubMix, Vercel AI Gateway, Copilot, Ollama, LM Studio, PPIO and others) now defines capabilities, input/output modalities and limits; static catalog data only fills fields the API does not declare, and manual adjustments are preserved after catalog sync or updates.
-    - OpenRouter attribution: canonical OpenRouter requests now identify CHATSY STUDIO with the official project URL (https://github.com/doc-haz/chatsy-studio) as HTTP-Referer and X-OpenRouter-Title: CHATSY STUDIO (with X-Title for compatibility). CHATSY HOME and custom providers stay independent.
-    - OpenRouter favicon: OpenRouter exposes no client header or API for the app icon; the new app is separate from Cherry Studio and the icon/ownership request remains pending with the owner. Previous token history attributed to Cherry Studio is not migrated automatically.
-    - Portable upgrade: data stays in chatsy-data/ next to the executable. Close the app, verify the new ZIP checksums, extract it into a new folder and copy (or keep in place) chatsy-data before starting the new version. Existing conversations, imported assistants, credentials, vault, Skills, MCP servers, knowledge bases, settings and user files are preserved; no auto-update or NSIS installer is used.
-    - Windows x64 distribution remains a self-contained portable ZIP; the encrypted vault, explicit remote-catalog consent and offline startup are unchanged. Windows x64 artifacts remain unsigned (Authenticode NotSigned); verify SHA-256/SHA-512 before running. Norton detection IDP.HELU.PSD11 is documented; if Norton blocks the ZIP, stop and report BLOCKED.
-    - Live validation with the owner's real credentials (SiliconFlow image generation, OpenRouter app identity confirmation, Command Code GOAT, OpenCode Go and others), physical USB drives, another Windows PC, clean VM, Linux validation and legal review remain pending.
+    - Build toolchain: Node.js is pinned to 26.15.1, the first 26.x release fixing the critical JSON.parse memory-corruption vulnerability (CVE-2026-143945). Electron and the application runtime are unchanged.
+    - Log privacy: file logs now mask credential-shaped tokens in free text, error messages, stacks and nested values (OpenAI/Anthropic/Google keys, JWT, Bearer/Basic, key=value and PEM), while keeping CHATSY's sensitive-field redaction.
+    - Tool-result media replay: persisted tool images are hydrated for vision models on OpenAI-compatible/Ollama wires; multi-step media budgets protect only post-assistant tool results; structuredContent and business fields are preserved; internal media envelopes are stripped from text-only replays; unreadable persisted media shows a text notice without local paths or file-entry IDs.
+    - Restore and backups: a corrupt restore journal quarantines the restore staging tree instead of deleting the only live-database copy; reset cleans only timestamped restore quarantines. Backup retention is ordered by the timestamp in the filename, ignores symlinks and survives unreadable entries.
+    - Atomic writes: replacing an existing file preserves its POSIX permissions, and writes through a final symlink update the linked file without replacing the link.
+    - Providers and MCP: local-model download fallback reports sanitized per-mirror diagnostics without signed URL queries or local paths; malformed HTTP API host prefixes are rejected; namespaced model IDs merge exactly; orphan custom tool_choice is omitted when no tools are sent; MCP task requests and polling abort when the connection closes; cross-spawn is updated to 7.1.2 for Windows command resolution.
+    - Upgrade: data stays in chatsy-data/ next to the executable; close the app, verify the new ZIP hashes, extract into a new folder and copy (or keep) chatsy-data before starting 0.2.3. No auto-update or NSIS installer is used.
+    - Windows x64 remains a self-contained portable ZIP; the encrypted vault, explicit remote-catalog consent and offline startup are unchanged. Artifacts remain unsigned (Authenticode NotSigned); verify SHA-256/SHA-512 before running; if Norton blocks the ZIP, stop and report BLOCKED.
+    - Live provider validation with real credentials (OpenRouter identity confirmation, SiliconFlow image generation, Command Code GOAT, OpenCode Go and others), physical USB drives, another Windows PC/clean VM, Linux validation and legal review remain pending.
 
     <!--LANG:zh-CN-->
-    CHATSY STUDIO 0.2.2 - 始终便携
+    CHATSY STUDIO 0.2.3 - 始终便携
 
-    - SiliconFlow：默认提供商改用全球端点（https://api.siliconflow.com，不含 /v1），覆盖聊天、嵌入、Anthropic Messages 和图像生成；新增独立的可选 SiliconFlow CN 区域预设，保留中国端点与链接。既有密钥、模型和自定义端点保持不变。
-    - 模型能力：官方提供商元数据（OpenRouter、SiliconFlow、AIHubMix、Vercel AI Gateway、Copilot、Ollama、LM Studio、PPIO 等）现在决定能力、输入/输出模态和上限；静态目录仅补充 API 未声明的字段，手动调整在目录同步或更新后仍会保留。
-    - OpenRouter 归属：规范的 OpenRouter 请求现在使用官方项目地址（https://github.com/doc-haz/chatsy-studio）作为 HTTP-Referer，并发送 X-OpenRouter-Title: CHATSY STUDIO（保留 X-Title 兼容）。CHATSY HOME 与自定义提供商保持独立。
-    - OpenRouter 图标：OpenRouter 未提供客户端图标请求头或 API；新应用与 Cherry Studio 相互独立，图标/归属申请仍待所有者处理。此前归属 Cherry Studio 的令牌历史不会自动迁移。
-    - 便携升级：数据保留在可执行文件旁的 chatsy-data/。关闭应用，校验新 ZIP 的校验和，解压到新文件夹并复制（或在原位置保留）chatsy-data 后再启动新版本。现有对话、导入的助手、凭据、保险库、Skills、MCP 服务器、知识库、设置和用户文件均会保留；不使用自动更新或 NSIS 安装程序。
-    - Windows x64 继续使用自包含便携 ZIP；加密保险库、远程目录显式同意和离线启动保持不变。Windows x64 制品仍未签名（Authenticode NotSigned）；运行前请校验 SHA-256/SHA-512。已记录 Norton 检测 IDP.HELU.PSD11；若 Norton 阻止 ZIP，请停止并报告 BLOCKED。
-    - 使用所有者真实凭据的在线验证（SiliconFlow 图像生成、OpenRouter 应用身份确认、Command Code GOAT、OpenCode Go 等）、物理 USB、另一台 Windows 电脑、干净虚拟机、Linux 验证和法律审查仍待完成。
+    - 构建工具链：Node.js 固定为 26.15.1，这是 26.x 系列中首个修复 JSON.parse 严重内存破坏漏洞（CVE-2026-143945）的版本。Electron 与应用运行时保持不变。
+    - 日志隐私：文件日志现在会对自由文本、错误消息、堆栈和嵌套值中的凭据形态令牌进行掩码（OpenAI/Anthropic/Google 密钥、JWT、Bearer/Basic、key=value 与 PEM），同时保留 CHATSY 的敏感字段脱敏。
+    - 工具结果媒体重放：在 OpenAI 兼容/Ollama 线路上为视觉模型恢复持久化工具图片；多步媒体预算仅保护 assistant 之后的工具结果；保留 structuredContent 和业务字段；纯文本重放会移除内部媒体封装；无法读取的持久化媒体显示不含本地路径或文件条目 ID 的文本提示。
+    - 恢复与备份：损坏的恢复日志会隔离恢复暂存目录，而不再删除其中唯一的活动数据库副本；重置仅清理带时间戳的恢复隔离目录。备份保留按文件名中的时间戳排序，忽略符号链接并容忍不可读条目。
+    - 原子写入：替换既有文件时保留其 POSIX 权限，并通过最终符号链接写入目标文件而不替换链接。
+    - 提供商与 MCP：本地模型下载回退会报告经净化的各镜像诊断，不泄露签名 URL 查询参数或本地路径；拒绝格式错误的 HTTP API 主机前缀；带命名空间的模型 ID 精确合并；未发送工具时省略孤立的自定义 tool_choice；MCP 任务请求与轮询在连接关闭时中止；cross-spawn 更新至 7.1.2 以恢复 Windows 命令解析。
+    - 升级：数据保留在可执行文件旁的 chatsy-data/。关闭应用，校验新 ZIP 的校验和，解压到新文件夹并复制（或保留）chatsy-data 后再启动 0.2.3。不使用自动更新或 NSIS 安装程序。
+    - Windows x64 继续使用自包含便携 ZIP；加密保险库、远程目录显式同意和离线启动保持不变。制品仍未签名（Authenticode NotSigned）；运行前请校验 SHA-256/SHA-512；若 Norton 阻止 ZIP，请停止并报告 BLOCKED。
+    - 使用真实凭据的在线提供商验证（OpenRouter 身份确认、SiliconFlow 图像生成、Command Code GOAT、OpenCode Go 等）、物理 USB、另一台 Windows 电脑/干净虚拟机、Linux 验证和法律审查仍待完成。
     <!--LANG:END-->

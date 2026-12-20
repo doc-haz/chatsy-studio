@@ -1,8 +1,8 @@
-# CHATSY STUDIO — Privacidad (v0.2.2)
+# CHATSY STUDIO — Privacidad (v0.2.3)
 
 **Actualizado:** 2026-12-20
 
-Este documento describe el tratamiento de datos en CHATSY STUDIO v0.2.2, un derivado
+Este documento describe el tratamiento de datos en CHATSY STUDIO v0.2.3, un derivado
 independiente basado en Cherry Studio 2.2.8 (atribución conservada). Sustituye a la
 política heredada de Cherry Studio en la raíz del repositorio. No es asesoría legal.
 
@@ -77,7 +77,13 @@ Las funciones opcionales del ecosistema (p. ej. CHATSY HOME, Command Code, OpenC
 relay self-hosted si el usuario los configura) solo se contactan si el usuario los
 configura. No hay ofertas comerciales ni llamadas a Cherry Cloud/CherryAI.
 
-En v0.2.2, SiliconFlow usa por defecto el host global `https://api.siliconflow.com` (la
+Los registros locales (`chatsy-data/logs/`) se redactan por nombre de campo sensible y,
+desde v0.2.3, también enmascaran tokens con formato reconocido (OpenAI/Anthropic/Google,
+JWT, Bearer/Basic, `key=value` y PEM) en mensajes, errores, stacks y valores anidados. No es
+un sistema DLP completo: secretos arbitrarios sin formato conocido o texto escrito por el
+usuario en prompts/mensajes pueden persistir; revisa los logs antes de compartirlos.
+
+En v0.2.3, SiliconFlow usa por defecto el host global `https://api.siliconflow.com` (la
 variante regional `silicon-cn` usa `https://api.siliconflow.cn` solo si el usuario la
 configura y usa). Las capacidades de modelos se extraen de las respuestas `/models` de los
 proveedores ya configurados, sin destinos adicionales. Las solicitudes a proveedores
@@ -102,9 +108,12 @@ reciben esa atribución automática. No se añadió telemetría ni rastreo.
 - Los logs pueden contener rutas o metadatos; revísalos antes de compartirlos. La
   redacción de claves sensibles es una mejor esfuerza, no una garantía absoluta.
 - Los artefactos Windows x64 no están firmados Authenticode; verifica SHA-256/SHA-512.
-- v0.2.2 fue validado en copia local Windows x64 con perfil aislado y una prueba real de
-  actualización desde v0.2.1 conservando `chatsy-data` (sin red externa automática); no se
-  ha realizado validación en Linux, USB físico, otra PC o VM limpia; ver
-  `docs/chatsy/PORTABLE_VALIDATION.md` y `docs/chatsy/RELEASE_V022.md`.
+- v0.2.3 fue validado en copia local Windows x64 con perfil aislado y una prueba real de
+  actualización desde v0.2.2 conservando `chatsy-data` (sin red externa automática); además,
+  el replay de media de herramientas elimina rutas locales/`fileEntryId` y el aviso de media
+  ilegible solo muestra el nombre del archivo. Las cuarentenas de restauración
+  (`restore-staging.corrupt-<epoch>`) pueden contener datos sensibles y no se borran solas
+  hasta Reset App Data. No se ha realizado validación en Linux, USB físico, otra PC o VM
+  limpia; ver `docs/chatsy/PORTABLE_VALIDATION.md` y `docs/chatsy/RELEASE_V023.md`.
 - Atribución: CHATSY STUDIO se basa en Cherry Studio 2.2.8 (AGPL-3.0) y conserva
   licencias/avisos de terceros; ver `LICENSE` y `THIRD_PARTY_NOTICES.md`.

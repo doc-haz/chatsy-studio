@@ -1,5 +1,127 @@
 # CHATSY STUDIO — Changelog
 
+## 0.2.3 — 2026-12-20
+
+> Candidato integrado en la rama `chatsy-development` para validación interna y aceptación del
+> propietario; no es una autorización de distribución pública. Consolida selectivamente 17 commits
+> de Cherry Studio `main` en 12 unidades (auditoría `DIESEL_UPSTREAM_AUDIT_001`) más el soporte de
+> pruebas `fac69afab5` para U-03, sin merge de `v2.2.9`, sin actualizar `CHATSY_UPSTREAM_VERSION`
+> (`2.2.8`) y sin cambios políticos o cosméticos. Artefacto final:
+> `dist/CHATSY-STUDIO-0.2.3-win-x64-portable.zip` (449,387,211 bytes; SHA-256
+> `f1de6b22727035af3e1b3e437ec32f12fd2d8e929f8efc92778f7fb53eea8ffc`; SHA-512
+> `c4c84812762d037285d0f8c9af274ade18dbd776269cee74b5a4b7ecbaa080bb8425592e8f2109dddab55b963fa8771600354a55f5afc3aeea453b150e811023`).
+> Históricos v0.1.2, v0.2.0, v0.2.1 y v0.2.2 intactos; sin push ni release público.
+
+### Toolchain de build y compatibilidad Windows
+
+- Node.js fijado en `26.15.1` (`.node-version`, `.nvmrc`, `engines.node >=26.15.1 <27`) para
+  CVE-2026-143945: corrupción de memoria crítica en `JSON.parse` de V8 14.6, presente en Node 26
+  hasta 26.15.0 y corregida en 26.15.1; Node 24/22 no estaban afectados. El riesgo es de
+  herramientas de desarrollo/CI/build, no del runtime Electron 45.2.2 empaquetado (Node 24.22.2),
+  que no se actualizó.
+- `cross-spawn` actualizado a `7.1.2` (pin directo, override de workspace y lockfile propios) para
+  la resolución de comandos `.cmd/.bat` en Windows; `pnpm install --frozen-lockfile` y
+  `pnpm why cross-spawn` confirman una sola versión instalada.
+
+### Privacidad de logs y replay de media de herramientas
+
+- **Logs (U-02):** nuevo `redaction.ts` con patrones Google API key/JWT, `maskSecretTokens()` y
+  enmascarado en `LoggerService` de mensajes, strings anidados, errores, stacks y tareas de
+  error/observabilidad; conserva la redacción de campos sensibles de CHATSY (`isSensitiveKey`) con
+  exención acotada para contadores numéricos de tokens (`promptTokens`, `totalTokens`, etc.). No
+  es DLP completo: secretos arbitrarios sin formato reconocido o texto libre del usuario pueden
+  persistir en logs; revísalos antes de compartirlos.
+- **Replay de media (U-03a..e + test-only `fac69afab5`):** normalización de salidas de herramientas
+  no vinculadas; hidratación de `image_ref` persistida para modelos de visión en cables
+  OpenAI/Ollama; conservación de `structuredContent` y campos de negocio; eliminación del envelope
+  interno (`image_ref`, `fileEntryId`, `_meta`, `metadata`, `isError`) en replays solo texto; y
+  presupuesto de media multi-paso que protege únicamente resultados posteriores al último
+  assistant (`outboundMediaBudget.ts` / `durableMediaExtension.ts`). Si el archivo persistido falta
+  o no puede leerse, el aviso textual de CHATSY solo muestra basename/MIME, **sin ruta local
+  absoluta, `fileEntryId` ni detalle de excepción**. La fila persistida no se modifica.
+
+### Integridad de restauración, respaldos y escritura atómica
+
+- **Cuarentena de restauración (U-04):** `quarantineCorruptJournal()` renombra journal y árbol
+  `restore-staging` a `*.corrupt-<epoch>` con `renameDurable` en vez de borrar el staging, que
+  puede contener la única copia de la base viva en `aside/`. `dataReset.shouldWipe()` limpia solo
+  `restore-staging.corrupt-<dígitos>` además de los nombres exactos existentes; las cuarentenas no
+  se recogen automáticamente, pueden contener datos sensibles y ocupar espacio.
+- **Retención de respaldos (U-05):** `LegacyBackupManager.cleanupOldBackups()` ordena por
+  timestamp del nombre (14 dígitos normalizados a 17), desempata por `mtime` y nombre;
+  `listLocalBackupFiles()` usa `lstat`, excluye symlinks (incluidos colgantes) y omite entradas
+  ilegibles con warning. Aplica a retención local, WebDAV y S3; no cambia formato ni cifrado.
+- **Escritura atómica POSIX (U-06a/U-06b):** `fs.ts` preserva el modo POSIX (`mode & 0o777`) del
+  destino existente salvo `mode` explícito; sigue el symlink final (incluidas cadenas colgantes,
+  límite 40 saltos) y actualiza el archivo enlazado sin reemplazar el enlace. Cubre
+  `prepareAtomicWrite`/`atomicWriteFile`/`atomicWriteIfUnchanged`; streams y copias entre
+  dispositivos quedan fuera. En Windows no cambia la herencia de modo; las pruebas de symlink
+  POSIX se omiten allí por privilegios y requieren validación Linux real (C-01).
+
+### Proveedores, modelos locales, agentes y MCP
+
+- **Fallback de modelos locales (U-07):** `LocalModelDownloadError` con hasta 4 intentos y
+  diagnóstico saneado por intento (`origin+pathname`, sin query/fragmento/ruta local), límites Zod
+  y `errorDetail` opcional; mirror sticky; UI/renderer muestran detalle acotado. Documentación de
+  modelos locales actualizada. Sin migración de esquema.
+- **Hosts API (U-08):** validación cruda de autoridad `http(s)://` en el renderer, rechazando
+  prefijos malformados, espacios, controles y backslashes sin romper URLs válidas.
+- **Merge de modelos (U-09):** `normalizeModelId()` y `seenFull`/`seenBare` evitan colisiones entre
+  IDs con namespace; solo IDs planos coinciden por sufijo.
+- **`tool_choice` huérfano (U-10):** `customParamsFetch.ts` elimina el `tool_choice` del snapshot
+  personalizado cuando el body no envía tools/functions y el SDK no añadió uno propio.
+- **Tareas MCP (U-11):** `ClientMcpConnection` compone signal para `getTask`/`updateTask`/
+  `cancelTask` y usa `AbortSignal.any` en polling; al cerrar la conexión aborta peticiones y
+  polling sin cancelar remotamente tareas de usuario.
+
+### Empaquetado, actualización portable y verificación v0.2.3
+
+- Versión `0.2.3` en `package.json`, `CHATSY_VERSION`, `product-manifest.json`, notas bilingües de
+  `electron-builder.yml` / `resources/cherry-studio/release-history.json`, documentación portable
+  y nombres de artefactos. Sin cambios de `appId`, protocolo `chatsy://`, layout `chatsy-data/`,
+  formato del vault, autenticación ni identidad visual; sin autoactualización ni instalador.
+- `dist/SHA256SUMS-0.2.3.txt` y `dist/SHA512SUMS-0.2.3.txt` generados por
+  `scripts/chatsy/build-portable-zip.mjs`; hashes recalculados con `Get-FileHash` y coincidentes. ZIP
+  extraído con 7-Zip: 1,401 archivos, 301 carpetas, 1,115,402,210 bytes; `SHA256SUMS.txt` interno
+  con 1,400 archivos; `check-chatsy-artifacts` OK (20,498 entradas asar, 432 licencias/avisos,
+  4,555 textos, 1,400 hashes, 14 marcadores prohibidos ausentes).
+- Matriz completa de decisiones/adaptaciones en `docs/chatsy/UPSTREAM_ADOPTION_MATRIX.md`; informe
+  de release, pruebas, bloqueadores y evidencia en `docs/chatsy/RELEASE_V023.md` y
+  `docs/chatsy/PORTABLE_VALIDATION.md`.
+- **Pendientes preservados:** validación real de proveedores con credenciales del propietario
+  (OpenRouter identidad/favicon, generación de imágenes SiliconFlow, Command Code GOAT, OpenCode
+  Go, CHATSY HOME), A-02 Authenticode, Linux real (C-01), USB físicos/segunda PC/VM limpia, Norton
+  en entorno limpio, revisión legal N-07 y riesgos heredados documentados.
+
+### Verificación v0.2.3
+
+- `pnpm typecheck:node`/`typecheck:web` exit 0; `pnpm chatsy:portable:build` exit 0; checks
+  `chatsy:i18n:check` OK (7,822/425 claves), `chatsy:branding:check` OK (46/19),
+  `chatsy:providers:check` OK (71/44), `build:builtin-knowledge:check` OK y metadatos de release
+  0.2.3 con notas bilingües idénticas (`exactNotesMatch=true`, 41 entradas).
+- Pruebas: main dirigido 19 archivos, **931 passed / 17 skipped** (2 fallos preexistentes ajenos
+  en `AiService.test.ts`); main ampliado 74 archivos, **1,128 passed / 20 skipped**; renderer
+  dirigido 3 archivos 116 passed y utils ampliado con `--maxWorkers=2` 68 archivos /**1,451
+  passed**; shared completo 163 archivos /**2,958 passed / 2 skipped**; scripts dirigidos 3
+  archivos/19 passed; cobertura U-02..U-11 detallada en `RELEASE_V023.md`. `oxfmt --check`
+  dirigido (48 archivos) OK; `oxlint --deny-warnings` dirigido (45 archivos) exit 0, 0
+  diagnósticos; `git diff --check` OK.
+- **ZIP, extracción y hashes:** `CHATSY-STUDIO-0.2.3-win-x64-portable.zip` 449,387,211 bytes;
+  SHA-256 `f1de6b22…` y SHA-512 `c4c84812…` (completos arriba); `Get-FileHash` coincide
+  (`MATCH_SHA256=true, MATCH_SHA512=true`); 7-Zip: 1,401 archivos, 301 carpetas, 1,115,402,210
+  bytes, 1,400 hashes internos; `check-chatsy-artifacts` OK (20,498 entradas asar, 432
+  licencias/avisos, 4,555 textos, 1,400 hashes, 14 marcadores ausentes).
+- **Prueba real:** extracción limpia 0.2.3 + origen 0.2.2 sembrado + actualización 0.2.2 → 0.2.3
+  conservando `chatsy-data` (272 → 280 archivos; 2 archivos Skill con hash idéntico;
+  asistente/MCP/KB/Skill/nota conservados; vault cifrado, misma contraseña maestra; backup
+  cifrado/restore; conversación exacta y mensajes 2→4; 2 logs sin secretos): **PASS 106/106
+  aserciones, 0 fallos**, 3 arranques con cierre limpio código 0 sin cierres forzados, sin red
+  externa/proxy/errores. Evidencia en
+  `C:\Users\doc_haz\AppData\Local\Temp\opencode\portable-val-023\evidence\`.
+- **Históricos intactos:** v0.1.2, v0.2.0, v0.2.1 y v0.2.2 en `dist/` sin cambios (ZIP v0.2.2 y
+  sus checksums revalidados: `MATCH_SHA256=true, MATCH_SHA512=true`). Los commits concurrentes
+  de NOVA quedan separados del commit de EXTRA.
+
 ## 0.2.2 — 2026-12-20
 
 > Candidato integrado en la rama `chatsy-development` para validación interna y aceptación del
