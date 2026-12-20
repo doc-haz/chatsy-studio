@@ -2,7 +2,10 @@
 
 This index describes the documentation available in the CHATSY STUDIO repository. The professional
 repository renovation prepared in MISSION 013 is **integrated locally**; remote push/publication and
-workflow activation await owner authorization. See
+workflow activation await owner authorization. MISSION 013-C adds the repository release-readiness,
+signing/key management, first-push checklist, disabled-workflow inventory and owner-blocker matrix;
+the 25 inherited upstream workflows are quarantined locally under `.github/workflows-disabled/upstream/`.
+See [chatsy/REPOSITORY_RELEASE_READINESS.md](chatsy/REPOSITORY_RELEASE_READINESS.md),
 [chatsy/REPOSITORY_REVAMP_NOVA.md](chatsy/REPOSITORY_REVAMP_NOVA.md) and
 [ROADMAP.md](../ROADMAP.md).
 
@@ -56,7 +59,13 @@ workflow activation await owner authorization. See
 - [chatsy/LINUX_VALIDATION_ROG_ALLY_X.md](chatsy/LINUX_VALIDATION_ROG_ALLY_X.md) — Linux x64 validation procedure (pending execution).
 - [chatsy/NATIVE_UPDATER_SPEC.md](chatsy/NATIVE_UPDATER_SPEC.md) — Native Updater infrastructure, contracts, signing/SemVer resolution, transaction/backup/rollback and acceptance criteria.
 - [chatsy/MISSION_014_EXTRA.md](chatsy/MISSION_014_EXTRA.md) — implementation brief for EXTRA (Native Updater; waiting owner authorization).
-- [chatsy/WORKFLOW_AUDIT_NOVA.md](chatsy/WORKFLOW_AUDIT_NOVA.md) — audit of 25 inherited workflows, secret/infra dependencies and CHATSY workflow controls.
+- [chatsy/WORKFLOW_AUDIT_NOVA.md](chatsy/WORKFLOW_AUDIT_NOVA.md) — audit of 25 inherited workflows, secret/infra dependencies and CHATSY workflow controls; MISSION 013-C quarantine status.
+- [chatsy/DISABLED_WORKFLOWS_INVENTORY.md](chatsy/DISABLED_WORKFLOWS_INVENTORY.md) — inventory and SHA-256 of the 25 inherited workflows disabled locally under `.github/workflows-disabled/upstream/`.
+- [chatsy/REPOSITORY_RELEASE_READINESS.md](chatsy/REPOSITORY_RELEASE_READINESS.md) — MISSION 013-C release-readiness report: workflow audit, advisories verification, DIESEL incorporation, legal/AGPL review, validations and blockers.
+- [chatsy/SIGNING_AND_KEY_MANAGEMENT.md](chatsy/SIGNING_AND_KEY_MANAGEMENT.md) — Ed25519 key generation/custody/rotation/revocation procedure, Authenticode alternatives/costs research (no services contracted), cryptographic separation.
+- [chatsy/FIRST_PUSH_CHECKLIST.md](chatsy/FIRST_PUSH_CHECKLIST.md) — safe initial public repository synchronization procedure; not executed, requires owner authorization.
+- [chatsy/OWNER_BLOCKERS_MATRIX.md](chatsy/OWNER_BLOCKERS_MATRIX.md) — blockers, owner decisions and status of upstream audit findings R-01..R-12.
+- [chatsy/MISSION_013C_CHECKPOINT_NOVA.md](chatsy/MISSION_013C_CHECKPOINT_NOVA.md) — per-block progress checkpoint for MISSION 013-C.
 - [chatsy/REPOSITORY_REVAMP_NOVA.md](chatsy/REPOSITORY_REVAMP_NOVA.md) — MISSION 013 integration, validation results, commit hashes, verdicts and blockers.
 - [chatsy/portable/LEEME.txt](chatsy/portable/LEEME.txt) and [chatsy/portable/README-PORTABLE.txt](chatsy/portable/README-PORTABLE.txt) — user notices included in the portable ZIP.
 
