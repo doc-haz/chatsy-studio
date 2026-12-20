@@ -78,7 +78,8 @@ export function classifyUpdateFailure(error: unknown): FailureFacts {
 
 type ReleaseRegion = 'cn' | 'global'
 
-export const RELEASE_HISTORY_URL = 'https://updates.chatsy.invalid/release-history.json'
+export const RELEASE_HISTORY_URL =
+  'https://github.com/doc-haz/chatsy-studio/releases/latest/download/release-history.json'
 const RELEASE_HISTORY_TIMEOUT_MS = 10_000
 const RELEASE_HISTORY_MAX_BYTES = 1024 * 1024
 

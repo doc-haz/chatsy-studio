@@ -1,17 +1,17 @@
-# CHATSY STUDIO v0.2.4 — Guía portable: uso, actualización, respaldo y recuperación
+# CHATSY STUDIO v0.3.0 — Guía portable: uso, actualización, respaldo y recuperación
 
 ## 1. Verificar e iniciar
 
-1. Descarga el ZIP oficial `CHATSY-STUDIO-0.2.4-win-x64-portable.zip` y los archivos
-   `SHA256SUMS-0.2.4.txt` / `SHA512SUMS-0.2.4.txt` desde la misma fuente.
+1. Descarga el ZIP oficial `CHATSY-STUDIO-0.3.0-win-x64-portable.zip` y los archivos
+   `SHA256SUMS-0.3.0.txt` / `SHA512SUMS-0.3.0.txt` desde la misma fuente.
 2. Verifica el hash antes de extraer (PowerShell):
 
    ```powershell
-   Get-FileHash .\CHATSY-STUDIO-0.2.4-win-x64-portable.zip -Algorithm SHA256
-   Get-FileHash .\CHATSY-STUDIO-0.2.4-win-x64-portable.zip -Algorithm SHA512
+   Get-FileHash .\CHATSY-STUDIO-0.3.0-win-x64-portable.zip -Algorithm SHA256
+   Get-FileHash .\CHATSY-STUDIO-0.3.0-win-x64-portable.zip -Algorithm SHA512
    ```
 
-   Compara con `dist/SHA256SUMS-0.2.4.txt` y `dist/SHA512SUMS-0.2.4.txt`.
+   Compara con `dist/SHA256SUMS-0.3.0.txt` y `dist/SHA512SUMS-0.3.0.txt`.
 3. Extrae **todo** el contenido en una carpeta escribible (disco local o USB). No
    ejecutes desde dentro del ZIP ni desde una ruta de solo lectura.
 4. Ejecuta `CHATSY STUDIO.exe`. En el primer arranque se crea `chatsy-data/` junto al
@@ -54,14 +54,14 @@
    carpeta.
 6. Si la app se abrió antes en modo no portable (por ejemplo, un `win-unpacked` sin
    marcador), su perfil estaba en `%APPDATA%\ChatsyStudio` y `~/.chatsy-studio`; la
-   distribución oficial v0.2.4 (igual que v0.2.3, v0.2.2, v0.2.1 y v0.2.0) no usa esas rutas cuando el marcador
+   distribución oficial v0.3.0 (igual que v0.2.3, v0.2.2, v0.2.1 y v0.2.0) no usa esas rutas cuando el marcador
    portable está presente.
 
-## 4. Actualizar a una nueva versión (por ejemplo 0.2.3 → 0.2.4) conservando `chatsy-data`
+## 4. Actualizar a una nueva versión (por ejemplo 0.2.3 → 0.3.0) conservando `chatsy-data`
 
 Todos tus datos persistentes viven en `chatsy-data/` junto al ejecutable; la actualización
 consiste en sustituir el programa sin tocar esa carpeta. Los pasos siguientes son el
-procedimiento seguro validado en v0.2.4 (conserva conversaciones, asistentes importados,
+procedimiento seguro validado en v0.3.0 (conserva conversaciones, asistentes importados,
 credenciales/vault, Skills, MCP, bases de conocimiento, ajustes y archivos de usuario):
 
 1. **Cierra la aplicación por completo** y comprueba en el Administrador de tareas que no
@@ -72,7 +72,7 @@ credenciales/vault, Skills, MCP, bases de conocimiento, ajustes y archivos de us
 3. **Verifica los hashes del ZIP nuevo** (SHA-256 y SHA-512) contra `SHA256SUMS-<versión>.txt`
    y `SHA512SUMS-<versión>.txt` de la misma fuente. Si no coinciden, detente.
 4. **Extrae TODO el ZIP nuevo en una carpeta nueva y vacía** (por ejemplo
-   `CHATSY STUDIO 0.2.4`). No extraigas el ZIP encima de la carpeta actual ni ejecutes
+   `CHATSY STUDIO 0.3.0`). No extraigas el ZIP encima de la carpeta actual ni ejecutes
    desde dentro del ZIP. La carpeta nueva aún no contiene `chatsy-data/`.
 5. **Conserva `chatsy-data/`:** con la app cerrada, copia tu carpeta `chatsy-data/`
    existente (completa, incluidas `profile`, `home`, `config`, `credentials`, `logs`,
@@ -94,6 +94,13 @@ credenciales/vault, Skills, MCP, bases de conocimiento, ajustes y archivos de us
    atrás usa la copia completa anterior.
 9. No hay auto-actualización ni instalador; la actualización es siempre manual desde un ZIP
    verificado. Conserva el ZIP nuevo y sus checksums como referencia.
+10. **Actualizador nativo v0.3.0:** la interfaz de actualizaciones nativas en Acerca de está
+    integrada, pero el motor permanece deshabilitado por defecto en los artefactos
+    (`CHATSY_APP_UPDATES_ENABLED=false`): no hace comprobaciones automáticas ni
+    autoinstalación. La activación requiere autorización del propietario, clave Ed25519 de
+    producción, canal público, Authenticode y validación de campo; hasta entonces sigue
+    este procedimiento manual. Los detalles técnicos están en
+    `docs/chatsy/NATIVE_UPDATER_IMPLEMENTATION.md` (repositorio).
 
 ## 5. Respaldos
 

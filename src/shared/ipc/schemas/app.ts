@@ -9,6 +9,9 @@ import {
   CACHE_CLEANUP_SIZE_COMPLETENESS
 } from '../../types/cacheCleanup'
 import { USER_DATA_RELOCATION_VALIDATION_REASONS } from '../../types/userDataRelocation'
+import { releaseVersionSchema, updateChannelSchema } from '../../updater/contracts'
+import { nativeUpdaterStateSchema } from '../../updater/ipcSchemas'
+import type { NativeUpdaterProgress, NativeUpdaterState } from '../../updater/types'
 import { isStableReleaseVersion } from '../../utils/releaseNotes'
 import { defineRoute } from '../define'
 
@@ -123,7 +126,24 @@ export const appRequestSchemas = {
       releases: z.array(z.object({ version: z.string(), releaseNotes: z.string() }))
     })
   }),
-  'app.updater.quit_and_install': defineRoute({ input: z.void(), output: z.void() })
+  'app.updater.quit_and_install': defineRoute({ input: z.void(), output: z.void() }),
+  'app.updater.native.state': defineRoute({ input: z.void(), output: nativeUpdaterStateSchema }),
+  'app.updater.native.check': defineRoute({ input: z.void(), output: nativeUpdaterStateSchema }),
+  'app.updater.native.channel.set': defineRoute({
+    input: z.strictObject({ channel: updateChannelSchema, confirm: z.literal(true) }),
+    output: nativeUpdaterStateSchema
+  }),
+  'app.updater.native.auto_check.set': defineRoute({
+    input: z.strictObject({ enabled: z.boolean() }),
+    output: nativeUpdaterStateSchema
+  }),
+  'app.updater.native.download': defineRoute({
+    input: z.strictObject({ version: releaseVersionSchema }),
+    output: nativeUpdaterStateSchema
+  }),
+  'app.updater.native.cancel_download': defineRoute({ input: z.void(), output: nativeUpdaterStateSchema }),
+  'app.updater.native.discard': defineRoute({ input: z.void(), output: nativeUpdaterStateSchema }),
+  'app.updater.native.install': defineRoute({ input: z.void(), output: z.void() })
 }
 
 /**
@@ -157,4 +177,6 @@ export type AppEventSchemas = {
   'app.updater.not_available': AppUpdaterNotAvailablePayload
   'app.updater.download_progress': ProgressInfo
   'app.updater.downloaded': UpdateInfo
+  'app.updater.native.state': NativeUpdaterState
+  'app.updater.native.progress': NativeUpdaterProgress
 }

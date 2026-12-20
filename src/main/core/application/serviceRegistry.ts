@@ -90,6 +90,7 @@ import { OpenClawService } from '@main/services/OpenClawService'
 import { OvmsManager } from '@main/services/OvmsManager'
 import { PdfTranslationService } from '@main/services/PdfTranslationService'
 import { PluginRegistryService } from '@main/services/plugins/PluginRegistryService'
+import { PortableUpdateService } from '@main/services/PortableUpdateService'
 import { ProcessManager } from '@main/services/process'
 import { ProtocolService } from '@main/services/protocol/ProtocolService'
 import { ProviderRegistryUpdaterService } from '@main/services/ProviderRegistryUpdaterService'
@@ -248,6 +249,7 @@ export const services = {
   MiniAppRuntimeService,
   ApiGatewayService,
   AppUpdaterService,
+  PortableUpdateService,
   AutoBackupService,
   ProviderRegistryUpdaterService,
   CherryInModelSyncService,

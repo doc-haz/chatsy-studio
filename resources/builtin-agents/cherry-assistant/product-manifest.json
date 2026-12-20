@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "package": {
     "name": "chatsy-studio",
-    "version": "0.2.4",
+    "version": "0.3.0",
     "description": "Estación de trabajo de inteligencia artificial local y en la nube para CHATSY STUDIO.",
     "homepage": "https://github.com/doc-haz/chatsy-studio"
   },

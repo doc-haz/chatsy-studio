@@ -42,6 +42,7 @@ import { CHATSY_DOCS_URL, CHATSY_RELEASES_URL, CHATSY_REPOSITORY_URL } from '@sh
 import { DOCTOR_OPEN_QUERY_PARAM, type DoctorPanel } from '@shared/utils/doctor'
 
 import { settingsFlatDividerClassName, settingsFlatGroupClassName } from '../settingsStyles'
+import { PortableUpdaterPanel } from './PortableUpdaterPanel'
 
 const APP_LOGO_SIZE = 64
 
@@ -314,6 +315,8 @@ const AboutSettings: FC = () => {
           )}
         </SettingGroup>
       )}
+
+      <PortableUpdaterPanel theme={theme} />
 
       <SettingGroup theme={theme} variant="plain" className={settingsFlatGroupClassName}>
         <SettingTitle role="heading" aria-level={2}>

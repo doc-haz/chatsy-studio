@@ -1,4 +1,4 @@
-CHATSY STUDIO 0.2.4 — ALWAYS PORTABLE (Windows x64)
+CHATSY STUDIO 0.3.0 — ALWAYS PORTABLE (Windows x64)
 
 This is a self-contained portable ZIP. There is no NSIS installer, no self-extracting
 stub (SFX), no Windows Registry writes, no administrator rights required and no
@@ -70,10 +70,14 @@ REMOTE CATALOGS AND NETWORK
 - The core app starts and works offline. There is no telemetry, no automatic update
   check, and no data is sent except to providers you configure or catalogs you consent
   to load.
+- The v0.3.0 Native Updater is disabled by default (`CHATSY_APP_UPDATES_ENABLED=false`):
+  it performs no automatic checks and no auto-install. If the owner enables it later, it
+  will only use public GitHub Releases HTTPS with signed manifests and automatic backup;
+  updates remain manual from a verified ZIP for now.
 
 SECURITY AND NORTON
 - Windows x64 artifacts are unsigned (Authenticode NotSigned). Verify SHA-256 and
-  SHA-512 with SHA256SUMS-0.2.4.txt / SHA512SUMS-0.2.4.txt before running.
+  SHA-512 with SHA256SUMS-0.3.0.txt / SHA512SUMS-0.3.0.txt before running.
 - The earlier Norton IDP.HELU.PSD11 detection for the 0.1.2 SFX portable is documented
   in docs/NORTON_DETECTIONS.md. This release uses a ZIP with win-unpacked and no
   extraction to %TEMP%; Norton is never disabled and no exclusions are created.

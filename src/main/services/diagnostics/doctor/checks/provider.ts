@@ -94,7 +94,7 @@ export const providerModel = defineDoctorCheck({
   fixes: {}
 })
 
-async function isCherryAccountSignedIn(): Promise<boolean> {
+async function isCloudAccountSignedIn(): Promise<boolean> {
   const cloud = application.getExisting('CherryCloudService')
   if (!cloud) return false
   if (!cloud.isReady) throw new Error('Cherry account service is not ready')
@@ -124,13 +124,13 @@ export const providerApiKey = defineDoctorCheck({
 
     // Cherry Cloud authenticates with the signed-in account session instead of a key.
     if (isManagedCherryCloudModel(provider.id)) {
-      if (await isCherryAccountSignedIn()) return { status: 'pass' }
+      if (await isCloudAccountSignedIn()) return { status: 'pass' }
       return {
         status: 'fail',
         attribution: 'user-fixable',
         detail: { variant: 'signed_out' },
         actions: [],
-        devMessage: 'Cherry Cloud models need a signed-in Cherry account; sign in from the sidebar profile popup'
+        devMessage: 'Cloud models need a signed-in local account; sign in from the sidebar profile popup'
       }
     }
 
@@ -156,19 +156,19 @@ export const providerApiKey = defineDoctorCheck({
   fixes: {}
 })
 
-export const cherryAccount = defineDoctorCheck({
-  id: 'provider-cherry-account',
+export const localAccount = defineDoctorCheck({
+  id: 'provider-local-account',
   async run() {
     if (desktopRegionService.getEdition() !== 'cn') return { status: 'pass' }
     if (!application.getExisting('CherryCloudService')) return { status: 'pass' }
-    if (await isCherryAccountSignedIn()) return { status: 'pass' }
+    if (await isCloudAccountSignedIn()) return { status: 'pass' }
 
     return {
       status: 'warn',
       attribution: 'user-fixable',
       detail: { variant: 'signed_out' },
       actions: [],
-      devMessage: 'There is no valid Cherry account session; sign in from the sidebar profile popup'
+      devMessage: 'There is no valid local account session; sign in from the sidebar profile popup'
     }
   },
   fixes: {}

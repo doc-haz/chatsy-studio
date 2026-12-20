@@ -7,14 +7,13 @@ import { fileURLToPath } from 'node:url'
 
 import { ZipArchive } from 'archiver'
 
+import { assertValidReleaseVersion } from './release-version.mjs'
+
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const require = createRequire(path.join(projectRoot, 'package.json'))
 
 const packageJson = JSON.parse(fs.readFileSync(path.join(projectRoot, 'package.json'), 'utf8'))
-const version = packageJson.version
-if (typeof version !== 'string' || !/^\d+\.\d+\.\d+$/.test(version)) {
-  throw new Error(`package.json version must be a stable semver, received: ${String(version)}`)
-}
+const version = assertValidReleaseVersion(packageJson.version, 'package.json version')
 
 const buildDir = path.join(projectRoot, '.portable-build')
 const unpackedDir = path.join(buildDir, 'win-unpacked')

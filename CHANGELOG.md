@@ -1,5 +1,87 @@
 # CHATSY STUDIO — Changelog
 
+## 0.3.0 — 2026-12-20
+
+> Candidato interno en la rama `chatsy-development` para auditoría independiente de DIESEL y
+> aceptación del propietario; no autoriza activación ni distribución pública. Implementa el Native
+> Updater conforme a `NATIVE_UPDATER_SPEC.md`, sin activar workflows ni releases. Commit base:
+> `223be735082e0280b364bd12d42679bc1210cabc` (v0.2.4).
+> Artefacto final: `dist/CHATSY-STUDIO-0.3.0-win-x64-portable.zip` (449,460,167 bytes;
+> SHA-256 `f3b1bd37fbf9681a0a42c296c96904b66240783d954c9cae31ed6283184891ef`; SHA-512
+> `4fb192e81d1bf1f3d620e3ada531e5431b7af108cdc40383dcb68469d55cff24ae41971e02773125b9cd121c3c2ee5b2764208cf459548aa8293adcb0e21a18a`).
+> Históricos v0.1.2..v0.2.4 intactos; sin push ni release público.
+
+### Native Updater
+
+- **Motor y contratos:** SemVer estricto (`X.Y.Z` y `-(beta|rc|dev).N`), canales Stable/Beta/Dev,
+  comparación y reglas de upgrade/downgrade/`minimumVersion`; manifiesto y descriptor v1 con Zod
+  estricto; URLs HTTPS sin credenciales; selección de asset Windows x64 `portable-zip` y Linux x64
+  `tar.gz`.
+- **Criptografía:** firma Ed25519 desacoplada de descriptor y manifiesto sobre bytes exactos,
+  `keyId` fijado por mapa de claves y revocación; verificación de tamaño, SHA-256, SHA-512 y
+  Authenticode del ejecutable extraído (Stable exige `Valid`; Beta/Dev etiquetan `UNSIGNED`
+  explícito; Linux no aplica). Sin claves privadas de producción ni tokens en ejecutables.
+- **Descarga y staging:** HTTPS con redirecciones validadas, límites de tamaño, timeout,
+  progreso, cancelación y reanudación por `Range`; staging aislado
+  `chatsy-data/updates/staging/<tx>/`; extracción segura ZIP/TAR.GZ sin traversal, symlinks,
+  reparse points, cifrado ni duplicados; validación de layout y `SHA256SUMS.txt`.
+- **Transacción y recuperación:** journal atómico con rutas relativas; helper copiado fuera del
+  árbol reemplazado; swap idempotente en el mismo volumen; backup automático verificado antes de
+  migraciones; check de salud tras bootstrap; commit solo tras salud válida; rollback automático
+  de app y datos con copia de recuperación; reconciliación preboot; limpieza de obsoletos sin
+  tocar `chatsy-data/` ni archivos desconocidos; protección contra colisiones y downgrades.
+- **UI y controles:** panel en Acerca de con estado, canal (cambio con confirmación), auto-check
+  opt-in (apagado por defecto), notas, tamaño, firma, respaldo requerido, progreso, cancelación e
+  instalación con confirmación; `CHATSY_APP_UPDATES_ENABLED=false` en artefactos; modo prueba solo
+  con `CHATSY_UPDATER_DEV_TEST=1` y claves sintéticas.
+- **Tooling:** `build-portable-zip.mjs` acepta `X.Y.Z-(beta|rc|dev).N`; nuevo
+  `chatsy:version:check`; hook Authenticode solo con variables CHATSY (`CHATSY_WIN_CERT_*` /
+  `CHATSY_SIGNING_ENABLED`) con verificación `Valid`; entorno simulado de releases con
+  `scripts/chatsy/updater-simulation.mjs`. `release-history.json`/`electron-builder.yml` con notas
+  bilingües exactas.
+- **Diagnóstico del sistema:** la comprobación heredada `provider-cherry-account` se renombró a
+  `provider-local-account` y su etiqueta visible es «Cuenta local predeterminada» / «Default local
+  account» (detalle de sesión local); se eliminaron las referencias visibles a Cherry en esa fila
+  del diagnóstico. La atribución legal AGPL/upstream se conserva en `LICENSE` y
+  `THIRD_PARTY_NOTICES.md`.
+- **Límites:** el actualizador nativo no se activa en producción; faltan clave Ed25519 real, feed
+  público aprobado, Authenticode (artefacto `NotSigned`), Linux real C-01 y validación de campo.
+  Informe: `docs/chatsy/NATIVE_UPDATER_IMPLEMENTATION.md`,
+  `docs/chatsy/NATIVE_UPDATER_VALIDATION.md`, `docs/chatsy/RELEASE_V030.md`.
+
+### Verificación v0.3.0
+
+- **Build y checks:** `pnpm chatsy:portable:build` exit 0; `check-chatsy-artifacts` OK
+  (20,498 entradas en `app.asar`, 1,400 archivos verificados, 14 marcadores prohibidos
+  ausentes); `chatsy:version:check` OK (`0.3.0`); `chatsy:i18n:check` OK (7,859/425);
+  `chatsy:branding:check` OK (46/19); `chatsy:providers:check` OK (71/44);
+  `build:builtin-knowledge:check` OK; `typecheck:node`/`typecheck:web` exit 0;
+  `oxlint --deny-warnings` y `oxfmt --check` OK (54 archivos); `git diff --check` OK.
+- **Pruebas finales (sin solapes):** main afectado 24 archivos **339 passed, 1 failed**;
+  el único fallo es el preexistente y ajeno de `chromiumFlags.test.ts` (Linux Wayland espera
+  llamada individual `enable-features` vs. lista combinada; archivos idénticos a la base
+  v0.2.4); sin él, 23 archivos **328 passed, 0 failed** (incluye 7 archivos del updater
+  **78 passed** y `provider.test.ts` **22 passed**). Shared updater **21 passed** (2
+  archivos); scripts hardening **8 passed** (2 archivos); renderer AboutSettings +
+  useDoctorController **29 passed** (2 archivos; AboutSettings 11 con 2 nuevas del panel).
+  Total **397 passed** + 1 fallo preexistente; alcance de misión **386 passed, 0 failed**.
+- **Validación portable dinámica:** `validate-native-updater-030.mjs` **PASS, 49
+  aserciones, 0 fallos**; `native-updater-validation.json` SHA-256
+  `b40cf6727175951871ab01533303c32edcc44cf15a898c7a729c659db0790f6f`; arranque limpio,
+  preboot health-check, swap real 0.2.4→0.3.0 con 1,401 archivos por lado, respaldo
+  automático verificado, rollback con restauración de datos y copia de recuperación, commit
+  real con limpieza de rollback/staging, cierre limpio, fixture de release simulada firmado
+  y verificado, documentos empaquetados coincidentes y 0 rastros visibles
+  `Cuenta de Cherry`/`provider-cherry-account` en el asar (fila renombrada a
+  `provider-local-account`/«Cuenta local predeterminada»). Histórico v0.2.4 intacto; sin
+  procesos residuales; `CHATSY_APP_UPDATES_ENABLED=false`.
+- **Evidencia y límites:** `docs/chatsy/RELEASE_V030.md`,
+  `docs/chatsy/NATIVE_UPDATER_IMPLEMENTATION.md`,
+  `docs/chatsy/NATIVE_UPDATER_VALIDATION.md` y
+  `C:\Users\doc_haz\AppData\Local\Temp\opencode\portable-val-030\evidence\`. Pendientes:
+  clave Ed25519 de producción, feed público, Authenticode, Linux C-01 y campo. Sin push ni
+  release público.
+
 ## 0.2.4 — 2026-12-20
 
 > Candidato integrado en la rama `chatsy-development` para reauditoría dirigida de DIESEL y
