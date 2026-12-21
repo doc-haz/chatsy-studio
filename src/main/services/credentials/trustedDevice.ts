@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -29,8 +30,60 @@ export const TEMPORAL_CLOCK_TOLERANCE_MS = 60_000
 
 const MAX_RECORD_FILE_BYTES = 16 * 1024
 const MAX_CLOCK_FILE_BYTES = 16 * 1024
+const MAX_BOOT_ID_LENGTH = 128
 const HEX_64 = /^[a-f0-9]{64}$/
 const BASE64_PATTERN = /^[A-Za-z0-9+/]+={0,2}$/
+
+let cachedSystemBootId: string | null | undefined
+
+/**
+ * Best-effort per-boot identifier provided by the OS. It is only used as a
+ * discontinuity signal (a different value means the machine rebooted) and is
+ * cached for the lifetime of the process. Returning null degrades gracefully
+ * to the monotonic-uptime checks.
+ */
+export function readSystemBootId(platform: NodeJS.Platform = process.platform): string | null {
+  if (platform === process.platform && cachedSystemBootId !== undefined) return cachedSystemBootId
+  let value: string | null = null
+  try {
+    if (platform === 'linux') {
+      const bootId = fs.readFileSync('/proc/sys/kernel/random/boot_id', 'utf8').trim()
+      if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(bootId)) {
+        value = `linux:${bootId.toLowerCase()}`
+      }
+    } else if (platform === 'win32') {
+      const systemRoot = process.env.SystemRoot ?? process.env.windir ?? 'C:\\Windows'
+      const reg = path.join(systemRoot, 'System32', 'reg.exe')
+      const result = spawnSync(
+        reg,
+        [
+          'query',
+          'HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management\\PrefetchParameters',
+          '/v',
+          'BootId'
+        ],
+        { encoding: 'utf8', timeout: 1000, windowsHide: true }
+      )
+      if (result.status === 0) {
+        const match = /BootId\s+REG_DWORD\s+(0x[0-9a-f]+)/i.exec(result.stdout)
+        if (match) value = `win32:${match[1].toLowerCase()}`
+      }
+    } else if (platform === 'darwin') {
+      const result = spawnSync('/usr/sbin/sysctl', ['-n', 'kern.boottime'], {
+        encoding: 'utf8',
+        timeout: 1000
+      })
+      if (result.status === 0) {
+        const match = /sec\s*=\s*(\d+)/.exec(result.stdout)
+        if (match) value = `darwin:${match[1]}`
+      }
+    }
+  } catch {
+    value = null
+  }
+  if (platform === process.platform) cachedSystemBootId = value
+  return value
+}
 
 const MODALITY_TTL_MS: Record<PersistentUnlockModality, number | null> = {
   '24h': 24 * 60 * 60 * 1000,
@@ -90,6 +143,7 @@ export type TrustedDeviceUnlockFailureReason =
   | 'clock_corrupt'
   | 'clock_rollback'
   | 'clock_future'
+  | 'clock_restart'
   | 'clock_persist_failed'
 
 export type TrustedDeviceUnlockResult =
@@ -99,7 +153,12 @@ export type TrustedDeviceUnlockResult =
 export type TrustedDeviceDirectoryState = 'absent' | 'readable' | 'unreadable'
 
 export type TemporalStateReadResult =
-  | { readonly status: 'valid'; readonly highWaterMs: number; readonly uptimeSeconds: number }
+  | {
+      readonly status: 'valid'
+      readonly highWaterMs: number
+      readonly uptimeSeconds: number
+      readonly bootId: string | null
+    }
   | { readonly status: 'missing' }
   | { readonly status: 'corrupt' }
   | { readonly status: 'unavailable' }
@@ -109,6 +168,7 @@ interface TrustedDeviceTemporalPayloadV1 {
   readonly vaultFingerprint: string
   readonly highWaterMs: number
   readonly uptimeSeconds: number
+  readonly bootId?: string
 }
 
 export interface DeleteFingerprintResult {
@@ -123,7 +183,18 @@ type TemporalBaselineResult =
       readonly highWaterMs: number
       readonly uptimeSeconds: number
     }
-  | { readonly ok: false; readonly reason: 'clock_rollback' | 'clock_future' }
+  | { readonly ok: false; readonly reason: 'clock_rollback' | 'clock_future' | 'clock_restart' }
+
+interface TemporalBaseline {
+  readonly highWaterMs: number
+  readonly uptimeSeconds: number
+  readonly bootId?: string | null
+}
+
+interface TemporalBaselineOptions {
+  readonly allowUptimeRestart?: boolean
+  readonly currentBootId?: string | null
+}
 
 type PreparedRecordResult =
   | {
@@ -261,6 +332,15 @@ function isValidTemporalPayload(value: unknown, expectedFingerprint: string): va
   if (payload.highWaterMs < 0 || payload.highWaterMs > 8.64e15) return false
   if (typeof payload.uptimeSeconds !== 'number' || !Number.isFinite(payload.uptimeSeconds)) return false
   if (payload.uptimeSeconds < 0) return false
+  if (payload.bootId !== undefined) {
+    if (
+      typeof payload.bootId !== 'string' ||
+      payload.bootId.length === 0 ||
+      payload.bootId.length > MAX_BOOT_ID_LENGTH
+    ) {
+      return false
+    }
+  }
   return true
 }
 
@@ -280,6 +360,7 @@ export interface TrustedDeviceStoreOptions {
   readonly protector: OsSecretProtector
   readonly now?: () => Date
   readonly uptimeSeconds?: () => number
+  readonly bootId?: () => string | null
 }
 
 /**
@@ -297,12 +378,14 @@ export class TrustedDeviceStore {
   private readonly protector: OsSecretProtector
   private readonly now: () => Date
   private readonly uptimeSeconds: () => number
+  private readonly bootId: () => string | null
 
   constructor(options: TrustedDeviceStoreOptions) {
     this.directory = options.directory
     this.protector = options.protector
     this.now = options.now ?? (() => new Date())
     this.uptimeSeconds = options.uptimeSeconds ?? (() => 0)
+    this.bootId = options.bootId ?? (() => readSystemBootId())
   }
 
   public getStatus(): OsSecretProtectorStatus {
@@ -435,7 +518,8 @@ export class TrustedDeviceStore {
         return {
           status: 'valid',
           highWaterMs: payload.highWaterMs,
-          uptimeSeconds: payload.uptimeSeconds
+          uptimeSeconds: payload.uptimeSeconds,
+          bootId: payload.bootId ?? null
         }
       } catch {
         return { status: 'corrupt' }
@@ -457,7 +541,9 @@ export class TrustedDeviceStore {
     }
     let protectedPayload: Buffer | null = null
     try {
-      protectedPayload = this.protector.protect(Buffer.from(JSON.stringify(payload), 'utf8'))
+      const bootId = this.safeBootId()
+      const payloadWithBoot = bootId ? { ...payload, bootId } : payload
+      protectedPayload = this.protector.protect(Buffer.from(JSON.stringify(payloadWithBoot), 'utf8'))
       const outer = {
         format: TRUSTED_DEVICE_CLOCK_FORMAT,
         version: TRUSTED_DEVICE_CLOCK_VERSION,
@@ -498,6 +584,17 @@ export class TrustedDeviceStore {
     }
   }
 
+  private safeBootId(): string | null {
+    try {
+      const value = this.bootId()
+      if (typeof value !== 'string') return null
+      const trimmed = value.trim()
+      return trimmed.length > 0 && trimmed.length <= MAX_BOOT_ID_LENGTH ? trimmed : null
+    } catch {
+      return null
+    }
+  }
+
   private normalizeObservation(value?: TemporalObservation | Date): TemporalObservation {
     if (value instanceof Date) {
       return { wallNowMs: value.getTime(), uptimeSeconds: this.safeUptimeSeconds() }
@@ -516,16 +613,36 @@ export class TrustedDeviceStore {
   }
 
   private evaluateTemporalBaseline(
-    baseline: { readonly highWaterMs: number; readonly uptimeSeconds: number },
-    observation: TemporalObservation
+    baseline: TemporalBaseline,
+    observation: TemporalObservation,
+    options: TemporalBaselineOptions = {}
   ): TemporalBaselineResult {
-    if (!Number.isFinite(observation.wallNowMs) || !Number.isFinite(observation.uptimeSeconds)) {
+    if (
+      !Number.isFinite(observation.wallNowMs) ||
+      !Number.isFinite(observation.uptimeSeconds) ||
+      observation.uptimeSeconds < 0
+    ) {
       return { ok: false, reason: 'clock_future' }
     }
     if (observation.wallNowMs + TEMPORAL_CLOCK_TOLERANCE_MS < baseline.highWaterMs) {
       return { ok: false, reason: 'clock_rollback' }
     }
-    if (observation.uptimeSeconds >= baseline.uptimeSeconds) {
+    const currentBootId = options.currentBootId ?? null
+    if (currentBootId !== null && (baseline.bootId ?? null) !== currentBootId) {
+      // A different (or missing) per-boot identifier means the temporal anchor
+      // cannot prove continuity across a system restart or an upgrade gap.
+      if (!options.allowUptimeRestart) {
+        return { ok: false, reason: 'clock_restart' }
+      }
+    }
+    if (observation.uptimeSeconds < baseline.uptimeSeconds) {
+      // A drop in OS uptime means a system restart or an unverifiable temporal
+      // discontinuity. Time-limited authorizations (24h/7d) cannot prove how
+      // much wall-clock time elapsed across it, so they must not auto-unlock.
+      if (!options.allowUptimeRestart) {
+        return { ok: false, reason: 'clock_restart' }
+      }
+    } else {
       const uptimeDeltaMs = (observation.uptimeSeconds - baseline.uptimeSeconds) * 1000
       if (observation.wallNowMs - baseline.highWaterMs + TEMPORAL_CLOCK_TOLERANCE_MS < uptimeDeltaMs) {
         return { ok: false, reason: 'clock_rollback' }
@@ -547,7 +664,13 @@ export class TrustedDeviceStore {
     if (observation.wallNowMs + TEMPORAL_CLOCK_TOLERANCE_MS < Date.parse(record.authorizedAt)) {
       return { ok: false, reason: 'clock_future' }
     }
-    return this.evaluateTemporalBaseline(temporal, observation)
+    // `until_revoked` has no wall-clock TTL to protect, so it may survive a
+    // restart as long as the clock high-water mark and consistency checks pass.
+    // The time-limited modalities require explicit password authentication.
+    return this.evaluateTemporalBaseline(temporal, observation, {
+      allowUptimeRestart: record.modality === 'until_revoked',
+      currentBootId: this.safeBootId()
+    })
   }
 
   private prepareRecord(
@@ -815,6 +938,8 @@ export class TrustedDeviceStore {
             return { ok: false, reason: 'clock_rollback' }
           case 'clock_future':
             return { ok: false, reason: 'clock_future' }
+          case 'clock_restart':
+            return { ok: false, reason: 'clock_restart' }
           case 'protector_unavailable':
             return { ok: false, reason: 'unavailable' }
           default:
@@ -843,7 +968,7 @@ export class TrustedDeviceStore {
     const fingerprint = computeVaultFingerprint(vaultFile)
     const existing = this.readTemporalState(fingerprint)
     if (existing.status !== 'valid') return false
-    const baseline = this.evaluateTemporalBaseline(existing, observation)
+    const baseline = this.evaluateTemporalBaseline(existing, observation, { currentBootId: this.safeBootId() })
     if (!baseline.ok) return false
     try {
       this.writeTemporalState({

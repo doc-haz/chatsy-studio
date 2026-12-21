@@ -12,6 +12,7 @@ import {
   computeVaultFingerprint,
   isPersistentUnlockModality,
   isUnlockModality,
+  readSystemBootId,
   TrustedDeviceStore,
   type CurrentAuthorizationDescription,
   type DeleteFingerprintResult,
@@ -58,6 +59,7 @@ export interface CredentialVaultTestPaths {
   readonly protector?: OsSecretProtector
   readonly now?: () => Date
   readonly uptimeSeconds?: () => number
+  readonly bootId?: () => string | null
 }
 
 export interface CredentialVaultPublicStatus {
@@ -151,6 +153,8 @@ function trustedDeviceErrorMessage(reason: TrustedDeviceUnlockFailureReason): st
     case 'clock_rollback':
     case 'clock_future':
       return 'Se detectó una inconsistencia en el reloj del sistema; se requiere la contraseña maestra'
+    case 'clock_restart':
+      return 'El equipo se reinició o la continuidad temporal no se pudo verificar; vuelve a autenticarte con la contraseña maestra'
     case 'clock_persist_failed':
       return 'No se pudo guardar el estado temporal de la autorización; se requiere la contraseña maestra'
   }
@@ -170,6 +174,7 @@ export class CredentialVaultManager {
   private testProtector: OsSecretProtector | undefined
   private testClock: (() => Date) | undefined
   private testUptime: (() => number) | undefined
+  private testBootId: (() => string | null) | undefined
   private trustedStore: TrustedDeviceStore | null = null
   private vaultFile: VaultFileV1 | null = null
   private fileLoaded = false
@@ -200,6 +205,7 @@ export class CredentialVaultManager {
     this.testProtector = paths?.protector
     this.testClock = paths?.now
     this.testUptime = paths?.uptimeSeconds
+    this.testBootId = paths?.bootId
     this.pathsOverride = paths
       ? {
           vaultFile: paths.vaultFile,
@@ -226,13 +232,18 @@ export class CredentialVaultManager {
     return { wallNowMs: now.getTime(), uptimeSeconds: this.uptimeSeconds() }
   }
 
+  private bootId(): string | null {
+    return this.testBootId ? this.testBootId() : readSystemBootId()
+  }
+
   private getTrustedStore(): TrustedDeviceStore {
     if (!this.trustedStore) {
       this.trustedStore = new TrustedDeviceStore({
         directory: this.getPaths().trustedDeviceDir,
         protector: this.testProtector ?? createElectronSecretProtector(),
         now: this.testClock,
-        uptimeSeconds: () => this.uptimeSeconds()
+        uptimeSeconds: () => this.uptimeSeconds(),
+        bootId: () => this.bootId()
       })
     }
     return this.trustedStore

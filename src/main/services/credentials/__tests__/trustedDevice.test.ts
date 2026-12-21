@@ -85,6 +85,7 @@ interface TestEnv {
   protector: FakeOsProtector
   clock: { current: Date }
   uptime: { current: number }
+  boot: { current: string | null }
   createManager: (overrides?: {
     vaultFile?: string
     backupDir?: string
@@ -92,6 +93,7 @@ interface TestEnv {
     protector?: FakeOsProtector
     now?: () => Date
     uptimeSeconds?: () => number
+    bootId?: () => string | null
   }) => CredentialVaultManager
   recordFiles: () => string[]
   readVaultFile: () => VaultFileV1
@@ -108,6 +110,7 @@ function createEnv(protectorOptions: FakeProtectorOptions = {}): TestEnv {
   const protector = new FakeOsProtector(protectorOptions)
   const clock = { current: new Date('2026-12-21T12:00:00.000Z') }
   const uptime = { current: 10_000 }
+  const boot = { current: 'test-boot-a' as string | null }
   const managers: CredentialVaultManager[] = []
 
   const env: TestEnv = {
@@ -118,6 +121,7 @@ function createEnv(protectorOptions: FakeProtectorOptions = {}): TestEnv {
     protector,
     clock,
     uptime,
+    boot,
     managers,
     createManager(overrides = {}) {
       const manager = new CredentialVaultManager()
@@ -127,7 +131,8 @@ function createEnv(protectorOptions: FakeProtectorOptions = {}): TestEnv {
         trustedDeviceDir: overrides.trustedDeviceDir ?? trustedDeviceDir,
         protector: overrides.protector ?? protector,
         now: overrides.now ?? (() => new Date(clock.current)),
-        uptimeSeconds: overrides.uptimeSeconds ?? (() => uptime.current)
+        uptimeSeconds: overrides.uptimeSeconds ?? (() => uptime.current),
+        bootId: overrides.bootId ?? (() => boot.current)
       })
       managers.push(manager)
       return manager
@@ -578,7 +583,8 @@ describe('trusted device auto-unlock', () => {
     const store = new TrustedDeviceStore({
       directory: env.trustedDeviceDir,
       protector: env.protector,
-      now: () => new Date(env.clock.current)
+      now: () => new Date(env.clock.current),
+      bootId: () => env.boot.current
     })
     expect(() => openBuffer(wrapKey, record.wrappedDek, 'wrong-aad')).toThrow(CredentialVaultError)
     expect(store.list(env.readVaultFile(), env.clock.current)[0]).toMatchObject({ status: 'active' })
@@ -707,6 +713,155 @@ describe('020-B trusted device hardening regressions', () => {
     const fresh = env.createManager()
     expect(fresh.tryAutoUnlock()).toBe(true)
     expect(fresh.getPublicStatus().currentAuthorization?.status).toBe('active')
+  })
+
+  it('requires the master password after a restart within the TTL for 24h and 7d authorizations (TDA-02 / E20-01)', async () => {
+    const hour = 60 * 60 * 1000
+    const day = 24 * hour
+
+    // E20-01 probe: authorize 24h, observe expiry, reboot (uptime drops) and
+    // move the wall clock to one second before the original deadline.
+    const first = env.createManager()
+    first.initialize(PASSWORD)
+    first.lock()
+    const t0 = env.clock.current.getTime()
+    first.unlock(PASSWORD, '24h')
+    await first.shutdown()
+
+    env.clock.current = new Date(t0 + day)
+    env.uptime.current += 24 * 60 * 60
+    const expired = env.createManager()
+    expect(expired.tryAutoUnlock()).toBe(false)
+
+    env.clock.current = new Date(t0 + day - 1000)
+    env.uptime.current = 10
+    const afterReboot = env.createManager()
+    expect(afterReboot.tryAutoUnlock()).toBe(false)
+    expect(afterReboot.getStatus()).toBe('locked')
+    expect(afterReboot.getPublicStatus().currentAuthorization).toMatchObject({
+      status: 'unverified',
+      reason: 'clock_restart',
+      modality: '24h'
+    })
+    expect(afterReboot.getPublicStatus().unlockMode).toBe('always_ask')
+    expect(afterReboot.getPublicStatus().trustedDeviceError).toBeDefined()
+
+    // Explicit password authentication re-establishes a fresh baseline.
+    afterReboot.unlock(PASSWORD, '24h')
+    expect(afterReboot.getStatus()).toBe('unlocked')
+    expect(env.createManager().tryAutoUnlock()).toBe(true)
+
+    // A reboot cannot be hidden by letting the new uptime surpass the old
+    // baseline: the protected per-boot identifier still differs.
+    env = createEnv()
+    const maskedFirst = env.createManager()
+    maskedFirst.initialize(PASSWORD)
+    maskedFirst.lock()
+    const maskedT0 = env.clock.current.getTime()
+    maskedFirst.unlock(PASSWORD, '24h')
+    await maskedFirst.shutdown()
+    env.uptime.current = 20_000
+    env.clock.current = new Date(maskedT0 + day - 1000)
+    env.boot.current = 'test-boot-b'
+    const maskedReboot = env.createManager()
+    expect(maskedReboot.tryAutoUnlock()).toBe(false)
+    expect(maskedReboot.getStatus()).toBe('locked')
+    expect(maskedReboot.getPublicStatus().currentAuthorization).toMatchObject({
+      status: 'unverified',
+      reason: 'clock_restart',
+      modality: '24h'
+    })
+    expect(maskedReboot.getPublicStatus().unlockMode).toBe('always_ask')
+    maskedReboot.unlock(PASSWORD, '24h')
+    expect(env.createManager().tryAutoUnlock()).toBe(true)
+
+    // Legacy anchors without a boot identifier are unverifiable on a platform
+    // that can provide one, so time-limited modalities fail closed once.
+    env = createEnv()
+    const legacyFirst = env.createManager({ bootId: () => null })
+    legacyFirst.initialize(PASSWORD)
+    legacyFirst.lock()
+    const legacyT0 = env.clock.current.getTime()
+    legacyFirst.unlock(PASSWORD, '24h')
+    await legacyFirst.shutdown()
+    env.clock.current = new Date(legacyT0 + hour)
+    const legacyAnchor = env.createManager()
+    expect(legacyAnchor.tryAutoUnlock()).toBe(false)
+    expect(legacyAnchor.getStatus()).toBe('locked')
+    expect(legacyAnchor.getPublicStatus().currentAuthorization).toMatchObject({
+      status: 'unverified',
+      reason: 'clock_restart',
+      modality: '24h'
+    })
+    legacyAnchor.unlock(PASSWORD, '24h')
+    expect(env.createManager().tryAutoUnlock()).toBe(true)
+
+    // The same restart rule applies to 7-day authorizations inside their TTL.
+    env = createEnv()
+    const weekFirst = env.createManager()
+    weekFirst.initialize(PASSWORD)
+    weekFirst.lock()
+    const weekT0 = env.clock.current.getTime()
+    weekFirst.unlock(PASSWORD, '7d')
+    await weekFirst.shutdown()
+
+    env.uptime.current = 5
+    env.clock.current = new Date(weekT0 + 6 * day)
+    const weekAfterRestart = env.createManager()
+    expect(weekAfterRestart.tryAutoUnlock()).toBe(false)
+    expect(weekAfterRestart.getStatus()).toBe('locked')
+    expect(weekAfterRestart.getPublicStatus().currentAuthorization).toMatchObject({
+      status: 'unverified',
+      reason: 'clock_restart',
+      modality: '7d'
+    })
+    expect(weekAfterRestart.getPublicStatus().unlockMode).toBe('always_ask')
+    expect(weekAfterRestart.getPublicStatus().trustedDeviceError).toBeDefined()
+    weekAfterRestart.unlock(PASSWORD, '7d')
+    expect(env.createManager().tryAutoUnlock()).toBe(true)
+
+    // An unavailable uptime reading is an unverifiable discontinuity, not a
+    // reason to trust the wall clock alone.
+    env = createEnv()
+    const nanFirst = env.createManager()
+    nanFirst.initialize(PASSWORD)
+    nanFirst.lock()
+    const nanT0 = env.clock.current.getTime()
+    nanFirst.unlock(PASSWORD, '24h')
+    env.clock.current = new Date(nanT0 + hour)
+    const unverifiable = env.createManager({ uptimeSeconds: () => Number.NaN })
+    expect(unverifiable.tryAutoUnlock()).toBe(false)
+    expect(unverifiable.getStatus()).toBe('locked')
+    expect(unverifiable.getPublicStatus().currentAuthorization?.status).toBe('unverified')
+    expect(unverifiable.getPublicStatus().unlockMode).toBe('always_ask')
+    expect(unverifiable.getPublicStatus().trustedDeviceError).toBeDefined()
+  })
+
+  it('keeps until_revoked auto-unlock across a restart while rejecting clock rollback', async () => {
+    const first = env.createManager()
+    first.initialize(PASSWORD)
+    first.lock()
+    const t0 = env.clock.current.getTime()
+    first.unlock(PASSWORD, 'until_revoked')
+    await first.shutdown()
+
+    env.uptime.current = 5
+    env.clock.current = new Date(t0 + 60 * 60 * 1000)
+    const afterRestart = env.createManager()
+    expect(afterRestart.tryAutoUnlock()).toBe(true)
+    expect(afterRestart.getStatus()).toBe('unlocked')
+    expect(afterRestart.getPublicStatus().currentAuthorization).toMatchObject({
+      status: 'active',
+      modality: 'until_revoked'
+    })
+    expect(afterRestart.getPublicStatus().unlockMode).toBe('until_revoked')
+
+    env.clock.current = new Date(t0 - 60 * 60 * 1000)
+    const rolledBack = env.createManager()
+    expect(rolledBack.tryAutoUnlock()).toBe(false)
+    expect(rolledBack.getStatus()).toBe('locked')
+    expect(rolledBack.getPublicStatus().currentAuthorization?.status).not.toBe('active')
+    expect(rolledBack.getPublicStatus().unlockMode).toBe('always_ask')
   })
 
   it('fails closed on missing, corrupt or uptime-inconsistent temporal anchors (R-02)', () => {
