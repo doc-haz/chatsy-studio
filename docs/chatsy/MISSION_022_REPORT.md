@@ -7,8 +7,8 @@
 **Fecha:** 2026-12-21.
 **Estado:** implementación candidata interna; banderas en `false`; sin integrar a `main`, sin push,
 sin release, sin claves productivas. `G0`, `G1`, `G2`, `G3` y `G7` no se declaran aprobados;
-`SEC-01`, `SEC-02` y `SEC-03` siguen abiertos HIGH; la reauditoría independiente de DIESEL permanece
-pendiente.
+`SEC-01`, `SEC-02` y `SEC-03` siguen abiertos HIGH hasta reauditoría independiente. La remediación
+024-E de E22-01, E22-02 y E22-03 está en la rama `mission022-024e-remediation` (commit `119861cc77`).
 
 ## 1. Registro de inicio y alcance de gates
 
@@ -93,6 +93,42 @@ para que la función sea ejecutable y comprobable; deben revisarse al integrar:
   [IDENTITY.md](IDENTITY.md), [ROADMAP.md](../../ROADMAP.md) y estado en
   [MISSION_022_EXECUTION_PACKAGE.md](MISSION_022_EXECUTION_PACKAGE.md).
 
+### 2.1 Remediación 024-E (E22-01 / E22-02 / E22-03)
+
+- **E22-01 (binding de credencial a proveedor y origen):** `resolveDraftAuthHeaders` valida, antes de
+  leer cualquier clave del Vault, que `existingProviderId` exista, sea proveedor LOCAL AI, no tenga
+  secretos heredados pendientes y que el origen calculado de `baseUrl` coincida exactamente con un
+  origen persistido (`endpointConfigs`/`lastProbe`). El transporte mantiene el bloqueo de
+  redirecciones entre orígenes. Regresiones negativas en `service.test.ts`: otro puerto, otro host,
+  proveedor no-LOCAL AI (sin invocar `getRotatedApiKey` ni tocar servidores), redirección externa y
+  flujo positivo en el mismo origen.
+- **E22-02 (allowlist estricta de cabeceras sensibles):** `isSensitiveExtraHeaderName` aplica
+  patrones insensibles a mayúsculas (`*api-key*`, `*token*`, `*secret*`, `*password*`, `x-auth*`,
+  `authorization`, cookies y `host`) en `create`, `update`, `batchUpsert` (import) y migración
+  CHATSY HOME. Las filas heredadas con secretos en `provider_settings.extraHeaders` se marcan
+  `needsSecretMigration` al leerse sin reescribir ni borrar valores; el runtime y la reutilización
+  de credencial quedan bloqueados hasta una limpieza explícita (patch RFC 7396 con `null`) que
+  elimina solo las cabeceras sensibles y conserva las inocuas. Pruebas de todos los patrones,
+  cabeceras heredadas, round-trip sin reescritura y migración.
+- **E22-03 (prueba de generación verificada por main):** se eliminó `generationTest` del contrato de
+  `save_provider`. `test_generation` emite un `generationReceipt` aleatorio, de un solo uso, TTL de
+  10 minutos y binding a `baseUrl` normalizado, `endpointType`, `modelId`, origen/fingerprint y
+  huella de cabeceras de auth. `save_provider` solo registra evidencia `VERIFIED`/`source: probe` y
+  habilita el proveedor con ese recibo válido; el wizard envía el recibo y exige su presencia.
+  Regresiones: renderer declarando `generationTest` (no verifica ni habilita), recibo forjado,
+  modelo/baseUrl/auth incorrectos, replay y expiración.
+- **Evidencia de remediación:** `shared` completo **170 archivos, 3071 passed, 2 skipped**; main
+  dirigido **20 archivos, 206 passed**; renderer dirigido **2 archivos, 14 passed**;
+  `typecheck:node` y `typecheck:web` exit 0; `oxlint --deny-warnings` y `oxfmt --check` dirigidos
+  OK. Banderas `feature.local_ai.*` y `feature.chatsy_home.legacy_seed.enabled` siguen en `false`;
+  sin push, release, claves productivas ni cambios de migración/contratos OLA 0.
+- **Archivos principales tocados:** `src/shared/data/localAi/authMapping.ts`,
+  `src/shared/data/types/provider.ts`, `src/shared/ipc/schemas/localAi.ts`,
+  `src/main/features/localAi/{service,settings,providerAuth}.ts`,
+  `src/main/features/localAi/migration/chatsyHomeMigration.ts`,
+  `src/main/data/services/ProviderService.ts`,
+  `src/renderer/pages/settings/LocalAiSettings/LocalAiWizard.tsx` y pruebas asociadas.
+
 ## 3. Archivos principales de la implementación
 
 | Área | Archivos |
@@ -157,7 +193,8 @@ Notas de honestidad sobre los controles:
 ## 6. Qué queda pendiente o no está implementado
 
 - Auditoría independiente DIESEL de seguridad y aceptación; `SEC-01`, `SEC-02` y `SEC-03` siguen
-  **abiertos HIGH**; `G2`, `G3`, `G7` y la ruta MAGNA de distribución a costo cero siguen abiertos.
+  **abiertos HIGH** hasta reauditoría (E22-01/E22-02 cierran los atajos concretos auditados, sin
+  cierre unilateral); `G2`, `G3`, `G7` y la ruta MAGNA de distribución a costo cero siguen abiertos.
 - Activación de banderas y UI final/discos de distribución: no autorizados en esta misión.
 - Edición precargada de proveedores existentes desde el asistente (hoy se usa la ficha de
   Configuración → Proveedores); el asistente cubre el alta completa.
@@ -188,6 +225,7 @@ Notas de honestidad sobre los controles:
 | Commit | Descripción |
 |---|---|
 | `1420596402c1a61e48f30fab516e9b9c2fbf74fa` | Implementación candidata MISIÓN 022: desacoplamiento, migración 0063, núcleo LOCAL AI, seguridad de red, UI/wizard, i18n, pruebas y documentación de usuario |
+| `119861cc77` | Remediación 024-E (E22-01/E22-02/E22-03) en rama `mission022-024e-remediation` creada desde la candidata auditada `4a4777bceb`: binding de credencial a proveedor+origen, política de cabeceras sensibles y recibos de generación emitidos por main, con regresiones permanentes |
 | Commit posterior | Informe de misión, actualizaciones documentales y manifiesto SHA-256; hash visible con `git log -1 -- docs/chatsy/MISSION_022_REPORT.md` |
 
 No se hizo push ni se modificaron `main`, MISIÓN 020-B, MISIÓN 020-A, TASTE ni la base `d1282b3c77`.
