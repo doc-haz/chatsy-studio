@@ -1,0 +1,57 @@
+{
+  "mission": "MISSION_023_TASTE_ENGINE",
+  "date": "2026-12-21",
+  "branch": "mission023-taste-engine",
+  "baseCommit": "c204d2c665",
+  "testFile": "src/main/features/taste/__tests__/tasteE2E.test.ts",
+  "runCommand": "vitest run --project main src/main/features/taste/__tests__ src/main/ipc/handlers/__tests__/taste.test.ts --no-file-parallelism --maxWorkers=2 --testTimeout=20000",
+  "isolation": true,
+  "maxWorkers": 2,
+  "fileParallelism": false,
+  "result": "PASS",
+  "syntheticData": true,
+  "clinicalP2": "disabled",
+  "cloudSync": "disabled",
+  "evidence": {
+    "detectedCorrection": "owner_correction",
+    "candidateStatus": "proposed",
+    "candidateVisible": true,
+    "confirmedStatus": "active",
+    "appliedWithLocalModel": true,
+    "appliedWithRemoteModel": true,
+    "persistedAfterRestart": true,
+    "revisionAfterRestart": 6,
+    "revokedStopsApplying": true,
+    "projectScopeIsolated": true,
+    "assistantScopeIsolated": true,
+    "disabledServiceBlocked": true,
+    "clinicalDisabled": true,
+    "cloudSyncDisabled": true
+  },
+  "disabledTransmission": {
+    "unitTest": "src/main/features/taste/__tests__/tastePromptContext.test.ts",
+    "assertion": "buildTasteContextBlock returns undefined when the feature flag is disabled"
+  },
+  "diesel024eCorrections": {
+    "E23-01": {
+      "test": "src/main/features/taste/__tests__/tasteE2E.test.ts#blocks TASTE immediately when the vault locks and enforces feature flags",
+      "verified": true,
+      "detail": "list, export and store access fail closed on lock; cached service is invalidated"
+    },
+    "E23-02": {
+      "test": "src/main/features/taste/__tests__/tasteStore.test.ts#persists encrypted preferences with TSK wrapping and reloads them; #rejects a record whose AAD identity was tampered with",
+      "verified": true,
+      "detail": "TSK is independent and wrapped by an HKDF-derived KEK; each record uses K_content with AAD binding space/table/id/version"
+    },
+    "E23-03": {
+      "test": "src/main/features/taste/__tests__/tasteStore.test.ts#exports an authenticated envelope without plaintext and rejects tampering; #rejects an import from a different Taste Space; #never reactivates a revoked preference from an import",
+      "verified": true,
+      "detail": "export/import is encrypted and authenticated, validates spaceId and keeps revocations authoritative"
+    },
+    "E23-04": {
+      "test": "src/main/features/taste/__tests__/tasteRuntime.test.ts",
+      "verified": true,
+      "detail": "engine/learning/registry flags gate the runtime; clinical and cloud sync remain forced disabled; lock drops the cached service"
+    }
+  }
+}

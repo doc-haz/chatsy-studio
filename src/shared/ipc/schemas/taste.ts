@@ -1,0 +1,86 @@
+import * as z from 'zod'
+
+import {
+  TasteConflictV1Schema,
+  TasteExportEnvelopeV1Schema,
+  TasteHistoryEntryV1Schema,
+  TastePreferenceRecordV1Schema,
+  TasteScopeRefSchema
+} from '@shared/data/types/taste'
+import { ProviderAttemptFactV1Schema } from '@shared/data/types/universalRegistry'
+
+import { defineRoute } from '../define'
+
+const TasteStatusSchema = z.strictObject({
+  enabled: z.boolean(),
+  unlocked: z.boolean(),
+  spaceId: z.string().nullable(),
+  revision: z.number().int().nullable(),
+  preferenceCount: z.number().int().nonnegative(),
+  candidateCount: z.number().int().nonnegative(),
+  conflictCount: z.number().int().nonnegative()
+})
+
+const TasteImportSummarySchema = z.strictObject({
+  imported: z.number().int().nonnegative(),
+  conflicts: z.number().int().nonnegative(),
+  ignored: z.number().int().nonnegative(),
+  revision: z.number().int().nonnegative()
+})
+
+export const tasteRequestSchemas = {
+  'taste.status': defineRoute({
+    input: z.void(),
+    output: TasteStatusSchema
+  }),
+  'taste.list_preferences': defineRoute({
+    input: z.strictObject({ includeRevoked: z.boolean() }),
+    output: z.array(TastePreferenceRecordV1Schema)
+  }),
+  'taste.list_candidates': defineRoute({
+    input: z.void(),
+    output: z.array(TastePreferenceRecordV1Schema)
+  }),
+  'taste.list_history': defineRoute({
+    input: z.strictObject({ limit: z.number().int().positive().max(500) }),
+    output: z.array(TasteHistoryEntryV1Schema)
+  }),
+  'taste.list_conflicts': defineRoute({
+    input: z.void(),
+    output: z.array(TasteConflictV1Schema)
+  }),
+  'taste.list_receipts': defineRoute({
+    input: z.strictObject({ limit: z.number().int().positive().max(500) }),
+    output: z.array(ProviderAttemptFactV1Schema)
+  }),
+  'taste.set_preference': defineRoute({
+    input: z.strictObject({
+      facet: z.string().min(1),
+      scope: TasteScopeRefSchema,
+      value: z.unknown(),
+      source: z.enum(['owner_explicit', 'owner_correction']),
+      confidence: z.number().min(0).max(1).optional()
+    }),
+    output: TastePreferenceRecordV1Schema
+  }),
+  'taste.confirm_candidate': defineRoute({
+    input: z.strictObject({ preferenceId: z.string().min(1) }),
+    output: TastePreferenceRecordV1Schema
+  }),
+  'taste.revoke_preference': defineRoute({
+    input: z.strictObject({ preferenceId: z.string().min(1), reason: z.string().min(1).optional() }),
+    output: TastePreferenceRecordV1Schema
+  }),
+  'taste.resolve_conflict': defineRoute({
+    input: z.strictObject({ conflictId: z.string().min(1), resolution: z.string().min(1) }),
+    output: TasteConflictV1Schema
+  }),
+  'taste.export': defineRoute({
+    input: z.void(),
+    output: TasteExportEnvelopeV1Schema
+  }),
+  'taste.import': defineRoute({
+    input: z.strictObject({ envelope: TasteExportEnvelopeV1Schema, mode: z.literal('merge') }),
+    output: TasteImportSummarySchema
+  })
+} as const
