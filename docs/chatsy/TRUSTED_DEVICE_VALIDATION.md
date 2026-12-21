@@ -4,6 +4,7 @@
 > **Rama/worktree:** `mission020-trusted-device`, worktree independiente sobre `b5393e94f1` (v0.3.1).
 > **Restricciones:** perfiles sintéticos en directorios temporales; sin credenciales reales, CHATSY HOME, CHATSY DRIVE real, conversaciones, información clínica ni proveedores reales; sin push, release ni activación de workflows.
 > **Conclusión:** la implementación y sus pruebas automatizadas están completas para revisión; la aprobación definitiva queda sujeta a auditoría independiente de DIESEL y a la validación física/Linux pendiente.
+> **Nota de actualización MISIÓN 020-B (2026-12-21):** la auditoría 020-A encontró TDA-01..07, HYG-01..04 y CON-01. La tabla de §3 documenta la implementación original 020 y la fila 11 se corrigió para reflejar el comportamiento verificado tras R-06; la evidencia nueva 020-B (A-01..A-09, fallos de escritura, modo estricto, cierre real y candidata empaquetada) está en §6, `TRUSTED_DEVICE_REGRESSION_TESTS.md` y `TRUSTED_DEVICE_REMEDIATION_REPORT.md`. Los campos de campo no ejecutados siguen pendientes.
 
 ## 1. Tipos de evidencia
 
@@ -78,7 +79,7 @@ Resultados verificados en este worktree:
 | 8 | Cambio de contraseña maestra | `trustedDevice.test.ts` «master password change invalidates…»: rewrap cambia fingerprint/binding, elimina registros, registro antiguo copiado falla, contraseña anterior falla y nueva funciona | Unitario simulado | PASS |
 | 9 | Bloqueo manual | `trustedDevice.test.ts` «manual lock revokes…»: limpia DEK, elimina autorización, `tryAutoUnlock` falso en el proceso y tras reinicio; nueva autenticación explícita funciona | Unitario simulado | PASS |
 | 10 | Ausencia de almacenamiento seguro | `trustedDevice.test.ts` «requests the master password… when OS storage unavailable», «production protector fails closed when safeStorage is absent», política Linux `basic_text`/`unknown`; UI deshabilita modalidades persistentes | Unitario simulado | PASS (Linux real pendiente) |
-| 11 | Autorización corrupta | `trustedDevice.test.ts` «fails closed on corrupt or tampered…»: JSON inválido y fechas manipuladas fallan cerrado, muestran estado dañado/vencido y permiten contraseña manual | Unitario simulado | PASS |
+| 11 | Autorización corrupta | `trustedDevice.test.ts` «fails closed on corrupt or tampered…» + «does not report active status…»: JSON inválido y fechas manipuladas con AAD inválido fallan cerrado; el estado público verificado es `corrupt`/`unverified` (nunca `active`), `unlockMode` vuelve a `always_ask` y la contraseña manual funciona. La fila original 020 afirmaba «estado dañado/vencido» sin cubrir A-07; corregido en 020-B (R-06) | Unitario simulado | PASS (remediado 020-B) |
 | 12 | Copia del perfil a otro usuario | `trustedDevice.test.ts` «does not unlock a copied profile…»: mismo almacén con protector de otra clave falla; contraseña manual funciona en la copia | Unitario simulado | PASS (cuenta Windows real pendiente) |
 | 13 | Copia del perfil a otro equipo | Mismo test con almacén y protector distintos; el registro copiado no descifra y la contraseña manual sí | Unitario simulado | PASS (segunda PC/VM pendiente) |
 | 14 | Cambio de letra de unidad / ruta | Mismo test: copia en otra carpeta con el mismo protector/almacén conserva auto-desbloqueo; binding no depende de rutas; ruta de autorizaciones fuera de `chatsy-data` verificada en `pathRegistry.test.ts` | Unitario simulado | PASS |
@@ -90,7 +91,7 @@ Resultados verificados en este worktree:
 | 20 | Fallos durante persistencia | `trustedDevice.test.ts` «fails safely when authorization persistence throws…»: fallo de `protect` y directorio de almacén inválido dejan vault bloqueado, sin registro parcial, y permiten reintento con contraseña | Unitario simulado | PASS |
 | 21 | Regresión del Credential Vault | `vaultCore.test.ts`, `credentialVaultService.test.ts`, `CopilotService.test.ts`, `PluginStorageService.test.ts`, `deviceIdentity.test.ts` y `pathRegistry.test.ts` | Unitario/integración | PASS |
 | 22 | Regresión de portabilidad | `pathRegistry.test.ts` (ruta de trusted device fuera de `chatsy-data`), `portableLayout.test.ts` y pruebas de copia/cambio de ruta; `pnpm build` OK | Unitario/integración | PASS |
-| 23 | Saneamiento del empaquetado | `release-hygiene.test.ts` (4 pruebas), `desktop-packaging.test.ts`, `scripts/chatsy/check-release-hygiene.mjs`, `chatsy:hygiene:check`; auditoría de `NORTON_DETECTIONS.md`; hashes históricos v0.3.1 intactos | Scripts/estático | PASS (control); staging real futuro pendiente |
+| 23 | Saneamiento del empaquetado | Evidencia 020-B: `release-hygiene.test.ts` (7 pruebas, incluye centinelas CLI), `artifact-hygiene.test.ts` (2), `desktop-packaging.test.ts`, `chatsy:hygiene:check` (10 fuentes, 0 findings); candidata interna separada con staging real, higiene (24 files), artefactos (1,400 checksums), ZIP verificado y smoke de ejecución; hashes históricos v0.3.1 intactos. La fila original 020 quedó superada por la validación real 020-B (§6 y `RELEASE_HYGIENE_REMEDIATION.md` §5) | Scripts/build/smoke | PASS en candidata interna; M-03/cierre independiente pendiente |
 
 ## 4. Verificación real de DPAPI/safeStorage en Windows
 
@@ -108,3 +109,23 @@ Conclusión acotada: la protección DPAPI subyacente y el adaptador síncrono us
 - **`pnpm build`:** compila el bundle; no se generó ZIP ni se ejecutó la app empaquetada para no sobrescribir el artefacto histórico v0.3.1.
 - **Pendientes de campo:** validación interactiva en la app empaquetada, segunda cuenta Windows, segunda PC/VM limpia, USB/SSD físico, cambio real de letra de unidad, Linux x64 real (Secret Service/KWallet, `v11`), Norton en entorno limpio, firma Authenticode A-02 y auditoría independiente de DIESEL.
 - **Riesgo residual:** la protección local depende del almacén del SO y de la sesión del usuario; no protege contra malware en la misma cuenta ni contra copias antiguas/equipos desconectados (ver `TRUSTED_DEVICE_SECURITY.md`).
+
+## 6. Evidencia de remediación MISIÓN 020-B
+
+Ejecución verificada en `mission020b` (2026-12-21, Windows x64, Node v26.15.1, Vitest 5.1.2):
+
+| Comprobación | Resultado |
+|---|---|
+| Main dirigido (10 archivos, incluye `trustedDevice.test.ts` con 31 pruebas, `Application.shutdown.test.ts`, `startupSequence.test.ts` y suites de regresión 020) | **196 passed, 1 skipped, 0 failed** |
+| Renderer dirigido (2 archivos, `CredentialVaultPanel.test.tsx` 6 pruebas + `GeneralSettings.test.tsx`) | **46 passed, 0 failed** |
+| Scripts dirigidos (4 archivos, incluye `release-hygiene.test.ts`, `artifact-hygiene.test.ts` y `desktop-packaging.test.ts`) | **22 passed, 0 failed** |
+| `pnpm typecheck:node` / `pnpm typecheck:web` | 0 errores |
+| `pnpm build` | exit 0 |
+| `pnpm chatsy:i18n:check` | OK: renderer 7,905 claves; main 425 claves |
+| `pnpm chatsy:hygiene:check` | OK: 10 archivos fuente, 0 findings |
+| Oxlint `--deny-warnings` dirigido / Oxfmt `--check` dirigido | 0 errores / formato correcto |
+| Candidata interna separada de `dist/` | ZIP `CHATSY-STUDIO-0.3.1-020b-INTERNAL-CANDIDATE-win-x64-portable.zip` (449,532,647 bytes; SHA-256 `70ace4161468d7a7e9dd5adcc373b0dbec81dcbdb54d662fdfe4552868c1198e`); higiene 24 archivos/0 findings; artefactos exit 0 (1,400 checksums, 4,555 textos asar, 533 textos unpacked); smoke strict desde ZIP con `exitCode: 0`, `forced: false` y `%APPDATA%\ChatsyStudio\trusted-devices` ausente antes/después. Detalle en `MISSION_020B_REPORT.md` §5 y `RELEASE_HYGIENE_REMEDIATION.md` §5 |
+
+Sondas convertidas en regresiones permanentes: A-01/A-02 (reloj retrocedido/futuro con ancla temporal), A-03 (revocación por fila), A-04/A-05/A-06 (integridad/cambio de contraseña/compatibilidad v0.3.1 en verde), A-07 (estado verificado `corrupt`/`unverified`), A-08/A-09 (rotación de token con almacén ausente/ilegible y error explícito). Se añadieron fallos de escritura del vault con marcador pendiente, modo estricto persistido/desactivable, cierre real `will-quit` con DEK en ceros, secuencia de preboot, CLI de higiene con centinelas y fixtures de `app.asar`/staging. La tabla completa está en `TRUSTED_DEVICE_REGRESSION_TESTS.md`.
+
+**Pendientes que siguen sin PASS:** validación física en otra cuenta Windows/otra PC/VM, USB/SSD, cambio real de letra de unidad, suspensión/hibernación, Linux real (Secret Service/KWallet, `v11`), macOS Keychain, Norton en entorno limpio, Authenticode, G7 de updater extremo a extremo y reauditoría independiente de DIESEL. La sonda DPAPI de §4 sigue siendo la evidencia real de Windows (mismo usuario/equipo); no se repitió en 020-B ni sustituye esos campos.

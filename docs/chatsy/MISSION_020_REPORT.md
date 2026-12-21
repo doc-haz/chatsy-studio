@@ -5,6 +5,8 @@
 > **Fecha:** 2026-12-21.
 > **Responsable:** EXTRA.
 > **Estado:** implementación y pruebas automatizadas completadas; **pendiente de auditoría independiente de DIESEL**. No se autoriza distribución pública.
+>
+> **Nota de actualización MISIÓN 020-B (2026-12-21):** este informe describe la candidata 020 previa a la auditoría DIESEL `MISSION_020A_REPORT.md`, cuyo dictamen fue **BLOCKED** con TDA-01..07, HYG-01..04 y CON-01. Las afirmaciones de 020 sobre auto-desbloqueo temprano (`app.whenReady().then`), modo estricto aplicado, higiene sin impresión de valores y estado público de autorizaciones manipuladas quedaron corregidas en la rama `mission020b-trusted-device-remediation`. La fuente de verdad actualizada es `MISSION_020B_REPORT.md`, `TRUSTED_DEVICE_REMEDIATION_REPORT.md`, `TRUSTED_DEVICE_REMEDIATION_MATRIX.md`, `TRUSTED_DEVICE_REGRESSION_TESTS.md` y `RELEASE_HYGIENE_REMEDIATION.md`. Este documento se conserva como registro histórico de 020; no declara cierre de auditoría.
 
 ## 1. TL;DR
 

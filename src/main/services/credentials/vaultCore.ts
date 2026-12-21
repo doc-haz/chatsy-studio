@@ -59,6 +59,8 @@ export interface AeadPayload {
 export interface VaultTrustStateV1 {
   readonly version: 1
   readonly token: string
+  /** Persisted strict-portable policy: blocks persistent host authorizations. */
+  readonly strictMode?: boolean
 }
 
 export interface VaultFileV1 {
@@ -93,6 +95,9 @@ export type VaultErrorCode =
   | 'TRUSTED_DEVICE_INVALID'
   | 'TRUSTED_DEVICE_CORRUPT'
   | 'TRUSTED_DEVICE_PERSISTENCE_FAILED'
+  | 'TRUSTED_DEVICE_STORE_UNREADABLE'
+  | 'TRUSTED_DEVICE_CLOCK_INCONSISTENT'
+  | 'TRUSTED_DEVICE_STRICT_MODE'
 
 export class CredentialVaultError extends Error {
   constructor(
@@ -175,6 +180,7 @@ export function isValidVaultTrustState(value: unknown): value is VaultTrustState
   if (!value || typeof value !== 'object') return false
   const state = value as Partial<VaultTrustStateV1>
   if (state.version !== 1 || typeof state.token !== 'string' || !BASE64_PATTERN.test(state.token)) return false
+  if (state.strictMode !== undefined && typeof state.strictMode !== 'boolean') return false
   return Buffer.from(state.token, 'base64').length === 32
 }
 
@@ -301,8 +307,12 @@ export function rewrapVaultFile(
       updatedAt: now.toISOString(),
       generation: file.generation + 1,
       // A master-password change invalidates every previous trusted-device
-      // authorization (new wrappedKey/salt and rotated trust token).
-      trust: createVaultTrustToken()
+      // authorization (new wrappedKey/salt and rotated trust token) while
+      // preserving an explicit strict-portable policy.
+      trust: {
+        ...createVaultTrustToken(),
+        ...(file.trust?.strictMode ? { strictMode: true } : {})
+      }
     }
   } finally {
     kek.fill(0)

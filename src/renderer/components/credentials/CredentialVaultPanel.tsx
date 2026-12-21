@@ -37,7 +37,8 @@ const MODALITY_KEYS: Record<UnlockMode, string> = {
 const AUTHORIZATION_STATUS_KEYS: Record<AuthorizationEntry['status'], string> = {
   active: 'settings.credential_vault.authorization_status.active',
   expired: 'settings.credential_vault.authorization_status.expired',
-  corrupt: 'settings.credential_vault.authorization_status.corrupt'
+  corrupt: 'settings.credential_vault.authorization_status.corrupt',
+  unverified: 'settings.credential_vault.authorization_status.unverified'
 }
 
 function isPersistentMode(mode: UnlockMode): mode is PersistentUnlockMode {
@@ -106,7 +107,7 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
   }, [refreshAuthorizations, status?.status, status?.generation, status?.trustedDeviceError])
 
   useEffect(() => {
-    if (status && !status.trustedDeviceAvailable && isPersistentMode(unlockMode)) {
+    if (status && (!status.trustedDeviceAvailable || status.strictMode) && isPersistentMode(unlockMode)) {
       setUnlockMode('always_ask')
     }
   }, [status, unlockMode])
@@ -262,6 +263,13 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
       setNotice(t('settings.credential_vault.strict_mode_restored'))
     })
 
+  const disableStrict = () =>
+    run(async () => {
+      const next = await ipcApi.request('credential_vault.trusted_devices.disable_strict')
+      applyStatus(next)
+      setNotice(t('settings.credential_vault.strict_mode_disabled_notice'))
+    })
+
   const protectionSummary = useMemo(() => {
     if (!status) return ''
     if (status.trustedDeviceAvailable) {
@@ -400,7 +408,7 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
               data-testid="vault-unlock-modality">
               {UNLOCK_MODES.map((mode) => {
                 const persistent = isPersistentMode(mode)
-                const disabled = busy || (persistent && !status.trustedDeviceAvailable)
+                const disabled = busy || (persistent && (!status.trustedDeviceAvailable || status.strictMode))
                 return (
                   <ControlRow
                     key={mode}
@@ -420,6 +428,11 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
             {!status.trustedDeviceAvailable ? (
               <p className="text-xs leading-relaxed text-muted-foreground">
                 {t('settings.credential_vault.trusted_unavailable')}
+              </p>
+            ) : null}
+            {status.strictMode ? (
+              <p className="text-xs leading-relaxed text-muted-foreground" data-testid="strict-mode-active-notice">
+                {t('settings.credential_vault.strict_mode_active_notice')}
               </p>
             ) : null}
           </fieldset>
@@ -634,7 +647,9 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
                       onClick={() => void revokeAuthorization(authorization.id)}>
                       {authorization.status === 'corrupt'
                         ? t('settings.credential_vault.forget_authorization_entry')
-                        : t('settings.credential_vault.revoke_authorization_entry')}
+                        : authorization.isCurrent
+                          ? t('settings.credential_vault.revoke_current_authorization')
+                          : t('settings.credential_vault.revoke_authorization_entry')}
                     </Button>
                   </div>
                 ))}
@@ -661,14 +676,27 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
               onClick={() => void restoreStrict()}>
               {t('settings.credential_vault.restore_strict_mode')}
             </Button>
+            {status.strictMode ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-8"
+                disabled={busy}
+                onClick={() => void disableStrict()}>
+                {t('settings.credential_vault.disable_strict_mode')}
+              </Button>
+            ) : null}
           </div>
 
           <p className="text-xs leading-relaxed text-muted-foreground">
             {t('settings.credential_vault.shared_device_warning')}
           </p>
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            {t('settings.credential_vault.strict_portable_notice')}
-          </p>
+          {status.strictMode ? (
+            <p className="text-xs leading-relaxed text-muted-foreground" data-testid="strict-portable-notice">
+              {t('settings.credential_vault.strict_portable_notice')}
+            </p>
+          ) : null}
           <p className="text-xs leading-relaxed text-muted-foreground">
             {t('settings.credential_vault.device_revocation_scope_notice')}
           </p>

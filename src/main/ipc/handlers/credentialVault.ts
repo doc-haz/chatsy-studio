@@ -1,6 +1,7 @@
 import { credentialVault } from '@main/services/credentials/credentialVault'
 import {
   changeCredentialVaultPassword,
+  disableStrictCredentialVaultMode,
   exportEncryptedCredentialBackup,
   forgetAllTrustedDeviceAuthorizations,
   importEncryptedCredentialBackup,
@@ -27,6 +28,7 @@ function publicStatus() {
     ...(status.updatedAt !== undefined ? { updatedAt: status.updatedAt } : {}),
     ...(status.lastError !== undefined ? { lastError: status.lastError.slice(0, 300) } : {}),
     unlockMode: status.unlockMode,
+    strictMode: status.strictMode,
     trustedDeviceAvailable: status.trustedDeviceAvailable,
     ...(status.trustedDeviceBackend !== undefined ? { trustedDeviceBackend: status.trustedDeviceBackend } : {}),
     ...(status.trustedDeviceReason !== undefined ? { trustedDeviceReason: status.trustedDeviceReason } : {}),
@@ -42,6 +44,9 @@ function publicStatus() {
               : {}),
             ...(status.currentAuthorization.expiresAt !== undefined
               ? { expiresAt: status.currentAuthorization.expiresAt }
+              : {}),
+            ...(status.currentAuthorization.reason !== undefined
+              ? { reason: status.currentAuthorization.reason.slice(0, 120) }
               : {})
           }
         }
@@ -126,6 +131,10 @@ export const credentialVaultHandlers: IpcHandlersFor<typeof credentialVaultReque
   },
   'credential_vault.trusted_devices.restore_strict': async () => {
     await restoreStrictCredentialVaultMode()
+    return publicStatus()
+  },
+  'credential_vault.trusted_devices.disable_strict': async () => {
+    disableStrictCredentialVaultMode()
     return publicStatus()
   }
 }

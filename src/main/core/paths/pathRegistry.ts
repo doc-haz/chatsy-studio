@@ -584,6 +584,10 @@ const NO_ENSURE = [
   'app.portable.data',
   'app.session.partitions',
   'feature.acp.agents',
+  // Trusted-device authorizations live outside chatsy-data; the store
+  // materializes this directory only when a persistent authorization/anchor is
+  // actually written (never on mere path resolution or in strict portable mode).
+  'feature.credentials.trusted_device_dir',
   'feature.agents.command_parser_assets',
   'feature.agents.remote_avatar_assets',
   'feature.agents.local_avatar_sources',

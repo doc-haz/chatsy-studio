@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -30,6 +30,7 @@ const baseStatus: VaultStatus = {
   portable: true,
   minPasswordLength: 8,
   unlockMode: 'always_ask',
+  strictMode: false,
   trustedDeviceAvailable: true,
   trustedDeviceBackend: 'dpapi'
 }
@@ -74,6 +75,8 @@ function setupRoutes(
       case 'credential_vault.trusted_devices.forget_all':
       case 'credential_vault.trusted_devices.restore_strict':
         return { ...status, status: 'locked', currentAuthorization: undefined }
+      case 'credential_vault.trusted_devices.disable_strict':
+        return { ...status, strictMode: false }
       default:
         return undefined
     }
@@ -178,7 +181,11 @@ describe('CredentialVaultPanel trusted device UI', () => {
       'settings.credential_vault.authorization_status.active'
     )
 
-    await user.click(screen.getByRole('button', { name: 'settings.credential_vault.revoke_current_authorization' }))
+    await user.click(
+      within(screen.getByTestId('current-authorization')).getByRole('button', {
+        name: 'settings.credential_vault.revoke_current_authorization'
+      })
+    )
     await waitFor(() => expect(mocks.request).toHaveBeenCalledWith('credential_vault.trusted_devices.revoke_current'))
 
     await user.click(screen.getByRole('button', { name: 'settings.credential_vault.forget_all_devices' }))
@@ -186,5 +193,80 @@ describe('CredentialVaultPanel trusted device UI', () => {
 
     await user.click(screen.getByRole('button', { name: 'settings.credential_vault.restore_strict_mode' }))
     await waitFor(() => expect(mocks.request).toHaveBeenCalledWith('credential_vault.trusted_devices.restore_strict'))
+  })
+
+  it('disables persistent modalities and offers explicit disable when strict portable mode is active', async () => {
+    setupRoutes({
+      status: {
+        ...baseStatus,
+        strictMode: true
+      }
+    })
+    const user = userEvent.setup()
+    render(<CredentialVaultPanel />)
+
+    await screen.findByTestId('credential-vault-panel')
+    expect(screen.getByRole('radio', { name: 'settings.credential_vault.modality.always_ask' })).toBeEnabled()
+    expect(screen.getByRole('radio', { name: 'settings.credential_vault.modality.session' })).toBeEnabled()
+    expect(screen.getByRole('radio', { name: 'settings.credential_vault.modality.24h' })).toBeDisabled()
+    expect(screen.getByRole('radio', { name: 'settings.credential_vault.modality.7d' })).toBeDisabled()
+    expect(screen.getByRole('radio', { name: 'settings.credential_vault.modality.until_revoked' })).toBeDisabled()
+    expect(screen.getByTestId('strict-mode-active-notice')).toHaveTextContent(
+      'settings.credential_vault.strict_mode_active_notice'
+    )
+    expect(screen.getByTestId('strict-portable-notice')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'settings.credential_vault.disable_strict_mode' }))
+    await waitFor(() => expect(mocks.request).toHaveBeenCalledWith('credential_vault.trusted_devices.disable_strict'))
+  })
+
+  it('shows unverified status and distinguishes current-row from old-row revocation labels', async () => {
+    const current: AuthorizationEntry = {
+      id: 'b'.repeat(64),
+      isCurrent: true,
+      modality: '24h',
+      authorizedAt: '2026-12-21T12:00:00.000Z',
+      expiresAt: '2026-12-22T12:00:00.000Z',
+      status: 'unverified'
+    }
+    const old: AuthorizationEntry = {
+      id: 'a'.repeat(64),
+      isCurrent: false,
+      modality: 'until_revoked',
+      authorizedAt: '2026-12-20T12:00:00.000Z',
+      expiresAt: null,
+      status: 'expired'
+    }
+    setupRoutes({
+      status: {
+        ...baseStatus,
+        currentAuthorization: {
+          status: 'unverified',
+          modality: '24h',
+          authorizedAt: current.authorizedAt ?? undefined,
+          expiresAt: current.expiresAt,
+          reason: 'auto_unlock_failed'
+        }
+      },
+      authorizations: [old, current]
+    })
+    const user = userEvent.setup()
+    render(<CredentialVaultPanel />)
+
+    await screen.findByTestId('current-authorization')
+    expect(screen.getByTestId('current-authorization')).toHaveTextContent(
+      'settings.credential_vault.authorization_status.unverified'
+    )
+    const entries = screen.getAllByTestId('known-authorization-entry')
+    expect(entries).toHaveLength(2)
+    expect(entries[0]).toHaveTextContent('settings.credential_vault.revoke_authorization_entry')
+    expect(entries[1]).toHaveTextContent('settings.credential_vault.revoke_current_authorization')
+
+    await user.click(
+      within(entries[0]).getByRole('button', { name: 'settings.credential_vault.revoke_authorization_entry' })
+    )
+    await waitFor(() =>
+      expect(mocks.request).toHaveBeenCalledWith('credential_vault.trusted_devices.revoke', { id: old.id })
+    )
   })
 })

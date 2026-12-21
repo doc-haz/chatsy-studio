@@ -49,6 +49,7 @@ describe('buildPathRegistry', () => {
       path.join('/mock/appData', 'ChatsyStudio', 'trusted-devices')
     )
     expect(registry['feature.credentials.trusted_device_dir']).not.toContain('chatsy-data')
+    expect(shouldAutoEnsure('feature.credentials.trusted_device_dir')).toBe(false)
   })
 
   it('keeps the terminal executable outside asar while reading WASM assets through Electron', () => {

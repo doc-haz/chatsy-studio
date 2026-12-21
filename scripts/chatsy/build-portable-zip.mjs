@@ -16,13 +16,50 @@ const require = createRequire(path.join(projectRoot, 'package.json'))
 const packageJson = JSON.parse(fs.readFileSync(path.join(projectRoot, 'package.json'), 'utf8'))
 const version = assertValidReleaseVersion(packageJson.version, 'package.json version')
 
-const buildDir = path.join(projectRoot, '.portable-build')
+function parseCandidateArgs(argv) {
+  let candidateLabel = null
+  let outputDir = null
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index]
+    if (arg === '--candidate-label') {
+      candidateLabel = argv[index + 1] ?? null
+      index += 1
+    } else if (arg === '--output-dir') {
+      outputDir = argv[index + 1] ?? null
+      index += 1
+    } else {
+      throw new Error(`Unknown argument: ${arg}`)
+    }
+  }
+  if (Boolean(candidateLabel) !== Boolean(outputDir)) {
+    throw new Error('--candidate-label and --output-dir must be provided together')
+  }
+  if (candidateLabel) {
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,60}$/.test(candidateLabel)) {
+      throw new Error('Candidate label contains unsupported characters')
+    }
+    const resolvedOutput = path.resolve(projectRoot, outputDir)
+    const officialDist = path.resolve(projectRoot, 'dist')
+    const relativeToDist = path.relative(officialDist, resolvedOutput)
+    if (relativeToDist === '' || (!relativeToDist.startsWith('..') && !path.isAbsolute(relativeToDist))) {
+      throw new Error('Experimental candidate output must be separate from the official dist directory')
+    }
+    return { candidateLabel, outputDir: resolvedOutput }
+  }
+  return { candidateLabel: null, outputDir: path.join(projectRoot, 'dist') }
+}
+
+const candidateArgs = parseCandidateArgs(process.argv.slice(2))
+const candidateSuffix = candidateArgs.candidateLabel ? `-${candidateArgs.candidateLabel}-INTERNAL-CANDIDATE` : ''
+const buildDir = candidateArgs.candidateLabel
+  ? path.join(projectRoot, `.portable-build-${candidateArgs.candidateLabel}`)
+  : path.join(projectRoot, '.portable-build')
 const unpackedDir = path.join(buildDir, 'win-unpacked')
-const distDir = path.join(projectRoot, 'dist')
-const zipName = `CHATSY-STUDIO-${version}-win-x64-portable.zip`
-const zipPath = path.join(distDir, zipName)
-const externalSha256Path = path.join(distDir, `SHA256SUMS-${version}.txt`)
-const externalSha512Path = path.join(distDir, `SHA512SUMS-${version}.txt`)
+const outputDir = candidateArgs.outputDir
+const zipName = `CHATSY-STUDIO-${version}${candidateSuffix}-win-x64-portable.zip`
+const zipPath = path.join(outputDir, zipName)
+const externalSha256Path = path.join(outputDir, `SHA256SUMS-${version}${candidateSuffix}.txt`)
+const externalSha512Path = path.join(outputDir, `SHA512SUMS-${version}${candidateSuffix}.txt`)
 const marker = { format: 1, product: 'CHATSY STUDIO', distribution: 'portable-zip' }
 
 function run(command, args, options = {}) {
@@ -146,10 +183,13 @@ function writeExternalChecksums() {
 }
 
 async function main() {
-  console.log(`[portable-zip] Building CHATSY STUDIO ${version} Windows x64 portable ZIP`)
+  console.log(
+    `[portable-zip] Building CHATSY STUDIO ${version}${candidateSuffix} Windows x64 portable ZIP` +
+      (candidateArgs.candidateLabel ? ' (INTERNAL CANDIDATE — NOT FOR DISTRIBUTION)' : '')
+  )
   fs.rmSync(buildDir, { recursive: true, force: true })
   fs.mkdirSync(buildDir, { recursive: true })
-  fs.mkdirSync(distDir, { recursive: true })
+  fs.mkdirSync(outputDir, { recursive: true })
 
   run(process.execPath, [path.join(projectRoot, 'scripts/chatsy/check-es-mx-i18n.mjs')])
 
@@ -188,6 +228,29 @@ async function main() {
   try {
     await createZip()
     digest = writeExternalChecksums()
+    if (candidateArgs.candidateLabel) {
+      const metadataPath = path.join(outputDir, `CANDIDATE-${candidateArgs.candidateLabel}-INFO.json`)
+      fs.writeFileSync(
+        metadataPath,
+        `${JSON.stringify(
+          {
+            internalCandidate: true,
+            distributable: false,
+            candidateLabel: candidateArgs.candidateLabel,
+            version,
+            builtAt: new Date().toISOString(),
+            zipName,
+            sha256: digest.sha256,
+            sha512: digest.sha512,
+            size: digest.size
+          },
+          null,
+          2
+        )}\n`,
+        'utf8'
+      )
+      console.log(`[portable-zip] Candidate metadata: ${path.relative(projectRoot, metadataPath)}`)
+    }
   } catch (error) {
     cleanupCurrentVersionOutputs()
     throw error

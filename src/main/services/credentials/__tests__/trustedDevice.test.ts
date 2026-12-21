@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { mockMainLoggerService } from '@test-mocks/MainLoggerService'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { CredentialVaultManager } from '../credentialVault'
 import { TrustedDeviceStore, computeVaultBinding, computeVaultFingerprint } from '../trustedDevice'
@@ -84,12 +84,14 @@ interface TestEnv {
   trustedDeviceDir: string
   protector: FakeOsProtector
   clock: { current: Date }
+  uptime: { current: number }
   createManager: (overrides?: {
     vaultFile?: string
     backupDir?: string
     trustedDeviceDir?: string
     protector?: FakeOsProtector
     now?: () => Date
+    uptimeSeconds?: () => number
   }) => CredentialVaultManager
   recordFiles: () => string[]
   readVaultFile: () => VaultFileV1
@@ -105,6 +107,7 @@ function createEnv(protectorOptions: FakeProtectorOptions = {}): TestEnv {
   const trustedDeviceDir = path.join(root, 'host-appdata', 'ChatsyStudio', 'trusted-devices')
   const protector = new FakeOsProtector(protectorOptions)
   const clock = { current: new Date('2026-12-21T12:00:00.000Z') }
+  const uptime = { current: 10_000 }
   const managers: CredentialVaultManager[] = []
 
   const env: TestEnv = {
@@ -114,6 +117,7 @@ function createEnv(protectorOptions: FakeProtectorOptions = {}): TestEnv {
     trustedDeviceDir,
     protector,
     clock,
+    uptime,
     managers,
     createManager(overrides = {}) {
       const manager = new CredentialVaultManager()
@@ -122,7 +126,8 @@ function createEnv(protectorOptions: FakeProtectorOptions = {}): TestEnv {
         backupDir: overrides.backupDir ?? backupDir,
         trustedDeviceDir: overrides.trustedDeviceDir ?? trustedDeviceDir,
         protector: overrides.protector ?? protector,
-        now: overrides.now ?? (() => new Date(clock.current))
+        now: overrides.now ?? (() => new Date(clock.current)),
+        uptimeSeconds: overrides.uptimeSeconds ?? (() => uptime.current)
       })
       managers.push(manager)
       return manager
@@ -164,7 +169,10 @@ beforeEach(() => {
 })
 
 afterEach(async () => {
-  for (const manager of env.managers) await manager.shutdown()
+  vi.restoreAllMocks()
+  for (const item of envs) {
+    for (const manager of item.managers) await manager.shutdown()
+  }
   for (const item of envs.splice(0)) {
     fs.rmSync(item.root, { recursive: true, force: true })
   }
@@ -621,6 +629,398 @@ describe('trusted device auto-unlock', () => {
     const protector = createElectronSecretProtector()
     expect(protector.status().available).toBe(false)
     expect(() => protector.protect(Buffer.alloc(32))).toThrow(CredentialVaultError)
+  })
+})
+
+describe('020-B trusted device hardening regressions', () => {
+  function clockFiles(envToUse: TestEnv): string[] {
+    if (!fs.existsSync(envToUse.trustedDeviceDir)) return []
+    return fs
+      .readdirSync(envToUse.trustedDeviceDir)
+      .filter((name) => name.endsWith('.clock'))
+      .map((name) => path.join(envToUse.trustedDeviceDir, name))
+  }
+
+  it('rejects clock rollback after 24h and 7d expiry, including exact boundary (A-01)', () => {
+    const day = 24 * 60 * 60 * 1000
+    const first = env.createManager()
+    first.initialize(PASSWORD)
+    first.lock()
+    const t0 = env.clock.current.getTime()
+    first.unlock(PASSWORD, '24h')
+
+    env.clock.current = new Date(t0 + day - 1)
+    env.uptime.current += 24 * 60 * 60
+    expect(env.createManager().tryAutoUnlock()).toBe(true)
+
+    env.clock.current = new Date(t0 + day)
+    env.uptime.current += 1
+    const expired = env.createManager()
+    expect(expired.tryAutoUnlock()).toBe(false)
+    expect(expired.getPublicStatus().currentAuthorization?.status).toBe('expired')
+    expect(expired.getPublicStatus().unlockMode).toBe('always_ask')
+
+    env.clock.current = new Date(t0 + day - 60 * 60 * 1000)
+    const rolledBack = env.createManager()
+    expect(rolledBack.tryAutoUnlock()).toBe(false)
+    expect(rolledBack.getStatus()).toBe('locked')
+    expect(rolledBack.getPublicStatus().currentAuthorization?.status).not.toBe('active')
+    expect(rolledBack.getPublicStatus().unlockMode).toBe('always_ask')
+    rolledBack.unlock(PASSWORD)
+    expect(rolledBack.getStatus()).toBe('unlocked')
+
+    env = createEnv()
+    const weekFirst = env.createManager()
+    weekFirst.initialize(PASSWORD)
+    weekFirst.lock()
+    const weekT0 = env.clock.current.getTime()
+    weekFirst.unlock(PASSWORD, '7d')
+    const week = 7 * day
+    env.clock.current = new Date(weekT0 + week - 1)
+    expect(env.createManager().tryAutoUnlock()).toBe(true)
+    env.clock.current = new Date(weekT0 + week)
+    expect(env.createManager().tryAutoUnlock()).toBe(false)
+    env.clock.current = new Date(weekT0 + week - day)
+    const weekRolledBack = env.createManager()
+    expect(weekRolledBack.tryAutoUnlock()).toBe(false)
+    expect(weekRolledBack.getPublicStatus().currentAuthorization?.status).not.toBe('active')
+    expect(weekRolledBack.getPublicStatus().unlockMode).toBe('always_ask')
+  })
+
+  it('rejects authorizations created with a future clock and recovers only after password auth (A-02)', () => {
+    const first = env.createManager()
+    first.initialize(PASSWORD)
+    first.lock()
+    env.clock.current = new Date('2030-01-01T00:00:00.000Z')
+    first.unlock(PASSWORD, '24h')
+    expect(env.recordFiles()).toHaveLength(1)
+
+    env.clock.current = new Date('2026-12-21T12:00:00.000Z')
+    const corrected = env.createManager()
+    expect(corrected.tryAutoUnlock()).toBe(false)
+    expect(corrected.getStatus()).toBe('locked')
+    expect(corrected.getPublicStatus().currentAuthorization?.status).not.toBe('active')
+    expect(corrected.getPublicStatus().unlockMode).toBe('always_ask')
+    expect(corrected.getPublicStatus().trustedDeviceError).toBeDefined()
+
+    corrected.unlock(PASSWORD, '24h')
+    const fresh = env.createManager()
+    expect(fresh.tryAutoUnlock()).toBe(true)
+    expect(fresh.getPublicStatus().currentAuthorization?.status).toBe('active')
+  })
+
+  it('fails closed on missing, corrupt or uptime-inconsistent temporal anchors (R-02)', () => {
+    const first = env.createManager()
+    first.initialize(PASSWORD)
+    first.lock()
+    first.unlock(PASSWORD, 'until_revoked')
+    const [clockPath] = clockFiles(env)
+    expect(clockPath).toBeDefined()
+
+    fs.writeFileSync(clockPath, '{not-valid-json', 'utf8')
+    const corruptClock = env.createManager()
+    expect(corruptClock.tryAutoUnlock()).toBe(false)
+    expect(corruptClock.getPublicStatus().currentAuthorization?.status).toBe('unverified')
+    expect(corruptClock.getPublicStatus().unlockMode).toBe('always_ask')
+    expect(corruptClock.getPublicStatus().trustedDeviceError).toBeDefined()
+
+    corruptClock.unlock(PASSWORD, 'until_revoked')
+    expect(env.createManager().tryAutoUnlock()).toBe(true)
+
+    const [recreatedClock] = clockFiles(env)
+    fs.rmSync(recreatedClock, { force: true })
+    const missingClock = env.createManager()
+    expect(missingClock.tryAutoUnlock()).toBe(false)
+    expect(missingClock.getPublicStatus().currentAuthorization?.status).toBe('unverified')
+    expect(missingClock.getPublicStatus().unlockMode).toBe('always_ask')
+
+    missingClock.unlock(PASSWORD, 'until_revoked')
+    const t0 = env.clock.current.getTime()
+    env.clock.current = new Date(t0 + 30_000)
+    env.uptime.current += 120
+    const drifts = env.createManager()
+    expect(drifts.tryAutoUnlock()).toBe(false)
+    expect(drifts.getPublicStatus().currentAuthorization?.status).toBe('unverified')
+    expect(drifts.getPublicStatus().unlockMode).toBe('always_ask')
+  })
+
+  it('rotates the trust token on lock even when the host store is absent or unreadable (A-08)', () => {
+    const first = env.createManager()
+    first.initialize(PASSWORD)
+    first.lock()
+    first.unlock(PASSWORD, 'until_revoked')
+    const tokenBefore = env.readVaultFile().trust!.token
+    const movedDir = `${env.trustedDeviceDir}-moved`
+    fs.renameSync(env.trustedDeviceDir, movedDir)
+
+    const locked = first.lock()
+    expect(locked.status).toBe('locked')
+    expect(locked.unlockMode).toBe('always_ask')
+    expect(env.readVaultFile().trust!.token).not.toBe(tokenBefore)
+
+    fs.renameSync(movedDir, env.trustedDeviceDir)
+    const next = env.createManager()
+    expect(next.tryAutoUnlock()).toBe(false)
+    expect(next.getStatus()).toBe('locked')
+    next.unlock(PASSWORD)
+    expect(next.getStatus()).toBe('unlocked')
+
+    next.lock()
+    next.unlock(PASSWORD, 'until_revoked')
+    const tokenBeforeUnreadable = env.readVaultFile().trust!.token
+    const backupDir = `${env.trustedDeviceDir}-backup`
+    fs.renameSync(env.trustedDeviceDir, backupDir)
+    fs.writeFileSync(env.trustedDeviceDir, 'not-a-directory', 'utf8')
+
+    const unreadable = env.createManager()
+    const lockedUnreadable = unreadable.lock()
+    expect(lockedUnreadable.status).toBe('locked')
+    expect(lockedUnreadable.trustedDeviceError).toBeDefined()
+    expect(env.readVaultFile().trust!.token).not.toBe(tokenBeforeUnreadable)
+
+    fs.rmSync(env.trustedDeviceDir, { force: true })
+    fs.renameSync(backupDir, env.trustedDeviceDir)
+    const afterUnreadable = env.createManager()
+    expect(afterUnreadable.tryAutoUnlock()).toBe(false)
+    expect(afterUnreadable.getStatus()).toBe('locked')
+  })
+
+  it('rotates the trust token on always_ask/session unlock with an unreadable store (A-09)', () => {
+    for (const modality of ['always_ask', 'session'] as const) {
+      env = createEnv()
+      const first = env.createManager()
+      first.initialize(PASSWORD)
+      first.lock()
+      first.unlock(PASSWORD, 'until_revoked')
+      const tokenBefore = env.readVaultFile().trust!.token
+      const backupDir = `${env.trustedDeviceDir}-backup`
+      fs.renameSync(env.trustedDeviceDir, backupDir)
+      fs.writeFileSync(env.trustedDeviceDir, 'not-a-directory', 'utf8')
+
+      const second = env.createManager()
+      const unlocked = second.unlock(PASSWORD, modality)
+      expect(unlocked.status).toBe('unlocked')
+      expect(unlocked.unlockMode).toBe(modality)
+      expect(unlocked.trustedDeviceError).toBeDefined()
+      expect(env.readVaultFile().trust!.token).not.toBe(tokenBefore)
+
+      fs.rmSync(env.trustedDeviceDir, { force: true })
+      fs.renameSync(backupDir, env.trustedDeviceDir)
+      const next = env.createManager()
+      expect(next.tryAutoUnlock()).toBe(false)
+      expect(next.getStatus()).toBe('locked')
+      next.unlock(PASSWORD)
+      expect(next.getStatus()).toBe('unlocked')
+    }
+  })
+
+  it('distinguishes unreadable stores, reports explicit errors and rotates token on current revocation', () => {
+    const first = env.createManager()
+    first.initialize(PASSWORD)
+    first.lock()
+    first.unlock(PASSWORD, 'until_revoked')
+    const tokenBefore = env.readVaultFile().trust!.token
+    const backupDir = `${env.trustedDeviceDir}-backup`
+    fs.renameSync(env.trustedDeviceDir, backupDir)
+    fs.writeFileSync(env.trustedDeviceDir, 'not-a-directory', 'utf8')
+
+    expect(() => first.listTrustedDeviceAuthorizations()).toThrow(CredentialVaultError)
+    try {
+      first.listTrustedDeviceAuthorizations()
+    } catch (error) {
+      expect((error as CredentialVaultError).code).toBe('TRUSTED_DEVICE_STORE_UNREADABLE')
+    }
+
+    const revoked = first.revokeCurrentTrustedDeviceAuthorization()
+    expect(revoked.status).toBe('unlocked')
+    expect(revoked.trustedDeviceError).toBeDefined()
+    expect(env.readVaultFile().trust!.token).not.toBe(tokenBefore)
+
+    fs.rmSync(env.trustedDeviceDir, { force: true })
+    fs.renameSync(backupDir, env.trustedDeviceDir)
+    expect(env.createManager().tryAutoUnlock()).toBe(false)
+  })
+
+  it('propagates vault write failure and leaves a fail-closed revocation marker', () => {
+    const first = env.createManager()
+    first.initialize(PASSWORD)
+    first.lock()
+    first.unlock(PASSWORD, 'until_revoked')
+    const tokenBefore = env.readVaultFile().trust!.token
+    const failVaultWrite = (manager: CredentialVaultManager) => {
+      ;(manager as unknown as { persistVaultFile: () => void }).persistVaultFile = () => {
+        throw new CredentialVaultError('TRUSTED_DEVICE_PERSISTENCE_FAILED', 'synthetic vault write failure')
+      }
+    }
+    failVaultWrite(first)
+
+    expect(() => first.lock()).toThrow(CredentialVaultError)
+    expect(first.getStatus()).toBe('locked')
+    expect(() => first.getDekOrThrow()).toThrow(CredentialVaultError)
+    expect(env.readVaultFile().trust!.token).toBe(tokenBefore)
+    const markerPath = path.join(path.dirname(env.vaultFile), 'vault.trust-revocation.json')
+    expect(fs.existsSync(markerPath)).toBe(true)
+
+    const blocked = env.createManager()
+    expect(blocked.tryAutoUnlock()).toBe(false)
+    expect(blocked.getStatus()).toBe('locked')
+    blocked.unlock(PASSWORD)
+    expect(blocked.getStatus()).toBe('unlocked')
+    expect(fs.existsSync(markerPath)).toBe(false)
+
+    env = createEnv()
+    const unlockFirst = env.createManager()
+    unlockFirst.initialize(PASSWORD)
+    unlockFirst.lock()
+    unlockFirst.unlock(PASSWORD, 'until_revoked')
+    const tokenBeforeUnlock = env.readVaultFile().trust!.token
+    const fresh = env.createManager()
+    failVaultWrite(fresh)
+    expect(() => fresh.unlock(PASSWORD, 'always_ask')).toThrow(CredentialVaultError)
+    expect(fresh.getStatus()).toBe('locked')
+    expect(env.readVaultFile().trust!.token).toBe(tokenBeforeUnlock)
+
+    const blockedUnlock = env.createManager()
+    expect(blockedUnlock.tryAutoUnlock()).toBe(false)
+    expect(blockedUnlock.getStatus()).toBe('locked')
+    blockedUnlock.unlock(PASSWORD)
+    expect(blockedUnlock.getStatus()).toBe('unlocked')
+  })
+
+  it('does not report active status for tampered or unprotectable authorizations (A-07 / R-06)', () => {
+    const first = env.createManager()
+    first.initialize(PASSWORD)
+    first.lock()
+    first.unlock(PASSWORD, '24h')
+    const [recordPath] = env.recordFiles()
+    const record = JSON.parse(fs.readFileSync(recordPath, 'utf8'))
+    const shiftedAuthorization = new Date(env.clock.current.getTime() - 60_000).toISOString()
+    record.authorizedAt = shiftedAuthorization
+    record.expiresAt = new Date(Date.parse(shiftedAuthorization) + 24 * 60 * 60 * 1000).toISOString()
+    fs.writeFileSync(recordPath, JSON.stringify(record), 'utf8')
+
+    const tampered = env.createManager()
+    expect(tampered.tryAutoUnlock()).toBe(false)
+    const tamperedStatus = tampered.getPublicStatus()
+    expect(tamperedStatus.currentAuthorization?.status).not.toBe('active')
+    expect(tamperedStatus.unlockMode).toBe('always_ask')
+    expect(tamperedStatus.trustedDeviceError).toBeDefined()
+
+    env = createEnv()
+    const healthy = env.createManager()
+    healthy.initialize(PASSWORD)
+    healthy.lock()
+    healthy.unlock(PASSWORD, '24h')
+    env.protector.available = false
+    const unavailable = env.createManager()
+    expect(unavailable.tryAutoUnlock()).toBe(false)
+    const unavailableStatus = unavailable.getPublicStatus()
+    expect(unavailableStatus.trustedDeviceAvailable).toBe(false)
+    expect(unavailableStatus.currentAuthorization?.status).toBe('unverified')
+    expect(unavailableStatus.unlockMode).toBe('always_ask')
+    expect(() => unavailable.unlock(PASSWORD, 'until_revoked')).toThrow(CredentialVaultError)
+    unavailable.unlock(PASSWORD, 'always_ask')
+    expect(unavailable.getStatus()).toBe('unlocked')
+    env.protector.available = true
+    expect(env.createManager().tryAutoUnlock()).toBe(false)
+  })
+
+  it('persists strict portable mode, blocks persistent unlock and permits explicit disable (R-05)', () => {
+    const first = env.createManager()
+    first.initialize(PASSWORD)
+    first.lock()
+    first.unlock(PASSWORD, 'until_revoked')
+    expect(env.recordFiles()).toHaveLength(1)
+
+    const strict = first.restoreStrictMode()
+    expect(strict.strictMode).toBe(true)
+    expect(strict.status).toBe('locked')
+    expect(strict.unlockMode).toBe('always_ask')
+    expect(strict.currentAuthorization).toBeUndefined()
+    expect(env.recordFiles()).toEqual([])
+    expect(clockFiles(env)).toEqual([])
+    expect(fs.existsSync(env.trustedDeviceDir)).toBe(false)
+
+    fs.rmSync(env.trustedDeviceDir, { recursive: true, force: true })
+    const strictManager = env.createManager()
+    expect(strictManager.getPublicStatus().strictMode).toBe(true)
+    expect(strictManager.tryAutoUnlock()).toBe(false)
+    expect(fs.existsSync(env.trustedDeviceDir)).toBe(false)
+    for (const modality of ['24h', '7d', 'until_revoked'] as const) {
+      expect(() => strictManager.unlock(PASSWORD, modality)).toThrow(CredentialVaultError)
+      try {
+        strictManager.unlock(PASSWORD, modality)
+      } catch (error) {
+        expect((error as CredentialVaultError).code).toBe('TRUSTED_DEVICE_STRICT_MODE')
+      }
+      expect(strictManager.getStatus()).toBe('locked')
+    }
+    expect(fs.existsSync(env.trustedDeviceDir)).toBe(false)
+    strictManager.unlock(PASSWORD)
+    expect(strictManager.getStatus()).toBe('unlocked')
+    expect(strictManager.disableStrictMode().strictMode).toBe(false)
+
+    const afterDisable = env.createManager()
+    expect(afterDisable.getPublicStatus().strictMode).toBe(false)
+    afterDisable.unlock(PASSWORD, 'until_revoked')
+    expect(env.recordFiles()).toHaveLength(1)
+    expect(env.createManager().tryAutoUnlock()).toBe(true)
+  })
+
+  it('revokes old rows individually without invalidating the current authorization (A-03 / R-07)', () => {
+    const first = env.createManager()
+    first.initialize(PASSWORD)
+    first.lock()
+    first.unlock(PASSWORD, 'until_revoked')
+    const [entryA] = first.listTrustedDeviceAuthorizations()
+    const pathA = path.join(env.trustedDeviceDir, `${entryA.id}.json`)
+    const contentA = fs.readFileSync(pathA)
+    expect(contentA.length).toBeGreaterThan(0)
+
+    first.lock()
+    first.unlock(PASSWORD, 'until_revoked')
+    const [entryB] = first.listTrustedDeviceAuthorizations()
+    expect(entryB.isCurrent).toBe(true)
+    expect(entryA.id).not.toBe(entryB.id)
+    expect(env.recordFiles()).toHaveLength(1)
+
+    fs.writeFileSync(pathA, contentA)
+    const listed = first.listTrustedDeviceAuthorizations()
+    expect(listed.find((entry) => entry.id === entryA.id)).toMatchObject({ isCurrent: false })
+    expect(listed.find((entry) => entry.id === entryB.id)).toMatchObject({ isCurrent: true })
+
+    const tokenBeforeRowRevoke = env.readVaultFile().trust!.token
+    first.revokeTrustedDeviceAuthorization(entryA.id)
+    expect(env.readVaultFile().trust!.token).toBe(tokenBeforeRowRevoke)
+    expect(env.recordFiles().map((file) => path.basename(file))).toEqual([`${entryB.id}.json`])
+    const stillCurrent = env.createManager()
+    expect(stillCurrent.tryAutoUnlock()).toBe(true)
+    expect(stillCurrent.getPublicStatus().unlockMode).toBe('until_revoked')
+
+    const tokenBeforeCurrentRevoke = env.readVaultFile().trust!.token
+    first.revokeTrustedDeviceAuthorization(entryB.id)
+    expect(env.readVaultFile().trust!.token).not.toBe(tokenBeforeCurrentRevoke)
+    expect(env.recordFiles()).toEqual([])
+    expect(env.createManager().tryAutoUnlock()).toBe(false)
+  })
+
+  it('shutdown clears the DEK and records a temporal observation', async () => {
+    const manager = env.createManager()
+    manager.initialize(PASSWORD)
+    manager.lock()
+    manager.unlock(PASSWORD, '24h')
+    const dek = manager.getDekOrThrow()
+    const t0 = env.clock.current.getTime()
+    env.clock.current = new Date(t0 + 60 * 60 * 1000)
+    env.uptime.current += 60 * 60
+    await manager.shutdown()
+    expect(manager.isUnlocked()).toBe(false)
+    expect(dek.every((byte) => byte === 0)).toBe(true)
+    expect(() => manager.getDekOrThrow()).toThrow(CredentialVaultError)
+
+    env.clock.current = new Date(t0 + 30 * 60 * 1000)
+    const rolledBack = env.createManager()
+    expect(rolledBack.tryAutoUnlock()).toBe(false)
   })
 })
 

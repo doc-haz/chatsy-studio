@@ -4,6 +4,8 @@
 > **Base:** v0.3.1 (`b5393e94f1`), rama `mission020-trusted-device`.
 > **Alcance:** resolver el hallazgo residual M-03 de rutas privadas en `docs/NORTON_DETECTIONS.md`, auditar los archivos incluidos en el empaquetado y añadir controles automatizados contra recurrencias.
 > **Restricciones respetadas:** no se sobrescribió el ZIP histórico v0.3.1 ni sus checksums; no se generó un artefacto oficial nuevo; no se publicó nada; no se accedió a CHATSY HOME, CHATSY DRIVE real, credenciales, conversaciones ni información clínica real.
+>
+> **Nota de actualización MISIÓN 020-B (2026-12-21):** la auditoría DIESEL `DIESEL_RELEASE_HYGIENE_AUDIT.md` calificó M-03 como **BLOCKED** por HYG-01 (el CLI de 020 sí imprimía el valor detectado, contradiciendo la afirmación de §3.2), HYG-02 (cobertura limitada de reglas en artefactos), HYG-03 (sin staging/ZIP real) y HYG-04 (sin allowlist completa de staging). La implementación corregida, las pruebas centinela/fixtures y la validación de una candidata interna separada del histórico están en `RELEASE_HYGIENE_REMEDIATION.md` y `MISSION_020B_REPORT.md`. El texto histórico de §3-§4 se conserva con la corrección señalada; no debe citarse como estado actual sin leer la remediación.
 
 ## 1. Hallazgo residual M-03
 
@@ -69,9 +71,9 @@ La auditoría de alta confianza sobre código fuente no encontró rutas reales d
 2. `scripts/chatsy/check-release-hygiene.mjs`:
    - escanea los archivos fuente que se copian al ZIP;
    - con `--unpacked <win-unpacked>` valida el staging real: documentos esperados, ausencia de archivos extra en `docs/`, ausencia de `chatsy-data`, `.env`, `.git`, `.chatsy-test-credentials`, coincidencia byte a byte con la fuente saneada y escaneo de `chatsy-portable.json`, `SHA256SUMS.txt`, `LICENSE.electron.txt` y `LICENSES.chromium.html`;
-   - falla con código distinto de 0 y reporta archivo/línea/regla sin imprimir secretos encontrados.
+   - falla con código distinto de 0 y reporta archivo/línea/regla sin imprimir secretos encontrados **en la implementación 020-B**. Nota de verdad de estado: en 020 original esta afirmación era falsa (HYG-01): el finding incluía `finding.match` y el CLI lo imprimía; DIESEL lo reprodujo con centinelas sintéticos. Corregido en 020-B con salida sanitizada y pruebas de regresión.
 3. `scripts/chatsy/build-portable-zip.mjs`: importa `PACKAGED_CHATSY_DOCS` y ejecuta `check-release-hygiene.mjs --unpacked` **antes** de generar checksums internos, ZIP o checksums externos.
-4. `scripts/chatsy/check-chatsy-artifacts.mjs`: además de sus marcadores prohibidos existentes, escanea los archivos de texto de `app.asar` y `app.asar.unpacked` con las reglas de alta confianza (rutas de perfil de usuario Windows, tokens conocidos y cabeceras Authorization), sin reportar el valor encontrado.
+4. `scripts/chatsy/check-chatsy-artifacts.mjs`: además de sus marcadores prohibidos existentes, escanea los archivos de texto de `app.asar` y `app.asar.unpacked` con las reglas de alta confianza. **Actualización 020-B:** cubre todas las reglas (PEM, POSIX home, rutas privadas Windows incluidas escapadas JS, ruta de perfil Windows, tokens y cabeceras) con allowlist contextual estrecha para literales de parser PEM legítimos; documenta cobertura de binarios/unpacked. En 020 solo cubría un subconjunto (HYG-02, corregido en `RELEASE_HYGIENE_REMEDIATION.md`).
 5. `package.json`: nuevo script `pnpm chatsy:hygiene:check`.
 6. Pruebas:
    - `scripts/__tests__/release-hygiene.test.ts` (4 pruebas): detección de rutas sintéticas/claves/tokens, permitidos de marcadores, limpieza del árbol actual y bloqueo de staging manipulado/archivos extra.
@@ -84,4 +86,4 @@ pnpm chatsy:hygiene:check
 pnpm exec vitest run --project scripts scripts/__tests__/release-hygiene.test.ts scripts/__tests__/desktop-packaging.test.ts scripts/__tests__/chatsy-i18n-integrity.test.ts
 ```
 
-Resultado: `chatsy:hygiene:check` OK (10 archivos inspeccionados, 0 findings) y 3 archivos de prueba / 16 pruebas en verde. No se ejecutó el empaquetado completo para no sobrescribir `dist/CHATSY-STUDIO-0.3.1-win-x64-portable.zip`; la integración del control en un staging real queda cubierta por pruebas sintéticas y por la ejecución del script sobre la lista fuente. La validación de un staging `win-unpacked` real debe repetirse en la próxima compilación candidata antes de distribuir.
+Resultado histórico de 020: `chatsy:hygiene:check` OK (10 archivos inspeccionados, 0 findings) y 3 archivos de prueba / 16 pruebas en verde. En 020 no se ejecutó el empaquetado completo; la auditoría HYG-03 mantuvo M-03 abierto. **Actualización 020-B:** se construyó y validó una candidata interna separada de `dist/` con staging real, higiene, artefactos, checksums y smoke de ejecución; resultados, hashes y fecha exactos en `RELEASE_HYGIENE_REMEDIATION.md` §5 y `MISSION_020B_REPORT.md` §5. El histórico v0.3.1 sigue intacto y no es publicable.

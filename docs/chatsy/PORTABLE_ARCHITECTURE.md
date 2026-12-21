@@ -104,12 +104,17 @@ CHATSY-STUDIO-0.3.1-win-x64-portable/
 
 `BOOT_CONFIG_PATH` apunta a `chatsy-data/config/boot-config.json` en modo portable.
 
-**Excepción local explícita (MISIÓN 020):** solo las autorizaciones de Trusted Device
-(«Recordar en este equipo») usan almacenamiento protegido del sistema operativo en el
-anfitrión, fuera de `chatsy-data/`. No forman parte del perfil portable, no se copian
-al mover la carpeta ni se sincronizan en la nube. El modo estricto y las modalidades
-`always_ask`/`session` no crean persistencia en el anfitrión. Detalle en
-`TRUSTED_DEVICE_ARCHITECTURE.md` y `TRUSTED_DEVICE_SECURITY.md`.
+**Excepción local explícita (MISIÓN 020 / 020-B):** en modo portable, solo la opción
+explícita de Trusted Device («Recordar en este equipo») usa almacenamiento protegido
+del sistema operativo en el anfitrión, fuera de `chatsy-data/`. No forma parte del
+perfil portable, no se copia al mover la carpeta ni se sincroniza en la nube. Las
+modalidades `always_ask`/`session` no crean persistencia en el anfitrión. El **modo
+portable estricto** es una bandera persistida (`trust.strictMode=true`) que deshabilita
+las modalidades persistentes, impide el auto-desbloqueo sin escribir en el anfitrión y
+elimina las autorizaciones locales y el directorio vacío; resolver la ruta no lo crea
+automáticamente. Se activa con «Restaurar modo estricto» y solo se desactiva mediante
+una acción explícita. Detalle en `TRUSTED_DEVICE_ARCHITECTURE.md` y
+`TRUSTED_DEVICE_SECURITY.md`.
 
 ## 4. Secuencia de arranque y validación de almacenamiento
 
@@ -232,8 +237,11 @@ permanece vigente.
   recientes del shell o almacenes de certificados) pueden mantener estado fuera de la
   carpeta; la aplicación no registra asociaciones ni escribe en el Registro.
 - La carpeta portable debe ser escribible y no puede estar en una ruta de solo lectura.
-- Trusted Device (MISIÓN 020) es la única excepción persistente en el anfitrión:
-  `%APPDATA%\ChatsyStudio\trusted-devices` (o equivalente) queda fuera de la carpeta
-  portable. En otro usuario/equipo no se puede descifrar; en el mismo usuario/equipo el
-  cambio de letra de unidad o carpeta no rompe la autorización. Las copias antiguas y
-  los equipos desconectados no se revocan remotamente; ver `TRUSTED_DEVICE_SECURITY.md`.
+- Trusted Device (MISIÓN 020) es la única excepción persistente opt-in en el
+  anfitrión: `%APPDATA%\ChatsyStudio\trusted-devices` (o equivalente) queda fuera de la
+  carpeta portable y solo se escribe si el usuario elige una modalidad persistente y el
+  modo estricto no está activo. En otro usuario/equipo no se puede descifrar; en el
+  mismo usuario/equipo el cambio de letra de unidad o carpeta no rompe la
+  autorización. El modo portable estricto bloquea esa excepción y borra las
+  autorizaciones locales. Las copias antiguas y los equipos desconectados no se revocan
+  remotamente; ver `TRUSTED_DEVICE_SECURITY.md`.

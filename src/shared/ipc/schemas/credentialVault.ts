@@ -7,11 +7,14 @@ const vaultPasswordSchema = z.string().min(8).max(1024)
 const persistentModalitySchema = z.enum(['24h', '7d', 'until_revoked'])
 const unlockModeSchema = z.enum(['always_ask', 'session', '24h', '7d', 'until_revoked'])
 
+const authorizationStatusSchema = z.enum(['active', 'expired', 'corrupt', 'unverified'])
+
 const currentAuthorizationSchema = z.object({
-  status: z.enum(['active', 'expired', 'corrupt']),
+  status: authorizationStatusSchema,
   modality: persistentModalitySchema.optional(),
   authorizedAt: z.string().optional(),
-  expiresAt: z.string().nullable().optional()
+  expiresAt: z.string().nullable().optional(),
+  reason: z.string().max(120).optional()
 })
 
 const trustedAuthorizationSchema = z.object({
@@ -20,7 +23,7 @@ const trustedAuthorizationSchema = z.object({
   modality: persistentModalitySchema.nullable(),
   authorizedAt: z.string().nullable(),
   expiresAt: z.string().nullable(),
-  status: z.enum(['active', 'expired', 'corrupt'])
+  status: authorizationStatusSchema
 })
 
 const vaultStatusSchema = z.object({
@@ -32,6 +35,7 @@ const vaultStatusSchema = z.object({
   updatedAt: z.string().optional(),
   lastError: z.string().max(300).optional(),
   unlockMode: unlockModeSchema,
+  strictMode: z.boolean(),
   trustedDeviceAvailable: z.boolean(),
   trustedDeviceBackend: z.string().max(64).optional(),
   trustedDeviceReason: z.enum(['unavailable', 'insecure_backend', 'unsupported_platform', 'not_ready']).optional(),
@@ -143,6 +147,10 @@ export const credentialVaultRequestSchemas = {
     output: vaultStatusSchema
   }),
   'credential_vault.trusted_devices.restore_strict': defineRoute({
+    input: z.void(),
+    output: vaultStatusSchema
+  }),
+  'credential_vault.trusted_devices.disable_strict': defineRoute({
     input: z.void(),
     output: vaultStatusSchema
   })

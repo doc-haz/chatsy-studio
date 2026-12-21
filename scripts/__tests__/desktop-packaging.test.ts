@@ -55,6 +55,15 @@ describe('desktop packaging', () => {
     expect(script).toContain("return hashFile(filePath, 'sha512')")
   })
 
+  it('keeps the internal candidate mode separate from official dist artifacts', () => {
+    const script = readFileSync(path.join(projectRoot, 'scripts/chatsy/build-portable-zip.mjs'), 'utf8')
+    expect(script).toContain('--candidate-label')
+    expect(script).toContain('INTERNAL-CANDIDATE')
+    expect(script).toContain('Experimental candidate output must be separate from the official dist directory')
+    expect(script).toContain('internalCandidate: true')
+    expect(script).toContain('distributable: false')
+  })
+
   it.each([
     ['2.1.0', 'latest'],
     ['2.1.0-rc.1', 'rc'],

@@ -25,6 +25,7 @@ import { initCrashTelemetry } from '@main/core/preboot/crashTelemetry'
 import { runLegacyUpgradeGate } from '@main/core/preboot/legacyUpgradeGate'
 import { assertPortableStorageReady, showPortableStorageFatalError } from '@main/core/preboot/portableStorage'
 import { requireSingleInstance } from '@main/core/preboot/singleInstance'
+import { runPrebootAutoUnlockSequence } from '@main/core/preboot/startupSequence'
 import {
   completeUpdaterStartupHealth,
   reportUpdaterStartupFailure,
@@ -80,51 +81,43 @@ protocol.registerSchemesAsPrivileged([
 
 const logger = loggerService.withContext('MainEntry')
 
-let autoUnlockedFromTrustedDevice = false
-// Register before startApp() awaits app.whenReady() so a trusted-device
-// authorization unlocks the DEK before any WhenReady service can read secrets.
-void app.whenReady().then(() => {
-  try {
-    autoUnlockedFromTrustedDevice = attemptCredentialVaultAutoUnlock()
-  } catch (error) {
-    logger.warn('Credential vault auto-unlock skipped', error as Error)
-  }
-})
-
 const startApp = async () => {
-  // Pending native update transactions are reconciled before any data reset,
-  // restore promotion, migration or service opens user files.
-  const updaterResult = await runUpdaterPrebootGate()
-  if (updaterResult === 'handled') return
-
-  // Reset before backup, migration, or services open user data.
-  runDataReset()
-
-  // userData relocation: a pending/failed relocation makes this a dedicated
-  // relocation launch (execute or explain, then relaunch) before any service
-  // opens files under the source tree. See services/userDataRelocation/README.md.
-  const relocationResult = await runUserDataRelocation()
-  if (relocationResult === 'handled') return
-
-  // Backup-restore gate: swap in a staged restored DB (if any) before the v2
-  // migration gate reads the DB. An isolated restore launch must relaunch
-  // before services can use the path registry's original session snapshot.
-  const restoreResult = await runBackupRestoreGate(isolatedRestoreSession)
-  if (restoreResult === 'handled') return
-
-  const upgradeResult = await runLegacyUpgradeGate()
-  if (upgradeResult === 'handled') return
-
-  // The toolkit uses the executable path in development, which can exceed Windows' AUMID limit.
-  // Establish the edition identity before bootstrap creates windows or notifications.
-  if (process.platform === 'win32') {
-    app.setAppUserModelId(`${getApplicationId()}${app.isPackaged ? '' : '.Development'}`)
-  }
+  // Single startup state machine: pending update transactions are reconciled,
+  // then reset, relocation, restore and legacy gates run before Electron is
+  // ready or any service opens user files. Only after every gate finishes may
+  // the trusted-device auto-unlock derive a DEK from the final vault state.
+  const startup = await runPrebootAutoUnlockSequence({
+    runUpdaterPrebootGate,
+    // Reset before backup, migration, or services open user data.
+    runDataReset,
+    // userData relocation: a pending/failed relocation makes this a dedicated
+    // relocation launch (execute or explain, then relaunch) before any service
+    // opens files under the source tree. See services/userDataRelocation/README.md.
+    runUserDataRelocation,
+    // Backup-restore gate: swap in a staged restored DB (if any) before the v2
+    // migration gate reads the DB. An isolated restore launch must relaunch
+    // before services can use the path registry's original session snapshot.
+    runBackupRestoreGate: () => runBackupRestoreGate(isolatedRestoreSession),
+    runLegacyUpgradeGate,
+    beforeReady: async () => {
+      // The toolkit uses the executable path in development, which can exceed Windows' AUMID limit.
+      // Establish the edition identity before bootstrap creates windows or notifications.
+      if (process.platform === 'win32') {
+        app.setAppUserModelId(`${getApplicationId()}${app.isPackaged ? '' : '.Development'}`)
+      }
+      await app.whenReady()
+    },
+    attemptAutoUnlock: attemptCredentialVaultAutoUnlock,
+    onAutoUnlockError: (error) => {
+      logger.warn('Credential vault auto-unlock skipped', error as Error)
+    }
+  })
+  if (startup.status === 'handled') return
+  const autoUnlockedFromTrustedDevice = startup.autoUnlocked
 
   application.registerAll(serviceList)
   const bootstrapPromise = application.bootstrap(watchDatabaseUpgradeWindow)
 
-  await app.whenReady()
   // Wait for lifecycle bootstrap (all core services are now ready)
   await bootstrapPromise
 

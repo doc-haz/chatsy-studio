@@ -487,6 +487,10 @@ export async function restoreStrictCredentialVaultMode(): Promise<ReturnType<typ
   return status
 }
 
+export function disableStrictCredentialVaultMode(): ReturnType<typeof credentialVault.getPublicStatus> {
+  return credentialVault.disableStrictMode()
+}
+
 async function collectCredentialSnapshot(): Promise<CredentialBackupSnapshotV1> {
   const db = application.get('DbService').getDb()
   const providers = db

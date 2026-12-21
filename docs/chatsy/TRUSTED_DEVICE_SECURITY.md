@@ -2,6 +2,7 @@
 
 > **Base:** v0.3.1 + MISIÓN 020.
 > **Estado:** controles implementados y probados con protectores simulados; validación física/Linux y auditoría independiente pendientes.
+> **Actualización MISIÓN 020-B:** se documentan la revocación fail-closed, el ancla temporal, la verificación de estado, el modo estricto persistido, el cierre ordenado y el límite honesto del reloj local. Ver `TRUSTED_DEVICE_REMEDIATION_REPORT.md`.
 > **Documento relacionado:** [TRUSTED_DEVICE_ARCHITECTURE.md](TRUSTED_DEVICE_ARCHITECTURE.md), [CREDENTIAL_VAULT.md](CREDENTIAL_VAULT.md).
 
 ## 1. Modelo de amenazas y activos
@@ -49,6 +50,24 @@ Fuera de alcance: malware con la misma cuenta de usuario y privilegios equivalen
 - Registro de autorización: archivo JSON `<vaultBinding>.json`, límite de 16 KiB, validación estricta de estructura, fechas ISO, modalidad y longitudes; se rechazan symlinks y archivos no regulares; escritura atómica `tmp` + `rename` con `0600`.
 - Se comprueba que `expiresAt` corresponda exactamente a `authorizedAt + 24h/7d` o `null` para `until_revoked`.
 - Un registro vencido nunca descifra la DEK y se considera fallo cerrado; la UI muestra el estado vencido y ofrece revocarlo.
+- **Ancla temporal (MISIÓN 020-B):** archivo `<vaultFingerprint>.clock` con
+  `highWaterMs` y `uptimeSeconds`, protegido con el mismo protector del SO y validado
+  antes de conceder la DEK. Un ancla ausente, corrupta o no descifrable deja el estado
+  `unverified` y falla cerrado; un reloj anterior al high-water mark más allá de la
+  tolerancia de 60 s o inconsistente con el uptime se rechaza (`clock_rollback` /
+  `clock_future`). El high-water mark se actualiza al crear la autorización, al
+  auto-desbloquear, al detectar expiración y al cerrar ordenadamente.
+- **Verificación de estado (MISIÓN 020-B):** `verifyCurrent` valida estructura,
+  protector disponible, descifrado autenticado del AAD y ancla temporal. El estado
+  público distingue `active`, `expired`, `corrupt` y `unverified`; si el intento de
+  auto-desbloqueo falló, no se presenta `active` ni modalidad persistente efectiva.
+- **Semántica de revocación por fila (MISIÓN 020-B):** revocar una fila antigua
+  elimina solo ese archivo; solo la fila actual (`id === currentBinding`) rota el
+  `trust.token`. La UI etiqueta la fila actual como revocación actual.
+- **Modo estricto persistido (MISIÓN 020-B):** `trust.strictMode=true` bloquea
+  modalidades persistentes con `TRUSTED_DEVICE_STRICT_MODE`, deshabilita el opt-in en
+  la UI, impide el auto-desbloqueo sin escrituras en el anfitrión y limpia
+  autorizaciones y anclas locales. Solo se desactiva de forma explícita.
 
 ### 2.3 Protección del sistema operativo (FASE C)
 
@@ -90,13 +109,15 @@ Fuera de alcance: malware con la misma cuenta de usuario y privilegios equivalen
 
 | Evento | Efecto en el perfil actualizado |
 |---|---|
-| Cambio de contraseña maestra | Nuevo `wrappedKey`, nueva sal scrypt, `vaultFingerprint` distinto, `trust.token` rotado y registros antiguos eliminados |
-| Bloqueo manual | DEK limpia, `manualLocked` en el proceso, token rotado y registros del vault eliminados |
-| Revocar autorización actual | Token rotado, binding inválido y registros eliminados; la modalidad efectiva vuelve a `always_ask` |
-| Revocar una autorización conocida | Se elimina el registro; si pertenece al vault actual se rota el token |
-| Olvidar todos los equipos autorizados | Token del vault actual rotado y todos los registros `.json` locales eliminados |
-| Restaurar modo estricto | DEK limpia, bloqueo, token rotado, registros eliminados y modalidad `always_ask` |
-| Expiración 24 h / 7 días | El registro existe pero `now >= expiresAt`; el auto-desbloqueo falla cerrado |
+| Cambio de contraseña maestra | Nuevo `wrappedKey`, nueva sal scrypt, `vaultFingerprint` distinto, `trust.token` rotado y registros/anclas antiguos eliminados |
+| Bloqueo manual | DEK limpia, `manualLocked` en el proceso, `trust.token` rotado siempre (aunque el almacén esté ausente o ilegible), limpieza secundaria de registros y ancla; si el vault no se puede escribir se propaga el error y se escribe un marcador de revocación pendiente cuando es posible |
+| Revocar autorización actual | `trust.token` rotado sin depender de enumerar el almacén, binding inválido y registros eliminados; la modalidad efectiva vuelve a `always_ask` |
+| Revocar una autorización conocida antigua | Se elimina solo ese registro; no se toca la autorización actual ni el token. Un registro antiguo no puede desbloquear porque su binding/AAD pertenece a un token anterior |
+| Desbloqueo `always_ask` / `session` | Rota el `trust.token` siempre que exista y revoca la autorización persistente previa; un fallo de escritura impide el desbloqueo y deja marcador pendiente |
+| Olvidar todos los equipos autorizados | Token del vault actual rotado y todos los archivos locales de autorizaciones/anclas eliminados |
+| Restaurar modo estricto | DEK limpia, bloqueo, `trust.strictMode=true` persistido, token rotado, registros/anclas eliminados y modalidad `always_ask` |
+| Expiración 24 h / 7 días | El registro existe pero `now >= expiresAt` o el ancla temporal/reloj son inconsistentes; el auto-desbloqueo falla cerrado y el high-water mark se actualiza |
+| Cierre ordenado | `CredentialVaultLifecycleService.onStop()` llama a `shutdown()`: DEK sobrescrita con ceros, `manualLocked`, actualización de mejor esfuerzo del ancla temporal |
 
 La rotación de `trust.token` cambia `vaultBinding`, que forma parte del AAD de `wrappedDek` y del nombre del archivo. Una copia del registro anterior no puede descifrar la DEK del perfil actualizado aunque se renombre o se manipulen sus metadatos: el tag AES-GCM falla.
 
@@ -107,7 +128,9 @@ La rotación de `trust.token` cambia `vaultBinding`, que forma parte del AAD de 
 3. **Perfil actualizado en otro equipo:** al copiar el perfil actualizado (`vault.json` con token rotado) a otro equipo, el registro local antiguo de ese equipo deja de coincidir con el binding y el auto-desbloqueo falla; se pide contraseña maestra.
 4. **Mismo usuario y mismo equipo:** la autorización local es válida para ese entorno de seguridad. Cualquier proceso o persona que use la misma cuenta del sistema operativo y pueda acceder al almacén protegido del SO o a la sesión de la app puede aprovecharla. Por eso la UI advierte sobre equipos compartidos.
 5. **Respaldos cifrados de credenciales:** no contienen autorizaciones de dispositivo; restaurar un respaldo no crea ni restaura una autorización local. El respaldo del vault en sí (copia de `vault.json` + respaldos) tampoco incluye la autorización del anfitrión.
-6. **Modo estricto:** no crea autorizaciones persistentes. Al bloquear, cerrar o restaurar modo estricto se pide la contraseña maestra en cualquier equipo compatible.
+6. **Modo estricto:** es una bandera persistida que bloquea modalidades persistentes y limpia el almacén local. Al bloquear, cerrar o restaurar modo estricto se pide la contraseña maestra en cualquier equipo compatible; solo una acción explícita lo desactiva.
+7. **Reloj local mientras la app está cerrada (límite honesto de MISIÓN 020-B):** el ancla temporal detecta retrocesos observados mientras la app está en ejecución o frente al último high-water mark guardado, y rechaza creaciones con reloj adelantado corregido. No existe una fuente de tiempo confiable externa (TSA/TPM): si el reloj se manipula mientras la app está completamente cerrada y nunca se observó un instante posterior, el TTL de 24 h/7 d no puede garantizarse contra un administrador local que controle el reloj. Esta limitación se documenta y no se presenta como expiración criptográficamente exacta ante ese adversario.
+8. **Marcador de revocación pendiente:** si el vault no se puede escribir al revocar, el marcador `vault.trust-revocation.json` junto al vault impide el auto-desbloqueo hasta una autenticación explícita; si tampoco puede escribirse el marcador, la operación se propaga como error y el vault queda bloqueado en memoria. Un atacante con control total del perfil puede borrar el marcador, pero en ese escenario también puede manipular el vault y se encuentra fuera del modelo de amenaza.
 
 ## 5. Aislamiento entre procesos y registro
 
@@ -125,5 +148,6 @@ La rotación de `trust.token` cambia `vaultBinding`, que forma parte del AAD de 
 - **Memoria del proceso:** mientras está desbloqueado, la DEK y los secretos descifrados existen en memoria; malware en la misma sesión puede leerlos.
 - **Protección del SO:** `safeStorage` en Windows depende de DPAPI y del `Local State` del perfil; en Linux depende de un keyring desbloqueado; si el usuario cambia la contraseña del keyring o el backend rota la clave, la autorización puede dejar de descifrarse y se pedirá contraseña maestra.
 - **Copias antiguas/equipos desconectados:** documentadas en §4.2; no hay revocación remota.
-- **Auditoría independiente:** DIESEL debe revisar el diseño y las pruebas antes de considerar la funcionalidad aprobada definitivamente.
-- **M-03:** la documentación empaquetada fue saneada y existe un control automático; el ZIP histórico v0.3.1 permanece intacto con la copia antigua del documento y no debe distribuirse como si estuviera saneado. Ver `RELEASE_HYGIENE_REPORT.md`.
+- **Auditoría independiente:** DIESEL debe revisar el diseño y las pruebas de la remediación 020-B antes de considerar la funcionalidad aprobada definitivamente. Los hallazgos de auditoría solo se cierran tras reauditoría independiente.
+- **M-03:** la documentación empaquetada fue saneada, el control sanitiza diagnósticos, cubre PEM/rutas POSIX/rutas privadas Windows/tokens y valida una allowlist de staging; la candidata interna de 020-B se construyó y validó por separado sin tocar el histórico v0.3.1. El ZIP histórico v0.3.1 permanece intacto con la copia antigua del documento y no debe distribuirse como si estuviera saneado. Ver `RELEASE_HYGIENE_REPORT.md` y `RELEASE_HYGIENE_REMEDIATION.md`.
+- **SEC-01, SEC-02, SEC-03 y G7:** siguen abiertos/fuera de alcance; TDA no los corrige y la publicación pública sigue bloqueada.

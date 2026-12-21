@@ -22,8 +22,13 @@ export const PERSISTENT_UNLOCK_MODALITIES: readonly PersistentUnlockModality[] =
 export const TRUSTED_DEVICE_RECORD_FORMAT = 'chatsy-trusted-device' as const
 export const TRUSTED_DEVICE_RECORD_VERSION = 1 as const
 export const TRUSTED_DEVICE_AAD_PREFIX = 'chatsy-trusted-device:v1' as const
+export const TRUSTED_DEVICE_CLOCK_FORMAT = 'chatsy-trusted-device-clock' as const
+export const TRUSTED_DEVICE_CLOCK_VERSION = 1 as const
+/** Maximum tolerated backward wall-clock drift (NTP/manual minor corrections). */
+export const TEMPORAL_CLOCK_TOLERANCE_MS = 60_000
 
 const MAX_RECORD_FILE_BYTES = 16 * 1024
+const MAX_CLOCK_FILE_BYTES = 16 * 1024
 const HEX_64 = /^[a-f0-9]{64}$/
 const BASE64_PATTERN = /^[A-Za-z0-9+/]+={0,2}$/
 
@@ -45,30 +50,102 @@ export interface TrustedDeviceRecordV1 {
   readonly wrappedDek: SealedValueV1
 }
 
+export type TrustedDeviceAuthorizationStatus = 'active' | 'expired' | 'corrupt' | 'unverified'
+
 export interface TrustedDeviceAuthorizationSummary {
   readonly id: string
   readonly isCurrent: boolean
   readonly modality: PersistentUnlockModality | null
   readonly authorizedAt: string | null
   readonly expiresAt: string | null
-  readonly status: 'active' | 'expired' | 'corrupt'
+  readonly status: TrustedDeviceAuthorizationStatus
 }
 
 export type CurrentAuthorizationDescription =
   | { readonly status: 'none' }
   | {
-      readonly status: 'active' | 'expired' | 'corrupt'
+      readonly status: Exclude<TrustedDeviceAuthorizationStatus, 'active'> | 'active'
       readonly id?: string
       readonly modality?: PersistentUnlockModality
       readonly authorizedAt?: string
       readonly expiresAt?: string | null
+      readonly reason?: string
     }
 
 export type PublicCurrentAuthorization = Exclude<CurrentAuthorizationDescription, { status: 'none' }>
 
+export interface TemporalObservation {
+  readonly wallNowMs: number
+  readonly uptimeSeconds: number
+}
+
+export type TrustedDeviceUnlockFailureReason =
+  | 'none'
+  | 'expired'
+  | 'corrupt'
+  | 'invalid'
+  | 'unavailable'
+  | 'store_unreadable'
+  | 'clock_absent'
+  | 'clock_corrupt'
+  | 'clock_rollback'
+  | 'clock_future'
+  | 'clock_persist_failed'
+
 export type TrustedDeviceUnlockResult =
   | { readonly ok: true; readonly dek: Buffer; readonly modality: PersistentUnlockModality }
-  | { readonly ok: false; readonly reason: 'none' | 'expired' | 'corrupt' | 'invalid' | 'unavailable' }
+  | { readonly ok: false; readonly reason: TrustedDeviceUnlockFailureReason }
+
+export type TrustedDeviceDirectoryState = 'absent' | 'readable' | 'unreadable'
+
+export type TemporalStateReadResult =
+  | { readonly status: 'valid'; readonly highWaterMs: number; readonly uptimeSeconds: number }
+  | { readonly status: 'missing' }
+  | { readonly status: 'corrupt' }
+  | { readonly status: 'unavailable' }
+
+interface TrustedDeviceTemporalPayloadV1 {
+  readonly version: typeof TRUSTED_DEVICE_CLOCK_VERSION
+  readonly vaultFingerprint: string
+  readonly highWaterMs: number
+  readonly uptimeSeconds: number
+}
+
+export interface DeleteFingerprintResult {
+  readonly removed: number
+  readonly directoryState: TrustedDeviceDirectoryState
+  readonly ok: boolean
+}
+
+type TemporalBaselineResult =
+  | {
+      readonly ok: true
+      readonly highWaterMs: number
+      readonly uptimeSeconds: number
+    }
+  | { readonly ok: false; readonly reason: 'clock_rollback' | 'clock_future' }
+
+type PreparedRecordResult =
+  | {
+      readonly ok: true
+      readonly status: 'active'
+      readonly dek: Buffer
+      readonly fingerprint: string
+      readonly nextHighWaterMs: number
+      readonly nextUptimeSeconds: number
+    }
+  | {
+      readonly ok: false
+      readonly status: 'expired'
+      readonly fingerprint: string
+      readonly nextHighWaterMs: number
+      readonly nextUptimeSeconds: number
+    }
+  | {
+      readonly ok: false
+      readonly status: 'corrupt' | 'unverified'
+      readonly reason: string
+    }
 
 export function isUnlockModality(value: unknown): value is UnlockModality {
   return typeof value === 'string' && (UNLOCK_MODALITIES as readonly string[]).includes(value)
@@ -175,6 +252,18 @@ function isValidRecordStructure(value: unknown): value is TrustedDeviceRecordV1 
   return true
 }
 
+function isValidTemporalPayload(value: unknown, expectedFingerprint: string): value is TrustedDeviceTemporalPayloadV1 {
+  if (!value || typeof value !== 'object') return false
+  const payload = value as Partial<TrustedDeviceTemporalPayloadV1>
+  if (payload.version !== TRUSTED_DEVICE_CLOCK_VERSION) return false
+  if (payload.vaultFingerprint !== expectedFingerprint) return false
+  if (typeof payload.highWaterMs !== 'number' || !Number.isFinite(payload.highWaterMs)) return false
+  if (payload.highWaterMs < 0 || payload.highWaterMs > 8.64e15) return false
+  if (typeof payload.uptimeSeconds !== 'number' || !Number.isFinite(payload.uptimeSeconds)) return false
+  if (payload.uptimeSeconds < 0) return false
+  return true
+}
+
 function safeRecordId(value: string): boolean {
   return (
     typeof value === 'string' &&
@@ -190,6 +279,7 @@ export interface TrustedDeviceStoreOptions {
   readonly directory: string
   readonly protector: OsSecretProtector
   readonly now?: () => Date
+  readonly uptimeSeconds?: () => number
 }
 
 /**
@@ -199,21 +289,56 @@ export interface TrustedDeviceStoreOptions {
  * random key protected by the OS secure store (DPAPI/Keychain/Secret Service).
  * The wrapped DEK is authenticated with the vault fingerprint + trust token,
  * so copied records cannot unlock a rotated vault (manual lock, password
- * change or global revocation).
+ * change or global revocation). A separate OS-protected temporal anchor stores
+ * a monotonic high-water mark and uptime observation per vault fingerprint.
  */
 export class TrustedDeviceStore {
   private readonly directory: string
   private readonly protector: OsSecretProtector
   private readonly now: () => Date
+  private readonly uptimeSeconds: () => number
 
   constructor(options: TrustedDeviceStoreOptions) {
     this.directory = options.directory
     this.protector = options.protector
     this.now = options.now ?? (() => new Date())
+    this.uptimeSeconds = options.uptimeSeconds ?? (() => 0)
   }
 
   public getStatus(): OsSecretProtectorStatus {
     return this.protector.status()
+  }
+
+  public getDirectoryState(): TrustedDeviceDirectoryState {
+    try {
+      const stat = fs.lstatSync(this.directory)
+      if (!stat.isDirectory() || stat.isSymbolicLink()) return 'unreadable'
+      fs.readdirSync(this.directory)
+      return 'readable'
+    } catch (error) {
+      if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return 'absent'
+      return 'unreadable'
+    }
+  }
+
+  private readRecordFilesStrict():
+    | { readonly state: 'absent' }
+    | { readonly state: 'unreadable' }
+    | { readonly state: 'readable'; readonly files: string[] } {
+    try {
+      const stat = fs.lstatSync(this.directory)
+      if (!stat.isDirectory() || stat.isSymbolicLink()) return { state: 'unreadable' }
+      return {
+        state: 'readable',
+        files: fs
+          .readdirSync(this.directory)
+          .filter((name) => name.endsWith('.json'))
+          .sort()
+      }
+    } catch (error) {
+      if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return { state: 'absent' }
+      return { state: 'unreadable' }
+    }
   }
 
   private recordPath(id: string): string {
@@ -226,6 +351,13 @@ export class TrustedDeviceStore {
       throw new CredentialVaultError('TRUSTED_DEVICE_CORRUPT', 'La autorización local no es válida')
     }
     return filePath
+  }
+
+  private clockPath(fingerprint: string): string {
+    if (!HEX_64.test(fingerprint)) {
+      throw new CredentialVaultError('TRUSTED_DEVICE_CORRUPT', 'El estado temporal local no es válido')
+    }
+    return path.join(this.directory, `${fingerprint}.clock`)
   }
 
   private readRecordAt(filePath: string): { ok: true; record: TrustedDeviceRecordV1 } | { ok: false } {
@@ -241,26 +373,11 @@ export class TrustedDeviceStore {
     }
   }
 
-  private listRecordFiles(): string[] {
-    try {
-      if (!fs.existsSync(this.directory)) return []
-      const stat = fs.lstatSync(this.directory)
-      if (!stat.isDirectory() || stat.isSymbolicLink()) return []
-      return fs
-        .readdirSync(this.directory)
-        .filter((name) => name.endsWith('.json'))
-        .sort()
-    } catch {
-      return []
-    }
-  }
-
-  private writeRecord(record: TrustedDeviceRecordV1): void {
-    const filePath = this.recordPath(record.vaultBinding)
+  private atomicWrite(filePath: string, content: string): void {
     const temp = `${filePath}.tmp-${process.pid}-${randomBytes(4).toString('hex')}`
     try {
       fs.mkdirSync(this.directory, { recursive: true, mode: 0o700 })
-      fs.writeFileSync(temp, JSON.stringify(record, null, 2), { encoding: 'utf8', mode: 0o600 })
+      fs.writeFileSync(temp, content, { encoding: 'utf8', mode: 0o600 })
       fs.renameSync(temp, filePath)
       try {
         fs.chmodSync(filePath, 0o600)
@@ -271,7 +388,7 @@ export class TrustedDeviceStore {
       try {
         fs.rmSync(temp, { force: true })
       } catch {
-        // Ignore cleanup failures; the temp file is never read as an authorization.
+        // Ignore cleanup failures; temp files are never read as authorization.
       }
       throw new CredentialVaultError(
         'TRUSTED_DEVICE_PERSISTENCE_FAILED',
@@ -280,12 +397,234 @@ export class TrustedDeviceStore {
     }
   }
 
+  private writeRecord(record: TrustedDeviceRecordV1): void {
+    this.atomicWrite(this.recordPath(record.vaultBinding), JSON.stringify(record, null, 2))
+  }
+
+  public readTemporalState(fingerprint: string): TemporalStateReadResult {
+    const filePath = this.clockPath(fingerprint)
+    try {
+      const stat = fs.lstatSync(filePath)
+      if (!stat.isFile() || stat.size > MAX_CLOCK_FILE_BYTES) return { status: 'corrupt' }
+      const parsed: unknown = JSON.parse(fs.readFileSync(filePath, 'utf8'))
+      if (!parsed || typeof parsed !== 'object') return { status: 'corrupt' }
+      const outer = parsed as {
+        format?: unknown
+        version?: unknown
+        vaultFingerprint?: unknown
+        protected?: unknown
+      }
+      if (
+        outer.format !== TRUSTED_DEVICE_CLOCK_FORMAT ||
+        outer.version !== TRUSTED_DEVICE_CLOCK_VERSION ||
+        outer.vaultFingerprint !== fingerprint ||
+        typeof outer.protected !== 'string' ||
+        !outer.protected ||
+        outer.protected.length > 8192 ||
+        !BASE64_PATTERN.test(outer.protected)
+      ) {
+        return { status: 'corrupt' }
+      }
+      if (!this.protector.status().available) return { status: 'unavailable' }
+      const protectedPayload = Buffer.from(outer.protected, 'base64')
+      let payloadBuffer: Buffer | null = null
+      try {
+        payloadBuffer = this.protector.unprotect(protectedPayload)
+        const payload: unknown = JSON.parse(payloadBuffer.toString('utf8'))
+        if (!isValidTemporalPayload(payload, fingerprint)) return { status: 'corrupt' }
+        return {
+          status: 'valid',
+          highWaterMs: payload.highWaterMs,
+          uptimeSeconds: payload.uptimeSeconds
+        }
+      } catch {
+        return { status: 'corrupt' }
+      } finally {
+        payloadBuffer?.fill(0)
+      }
+    } catch (error) {
+      if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return { status: 'missing' }
+      return { status: 'corrupt' }
+    }
+  }
+
+  private writeTemporalState(payload: TrustedDeviceTemporalPayloadV1): void {
+    if (!this.protector.status().available) {
+      throw new CredentialVaultError(
+        'TRUSTED_DEVICE_UNAVAILABLE',
+        'El almacenamiento protegido del sistema operativo no está disponible en este equipo'
+      )
+    }
+    let protectedPayload: Buffer | null = null
+    try {
+      protectedPayload = this.protector.protect(Buffer.from(JSON.stringify(payload), 'utf8'))
+      const outer = {
+        format: TRUSTED_DEVICE_CLOCK_FORMAT,
+        version: TRUSTED_DEVICE_CLOCK_VERSION,
+        vaultFingerprint: payload.vaultFingerprint,
+        protected: protectedPayload.toString('base64')
+      }
+      this.atomicWrite(this.clockPath(payload.vaultFingerprint), JSON.stringify(outer, null, 2))
+    } catch (error) {
+      if (error instanceof CredentialVaultError) throw error
+      throw new CredentialVaultError(
+        'TRUSTED_DEVICE_PERSISTENCE_FAILED',
+        'No se pudo guardar el estado temporal de la autorización local'
+      )
+    } finally {
+      protectedPayload?.fill(0)
+    }
+  }
+
+  public removeTemporalState(fingerprint: string): void {
+    if (!HEX_64.test(fingerprint)) return
+    try {
+      fs.rmSync(this.clockPath(fingerprint), { force: true })
+    } catch {
+      // Best-effort cleanup for an obsolete fingerprint.
+    }
+  }
+
+  private defaultObservation(now: Date = this.now()): TemporalObservation {
+    return { wallNowMs: now.getTime(), uptimeSeconds: this.safeUptimeSeconds() }
+  }
+
+  private safeUptimeSeconds(): number {
+    try {
+      const value = this.uptimeSeconds()
+      return Number.isFinite(value) && value >= 0 ? value : 0
+    } catch {
+      return 0
+    }
+  }
+
+  private normalizeObservation(value?: TemporalObservation | Date): TemporalObservation {
+    if (value instanceof Date) {
+      return { wallNowMs: value.getTime(), uptimeSeconds: this.safeUptimeSeconds() }
+    }
+    return value ?? this.defaultObservation()
+  }
+
+  private recordFileState(filePath: string): 'present' | 'missing' | 'unreadable' {
+    try {
+      fs.lstatSync(filePath)
+      return 'present'
+    } catch (error) {
+      if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return 'missing'
+      return 'unreadable'
+    }
+  }
+
+  private evaluateTemporalBaseline(
+    baseline: { readonly highWaterMs: number; readonly uptimeSeconds: number },
+    observation: TemporalObservation
+  ): TemporalBaselineResult {
+    if (!Number.isFinite(observation.wallNowMs) || !Number.isFinite(observation.uptimeSeconds)) {
+      return { ok: false, reason: 'clock_future' }
+    }
+    if (observation.wallNowMs + TEMPORAL_CLOCK_TOLERANCE_MS < baseline.highWaterMs) {
+      return { ok: false, reason: 'clock_rollback' }
+    }
+    if (observation.uptimeSeconds >= baseline.uptimeSeconds) {
+      const uptimeDeltaMs = (observation.uptimeSeconds - baseline.uptimeSeconds) * 1000
+      if (observation.wallNowMs - baseline.highWaterMs + TEMPORAL_CLOCK_TOLERANCE_MS < uptimeDeltaMs) {
+        return { ok: false, reason: 'clock_rollback' }
+      }
+    }
+    const wallAdvanced = observation.wallNowMs >= baseline.highWaterMs
+    return {
+      ok: true,
+      highWaterMs: wallAdvanced ? observation.wallNowMs : baseline.highWaterMs,
+      uptimeSeconds: wallAdvanced ? observation.uptimeSeconds : baseline.uptimeSeconds
+    }
+  }
+
+  private evaluateRecordTemporal(
+    record: TrustedDeviceRecordV1,
+    temporal: Extract<TemporalStateReadResult, { status: 'valid' }>,
+    observation: TemporalObservation
+  ): TemporalBaselineResult {
+    if (observation.wallNowMs + TEMPORAL_CLOCK_TOLERANCE_MS < Date.parse(record.authorizedAt)) {
+      return { ok: false, reason: 'clock_future' }
+    }
+    return this.evaluateTemporalBaseline(temporal, observation)
+  }
+
+  private prepareRecord(
+    record: TrustedDeviceRecordV1,
+    expectedFingerprint: string,
+    observation: TemporalObservation
+  ): PreparedRecordResult {
+    if (record.vaultFingerprint !== expectedFingerprint) {
+      return { ok: false, status: 'corrupt', reason: 'fingerprint' }
+    }
+    if (!this.protector.status().available) {
+      return { ok: false, status: 'unverified', reason: 'protector_unavailable' }
+    }
+    let wrapKey: Buffer | null = null
+    let dek: Buffer | null = null
+    try {
+      wrapKey = this.protector.unprotect(Buffer.from(record.protectedWrapKey, 'base64'))
+      if (wrapKey.length !== 32) return { ok: false, status: 'corrupt', reason: 'integrity' }
+      dek = openBuffer(wrapKey, record.wrappedDek, recordAad(record))
+      if (dek.length !== 32) return { ok: false, status: 'corrupt', reason: 'integrity' }
+    } catch {
+      return { ok: false, status: 'corrupt', reason: 'integrity' }
+    } finally {
+      wrapKey?.fill(0)
+    }
+
+    try {
+      const temporal = this.readTemporalState(record.vaultFingerprint)
+      if (temporal.status === 'missing') {
+        dek.fill(0)
+        return { ok: false, status: 'unverified', reason: 'clock_absent' }
+      }
+      if (temporal.status === 'unavailable') {
+        dek.fill(0)
+        return { ok: false, status: 'unverified', reason: 'protector_unavailable' }
+      }
+      if (temporal.status === 'corrupt') {
+        dek.fill(0)
+        return { ok: false, status: 'unverified', reason: 'clock_corrupt' }
+      }
+      const evaluated = this.evaluateRecordTemporal(record, temporal, observation)
+      if (!evaluated.ok) {
+        dek.fill(0)
+        return { ok: false, status: 'unverified', reason: evaluated.reason }
+      }
+      if (isRecordExpired(record, observation.wallNowMs)) {
+        dek.fill(0)
+        return {
+          ok: false,
+          status: 'expired',
+          fingerprint: record.vaultFingerprint,
+          nextHighWaterMs: evaluated.highWaterMs,
+          nextUptimeSeconds: evaluated.uptimeSeconds
+        }
+      }
+      const activeDek = dek
+      dek = null
+      return {
+        ok: true,
+        status: 'active',
+        dek: activeDek,
+        fingerprint: record.vaultFingerprint,
+        nextHighWaterMs: evaluated.highWaterMs,
+        nextUptimeSeconds: evaluated.uptimeSeconds
+      }
+    } finally {
+      dek?.fill(0)
+    }
+  }
+
   public createAuthorization(
     vaultFile: VaultFileV1,
     dek: Buffer,
     modality: PersistentUnlockModality,
-    now: Date = this.now()
+    observationInput?: TemporalObservation | Date
   ): TrustedDeviceAuthorizationSummary {
+    const observation = this.normalizeObservation(observationInput)
     const trustToken = getVaultTrustToken(vaultFile)
     if (!trustToken) {
       throw new CredentialVaultError('VAULT_MALFORMED_FILE', 'El almacén no tiene token de confianza')
@@ -293,13 +632,23 @@ export class TrustedDeviceStore {
     if (dek.length !== 32) {
       throw new CredentialVaultError('TRUSTED_DEVICE_INVALID', 'La clave del almacén no es válida')
     }
-    const authorizedAtMs = now.getTime()
-    if (!Number.isFinite(authorizedAtMs)) {
-      throw new CredentialVaultError('TRUSTED_DEVICE_INVALID', 'La fecha de autorización no es válida')
+    if (!Number.isFinite(observation.wallNowMs) || !Number.isFinite(observation.uptimeSeconds)) {
+      throw new CredentialVaultError('TRUSTED_DEVICE_CLOCK_INCONSISTENT', 'La fecha de autorización no es válida')
     }
-    const authorizedAt = now.toISOString()
-    const expiresAt = expectedExpiresAt(modality, authorizedAtMs)
+    if (!this.protector.status().available) {
+      throw new CredentialVaultError(
+        'TRUSTED_DEVICE_UNAVAILABLE',
+        'El almacenamiento protegido del sistema operativo no está disponible en este equipo'
+      )
+    }
+    const now = new Date(observation.wallNowMs)
     const vaultFingerprint = computeVaultFingerprint(vaultFile)
+    // Explicit master-password authentication may (re)establish a fresh
+    // temporal baseline, including after a clock correction or corrupt anchor.
+    const nextHighWaterMs = observation.wallNowMs
+    const nextUptimeSeconds = observation.uptimeSeconds
+    const authorizedAt = now.toISOString()
+    const expiresAt = expectedExpiresAt(modality, observation.wallNowMs)
     const vaultBinding = computeVaultBinding(vaultFingerprint, trustToken)
     const meta = { vaultFingerprint, vaultBinding, modality, authorizedAt, expiresAt }
     const aad = recordAad(meta)
@@ -316,13 +665,28 @@ export class TrustedDeviceStore {
         wrappedDek
       }
       this.writeRecord(record)
+      try {
+        this.writeTemporalState({
+          version: TRUSTED_DEVICE_CLOCK_VERSION,
+          vaultFingerprint,
+          highWaterMs: nextHighWaterMs,
+          uptimeSeconds: nextUptimeSeconds
+        })
+      } catch (error) {
+        try {
+          fs.rmSync(this.recordPath(vaultBinding), { force: true })
+        } catch {
+          // The token rotation still invalidates any partial authorization.
+        }
+        throw error
+      }
       return {
         id: vaultBinding,
         isCurrent: true,
         modality,
         authorizedAt,
         expiresAt,
-        status: isRecordExpired(meta, authorizedAtMs) ? 'expired' : 'active'
+        status: isRecordExpired(meta, observation.wallNowMs) ? 'expired' : 'active'
       }
     } catch (error) {
       if (error instanceof CredentialVaultError) throw error
@@ -336,77 +700,185 @@ export class TrustedDeviceStore {
     }
   }
 
-  public describeCurrent(vaultFile: VaultFileV1, now: Date = this.now()): CurrentAuthorizationDescription {
+  private summarizeRecord(
+    record: TrustedDeviceRecordV1,
+    status: TrustedDeviceAuthorizationStatus,
+    isCurrent: boolean
+  ): TrustedDeviceAuthorizationSummary {
+    return {
+      id: record.vaultBinding,
+      isCurrent,
+      modality: record.modality,
+      authorizedAt: record.authorizedAt,
+      expiresAt: record.expiresAt,
+      status
+    }
+  }
+
+  public verifyCurrent(
+    vaultFile: VaultFileV1,
+    observationInput?: TemporalObservation | Date
+  ): CurrentAuthorizationDescription {
+    const observation = this.normalizeObservation(observationInput)
     const trustToken = getVaultTrustToken(vaultFile)
     if (!trustToken) return { status: 'none' }
     const binding = computeVaultBinding(computeVaultFingerprint(vaultFile), trustToken)
+    const directoryState = this.getDirectoryState()
+    if (directoryState === 'unreadable') {
+      return { status: 'unverified', id: binding, reason: 'store_unreadable' }
+    }
+    if (directoryState === 'absent') return { status: 'none' }
     const filePath = path.join(this.directory, `${binding}.json`)
-    if (!fs.existsSync(filePath)) return { status: 'none' }
+    const fileState = this.recordFileState(filePath)
+    if (fileState === 'missing') return { status: 'none' }
+    if (fileState === 'unreadable') {
+      return { status: 'unverified', id: binding, reason: 'store_unreadable' }
+    }
     const loaded = this.readRecordAt(filePath)
     if (!loaded.ok) return { status: 'corrupt', id: binding }
-    const expired = isRecordExpired(loaded.record, now.getTime())
+    const record = loaded.record
+    if (record.vaultFingerprint !== computeVaultFingerprint(vaultFile)) {
+      return { status: 'corrupt', id: binding }
+    }
+    const prepared = this.prepareRecord(record, record.vaultFingerprint, observation)
+    if (prepared.ok) {
+      prepared.dek.fill(0)
+      return {
+        status: 'active',
+        id: binding,
+        modality: record.modality,
+        authorizedAt: record.authorizedAt,
+        expiresAt: record.expiresAt
+      }
+    }
+    if (prepared.status === 'expired') {
+      return {
+        status: 'expired',
+        id: binding,
+        modality: record.modality,
+        authorizedAt: record.authorizedAt,
+        expiresAt: record.expiresAt
+      }
+    }
     return {
-      status: expired ? 'expired' : 'active',
+      status: prepared.status,
       id: binding,
-      modality: loaded.record.modality,
-      authorizedAt: loaded.record.authorizedAt,
-      expiresAt: loaded.record.expiresAt
+      modality: record.modality,
+      authorizedAt: record.authorizedAt,
+      expiresAt: record.expiresAt,
+      reason: prepared.reason
     }
   }
 
-  public hasAuthorizationForVault(vaultFile: VaultFileV1): boolean {
-    const trustToken = getVaultTrustToken(vaultFile)
-    if (!trustToken) return false
-    const fingerprint = computeVaultFingerprint(vaultFile)
-    const currentBinding = computeVaultBinding(fingerprint, trustToken)
-    if (fs.existsSync(path.join(this.directory, `${currentBinding}.json`))) return true
-    for (const name of this.listRecordFiles()) {
-      const loaded = this.readRecordAt(path.join(this.directory, name))
-      if (loaded.ok && loaded.record.vaultFingerprint === fingerprint) return true
-    }
-    return false
-  }
-
-  public tryUnlockCurrent(vaultFile: VaultFileV1, now: Date = this.now()): TrustedDeviceUnlockResult {
+  public tryUnlockCurrent(
+    vaultFile: VaultFileV1,
+    observationInput?: TemporalObservation | Date
+  ): TrustedDeviceUnlockResult {
+    const observation = this.normalizeObservation(observationInput)
     const trustToken = getVaultTrustToken(vaultFile)
     if (!trustToken) return { ok: false, reason: 'none' }
     const fingerprint = computeVaultFingerprint(vaultFile)
     const binding = computeVaultBinding(fingerprint, trustToken)
+    const directoryState = this.getDirectoryState()
+    if (directoryState === 'unreadable') return { ok: false, reason: 'store_unreadable' }
+    if (directoryState === 'absent') return { ok: false, reason: 'none' }
     const filePath = path.join(this.directory, `${binding}.json`)
-    if (!fs.existsSync(filePath)) return { ok: false, reason: 'none' }
+    const fileState = this.recordFileState(filePath)
+    if (fileState === 'missing') return { ok: false, reason: 'none' }
+    if (fileState === 'unreadable') return { ok: false, reason: 'store_unreadable' }
     const loaded = this.readRecordAt(filePath)
     if (!loaded.ok) return { ok: false, reason: 'corrupt' }
     const { record } = loaded
     if (record.vaultFingerprint !== fingerprint) return { ok: false, reason: 'invalid' }
-    if (isRecordExpired(record, now.getTime())) return { ok: false, reason: 'expired' }
-    if (!this.protector.status().available) return { ok: false, reason: 'unavailable' }
-    let wrapKey: Buffer | null = null
-    let dek: Buffer | null = null
+    const prepared = this.prepareRecord(record, fingerprint, observation)
+    if (!prepared.ok) {
+      if (prepared.status === 'expired') {
+        try {
+          this.writeTemporalState({
+            version: TRUSTED_DEVICE_CLOCK_VERSION,
+            vaultFingerprint: prepared.fingerprint,
+            highWaterMs: prepared.nextHighWaterMs,
+            uptimeSeconds: prepared.nextUptimeSeconds
+          })
+        } catch {
+          return { ok: false, reason: 'clock_persist_failed' }
+        }
+        return { ok: false, reason: 'expired' }
+      }
+      if (prepared.status === 'unverified') {
+        switch (prepared.reason) {
+          case 'clock_absent':
+            return { ok: false, reason: 'clock_absent' }
+          case 'clock_corrupt':
+            return { ok: false, reason: 'clock_corrupt' }
+          case 'clock_rollback':
+            return { ok: false, reason: 'clock_rollback' }
+          case 'clock_future':
+            return { ok: false, reason: 'clock_future' }
+          case 'protector_unavailable':
+            return { ok: false, reason: 'unavailable' }
+          default:
+            return { ok: false, reason: 'invalid' }
+        }
+      }
+      return { ok: false, reason: 'corrupt' }
+    }
     try {
-      const protectedWrapKey = Buffer.from(record.protectedWrapKey, 'base64')
-      wrapKey = this.protector.unprotect(protectedWrapKey)
-      if (wrapKey.length !== 32) return { ok: false, reason: 'invalid' }
-      dek = openBuffer(wrapKey, record.wrappedDek, recordAad(record))
-      if (dek.length !== 32) return { ok: false, reason: 'invalid' }
-      const result = dek
-      dek = null
-      return { ok: true, dek: result, modality: record.modality }
+      this.writeTemporalState({
+        version: TRUSTED_DEVICE_CLOCK_VERSION,
+        vaultFingerprint: prepared.fingerprint,
+        highWaterMs: prepared.nextHighWaterMs,
+        uptimeSeconds: prepared.nextUptimeSeconds
+      })
     } catch {
-      return { ok: false, reason: 'invalid' }
-    } finally {
-      wrapKey?.fill(0)
-      dek?.fill(0)
+      prepared.dek.fill(0)
+      return { ok: false, reason: 'clock_persist_failed' }
+    }
+    return { ok: true, dek: prepared.dek, modality: record.modality }
+  }
+
+  /** Best-effort high-water mark update for orderly shutdown while unlocked. */
+  public touchTemporalState(vaultFile: VaultFileV1, observationInput?: TemporalObservation | Date): boolean {
+    const observation = this.normalizeObservation(observationInput)
+    const fingerprint = computeVaultFingerprint(vaultFile)
+    const existing = this.readTemporalState(fingerprint)
+    if (existing.status !== 'valid') return false
+    const baseline = this.evaluateTemporalBaseline(existing, observation)
+    if (!baseline.ok) return false
+    try {
+      this.writeTemporalState({
+        version: TRUSTED_DEVICE_CLOCK_VERSION,
+        vaultFingerprint: fingerprint,
+        highWaterMs: baseline.highWaterMs,
+        uptimeSeconds: baseline.uptimeSeconds
+      })
+      return true
+    } catch {
+      return false
     }
   }
 
-  public list(vaultFile: VaultFileV1 | null, now: Date = this.now()): TrustedDeviceAuthorizationSummary[] {
+  public list(
+    vaultFile: VaultFileV1 | null,
+    observationInput?: TemporalObservation | Date
+  ): TrustedDeviceAuthorizationSummary[] {
+    const observation = this.normalizeObservation(observationInput)
+    const listing = this.readRecordFilesStrict()
+    if (listing.state === 'unreadable') {
+      throw new CredentialVaultError(
+        'TRUSTED_DEVICE_STORE_UNREADABLE',
+        'El directorio de autorizaciones locales no es legible'
+      )
+    }
+    if (listing.state === 'absent') return []
+    const files = listing.files
     let currentBinding: string | null = null
     if (vaultFile) {
       const trustToken = getVaultTrustToken(vaultFile)
       if (trustToken) currentBinding = computeVaultBinding(computeVaultFingerprint(vaultFile), trustToken)
     }
     const entries: TrustedDeviceAuthorizationSummary[] = []
-    for (const name of this.listRecordFiles()) {
+    for (const name of files) {
       const id = name.slice(0, -'.json'.length)
       const loaded = this.readRecordAt(path.join(this.directory, name))
       if (!loaded.ok) {
@@ -421,31 +893,66 @@ export class TrustedDeviceStore {
         continue
       }
       const { record } = loaded
-      entries.push({
-        id: record.vaultBinding,
-        isCurrent: record.vaultBinding === currentBinding,
-        modality: record.modality,
-        authorizedAt: record.authorizedAt,
-        expiresAt: record.expiresAt,
-        status: isRecordExpired(record, now.getTime()) ? 'expired' : 'active'
-      })
+      const prepared = this.prepareRecord(record, record.vaultFingerprint, observation)
+      let status: TrustedDeviceAuthorizationStatus
+      if (prepared.ok) {
+        status = 'active'
+        prepared.dek.fill(0)
+      } else if (prepared.status === 'expired') {
+        status = 'expired'
+      } else if (prepared.status === 'unverified') {
+        status = 'unverified'
+      } else {
+        status = 'corrupt'
+      }
+      entries.push(this.summarizeRecord(record, status, record.vaultBinding === currentBinding))
     }
     return entries
   }
 
   public inspect(id: string): { exists: boolean; vaultFingerprint: string | null; corrupt: boolean } {
     if (!safeRecordId(id)) return { exists: false, vaultFingerprint: null, corrupt: false }
+    const directoryState = this.getDirectoryState()
+    if (directoryState === 'unreadable') {
+      throw new CredentialVaultError(
+        'TRUSTED_DEVICE_STORE_UNREADABLE',
+        'El directorio de autorizaciones locales no es legible'
+      )
+    }
+    if (directoryState === 'absent') return { exists: false, vaultFingerprint: null, corrupt: false }
     const filePath = this.recordPath(id)
-    if (!fs.existsSync(filePath)) return { exists: false, vaultFingerprint: null, corrupt: false }
+    const fileState = this.recordFileState(filePath)
+    if (fileState === 'missing') return { exists: false, vaultFingerprint: null, corrupt: false }
+    if (fileState === 'unreadable') {
+      throw new CredentialVaultError(
+        'TRUSTED_DEVICE_STORE_UNREADABLE',
+        'El directorio de autorizaciones locales no es legible'
+      )
+    }
     const loaded = this.readRecordAt(filePath)
     if (!loaded.ok) return { exists: true, vaultFingerprint: null, corrupt: true }
     return { exists: true, vaultFingerprint: loaded.record.vaultFingerprint, corrupt: false }
   }
 
   public revoke(id: string): boolean {
+    const directoryState = this.getDirectoryState()
+    if (directoryState === 'unreadable') {
+      throw new CredentialVaultError(
+        'TRUSTED_DEVICE_STORE_UNREADABLE',
+        'El directorio de autorizaciones locales no es legible'
+      )
+    }
+    if (directoryState === 'absent') return false
     const filePath = this.recordPath(id)
+    const fileState = this.recordFileState(filePath)
+    if (fileState === 'missing') return false
+    if (fileState === 'unreadable') {
+      throw new CredentialVaultError(
+        'TRUSTED_DEVICE_STORE_UNREADABLE',
+        'El directorio de autorizaciones locales no es legible'
+      )
+    }
     try {
-      if (!fs.existsSync(filePath)) return false
       fs.rmSync(filePath, { force: true })
       return true
     } catch {
@@ -456,9 +963,18 @@ export class TrustedDeviceStore {
     }
   }
 
-  public deleteRecordsForFingerprint(fingerprint: string, exceptId?: string): number {
+  public deleteRecordsForFingerprint(fingerprint: string, exceptId?: string): DeleteFingerprintResult {
+    const listing = this.readRecordFilesStrict()
+    if (listing.state === 'unreadable') {
+      return { removed: 0, directoryState: 'unreadable', ok: false }
+    }
+    if (listing.state === 'absent') {
+      return { removed: 0, directoryState: 'absent', ok: true }
+    }
+    const files = listing.files
     let removed = 0
-    for (const name of this.listRecordFiles()) {
+    let ok = true
+    for (const name of files) {
       const id = name.slice(0, -'.json'.length)
       if (exceptId && id === exceptId) continue
       const loaded = this.readRecordAt(path.join(this.directory, name))
@@ -467,19 +983,37 @@ export class TrustedDeviceStore {
         fs.rmSync(path.join(this.directory, name), { force: true })
         removed += 1
       } catch {
-        // Records are already cryptographically invalid after the vault token rotation.
+        ok = false
       }
     }
-    return removed
+    return { removed, directoryState: 'readable', ok }
   }
 
   public forgetAll(): number {
+    let names: string[]
+    try {
+      const stat = fs.lstatSync(this.directory)
+      if (!stat.isDirectory() || stat.isSymbolicLink()) {
+        throw new CredentialVaultError(
+          'TRUSTED_DEVICE_STORE_UNREADABLE',
+          'El directorio de autorizaciones locales no es legible'
+        )
+      }
+      names = fs.readdirSync(this.directory)
+    } catch (error) {
+      if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return 0
+      if (error instanceof CredentialVaultError) throw error
+      throw new CredentialVaultError(
+        'TRUSTED_DEVICE_STORE_UNREADABLE',
+        'El directorio de autorizaciones locales no es legible'
+      )
+    }
     let removed = 0
-    for (const name of this.listRecordFiles()) {
+    for (const name of names) {
       const filePath = path.join(this.directory, name)
       try {
         const stat = fs.lstatSync(filePath)
-        if (stat.isDirectory()) continue
+        if (stat.isDirectory() || stat.isSymbolicLink()) continue
         fs.rmSync(filePath, { force: true })
         removed += 1
       } catch {
@@ -488,6 +1022,13 @@ export class TrustedDeviceStore {
           'No se pudieron olvidar todas las autorizaciones locales'
         )
       }
+    }
+    try {
+      // Remove the host directory when nothing remains, so strict mode and
+      // "forget all" leave no outside-profile artifact behind.
+      fs.rmdirSync(this.directory)
+    } catch {
+      // Non-empty, already gone, or not removable: files are already cleared.
     }
     return removed
   }
