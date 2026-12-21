@@ -40,6 +40,7 @@ export interface UpdaterTransactionRecord {
   readonly descriptorSha256?: string
   readonly descriptorKeyId?: string
   readonly manifestKeyId?: string
+  readonly descriptorSequence?: number
   readonly requiresDataBackup: boolean
   readonly pendingDataMigrations: boolean
   readonly migrationStarted: boolean
@@ -65,6 +66,9 @@ export interface UpdaterStateReleaseIdentity {
   readonly manifestKeyId?: string
 }
 
+export type AuthenticodePolicy = 'require-valid-authenticode' | 'ed25519-only-stable-v1'
+export type ReleaseKeyRole = 'root-recovery' | 'prod-primary' | 'dev-internal'
+
 export interface UpdaterStateRecord {
   readonly schemaVersion: 1
   readonly currentVersion: string
@@ -75,6 +79,16 @@ export interface UpdaterStateRecord {
   readonly lastHealthyAt: string
   readonly updatedAt: string
   readonly lastHealthyRelease: UpdaterStateReleaseIdentity | null
+  /** Monotonic descriptor sequence watermark per channel (ZCU-04). */
+  readonly maxChannelSequence?: Readonly<Partial<Record<UpdateChannel, number>>>
+  /** High-water wall-clock timestamp used to detect significant clock rollback (ZCU-04). */
+  readonly lastSeenAt?: string
+  /** Highest root-policy version accepted with 2-of-3 threshold (ZCU-02). */
+  readonly rootVersion?: number
+  /** Persistent root-signed revoked key IDs; primary descriptors cannot drop them (ZCU-02). */
+  readonly revokedKeyIds?: readonly string[]
+  /** Persistent revoked release versions (ZCU-02/ZCU-04). */
+  readonly revokedVersions?: readonly string[]
 }
 
 export interface UpdaterSettingsRecord {
@@ -98,6 +112,9 @@ export interface NativeUpdaterReleaseSummary {
   readonly arch: 'x64'
   readonly kind: string
   readonly authenticode: 'valid' | 'unsigned' | 'not-verified' | 'not-applicable'
+  readonly releaseSignature?: 'ed25519-verified' | 'not-applicable'
+  readonly integrityVerified?: boolean
+  readonly authenticodePolicy?: AuthenticodePolicy
   readonly manifestKeyId: string
   readonly descriptorKeyId: string
 }

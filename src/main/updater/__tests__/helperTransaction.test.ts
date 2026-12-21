@@ -20,6 +20,7 @@ import { getUpdaterPaths, transactionRollbackDir, transactionStagingDir } from '
 import { writeUpdaterState } from '../state'
 import {
   TEST_KEY_ID,
+  authorityForRelease,
   createTestRelease,
   packageFiles,
   sha256Hex,
@@ -27,10 +28,7 @@ import {
   type TestReleaseFixture
 } from './fixtures'
 
-interface HelperAuthorityInput {
-  readonly publicKeys: Readonly<Record<string, string>>
-  readonly revokedKeyIds: readonly string[]
-}
+type HelperAuthorityInput = ReturnType<typeof authorityForRelease>
 
 interface HelperModule {
   runApply(options: Record<string, unknown>): Promise<{ status: string; transaction?: Record<string, unknown> }>
@@ -160,10 +158,14 @@ function setupTree(
   fs.writeFileSync(path.join(download, asset.name), release.zipBytes)
   const authorityDir = path.join(staging, 'authority')
   fs.mkdirSync(authorityDir, { recursive: true })
+  fs.writeFileSync(path.join(authorityDir, 'root-policy.json'), release.rootPolicyBytes)
+  fs.writeFileSync(path.join(authorityDir, 'root-policy.json.sig.json'), release.rootPolicySigBytes)
   fs.writeFileSync(path.join(authorityDir, 'descriptor.json'), release.descriptorBytes)
   fs.writeFileSync(path.join(authorityDir, 'descriptor.sig.json'), release.descriptorSigBytes)
   fs.writeFileSync(path.join(authorityDir, 'manifest.json'), release.manifestBytes)
   fs.writeFileSync(path.join(authorityDir, 'manifest.sig.json'), release.manifestSigBytes)
+  fs.writeFileSync(path.join(authorityDir, 'artifact.sig.json'), release.artifactSigBytes)
+  fs.writeFileSync(path.join(authorityDir, 'checksums.sig.json'), release.checksumsSigBytes)
   writeUpdaterState(root, {
     schemaVersion: 1,
     currentVersion: fromVersion,
@@ -175,10 +177,7 @@ function setupTree(
     updatedAt: '2026-12-20T12:00:00.000Z',
     lastHealthyRelease: null
   })
-  const authority: HelperAuthorityInput = {
-    publicKeys: { [TEST_KEY_ID]: release.keys.publicKeyPem },
-    revokedKeyIds: []
-  }
+  const authority: HelperAuthorityInput = authorityForRelease(release)
   helperAuthorities.set(transaction.transactionId, authority)
   writeTransaction(root, transaction)
   return { root, transaction, oldFiles, oldData, release, authority }
@@ -197,10 +196,14 @@ function restageRelease(fixture: TreeFixture, release: TestReleaseFixture, files
   fs.writeFileSync(path.join(download, asset.name), release.zipBytes)
   const authorityDir = path.join(staging, 'authority')
   fs.mkdirSync(authorityDir, { recursive: true })
+  fs.writeFileSync(path.join(authorityDir, 'root-policy.json'), release.rootPolicyBytes)
+  fs.writeFileSync(path.join(authorityDir, 'root-policy.json.sig.json'), release.rootPolicySigBytes)
   fs.writeFileSync(path.join(authorityDir, 'descriptor.json'), release.descriptorBytes)
   fs.writeFileSync(path.join(authorityDir, 'descriptor.sig.json'), release.descriptorSigBytes)
   fs.writeFileSync(path.join(authorityDir, 'manifest.json'), release.manifestBytes)
   fs.writeFileSync(path.join(authorityDir, 'manifest.sig.json'), release.manifestSigBytes)
+  fs.writeFileSync(path.join(authorityDir, 'artifact.sig.json'), release.artifactSigBytes)
+  fs.writeFileSync(path.join(authorityDir, 'checksums.sig.json'), release.checksumsSigBytes)
   const current = readTransaction(fixture.root)
   if (!current) throw new Error('missing transaction')
   writeTransaction(fixture.root, {
@@ -214,10 +217,7 @@ function restageRelease(fixture: TreeFixture, release: TestReleaseFixture, files
     descriptorKeyId: TEST_KEY_ID,
     manifestKeyId: TEST_KEY_ID
   })
-  helperAuthorities.set(current.transactionId, {
-    publicKeys: { [TEST_KEY_ID]: release.keys.publicKeyPem },
-    revokedKeyIds: []
-  })
+  helperAuthorities.set(current.transactionId, authorityForRelease(release))
 }
 
 function readTreeSnapshot(root: string, exclude: string[] = []): Map<string, string> {

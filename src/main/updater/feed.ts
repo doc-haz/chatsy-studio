@@ -2,11 +2,13 @@ import { timingSafeEqual } from 'node:crypto'
 import fs from 'node:fs'
 
 import {
-  channelDescriptorSchema,
-  updateManifestSchema,
-  type ChannelDescriptor,
+  channelDescriptorV2Schema,
+  updateManifestV2Schema,
+  type ChannelDescriptorV2,
+  type ReleaseKeyRole,
+  type RootPolicy,
   type UpdateAsset,
-  type UpdateManifest
+  type UpdateManifestV2
 } from '@shared/updater/contracts'
 import {
   channelDescriptorFileName,
@@ -16,8 +18,10 @@ import {
 } from '@shared/updater/versions'
 
 import {
+  ROOT_SIGNATURE_THRESHOLD,
   descriptorUrlForChannel,
   resolvePlatformTarget,
+  rootPolicyUrlForConfig,
   type UpdaterFeedConfig,
   type UpdaterPlatformTarget
 } from './config'
@@ -25,15 +29,37 @@ import { UpdaterError } from './errors'
 import { hashBufferHex, hashFileHex } from './fs'
 import type { UpdaterHttpClient } from './network'
 import { verifyDetachedEd25519Signature } from './signature'
+import {
+  assertKeyAuthorizedForRoleAndChannel,
+  extractDelegatedReleaseAuthority,
+  mergePersistentRevokedVersions,
+  verifyRootPolicy,
+  type KeyRoleMap
+} from './trustPolicy'
 
+const ROOT_POLICY_MAX_BYTES = 256 * 1024
 const DESCRIPTOR_MAX_BYTES = 256 * 1024
 const MANIFEST_MAX_BYTES = 1024 * 1024
 const SIGNATURE_MAX_BYTES = 64 * 1024
 
+export interface VerifiedRootPolicyBundle {
+  readonly policy: RootPolicy
+  readonly policyBytes: Buffer
+  readonly signatureBytes: Buffer
+  readonly validSignerKeyIds: readonly string[]
+  readonly sha256: string
+}
+
 export interface UpdateCandidate {
   readonly channel: UpdateChannel
-  readonly descriptor: ChannelDescriptor
-  readonly manifest: UpdateManifest
+  readonly rootPolicy: RootPolicy
+  readonly rootPolicyBytes: Buffer
+  readonly rootPolicySignatureBytes: Buffer
+  readonly delegatedPublicKeys: Readonly<Record<string, string>>
+  readonly delegatedKeyRoles: KeyRoleMap
+  readonly effectiveRevokedKeyIds: readonly string[]
+  readonly descriptor: ChannelDescriptorV2
+  readonly manifest: UpdateManifestV2
   readonly asset: UpdateAsset
   readonly descriptorKeyId: string
   readonly manifestKeyId: string
@@ -43,6 +69,8 @@ export interface UpdateCandidate {
   readonly manifestSignatureBytes: Buffer
   readonly descriptorBytes: Buffer
   readonly descriptorSignatureBytes: Buffer
+  readonly artifactSignatureBytes?: Buffer
+  readonly checksumsSignatureBytes?: Buffer
   readonly descriptorUrl: string
 }
 
@@ -54,6 +82,22 @@ export interface CheckForUpdateInput {
   readonly platform?: UpdaterPlatformTarget
   /** Confirmed healthy watermark persisted in state.json; engine always supplies it. */
   readonly maxHealthyVersion?: string
+  /** Current persisted root policy version for monotonic enforcement (ZCU-02). */
+  readonly currentRootVersion?: number
+  /** Persistent revoked key IDs merged from compiled + root policy state (ZCU-02). */
+  readonly persistedRevokedKeyIds?: readonly string[]
+  /** Persistent revoked versions (ZCU-02/ZCU-04). */
+  readonly persistedRevokedVersions?: readonly string[]
+  /** Previous accepted sequence for this channel (ZCU-04). */
+  readonly maxChannelSequence?: number
+  /** Clock for descriptor/root `expires` validation (ZCU-04). */
+  readonly now?: Date
+  /**
+   * Invoked immediately after a 2-of-3 root policy passes verification — BEFORE
+   * fetching/checking the channel descriptor — so revocations are persisted even
+   * when a compromised primary key signs the descriptor (ZCU-02).
+   */
+  readonly onRootPolicyVerified?: (bundle: VerifiedRootPolicyBundle) => void
 }
 
 function companionSignatureUrl(fileUrl: string): string {
@@ -70,7 +114,11 @@ function assertBasenameMatches(url: string, expected: string, code: 'DESCRIPTOR_
   }
 }
 
-export function selectUpdaterAsset(manifest: UpdateManifest, target: UpdaterPlatformTarget): UpdateAsset {
+function expectedRoleForChannel(channel: UpdateChannel): ReleaseKeyRole {
+  return channel === 'dev' ? 'dev-internal' : 'prod-primary'
+}
+
+export function selectUpdaterAsset(manifest: UpdateManifestV2, target: UpdaterPlatformTarget): UpdateAsset {
   const asset = manifest.assets.find(
     (candidate) =>
       candidate.platform === target.platform && candidate.arch === target.arch && candidate.kind === target.kind
@@ -86,9 +134,60 @@ export function selectUpdaterAsset(manifest: UpdateManifest, target: UpdaterPlat
 
 export async function checkForUpdate(input: CheckForUpdateInput): Promise<UpdateCandidate | null> {
   const target = input.platform ?? resolvePlatformTarget()
+  const now = input.now ?? new Date()
+  const nowMs = now.getTime()
+
+  // ZCU-02: Fetch and verify threshold-signed (2-of-3) offline root policy FIRST.
+  // Flat config.publicKeys are NEVER trusted directly without root delegation.
+  const rootPolicyUrl = rootPolicyUrlForConfig(input.config)
+  assertBasenameMatches(rootPolicyUrl, 'root-policy.json', 'DESCRIPTOR_INVALID')
+  const pinnedRootKeys = input.config.rootKeys ?? {}
+  const requiredRootThreshold = Math.max(
+    ROOT_SIGNATURE_THRESHOLD,
+    input.config.rootThreshold ?? ROOT_SIGNATURE_THRESHOLD
+  )
+  if (Object.keys(pinnedRootKeys).length < requiredRootThreshold) {
+    throw new UpdaterError(
+      'ROOT_THRESHOLD_UNMET',
+      `Only ${Object.keys(pinnedRootKeys).length} pinned root keys configured; threshold requires ${requiredRootThreshold}`
+    )
+  }
+  const rootPolicyResponse = await input.http.fetchBytes(rootPolicyUrl, {
+    maxBytes: ROOT_POLICY_MAX_BYTES,
+    timeoutMs: 20_000
+  })
+  const rootPolicySigResponse = await input.http.fetchBytes(companionSignatureUrl(rootPolicyUrl), {
+    maxBytes: SIGNATURE_MAX_BYTES,
+    timeoutMs: 20_000
+  })
+  const verifiedRoot = verifyRootPolicy({
+    policyBytes: rootPolicyResponse.bytes,
+    signatureBytes: rootPolicySigResponse.bytes,
+    pinnedRootKeys,
+    requiredThreshold: requiredRootThreshold,
+    currentRootVersion: input.currentRootVersion,
+    now,
+    expectedFileName: 'root-policy.json'
+  })
+  input.onRootPolicyVerified?.({
+    policy: verifiedRoot.policy,
+    policyBytes: rootPolicyResponse.bytes,
+    signatureBytes: rootPolicySigResponse.bytes,
+    validSignerKeyIds: verifiedRoot.validSignerKeyIds,
+    sha256: verifiedRoot.sha256
+  })
+  const delegated = extractDelegatedReleaseAuthority({
+    rootPolicy: verifiedRoot.policy,
+    persistedRevokedKeyIds: input.persistedRevokedKeyIds,
+    compiledRevokedKeyIds: input.config.revokedKeyIds,
+    now
+  })
+
   const entryUrl = descriptorUrlForChannel(input.channel, input.config)
   const expectedDescriptorFile = channelDescriptorFileName(input.channel)
   assertBasenameMatches(entryUrl, expectedDescriptorFile, 'DESCRIPTOR_INVALID')
+  const expectedRole = expectedRoleForChannel(input.channel)
+
   const descriptorResponse = await input.http.fetchBytes(entryUrl, {
     maxBytes: DESCRIPTOR_MAX_BYTES,
     timeoutMs: 20_000
@@ -101,18 +200,26 @@ export async function checkForUpdate(input: CheckForUpdateInput): Promise<Update
     fileBytes: descriptorResponse.bytes,
     expectedFileName: expectedDescriptorFile,
     signatureBytes: descriptorSigResponse.bytes,
-    publicKeys: input.config.publicKeys,
-    revokedKeyIds: input.config.revokedKeyIds
+    publicKeys: delegated.publicKeys,
+    revokedKeyIds: delegated.revokedKeyIds
   })
+  assertKeyAuthorizedForRoleAndChannel({
+    keyId: descriptorVerification.keyId,
+    expectedRole,
+    channel: input.channel,
+    keyRoles: delegated.keyRoles
+  })
+
   let rawDescriptor: unknown
   try {
     rawDescriptor = JSON.parse(descriptorResponse.bytes.toString('utf8'))
   } catch (error) {
     throw new UpdaterError('DESCRIPTOR_INVALID', 'Channel descriptor is not valid JSON', { cause: error })
   }
-  const descriptorParsed = channelDescriptorSchema.safeParse(rawDescriptor)
+  // E24-03 / ZCU-04: Reject v1 descriptors unconditionally; protocol v2 is mandatory.
+  const descriptorParsed = channelDescriptorV2Schema.safeParse(rawDescriptor)
   if (!descriptorParsed.success) {
-    throw new UpdaterError('DESCRIPTOR_INVALID', 'Channel descriptor does not match schema v1')
+    throw new UpdaterError('DESCRIPTOR_INVALID', 'Channel descriptor must match schema v2 (v1 downgrade rejected)')
   }
   const descriptor = descriptorParsed.data
   if (descriptor.channel !== input.channel) {
@@ -121,6 +228,7 @@ export async function checkForUpdate(input: CheckForUpdateInput): Promise<Update
       `Descriptor channel ${descriptor.channel} does not match requested channel ${input.channel}`
     )
   }
+
   // Enforce updater protocol compatibility from the signed descriptor before
   // consuming/fetching the manifest or offering a candidate.
   if (descriptor.minimumUpdaterVersion !== undefined) {
@@ -131,6 +239,18 @@ export async function checkForUpdate(input: CheckForUpdateInput): Promise<Update
       )
     }
   }
+
+  // Mandatory v2 freshness and anti-replay / anti-freeze checks (ZCU-04).
+  if (Date.parse(descriptor.expires) < nowMs) {
+    throw new UpdaterError('METADATA_EXPIRED', `Channel ${input.channel} descriptor expired at ${descriptor.expires}`)
+  }
+  if (input.maxChannelSequence !== undefined && descriptor.sequence <= input.maxChannelSequence) {
+    throw new UpdaterError(
+      'SEQUENCE_REPLAY_FORBIDDEN',
+      `Descriptor sequence ${descriptor.sequence} is not greater than persisted ${input.maxChannelSequence}`
+    )
+  }
+
   assertBasenameMatches(descriptor.manifestUrl, descriptor.manifestFile, 'MANIFEST_INVALID')
   assertBasenameMatches(descriptor.manifestSignatureUrl, `${descriptor.manifestFile}.sig.json`, 'MANIFEST_INVALID')
   const manifestResponse = await input.http.fetchBytes(descriptor.manifestUrl, {
@@ -145,18 +265,34 @@ export async function checkForUpdate(input: CheckForUpdateInput): Promise<Update
     fileBytes: manifestResponse.bytes,
     expectedFileName: descriptor.manifestFile,
     signatureBytes: manifestSigResponse.bytes,
-    publicKeys: input.config.publicKeys,
-    revokedKeyIds: input.config.revokedKeyIds
+    publicKeys: delegated.publicKeys,
+    revokedKeyIds: delegated.revokedKeyIds
   })
+  assertKeyAuthorizedForRoleAndChannel({
+    keyId: manifestVerification.keyId,
+    expectedRole,
+    channel: input.channel,
+    keyRoles: delegated.keyRoles
+  })
+
+  // Snapshot binding (TUF-lite): descriptor v2 pins the exact manifest SHA-256.
+  if (manifestVerification.sha256 !== descriptor.manifestSha256) {
+    throw new UpdaterError(
+      'MANIFEST_INVALID',
+      'Manifest SHA-256 does not match the signed channel descriptor manifestSha256'
+    )
+  }
+
   let rawManifest: unknown
   try {
     rawManifest = JSON.parse(manifestResponse.bytes.toString('utf8'))
   } catch (error) {
     throw new UpdaterError('MANIFEST_INVALID', 'Update manifest is not valid JSON', { cause: error })
   }
-  const manifestParsed = updateManifestSchema.safeParse(rawManifest)
+  // E24-03 / ZCU-04: Reject v1 manifests unconditionally (prevents v2->v1 mix-and-match).
+  const manifestParsed = updateManifestV2Schema.safeParse(rawManifest)
   if (!manifestParsed.success) {
-    throw new UpdaterError('MANIFEST_INVALID', 'Update manifest does not match schema v1')
+    throw new UpdaterError('MANIFEST_INVALID', 'Update manifest must match schema v2 (v1 downgrade rejected)')
   }
   const manifest = manifestParsed.data
   if (manifest.channel !== descriptor.channel) {
@@ -165,6 +301,17 @@ export async function checkForUpdate(input: CheckForUpdateInput): Promise<Update
   if (manifest.version !== descriptor.latestVersion) {
     throw new UpdaterError('FEED_INVALID', 'Manifest version does not match descriptor latestVersion')
   }
+
+  // Enforce revoked versions from persisted state, root policy, and descriptor.
+  const revokedVersions = mergePersistentRevokedVersions({
+    persisted: input.persistedRevokedVersions,
+    rootPolicy: verifiedRoot.policy.revokedVersions,
+    descriptor: descriptor.revokedVersions
+  })
+  if (revokedVersions.has(manifest.version)) {
+    throw new UpdaterError('VERSION_REVOKED', `Release version ${manifest.version} has been revoked`)
+  }
+
   const decision = evaluateUpgradeRules({
     currentVersion: input.currentVersion,
     candidateVersion: manifest.version,
@@ -180,8 +327,38 @@ export async function checkForUpdate(input: CheckForUpdateInput): Promise<Update
     )
   }
   const asset = selectUpdaterAsset(manifest, target)
+
+  // Fetch mandatory direct artifact signature (CC-01) and checksums signature (CC-02).
+  let artifactSignatureBytes: Buffer | undefined
+  if (asset.signature.artifactSignatureUrl) {
+    const artifactSigResponse = await input.http.fetchBytes(asset.signature.artifactSignatureUrl, {
+      maxBytes: SIGNATURE_MAX_BYTES,
+      timeoutMs: 20_000
+    })
+    artifactSignatureBytes = artifactSigResponse.bytes
+  } else if (target.platform === 'windows') {
+    throw new UpdaterError('SIGNATURE_INVALID', 'v2 Windows release requires direct ZIP artifactSignatureUrl')
+  }
+
+  let checksumsSignatureBytes: Buffer | undefined
+  if (manifest.checksumsSignatureUrl) {
+    const csResponse = await input.http.fetchBytes(manifest.checksumsSignatureUrl, {
+      maxBytes: SIGNATURE_MAX_BYTES,
+      timeoutMs: 20_000
+    })
+    checksumsSignatureBytes = csResponse.bytes
+  } else if (target.platform === 'windows') {
+    throw new UpdaterError('SIGNATURE_INVALID', 'v2 Windows release requires checksumsSignatureUrl')
+  }
+
   return {
     channel: input.channel,
+    rootPolicy: verifiedRoot.policy,
+    rootPolicyBytes: rootPolicyResponse.bytes,
+    rootPolicySignatureBytes: rootPolicySigResponse.bytes,
+    delegatedPublicKeys: delegated.publicKeys,
+    delegatedKeyRoles: delegated.keyRoles,
+    effectiveRevokedKeyIds: [...delegated.revokedKeyIds],
     descriptor,
     manifest,
     asset,
@@ -193,6 +370,8 @@ export async function checkForUpdate(input: CheckForUpdateInput): Promise<Update
     manifestSignatureBytes: manifestSigResponse.bytes,
     descriptorBytes: descriptorResponse.bytes,
     descriptorSignatureBytes: descriptorSigResponse.bytes,
+    ...(artifactSignatureBytes ? { artifactSignatureBytes } : {}),
+    ...(checksumsSignatureBytes ? { checksumsSignatureBytes } : {}),
     descriptorUrl: descriptorResponse.finalUrl
   }
 }
@@ -220,6 +399,95 @@ export function verifyArtifactFile(filePath: string, asset: UpdateAsset): { read
     throw new UpdaterError('HASH_MISMATCH', 'Artifact SHA-512 does not match the signed manifest')
   }
   return { size: stats.size }
+}
+
+/**
+ * Verify direct detached Ed25519 signature over the exact ZIP artifact bytes
+ * (CC-01). Also checks key role and channel authorization (ZCU-02).
+ */
+export function verifyArtifactSignature(input: {
+  readonly filePath: string
+  readonly asset: UpdateAsset
+  readonly signatureBytes: Buffer
+  readonly channel: UpdateChannel
+  readonly publicKeys: Readonly<Record<string, string>>
+  readonly revokedKeyIds?: ReadonlySet<string>
+  readonly keyRoles?: KeyRoleMap
+}): { readonly keyId: string; readonly sha256: string } {
+  const fileBytes = fs.readFileSync(input.filePath)
+  const verification = verifyDetachedEd25519Signature({
+    fileBytes,
+    expectedFileName: input.asset.name,
+    signatureBytes: input.signatureBytes,
+    publicKeys: input.publicKeys,
+    revokedKeyIds: input.revokedKeyIds
+  })
+  assertKeyAuthorizedForRoleAndChannel({
+    keyId: verification.keyId,
+    expectedRole: expectedRoleForChannel(input.channel),
+    channel: input.channel,
+    keyRoles: input.keyRoles
+  })
+  if (!safeHexEqual(verification.sha256, input.asset.sha256)) {
+    throw new UpdaterError('HASH_MISMATCH', 'Direct artifact signature SHA-256 does not match manifest asset SHA-256')
+  }
+  return { keyId: verification.keyId, sha256: verification.sha256 }
+}
+
+/**
+ * Verify every normative critical file in the extracted tree against the
+ * signed v2 manifest `criticalFiles[]` (CC-02 / ZCU-10).
+ */
+export function verifyCriticalFiles(
+  extractedRoot: string,
+  criticalFiles: readonly { readonly path: string; readonly sha256: string; readonly size: number }[]
+): void {
+  for (const entry of criticalFiles) {
+    const target = `${extractedRoot}/${entry.path}`
+    let stats: fs.Stats
+    try {
+      stats = fs.lstatSync(target)
+    } catch (error) {
+      throw new UpdaterError('CRITICAL_FILE_INVALID', `Critical file missing: ${entry.path}`, { cause: error })
+    }
+    if (stats.isSymbolicLink() || !stats.isFile() || stats.nlink > 1) {
+      throw new UpdaterError('CRITICAL_FILE_INVALID', `Critical file is unsafe: ${entry.path}`)
+    }
+    if (stats.size !== entry.size) {
+      throw new UpdaterError('CRITICAL_FILE_INVALID', `Critical file size mismatch: ${entry.path}`)
+    }
+    if (!safeHexEqual(hashFileHex(target, 'sha256'), entry.sha256)) {
+      throw new UpdaterError('CRITICAL_FILE_INVALID', `Critical file SHA-256 mismatch: ${entry.path}`)
+    }
+  }
+}
+
+/**
+ * Verify detached Ed25519 signature over `SHA256SUMS.txt` (CC-02).
+ */
+export function verifyChecksumsSignature(input: {
+  readonly extractedRoot: string
+  readonly signatureBytes: Buffer
+  readonly channel: UpdateChannel
+  readonly publicKeys: Readonly<Record<string, string>>
+  readonly revokedKeyIds?: ReadonlySet<string>
+  readonly keyRoles?: KeyRoleMap
+}): void {
+  const checksumsPath = `${input.extractedRoot}/SHA256SUMS.txt`
+  const fileBytes = fs.readFileSync(checksumsPath)
+  const verification = verifyDetachedEd25519Signature({
+    fileBytes,
+    expectedFileName: 'SHA256SUMS.txt',
+    signatureBytes: input.signatureBytes,
+    publicKeys: input.publicKeys,
+    revokedKeyIds: input.revokedKeyIds
+  })
+  assertKeyAuthorizedForRoleAndChannel({
+    keyId: verification.keyId,
+    expectedRole: expectedRoleForChannel(input.channel),
+    channel: input.channel,
+    keyRoles: input.keyRoles
+  })
 }
 
 function safeHexEqual(left: string, right: string): boolean {

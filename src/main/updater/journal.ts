@@ -38,6 +38,7 @@ const transactionSchema = z
       .optional(),
     descriptorKeyId: z.string().min(1).max(128).optional(),
     manifestKeyId: z.string().min(1).max(128).optional(),
+    descriptorSequence: z.number().int().positive().optional(),
     requiresDataBackup: z.boolean(),
     pendingDataMigrations: z.boolean(),
     migrationStarted: z.boolean(),
@@ -91,6 +92,7 @@ export function createTransactionRecord(input: {
   readonly descriptorSha256?: string
   readonly descriptorKeyId?: string
   readonly manifestKeyId?: string
+  readonly descriptorSequence?: number
   readonly requiresDataBackup: boolean
   readonly pendingDataMigrations: boolean
   readonly phase?: UpdaterTransactionPhase
@@ -113,6 +115,7 @@ export function createTransactionRecord(input: {
     ...(input.descriptorSha256 ? { descriptorSha256: input.descriptorSha256 } : {}),
     ...(input.descriptorKeyId ? { descriptorKeyId: input.descriptorKeyId } : {}),
     ...(input.manifestKeyId ? { manifestKeyId: input.manifestKeyId } : {}),
+    ...(input.descriptorSequence !== undefined ? { descriptorSequence: input.descriptorSequence } : {}),
     requiresDataBackup: input.requiresDataBackup,
     pendingDataMigrations: input.pendingDataMigrations,
     migrationStarted: false
