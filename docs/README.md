@@ -8,6 +8,14 @@ release-readiness, signing/key management, first-push checklist, disabled-workfl
 owner-blocker matrix; the 25 inherited upstream workflows are quarantined under
 `.github/workflows-disabled/upstream/`.
 
+MISSION 018 (DIESEL) documented the proposed CHATSY TASTE ENGINE as design only (no
+implementation and no tests executed). MISSION 019 consolidated the final architecture,
+CHATSY HOME decoupling, LOCAL AI/BYOLLM contracts, the Universal Provider Registry integration
+contract and the implementation plan; these remain design/planning documents and do not
+authorize implementation, activation or publication. See
+[chatsy/FINAL_ARCHITECTURE_REVIEW.md](chatsy/FINAL_ARCHITECTURE_REVIEW.md) and
+[chatsy/TASTE_ENGINE_CONDITIONS_MATRIX.md](chatsy/TASTE_ENGINE_CONDITIONS_MATRIX.md).
+
 See [chatsy/OFFICIAL_REPOSITORY_LAUNCH.md](chatsy/OFFICIAL_REPOSITORY_LAUNCH.md) (MISSION 017
 launch report, publication checklist, remote evidence and owner decision matrix),
 [chatsy/RELEASE_V031.md](chatsy/RELEASE_V031.md),
@@ -65,6 +73,7 @@ launch report, publication checklist, remote evidence and owner decision matrix)
 - [chatsy/CREDENTIAL_VAULT.md](chatsy/CREDENTIAL_VAULT.md) — encrypted credential vault design and scope.
 - [chatsy/SECURITY.md](chatsy/SECURITY.md) — technical controls and residual risks (v0.3.1).
 - [chatsy/PORTABLE_VALIDATION.md](chatsy/PORTABLE_VALIDATION.md) — portable validation evidence and pending items.
+- [chatsy/PHYSICAL_PORTABLE_VALIDATION.md](chatsy/PHYSICAL_PORTABLE_VALIDATION.md) — MISSION 016 external physical portable validation report, compatibility matrix, evidence and hashes (Windows x64 USB exFAT; synthetic data).
 - [chatsy/RELEASE_V022.md](chatsy/RELEASE_V022.md) — v0.2.2 release, validation and update report (historical evidence).
 - [chatsy/NORTON_DETECTIONS.md](chatsy/NORTON_DETECTIONS.md) — recorded Norton detections and procedure.
 - [chatsy/LINUX_VALIDATION_ROG_ALLY_X.md](chatsy/LINUX_VALIDATION_ROG_ALLY_X.md) — Linux x64 validation procedure (pending execution).
@@ -80,6 +89,32 @@ launch report, publication checklist, remote evidence and owner decision matrix)
 - [chatsy/MISSION_013C_CHECKPOINT_NOVA.md](chatsy/MISSION_013C_CHECKPOINT_NOVA.md) — per-block progress checkpoint for MISSION 013-C (historical).
 - [chatsy/REPOSITORY_REVAMP_NOVA.md](chatsy/REPOSITORY_REVAMP_NOVA.md) — MISSION 013 integration, validation results, commit hashes, verdicts and blockers.
 - [chatsy/portable/LEEME.txt](chatsy/portable/LEEME.txt) and [chatsy/portable/README-PORTABLE.txt](chatsy/portable/README-PORTABLE.txt) — user notices included in the portable ZIP.
+
+## CHATSY TASTE ENGINE — MISSION 018 (design only)
+
+- [chatsy/TASTE_ENGINE_ARCHITECTURE.md](chatsy/TASTE_ENGINE_ARCHITECTURE.md) — proposed CHATSY TASTE ENGINE architecture, scope, resolution, prompt integration, portability and DIESEL verdict (design only; not implemented).
+- [chatsy/TASTE_ENGINE_AUDIT.md](chatsy/TASTE_ENGINE_AUDIT.md) — read-only audit of the existing repository for TASTE ENGINE (static findings; no product tests).
+- [chatsy/UNIVERSAL_PROVIDER_REGISTRY.md](chatsy/UNIVERSAL_PROVIDER_REGISTRY.md) — five-level execution chain, attribution, execution receipts and model performance memory (design only).
+- [chatsy/TASTE_DATABASE_SCHEMA.md](chatsy/TASTE_DATABASE_SCHEMA.md) — logical encrypted portable Taste Store schema, `.chatsy-taste` format and invariants (no DDL executed).
+- [chatsy/TASTE_SYNC_PROTOCOL.md](chatsy/TASTE_SYNC_PROTOCOL.md) — optional offline-first synchronization protocol over encrypted immutable objects (disabled by default).
+- [chatsy/TASTE_ENGINE_SECURITY.md](chatsy/TASTE_ENGINE_SECURITY.md) — security, privacy, threat model and controls for the proposed TASTE ENGINE (not independently audited).
+- [chatsy/TASTE_ENGINE_ACCEPTANCE_TESTS.md](chatsy/TASTE_ENGINE_ACCEPTANCE_TESTS.md) — verifiable acceptance test plan; **no Taste test has been executed**.
+- [chatsy/TASTE_ENGINE_IMPLEMENTATION_ROADMAP.md](chatsy/TASTE_ENGINE_IMPLEMENTATION_ROADMAP.md) — stages E0–E7, gates, open owner decisions and implementation roadmap (not authorized).
+
+## MISSION 019 — Final architecture and LOCAL AI independence (design only)
+
+- [chatsy/FINAL_ARCHITECTURE_REVIEW.md](chatsy/FINAL_ARCHITECTURE_REVIEW.md) — MISSION 019 repository reconciliation, final architecture review, verdict and traceability.
+- [chatsy/TASTE_ENGINE_CONDITIONS_MATRIX.md](chatsy/TASTE_ENGINE_CONDITIONS_MATRIX.md) — DIESEL conditions matrix, document-level resolutions and open conditions.
+- [chatsy/CHATSY_HOME_DECOUPLING_PLAN.md](chatsy/CHATSY_HOME_DECOUPLING_PLAN.md) — CHATSY HOME reference audit, classification, seed-removal design and non-destructive migration plan.
+- [chatsy/LOCAL_AI_ARCHITECTURE.md](chatsy/LOCAL_AI_ARCHITECTURE.md) — LOCAL AI / BYOLLM architecture reusing the existing provider stack (design only).
+- [chatsy/LOCAL_AI_PROVIDER_CONTRACT.md](chatsy/LOCAL_AI_PROVIDER_CONTRACT.md) — provider, protocol, capability-state, diagnostics and model contract for LOCAL AI.
+- [chatsy/LOCAL_AI_CONNECTION_WIZARD_SPEC.md](chatsy/LOCAL_AI_CONNECTION_WIZARD_SPEC.md) — GUI connection wizard specification (ten steps, validation, consent and portable save).
+- [chatsy/LOCAL_AI_SECURITY_MODEL.md](chatsy/LOCAL_AI_SECURITY_MODEL.md) — LOCAL AI network, SSRF/DNS-rebinding, credentials, offline and privacy security model.
+- [chatsy/LOCAL_AI_INFRASTRUCTURE_GUIDE_PLAN.md](chatsy/LOCAL_AI_INFRASTRUCTURE_GUIDE_PLAN.md) — plan for user-facing local AI infrastructure documentation (hardware sizing method, engines, network, troubleshooting).
+- [chatsy/LOCAL_AI_ACCEPTANCE_TESTS.md](chatsy/LOCAL_AI_ACCEPTANCE_TESTS.md) — verifiable acceptance test plan for LOCAL AI and CHATSY HOME decoupling; **no test executed**.
+- [chatsy/UNIVERSAL_INTEGRATION_CONTRACT.md](chatsy/UNIVERSAL_INTEGRATION_CONTRACT.md) — Universal Provider Registry integration, TASTE learning contract and Credential Vault / Trusted Device contract.
+- [chatsy/FINAL_DEVELOPMENT_IMPLEMENTATION_PLAN.md](chatsy/FINAL_DEVELOPMENT_IMPLEMENTATION_PLAN.md) — parallel workstreams, file ownership, migrations, feature flags, rollback and regression plan.
+- [chatsy/MISSION_019_REPORT.md](chatsy/MISSION_019_REPORT.md) — MISSION 019 final report, verdict, evidence, local commits, pending tests and owner blockers.
 
 ## Development documentation
 
