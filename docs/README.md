@@ -24,6 +24,10 @@ is authorized. See
 [chatsy/FINAL_ARCHITECTURE_RECONCILIATION.md](chatsy/FINAL_ARCHITECTURE_RECONCILIATION.md) and
 [chatsy/FIRST_PUBLIC_RELEASE_GATE.md](chatsy/FIRST_PUBLIC_RELEASE_GATE.md).
 
+MISSION 019-B delivered the wave-0 shared contracts as code and tests (LOCAL AI, network policy,
+Universal Provider Registry, TASTE, VaultPort and attempt observer). Owner decisions OD-02..OD-06
+remain pending and no LOCAL AI/TASTE functionality is implemented or activated.
+
 See [chatsy/OFFICIAL_REPOSITORY_LAUNCH.md](chatsy/OFFICIAL_REPOSITORY_LAUNCH.md) (MISSION 017
 launch report, publication checklist, remote evidence and owner decision matrix),
 [chatsy/RELEASE_V031.md](chatsy/RELEASE_V031.md),
@@ -145,6 +149,14 @@ launch report, publication checklist, remote evidence and owner decision matrix)
 - [chatsy/SHARED_CONTRACTS_OWNERSHIP_MATRIX.md](chatsy/SHARED_CONTRACTS_OWNERSHIP_MATRIX.md) — shared contracts, single-writer file ownership, MISSION 020 compatibility and wave 0.
 - [chatsy/FIRST_PUBLIC_RELEASE_GATE.md](chatsy/FIRST_PUBLIC_RELEASE_GATE.md) — mandatory, non-negotiable first-public-release gate (G7) for the productive Native Updater.
 - [chatsy/MISSION_019A_REPORT.md](chatsy/MISSION_019A_REPORT.md) — MISSION 019-A report, verdict, commits, executed controls and owner blockers.
+
+## MISSION 019-B — Wave 0 shared contracts (contracts and tests only)
+
+- [chatsy/WAVE_ZERO_CONTRACTS.md](chatsy/WAVE_ZERO_CONTRACTS.md) — wave-0 shared contracts delivered as code/tests: LOCAL AI, network policy/`NetworkGrant`, Universal Provider Registry, TASTE, `VaultPort` and attempt observer.
+- [chatsy/OWNER_DECISIONS_REQUIRED.md](chatsy/OWNER_DECISIONS_REQUIRED.md) — literal extraction and analysis of pending owner decisions OD-02..OD-06.
+- [chatsy/SHARED_CONTRACTS_VALIDATION.md](chatsy/SHARED_CONTRACTS_VALIDATION.md) — executed validation of the wave-0 contracts.
+- [chatsy/PARALLEL_IMPLEMENTATION_HANDOFF.md](chatsy/PARALLEL_IMPLEMENTATION_HANDOFF.md) — independent modification boundaries for EXTRA (022) and NOVA (023).
+- [chatsy/MISSION_019B_REPORT.md](chatsy/MISSION_019B_REPORT.md) — MISSION 019-B verdict, deliverables, commits, controls and blockers.
 
 ## Development documentation
 

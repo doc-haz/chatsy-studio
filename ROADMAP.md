@@ -76,6 +76,13 @@ MISSION 022 (LOCAL AI) and MISSION 023 (TASTE) for owner approval. See
 [docs/chatsy/SHARED_CONTRACTS_OWNERSHIP_MATRIX.md](docs/chatsy/SHARED_CONTRACTS_OWNERSHIP_MATRIX.md)
 and [docs/chatsy/FIRST_PUBLIC_RELEASE_GATE.md](docs/chatsy/FIRST_PUBLIC_RELEASE_GATE.md).
 
+MISSION 019-B delivered the wave-0 shared contracts as code and tests (`localAiContract`,
+`networkPolicy`/`NetworkGrant`, `universalRegistry`, `taste`, `VaultPort` and the attempt observer).
+Owner decisions `OD-02..OD-06` remain pending; no LOCAL AI/TASTE functionality is implemented or
+activated, MISSION 020 is still not integrated and G7 remains mandatory. See
+[docs/chatsy/WAVE_ZERO_CONTRACTS.md](docs/chatsy/WAVE_ZERO_CONTRACTS.md) and
+[docs/chatsy/MISSION_019B_REPORT.md](docs/chatsy/MISSION_019B_REPORT.md).
+
 ## Frozen v1.0.0 scope (six remaining objectives)
 
 Only the **six objectives below** are in scope for v1.0.0. Adding any new feature to v1.0.0 requires
