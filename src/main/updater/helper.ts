@@ -21,16 +21,20 @@ import helperSource from './helper/apply-update.cjs?raw'
 import { getUpdaterPaths } from './paths'
 import { verifyDetachedEd25519Signature } from './signature'
 import { readUpdaterState } from './state'
-import { assertKeyAuthorizedForRoleAndChannel, type KeyRoleMap } from './trustPolicy'
+import {
+  assertKeyAuthorizedForRoleAndChannel,
+  extractDelegatedReleaseAuthority,
+  verifyRootPolicy,
+  type KeyRoleMap
+} from './trustPolicy'
 
 export interface HelperAuthority {
   readonly publicKeys: Readonly<Record<string, string>>
   readonly revokedKeyIds: readonly string[]
   readonly keyRoles?: KeyRoleMap
-  readonly rootKeys?: Readonly<Record<string, string>>
-  readonly rootThreshold?: number
+  readonly rootKeys: Readonly<Record<string, string>>
+  readonly rootThreshold: number
   readonly channelPolicies?: Readonly<Partial<Record<UpdateChannel, AuthenticodePolicy>>>
-  readonly requireInstalledAnchor?: boolean
 }
 
 export interface HelperBundle {
@@ -73,30 +77,56 @@ function normalizeAuthority(authority: HelperAuthority | undefined): HelperAutho
     }
     publicKeys[keyId] = pem
   }
+  const rootKeys: Record<string, string> = {}
+  for (const [keyId, pem] of Object.entries(source.rootKeys)) {
+    if (typeof keyId !== 'string' || keyId.length === 0 || keyId.length > 128) {
+      throw new UpdaterError('HELPER_FAILED', 'Helper root authority key id is invalid')
+    }
+    if (typeof pem !== 'string' || !pem.includes('BEGIN PUBLIC KEY')) {
+      throw new UpdaterError('HELPER_FAILED', 'Helper root authority public key must be a PEM public key')
+    }
+    rootKeys[keyId] = pem
+  }
+  const rootThreshold = Number.isInteger(source.rootThreshold) ? source.rootThreshold : ROOT_SIGNATURE_THRESHOLD
   const revokedKeyIds = [...new Set(source.revokedKeyIds.filter((id) => typeof id === 'string' && id.length > 0))]
   return {
     publicKeys,
     revokedKeyIds,
     ...(source.keyRoles ? { keyRoles: source.keyRoles } : {}),
-    ...(source.rootKeys ? { rootKeys: source.rootKeys } : {}),
-    ...(source.rootThreshold !== undefined ? { rootThreshold: source.rootThreshold } : {}),
-    ...(source.channelPolicies ? { channelPolicies: source.channelPolicies } : {}),
-    ...(source.requireInstalledAnchor !== undefined ? { requireInstalledAnchor: source.requireInstalledAnchor } : {})
+    rootKeys,
+    rootThreshold,
+    ...(source.channelPolicies ? { channelPolicies: source.channelPolicies } : {})
   }
 }
 
 /**
  * Verify the running executable against a cryptographically signed
- * `installed-release.json` anchor bound to `state.lastHealthyRelease` (ZCU-03).
+ * `installed-release.json` anchor whose signing key is delegated by the
+ * threshold-signed `root-policy.json` (2-of-3 offline root keys) and bound to
+ * `state.lastHealthyRelease` (ZCU-02 / ZCU-03).
  *
- * An unsigned or locally modified JSON next to the helper is NEVER trusted.
+ * Unsigned, self-referential, or un-delegated JSON next to the helper is NEVER trusted.
  */
 export function verifyInstalledReleaseAnchor(
   root: string,
   authority: HelperAuthority,
-  executablePath: string = process.execPath
+  executablePath: string = process.execPath,
+  options: { readonly now?: Date } = {}
 ): { readonly version: string; readonly expectedExeSha256: string } {
   const paths = getUpdaterPaths(root)
+  const rootPolicyStats = lstatOrNull(paths.rootPolicyFile)
+  const rootPolicySigStats = lstatOrNull(paths.rootPolicySigFile)
+  if (!rootPolicyStats || rootPolicyStats.isSymbolicLink() || !rootPolicyStats.isFile() || rootPolicyStats.nlink > 1) {
+    throw new UpdaterError('ROOT_POLICY_INVALID', 'Signed root-policy.json is missing or unsafe')
+  }
+  if (
+    !rootPolicySigStats ||
+    rootPolicySigStats.isSymbolicLink() ||
+    !rootPolicySigStats.isFile() ||
+    rootPolicySigStats.nlink > 1
+  ) {
+    throw new UpdaterError('ROOT_POLICY_INVALID', 'root-policy.json.sig.json is missing or unsafe')
+  }
   const anchorStats = lstatOrNull(paths.installedReleaseFile)
   const sigStats = lstatOrNull(paths.installedReleaseSigFile)
   if (!anchorStats || anchorStats.isSymbolicLink() || !anchorStats.isFile() || anchorStats.nlink > 1) {
@@ -105,19 +135,33 @@ export function verifyInstalledReleaseAnchor(
   if (!sigStats || sigStats.isSymbolicLink() || !sigStats.isFile() || sigStats.nlink > 1) {
     throw new UpdaterError('HELPER_ANCHOR_INVALID', 'installed-release.json.sig.json is missing or unsafe')
   }
-  const anchorBytes = fs.readFileSync(paths.installedReleaseFile)
-  const sigBytes = fs.readFileSync(paths.installedReleaseSigFile)
   const stateRead = readUpdaterState(root)
   if (stateRead.status !== 'ok') {
     throw new UpdaterError('HELPER_ANCHOR_INVALID', 'Anti-replay state is unavailable to bind installed-release anchor')
   }
-  const effectiveRevoked = new Set<string>([...authority.revokedKeyIds, ...(stateRead.state.revokedKeyIds ?? [])])
+  const verifiedRoot = verifyRootPolicy({
+    policyBytes: fs.readFileSync(paths.rootPolicyFile),
+    signatureBytes: fs.readFileSync(paths.rootPolicySigFile),
+    pinnedRootKeys: authority.rootKeys,
+    requiredThreshold: Math.max(ROOT_SIGNATURE_THRESHOLD, authority.rootThreshold),
+    currentRootVersion: stateRead.state.rootVersion,
+    now: options.now,
+    expectedFileName: 'root-policy.json'
+  })
+  const delegated = extractDelegatedReleaseAuthority({
+    rootPolicy: verifiedRoot.policy,
+    persistedRevokedKeyIds: stateRead.state.revokedKeyIds,
+    compiledRevokedKeyIds: authority.revokedKeyIds,
+    now: options.now
+  })
+  const anchorBytes = fs.readFileSync(paths.installedReleaseFile)
+  const sigBytes = fs.readFileSync(paths.installedReleaseSigFile)
   const verification = verifyDetachedEd25519Signature({
     fileBytes: anchorBytes,
     expectedFileName: 'installed-release.json',
     signatureBytes: sigBytes,
-    publicKeys: authority.publicKeys,
-    revokedKeyIds: effectiveRevoked
+    publicKeys: delegated.publicKeys,
+    revokedKeyIds: delegated.revokedKeyIds
   })
   let raw: unknown
   try {
@@ -134,7 +178,7 @@ export function verifyInstalledReleaseAnchor(
     keyId: verification.keyId,
     expectedRole: anchor.channel === 'dev' ? 'dev-internal' : 'prod-primary',
     channel: anchor.channel,
-    keyRoles: authority.keyRoles
+    keyRoles: delegated.keyRoles
   })
   const healthy = stateRead.state.lastHealthyRelease
   if (
@@ -217,7 +261,10 @@ function assertRegularUnlinkedFile(filePath: string): fs.Stats {
  * SHA-256, never by size; symlinks, hardlinks and tampered copies are replaced
  * or rejected and the final bundle is verified after writing.
  */
-export function writeHelperBundle(root: string, options: { readonly authority?: HelperAuthority } = {}): HelperBundle {
+export function writeHelperBundle(
+  root: string,
+  options: { readonly authority?: HelperAuthority; readonly now?: Date } = {}
+): HelperBundle {
   const paths = getUpdaterPaths(root)
   const helperDir = paths.helperDir
   fs.mkdirSync(paths.updatesDir, { recursive: true })
@@ -226,9 +273,9 @@ export function writeHelperBundle(root: string, options: { readonly authority?: 
   assertRealDirectory(helperDir)
 
   const authority = normalizeAuthority(options.authority)
-  if (authority.requireInstalledAnchor) {
-    verifyInstalledReleaseAnchor(root, authority, process.execPath)
-  }
+  // ZCU-02/ZCU-03: ALWAYS verify the signed installed-release anchor delegated
+  // by the 2-of-3 root policy before materializing the helper bundle.
+  const anchor = verifyInstalledReleaseAnchor(root, authority, process.execPath, { now: options.now })
   const renderedScript = renderHelperScript(authority)
   const scriptSha256 = createHash('sha256').update(renderedScript, 'utf8').digest('hex')
   const helperScript = path.join(helperDir, 'apply-update.cjs')
@@ -247,7 +294,7 @@ export function writeHelperBundle(root: string, options: { readonly authority?: 
   const sourceExe = fs.realpathSync(process.execPath)
   const sourceStats = fs.statSync(sourceExe)
   if (!sourceStats.isFile()) throw new UpdaterError('HELPER_FAILED', 'Running executable is not a regular file')
-  const sourceSha256 = sha256File(sourceExe)
+  const sourceSha256 = anchor.expectedExeSha256
   let existing = lstatOrNull(helperExe)
   let needsCopy = true
   if (existing && !existing.isSymbolicLink() && existing.isFile() && existing.nlink === 1) {
@@ -268,24 +315,26 @@ export function writeHelperBundle(root: string, options: { readonly authority?: 
   }
   const destStats = assertRegularUnlinkedFile(helperExe)
   if (destStats.size !== sourceStats.size || sha256File(helperExe) !== sourceSha256) {
-    throw new UpdaterError('HELPER_FAILED', 'Helper executable failed SHA-256 verification against the running binary')
+    throw new UpdaterError('HELPER_FAILED', 'Helper executable failed SHA-256 verification against the signed anchor')
   }
   return { helperDir, helperExe, helperScript }
 }
 
 /** Recompute helper identity immediately before spawning; never trust size alone. */
-export function verifyHelperBundle(root: string, options: { readonly authority?: HelperAuthority } = {}): HelperBundle {
+export function verifyHelperBundle(
+  root: string,
+  options: { readonly authority?: HelperAuthority; readonly now?: Date } = {}
+): HelperBundle {
   const paths = getUpdaterPaths(root)
   const helperDir = paths.helperDir
   assertRealDirectory(paths.updatesDir)
   assertRealDirectory(helperDir)
   const authority = normalizeAuthority(options.authority)
-  if (authority.requireInstalledAnchor) {
-    verifyInstalledReleaseAnchor(root, authority, process.execPath)
-  }
+  // ZCU-02/ZCU-03: ALWAYS verify the signed installed-release anchor before spawn.
+  const anchor = verifyInstalledReleaseAnchor(root, authority, process.execPath, { now: options.now })
   const renderedScript = renderHelperScript(authority)
   const expectedScriptSha = createHash('sha256').update(renderedScript, 'utf8').digest('hex')
-  const expectedExeSha = sha256File(fs.realpathSync(process.execPath))
+  const expectedExeSha = anchor.expectedExeSha256
   const helperScript = path.join(helperDir, 'apply-update.cjs')
   const helperExe = path.join(helperDir, helperExecutableName())
   assertRegularUnlinkedFile(helperScript)

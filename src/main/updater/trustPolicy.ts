@@ -191,7 +191,7 @@ export function verifyRootPolicy(input: {
   readonly now?: Date
   readonly expectedFileName?: string
 }): VerifiedRootPolicy {
-  const expectedFile = input.expectedFileName ?? 'chatsy-root-policy.json'
+  const expectedFile = input.expectedFileName ?? 'root-policy.json'
   const rootKeyIds = Object.keys(input.pinnedRootKeys)
   if (input.requiredThreshold < 2) {
     throw new UpdaterError('ROOT_THRESHOLD_UNMET', 'Root policy threshold must be at least 2 independent keys')

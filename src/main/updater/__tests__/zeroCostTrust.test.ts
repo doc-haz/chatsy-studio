@@ -49,11 +49,15 @@ import {
 import {
   checksumFileContent,
   createMapFetch,
+  createSignedRootPolicy,
   createTestKeys,
+  createTestRelease,
+  createTestRootAuthority,
   packageFiles,
   portableFilesToZip,
   sha256Hex,
   sha512Hex,
+  writeInstalledReleaseAnchorFixture,
   writePackageTree
 } from './fixtures'
 
@@ -430,7 +434,7 @@ describe('MISSION 024-D — Zero-cost updater security controls (ZCU-01..10, PT-
     const policyBytes = Buffer.from(`${JSON.stringify(rootPolicyObj, null, 2)}\n`, 'utf8')
 
     // 1-of-3 signature MUST fail
-    const oneSig = signMultiEd25519(policyBytes, 'chatsy-root-policy.json', [
+    const oneSig = signMultiEd25519(policyBytes, 'root-policy.json', [
       { keyId: 'chatsy-root-1', privateKeyObject: root1.privateKeyObject }
     ])
     expect(() =>
@@ -444,7 +448,7 @@ describe('MISSION 024-D — Zero-cost updater security controls (ZCU-01..10, PT-
     ).toThrow(/threshold|signatures/i)
 
     // 2-of-3 distinct signatures MUST pass
-    const twoSigs = signMultiEd25519(policyBytes, 'chatsy-root-policy.json', [
+    const twoSigs = signMultiEd25519(policyBytes, 'root-policy.json', [
       { keyId: 'chatsy-root-1', privateKeyObject: root1.privateKeyObject },
       { keyId: 'chatsy-root-3', privateKeyObject: root3.privateKeyObject }
     ])
@@ -581,12 +585,19 @@ describe('MISSION 024-D — Zero-cost updater security controls (ZCU-01..10, PT-
     fs.writeFileSync(fakeExe, 'authentic-exe-v0.3.1')
     const keys = createTestKeys()
     const keyId = 'chatsy-test-prod-1'
+    const rootAuth = createTestRootAuthority()
+    const rootPolicy = createSignedRootPolicy({
+      rootAuthority: rootAuth,
+      rootVersion: 1,
+      keys: [{ keyId, role: 'prod-primary', channels: ['stable', 'beta'], publicKeyPem: keys.publicKeyPem }]
+    })
 
     const authority: HelperAuthority = {
       publicKeys: { [keyId]: keys.publicKeyPem },
       revokedKeyIds: [],
       keyRoles: { [keyId]: { role: 'prod-primary', channels: ['stable', 'beta'] } },
-      requireInstalledAnchor: true
+      rootKeys: rootAuth.rootKeys,
+      rootThreshold: rootAuth.rootThreshold
     }
 
     confirmHealthyInstallation(root, '0.3.0')
@@ -624,17 +635,20 @@ describe('MISSION 024-D — Zero-cost updater security controls (ZCU-01..10, PT-
       })),
       installedAt: '2026-12-21T10:05:00.000Z'
     }
-    const anchorBytes = Buffer.from(`${JSON.stringify(anchor, null, 2)}\n`, 'utf8')
-    const sigBytes = createDetachedEd25519SignatureFile({
-      fileBytes: anchorBytes,
-      fileName: 'installed-release.json',
+    writeInstalledReleaseAnchorFixture({
+      root,
+      version: '0.3.1',
+      channel: 'stable',
+      manifestSha256: 'e'.repeat(64),
+      artifactSha256: 'c'.repeat(64),
+      keyId,
       privateKeyPem: keys.privateKeyPem,
-      keyId
+      rootPolicyBytes: rootPolicy.policyBytes,
+      rootPolicySignatureBytes: rootPolicy.signatureBytes,
+      executablePath: fakeExe
     })
-    fs.writeFileSync(path.join(updatesDir, 'installed-release.json'), anchorBytes)
-    fs.writeFileSync(path.join(updatesDir, 'installed-release.json.sig.json'), sigBytes)
 
-    // Valid signed anchor passes
+    // Valid signed anchor delegated by 2-of-3 root policy passes
     expect(verifyInstalledReleaseAnchor(root, authority, fakeExe).expectedExeSha256).toBe(
       sha256Hex('authentic-exe-v0.3.1')
     )
@@ -651,7 +665,7 @@ describe('MISSION 024-D — Zero-cost updater security controls (ZCU-01..10, PT-
     )
     expect(() => verifyInstalledReleaseAnchor(root, authority, fakeExe)).toThrow(UpdaterError)
 
-    // writeHelperBundle with requireInstalledAnchor fails closed when anchor is invalid
+    // writeHelperBundle ALWAYS verifies anchor and fails closed when anchor is invalid (no bypass flag)
     expect(() => writeHelperBundle(root, { authority })).toThrow(UpdaterError)
   })
 
@@ -678,20 +692,24 @@ describe('MISSION 024-D — Zero-cost updater security controls (ZCU-01..10, PT-
     writePackageTree(root, packageFiles('0.3.1'))
     confirmHealthyInstallation(root, '0.3.1', { now: new Date('2026-12-21T12:00:00.000Z') })
 
-    const fixture = buildV2ReleaseFixture({
+    const fixture = createTestRelease({
       version: '0.4.0',
       channel: 'stable',
+      baseUrl: 'https://doc-haz.github.io/chatsy-studio/channels/stable',
       sequence: 2,
       authenticodeStatus: 'unsigned'
     })
     expect(updateManifestV2Schema.safeParse(fixture.manifest).success).toBe(true)
 
     const config: UpdaterFeedConfig = {
-      baseUrl: 'https://github.com/doc-haz/chatsy-studio/releases/latest/download',
+      baseUrl: 'https://doc-haz.github.io/chatsy-studio/channels/stable',
+      rootPolicyUrl: fixture.rootPolicyUrl,
       channelUrls: { stable: fixture.descriptorUrl },
       allowedHosts: ALLOWED_DOWNLOAD_HOSTS,
       publicKeys: { [fixture.keyId]: fixture.keys.publicKeyPem },
-      keyRoles: { [fixture.keyId]: { role: 'prod-primary', channels: ['stable', 'beta'] } },
+      keyRoles: fixture.keyRoles,
+      rootKeys: fixture.rootAuthority.rootKeys,
+      rootThreshold: fixture.rootAuthority.rootThreshold,
       revokedKeyIds: new Set(),
       channelPolicies: {
         stable: 'ed25519-only-stable-v1',
@@ -730,8 +748,10 @@ describe('MISSION 024-D — Zero-cost updater security controls (ZCU-01..10, PT-
     expect(install.started).toBe(true)
     expect(install.state.phase).toBe('awaiting-restart')
 
-    // Verify authority bundle persisted direct ZIP signature and checksums signature
+    // Verify authority bundle persisted root policy, direct ZIP signature, and checksums signature
     const authDir = path.join(root, 'chatsy-data', 'updates', 'staging', install.transactionId!, 'authority')
+    expect(fs.existsSync(path.join(authDir, 'root-policy.json'))).toBe(true)
+    expect(fs.existsSync(path.join(authDir, 'root-policy.json.sig.json'))).toBe(true)
     expect(fs.existsSync(path.join(authDir, 'artifact.sig.json'))).toBe(true)
     expect(fs.existsSync(path.join(authDir, 'checksums.sig.json'))).toBe(true)
 
@@ -740,8 +760,9 @@ describe('MISSION 024-D — Zero-cost updater security controls (ZCU-01..10, PT-
     const tamperedDesc = { ...fixture.descriptor, manifestSha256: '0'.repeat(64) }
     const tamperedDescBytes = Buffer.from(`${JSON.stringify(tamperedDesc, null, 2)}\n`, 'utf8')
     badResponses.set(fixture.descriptorUrl, tamperedDescBytes)
+    const badDescSigUrl = `${fixture.descriptorUrl}.sig.json`
     badResponses.set(
-      fixture.descriptorSigUrl,
+      badDescSigUrl,
       createDetachedEd25519SignatureFile({
         fileBytes: tamperedDescBytes,
         fileName: 'chatsy-channel-stable.json',

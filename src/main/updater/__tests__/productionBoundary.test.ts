@@ -39,6 +39,7 @@ describe('POS-015-02 production trust boundary', () => {
     const config = resolveUpdaterFeedConfig()
     expect(config).toEqual({
       baseUrl: DEFAULT_CHANNEL_BASE_URL,
+      rootPolicyUrl: 'https://doc-haz.github.io/chatsy-studio/channels/root-policy.json',
       channelUrls: {
         stable: 'https://doc-haz.github.io/chatsy-studio/channels/stable/chatsy-channel-stable.json',
         beta: 'https://doc-haz.github.io/chatsy-studio/channels/beta/chatsy-channel-beta.json',
@@ -84,11 +85,14 @@ describe('POS-015-02 production trust boundary', () => {
     expect(sources).not.toMatch(/resolveUpdaterFeedConfig\s*\(\s*process\.env/)
   })
 
-  it('writes an empty production helper authority and injects test keys only explicitly', () => {
+  it('fails closed with empty production helper authority and injects test keys only explicitly', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'chatsy-helper-authority-'))
     tempDirs.push(root)
-    const bundle = writeHelperBundle(root)
-    const script = fs.readFileSync(bundle.helperScript, 'utf8')
+    // ZCU-03 / E24-02: writeHelperBundle MUST fail closed without a signed
+    // installed-release anchor and 2-of-3 root policy (no bypass path exists).
+    expect(() => writeHelperBundle(root)).toThrow(/root-policy\.json|installed-release/i)
+
+    const script = renderHelperScript()
     expect(script).not.toContain('chatsy-dev-test')
     const authorityLine = /const HELPER_AUTHORITY_JSON = (".*")\r?\n/.exec(script)
     expect(authorityLine).toBeTruthy()
@@ -111,6 +115,8 @@ describe('POS-015-02 production trust boundary', () => {
     const keys = createTestKeys()
     const testRendered = renderHelperScript({
       publicKeys: { 'ephemeral-test-key': keys.publicKeyPem },
+      rootKeys: {},
+      rootThreshold: 2,
       revokedKeyIds: []
     })
     expect(testRendered).toContain('ephemeral-test-key')

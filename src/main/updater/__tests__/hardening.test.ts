@@ -16,10 +16,14 @@ import { transactionStagingDir } from '../paths'
 import { writeUpdaterState } from '../state'
 import {
   TEST_KEY_ID,
+  authorityForRelease,
+  createSignedRootPolicy,
   createTestKeys,
   createTestRelease,
+  createTestRootAuthority,
   packageFiles,
   sha256Hex,
+  writeInstalledReleaseAnchorFixture,
   writePackageTree,
   type TestReleaseFixture
 } from './fixtures'
@@ -168,10 +172,14 @@ function createFixture(
   fs.writeFileSync(path.join(download, asset.name), release.zipBytes)
   const authorityDir = path.join(staging, 'authority')
   fs.mkdirSync(authorityDir, { recursive: true })
+  fs.writeFileSync(path.join(authorityDir, 'root-policy.json'), release.rootPolicyBytes)
+  fs.writeFileSync(path.join(authorityDir, 'root-policy.json.sig.json'), release.rootPolicySigBytes)
   fs.writeFileSync(path.join(authorityDir, 'descriptor.json'), release.descriptorBytes)
   fs.writeFileSync(path.join(authorityDir, 'descriptor.sig.json'), release.descriptorSigBytes)
   fs.writeFileSync(path.join(authorityDir, 'manifest.json'), release.manifestBytes)
   fs.writeFileSync(path.join(authorityDir, 'manifest.sig.json'), release.manifestSigBytes)
+  fs.writeFileSync(path.join(authorityDir, 'artifact.sig.json'), release.artifactSigBytes)
+  fs.writeFileSync(path.join(authorityDir, 'checksums.sig.json'), release.checksumsSigBytes)
   writeUpdaterState(root, {
     schemaVersion: 1,
     currentVersion: oldVersion,
@@ -184,10 +192,7 @@ function createFixture(
     lastHealthyRelease: null
   })
   writeTransaction(root, transaction)
-  const authority: HelperAuthority = {
-    publicKeys: { [TEST_KEY_ID]: release.keys.publicKeyPem },
-    revokedKeyIds: []
-  }
+  const authority: HelperAuthority = authorityForRelease(release)
   return { root, transaction, release, authority, oldVersion, newVersion }
 }
 
@@ -406,7 +411,13 @@ describe('POS-015-04 helper authority, TOCTOU and link hardening', () => {
         root: unauthorized.root,
         transactionId: unauthorized.transaction.transactionId,
         launch: false,
-        authority: { publicKeys: { 'other-key': otherKeys.publicKeyPem }, revokedKeyIds: [] }
+        authority: {
+          ...unauthorized.authority,
+          publicKeys: { 'other-key': otherKeys.publicKeyPem },
+          rootKeys: createTestRootAuthority().rootKeys,
+          rootThreshold: 2,
+          revokedKeyIds: []
+        }
       })
     )
     expect(error.code).toBe('AUTH_INVALID')
@@ -421,6 +432,7 @@ describe('POS-015-04 helper authority, TOCTOU and link hardening', () => {
         transactionId: revoked.transaction.transactionId,
         launch: false,
         authority: {
+          ...revoked.authority,
           publicKeys: { [TEST_KEY_ID]: revoked.release.keys.publicKeyPem },
           revokedKeyIds: [TEST_KEY_ID]
         }
@@ -465,8 +477,49 @@ describe('POS-015-04 helper authority, TOCTOU and link hardening', () => {
   it('authenticates helper executable and script by SHA-256, rejecting same-size substitution and hardlinks', () => {
     const root = makeTempDir('chatsy-helper-integrity-')
     const keys = createTestKeys()
+    const keyId = 'integrity-test-key'
+    const rootAuth = createTestRootAuthority()
+    const rootPolicy = createSignedRootPolicy({
+      rootAuthority: rootAuth,
+      rootVersion: 1,
+      keys: [{ keyId, role: 'prod-primary', channels: ['stable', 'beta'], publicKeyPem: keys.publicKeyPem }]
+    })
+    const manifestSha = 'a'.repeat(64)
+    const artifactSha = 'b'.repeat(64)
+    writeUpdaterState(root, {
+      schemaVersion: 1,
+      currentVersion: '0.3.1',
+      maxHealthyVersion: '0.3.1',
+      channel: 'stable',
+      lastTransactionId: 'tx-hardening-anchor',
+      lastTransactionPhase: 'committed',
+      lastHealthyAt: '2026-12-20T12:00:00.000Z',
+      updatedAt: '2026-12-20T12:00:00.000Z',
+      rootVersion: 1,
+      lastHealthyRelease: {
+        version: '0.3.1',
+        channel: 'stable',
+        transactionId: 'tx-hardening-anchor',
+        manifestSha256: manifestSha,
+        artifactSha256: artifactSha
+      }
+    })
+    writeInstalledReleaseAnchorFixture({
+      root,
+      version: '0.3.1',
+      channel: 'stable',
+      manifestSha256: manifestSha,
+      artifactSha256: artifactSha,
+      keyId,
+      privateKeyPem: keys.privateKeyPem,
+      rootPolicyBytes: rootPolicy.policyBytes,
+      rootPolicySignatureBytes: rootPolicy.signatureBytes
+    })
     const authority: HelperAuthority = {
-      publicKeys: { 'integrity-test-key': keys.publicKeyPem },
+      publicKeys: { [keyId]: keys.publicKeyPem },
+      keyRoles: { [keyId]: { role: 'prod-primary', channels: ['stable', 'beta'] } },
+      rootKeys: rootAuth.rootKeys,
+      rootThreshold: rootAuth.rootThreshold,
       revokedKeyIds: []
     }
     const bundle = writeHelperBundle(root, { authority })

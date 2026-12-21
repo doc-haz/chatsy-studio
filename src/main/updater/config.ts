@@ -7,6 +7,7 @@ import type { KeyRoleMap } from './trustPolicy'
 export const UPDATER_REPOSITORY_URL = 'https://github.com/doc-haz/chatsy-studio'
 export const DEFAULT_CHANNEL_BASE_URL = `${UPDATER_REPOSITORY_URL}/releases/latest/download`
 export const DEFAULT_PAGES_CHANNEL_BASE_URL = 'https://doc-haz.github.io/chatsy-studio/channels'
+export const DEFAULT_ROOT_POLICY_URL = `${DEFAULT_PAGES_CHANNEL_BASE_URL}/root-policy.json`
 
 /**
  * Per-channel descriptor URLs (MAGNA-02). GitHub `/releases/latest/download`
@@ -63,6 +64,7 @@ export const REVOKED_RELEASE_KEY_IDS: ReadonlySet<string> = new Set<string>()
 
 export interface UpdaterFeedConfig {
   readonly baseUrl: string
+  readonly rootPolicyUrl?: string
   readonly channelUrls?: Readonly<Partial<Record<UpdateChannel, string>>>
   readonly allowedHosts?: readonly string[]
   readonly publicKeys: Readonly<Record<string, string>>
@@ -85,6 +87,7 @@ export function isNativeUpdaterRuntimeEnabled(compiledFlag: boolean): boolean {
 export function resolveUpdaterFeedConfig(): UpdaterFeedConfig {
   return {
     baseUrl: DEFAULT_CHANNEL_BASE_URL,
+    rootPolicyUrl: DEFAULT_ROOT_POLICY_URL,
     channelUrls: DEFAULT_CHANNEL_DESCRIPTOR_URLS,
     allowedHosts: ALLOWED_DOWNLOAD_HOSTS,
     publicKeys: PINNED_RELEASE_PUBLIC_KEYS,
@@ -107,6 +110,11 @@ export function descriptorUrlForChannel(channel: UpdateChannel, config: UpdaterF
   const override = config.channelUrls?.[channel]
   if (override) return override
   return `${config.baseUrl}/chatsy-channel-${channel}.json`
+}
+
+export function rootPolicyUrlForConfig(config: UpdaterFeedConfig): string {
+  if (config.rootPolicyUrl) return config.rootPolicyUrl
+  return `${config.baseUrl}/root-policy.json`
 }
 
 export type UpdaterPlatformTarget =
