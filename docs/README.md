@@ -16,6 +16,14 @@ authorize implementation, activation or publication. See
 [chatsy/FINAL_ARCHITECTURE_REVIEW.md](chatsy/FINAL_ARCHITECTURE_REVIEW.md) and
 [chatsy/TASTE_ENGINE_CONDITIONS_MATRIX.md](chatsy/TASTE_ENGINE_CONDITIONS_MATRIX.md).
 
+MISSION 021 (DIESEL) independently audited the LOCAL AI / CHATSY HOME implementation and produced
+28 findings plus gates G0–G7; MISSION 019-A reconciled those findings documentally and prepared the
+LOCAL AI and TASTE implementation packages. MISSION 020 (Trusted Device Auto-Unlock) remains
+**pending independent audit and is not integrated**. No implementation, activation or publication
+is authorized. See
+[chatsy/FINAL_ARCHITECTURE_RECONCILIATION.md](chatsy/FINAL_ARCHITECTURE_RECONCILIATION.md) and
+[chatsy/FIRST_PUBLIC_RELEASE_GATE.md](chatsy/FIRST_PUBLIC_RELEASE_GATE.md).
+
 See [chatsy/OFFICIAL_REPOSITORY_LAUNCH.md](chatsy/OFFICIAL_REPOSITORY_LAUNCH.md) (MISSION 017
 launch report, publication checklist, remote evidence and owner decision matrix),
 [chatsy/RELEASE_V031.md](chatsy/RELEASE_V031.md),
@@ -115,6 +123,28 @@ launch report, publication checklist, remote evidence and owner decision matrix)
 - [chatsy/UNIVERSAL_INTEGRATION_CONTRACT.md](chatsy/UNIVERSAL_INTEGRATION_CONTRACT.md) — Universal Provider Registry integration, TASTE learning contract and Credential Vault / Trusted Device contract.
 - [chatsy/FINAL_DEVELOPMENT_IMPLEMENTATION_PLAN.md](chatsy/FINAL_DEVELOPMENT_IMPLEMENTATION_PLAN.md) — parallel workstreams, file ownership, migrations, feature flags, rollback and regression plan.
 - [chatsy/MISSION_019_REPORT.md](chatsy/MISSION_019_REPORT.md) — MISSION 019 final report, verdict, evidence, local commits, pending tests and owner blockers.
+
+## MISSION 021 / 021-A — independent LOCAL AI and CHATSY HOME audit (not implemented)
+
+- [chatsy/DIESEL_HOME_COUPLING_AUDIT.md](chatsy/DIESEL_HOME_COUPLING_AUDIT.md) — independent audit of CHATSY HOME coupling in the existing implementation (28 findings, evidence only).
+- [chatsy/DIESEL_LOCAL_AI_PROVIDER_AUDIT.md](chatsy/DIESEL_LOCAL_AI_PROVIDER_AUDIT.md) — provider/auth/timeout/capability audit (LAI findings).
+- [chatsy/DIESEL_LOCAL_AI_SECURITY_AUDIT.md](chatsy/DIESEL_LOCAL_AI_SECURITY_AUDIT.md) — endpoint, secret, redirect and trace security audit (SEC findings).
+- [chatsy/DIESEL_LOCAL_AI_MIGRATION_AUDIT.md](chatsy/DIESEL_LOCAL_AI_MIGRATION_AUDIT.md) — migration, portability and snapshot risk audit (MIG findings).
+- [chatsy/DIESEL_LOCAL_AI_ACCEPTANCE_MATRIX.md](chatsy/DIESEL_LOCAL_AI_ACCEPTANCE_MATRIX.md) — verifiable acceptance matrix; **no test executed**.
+- [chatsy/MISSION_021_REPORT.md](chatsy/MISSION_021_REPORT.md) — MISSION 021 report, severity inventory, blockers and verdict.
+- [chatsy/DIESEL_SECURITY_HANDOFF.md](chatsy/DIESEL_SECURITY_HANDOFF.md) — security handoff contracts H-01..H-12.
+- [chatsy/DIESEL_IMPLEMENTATION_GATES.md](chatsy/DIESEL_IMPLEMENTATION_GATES.md) — implementation gates G0–G7 and evidence rules.
+- [chatsy/DIESEL_MISSION_019_021_RECONCILIATION_MATRIX.md](chatsy/DIESEL_MISSION_019_021_RECONCILIATION_MATRIX.md) — 019↔021 reconciliation matrix (REC-01..REC-28; answered by MISSION 019-A).
+- [chatsy/DIESEL_MISSION_021_SHA256SUMS.txt](chatsy/DIESEL_MISSION_021_SHA256SUMS.txt) — SHA-256 manifest of the MISSION 021 deliverables.
+
+## MISSION 019-A — architecture reconciliation and implementation readiness (documentary)
+
+- [chatsy/FINAL_ARCHITECTURE_RECONCILIATION.md](chatsy/FINAL_ARCHITECTURE_RECONCILIATION.md) — reconciliation of MISSION 019 with the 28 MISSION 021 findings, H-01..H-12, G0–G7 and REC-01..REC-28.
+- [chatsy/LOCAL_AI_IMPLEMENTATION_PACKAGE.md](chatsy/LOCAL_AI_IMPLEMENTATION_PACKAGE.md) — MISSION 022 package: decoupling, migration, provider contract, endpoint security and Connection Wizard.
+- [chatsy/TASTE_ENGINE_IMPLEMENTATION_PACKAGE.md](chatsy/TASTE_ENGINE_IMPLEMENTATION_PACKAGE.md) — MISSION 023 package: Core Local, Learning, Context, Portability, optional Sync and Clinical Governance.
+- [chatsy/SHARED_CONTRACTS_OWNERSHIP_MATRIX.md](chatsy/SHARED_CONTRACTS_OWNERSHIP_MATRIX.md) — shared contracts, single-writer file ownership, MISSION 020 compatibility and wave 0.
+- [chatsy/FIRST_PUBLIC_RELEASE_GATE.md](chatsy/FIRST_PUBLIC_RELEASE_GATE.md) — mandatory, non-negotiable first-public-release gate (G7) for the productive Native Updater.
+- [chatsy/MISSION_019A_REPORT.md](chatsy/MISSION_019A_REPORT.md) — MISSION 019-A report, verdict, commits, executed controls and owner blockers.
 
 ## Development documentation
 

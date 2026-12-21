@@ -1,6 +1,6 @@
 # CHATSY STUDIO — Roadmap
 
-**Status date:** 2026-12-20. **Status:** planning document, not a release announcement. The **v1.0.0
+**Status date:** 2026-12-21. **Status:** planning document, not a release announcement. The **v1.0.0
 scope is frozen**; changes require explicit owner authorization. No dates or delivery estimates are
 promised.
 
@@ -61,12 +61,27 @@ reference; v0.2.4 hardened log privacy and MCP tool replay. Evidence: `RELEASE_V
   checksums, notes and licenses, no tags pushed and no public release published. Report:
   [docs/chatsy/OFFICIAL_REPOSITORY_LAUNCH.md](docs/chatsy/OFFICIAL_REPOSITORY_LAUNCH.md).
 
+## Architecture reconciliation and implementation readiness — MISSION 019-A (documentary)
+
+MISSION 018–021 design/audit inputs are consolidated in MISSION 019-A **without changing the frozen
+v1.0.0 scope**: LOCAL AI/BYOLLM, CHATSY HOME decoupling, TASTE ENGINE phases, shared-contract
+ownership and the mandatory first-public-release gate. This is **documentation only**: no code, no
+activation, no release and no CHATSY HOME modification. MISSION 020 (Trusted Device Auto-Unlock) is
+**not integrated** until its independent audit. MISSION 021 produced 28 findings (1 CRITICAL, 10
+HIGH, 12 MEDIUM, 2 LOW, 3 INFORMATIONAL); MISSION 019-A reconciled them documentally and prepared
+MISSION 022 (LOCAL AI) and MISSION 023 (TASTE) for owner approval. See
+[docs/chatsy/FINAL_ARCHITECTURE_RECONCILIATION.md](docs/chatsy/FINAL_ARCHITECTURE_RECONCILIATION.md),
+[docs/chatsy/LOCAL_AI_IMPLEMENTATION_PACKAGE.md](docs/chatsy/LOCAL_AI_IMPLEMENTATION_PACKAGE.md),
+[docs/chatsy/TASTE_ENGINE_IMPLEMENTATION_PACKAGE.md](docs/chatsy/TASTE_ENGINE_IMPLEMENTATION_PACKAGE.md),
+[docs/chatsy/SHARED_CONTRACTS_OWNERSHIP_MATRIX.md](docs/chatsy/SHARED_CONTRACTS_OWNERSHIP_MATRIX.md)
+and [docs/chatsy/FIRST_PUBLIC_RELEASE_GATE.md](docs/chatsy/FIRST_PUBLIC_RELEASE_GATE.md).
+
 ## Frozen v1.0.0 scope (six remaining objectives)
 
 Only the **six objectives below** are in scope for v1.0.0. Adding any new feature to v1.0.0 requires
 explicit owner authorization; otherwise it goes to the post-v1.0.0 backlog.
 
-| # | Objective | Status (2026-12-20) | Measurable exit criteria / required evidence | Dependencies / blockers |
+| # | Objective | Status (2026-12-21) | Measurable exit criteria / required evidence | Dependencies / blockers |
 |---|---|---|---|---|
 | 1 | **Native Updater production activation** | **Engineering implemented (v0.3.0/v0.3.1), disabled; production activation pending (planned v0.3.2)** | Activate per [docs/chatsy/NATIVE_UPDATER_SPEC.md](docs/chatsy/NATIVE_UPDATER_SPEC.md) and [docs/chatsy/PRODUCTION_UPDATER_ACTIVATION_PLAN.md](docs/chatsy/PRODUCTION_UPDATER_ACTIVATION_PLAN.md): public HTTPS GitHub Releases feed without private tokens; signed Ed25519 descriptor/manifests; Authenticode Windows Stable; Stable/Beta/Dev channels; portable Windows ZIP and Linux TAR.GZ; SSD/USB and drive-letter independence; preserve `chatsy-data/`; transactional apply/recovery/rollback/backup; opt-in only and never auto-install on quit; acceptance tests and field evidence | Owner-authorized Ed25519 production keys and offline custody; public feed and channel descriptors; A-02 Authenticode certificate/HSM; Linux C-01/POSIX validation (DIESEL F-04); physical SSD/USB/second-PC/clean-VM validation; `CHATSY_APP_UPDATES_ENABLED` stays `false` until owner authorization and re-audit; legal review N-07 |
 | 2 | **Validación SSD/USB** | **Pending** | Real validation from physical SSD/USB media (CHATSY PRIME/LAB), a clean VM and a second Windows PC: extract, launch and update from SSD/USB; verify data stays in `chatsy-data/`; no Registry, admin rights or auto-updates; checksum validation; controlled Norton observation; evidence recorded without credentials or personal data; owner sign-off | Physical media, second PC/VM, controlled antivirus environment; Windows setup/signing context |
@@ -80,7 +95,7 @@ explicit owner authorization; otherwise it goes to the post-v1.0.0 backlog.
 These gates are conditions for shipping a stable v1.0.0. They are already identified in the
 pre-release intelligence report and audit 001; they do **not** expand the frozen six-objective scope.
 
-| Gate | Requirement | Status (2026-12-20) |
+| Gate | Requirement | Status (2026-12-21) |
 |---|---|---|
 | G-01 | Windows x64 artifacts signed with Authenticode and verified (`Get-AuthenticodeSignature` = `Valid`) — A-02 | **Open** (`NotSigned`) |
 | G-02 | Formal legal review (AGPL, third-party licenses, trademarks/attribution) — N-07 | **Open** (notices present; review pending) |
@@ -91,6 +106,7 @@ pre-release intelligence report and audit 001; they do **not** expand the frozen
 | G-07 | Complete GitHub documentation (README EN/ES, FEATURES, PROVIDERS, ROADMAP, QUICKSTART, SECURITY, CONTRIBUTING, LICENSES, PRIVACY, guides, templates, visual assets) integrated and published | **Satisfied in MISSION 017** (official repository public; Social preview/avatar manual upload pending owner) |
 | G-08 | CHATSY CI/CD with checks, builds, checksums, approvals, permissions and signing contracts; inherited workflows disabled before push | **Partially satisfied**: 25 inherited workflows quarantined; 4 CHATSY workflows integrated; GitHub Actions disabled; activation pending owner authorization |
 | G-09 | Automated version consistency and changelog/release notes synchronized across all sources | **Satisfied for v0.3.1**: `pnpm chatsy:version:check` validates version sources; SemVer pre-release support implemented; release notes/draft gaps documented |
+| G-10 | **First public release / Native Updater end-to-end gate (MISSION 019-A; mandatory and non-negotiable):** the first official build is not published until the productive Native Updater is implemented, safely activated, independently audited and validated end-to-end (Ed25519 keys/custody/recovery, Authenticode, official channels, signed manifests, anti-replay, rollback/recovery, two consecutive candidate builds, no admin rights, `chatsy-data/` preserved). See [docs/chatsy/FIRST_PUBLIC_RELEASE_GATE.md](docs/chatsy/FIRST_PUBLIC_RELEASE_GATE.md). | **Open (blocking)** — updater disabled; no production keys/feed/Authenticode; independent audit and physical validation pending |
 
 A stable v1.0.0 release requires all six scope objectives accepted, the gates above closed or
 explicitly accepted by the owner, and explicit owner authorization. The release date is an owner
