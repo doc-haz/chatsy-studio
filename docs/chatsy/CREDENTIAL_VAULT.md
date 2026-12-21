@@ -187,3 +187,59 @@ Procedimiento de recuperación:
 - El diseño criptográfico fue auditado por NOVA en la MISIÓN 009 (`AUDIT_V020_NOVA.md`)
   y revisado por EXTRA en la MISIÓN 010 (`AUDIT_V021_EXTRA.md`); no sustituye una
   auditoría criptográfica formal externa ni una revisión legal.
+
+## 8. Trusted Device Auto-Unlock (MISIÓN 020)
+
+La MISIÓN 020 añade modalidades opcionales de desbloqueo automático sin cambiar
+AES-256-GCM, scrypt, la DEK, los AAD por scope ni el formato de los respaldos cifrados:
+
+- `always_ask` (predeterminado), `session`, `24h`, `7d` y `until_revoked`.
+- El diálogo de desbloqueo muestra las opciones y el bloque visible **«Recordar en
+  este equipo»**, que explica que usa almacenamiento protegido del sistema operativo
+  (DPAPI en Windows; keyring/Secret Service verificado en Linux) y deja una
+  autorización local en el anfitrión.
+- Las autorizaciones locales se guardan fuera de `chatsy-data/`, en
+  `%APPDATA%\ChatsyStudio\trusted-devices` (o el equivalente de `appData`), y no se
+  incluyen en el perfil portable, en el ZIP ni en los respaldos cifrados.
+- `vault.json` admite un campo opcional `trust` (`version: 1`, token aleatorio de 32
+  bytes y `strictMode` booleano opcional) para invalidar criptográficamente
+  autorizaciones anteriores al bloquear manualmente, cambiar la contraseña maestra,
+  revocar o restaurar el modo estricto. Los vaults v0.3.1 sin `trust` siguen siendo
+  compatibles.
+- **Modo portable estricto aplicado (MISIÓN 020-B):** es una bandera persistida
+  (`trust.strictMode=true`) que bloquea modalidades persistentes con
+  `TRUSTED_DEVICE_STRICT_MODE`, deshabilita sus radios en la UI, impide el
+  auto-desbloqueo sin escribir en el anfitrión y elimina autorizaciones, anclas
+  temporales y el directorio local vacío (resolver la ruta no lo crea). Su
+  desactivación es una acción explícita del usuario.
+- **Revocación fail-closed (MISIÓN 020-B):** bloquear, revocar o desbloquear con
+  `always_ask`/`session` rota el `trust.token` siempre que exista, aunque el
+  directorio de autorizaciones no sea legible o esté ausente; la limpieza de archivos
+  es secundaria. Un fallo de escritura del vault se propaga y deja un marcador de
+  revocación pendiente que impide el auto-desbloqueo hasta una autenticación explícita.
+- **Ancla temporal protegida (MISIÓN 020-B):** cada vault tiene un estado
+  `<vaultFingerprint>.clock` protegido por el SO con un high-water mark de reloj y una
+  observación de uptime. Un ancla ausente/corrupta, un reloj retrocedido o una
+  creación con reloj adelantado hacen fallar cerrado el auto-desbloqueo; solo la
+  contraseña maestra reestablece una base temporal nueva. Límite: si el reloj se
+  manipula mientras la app está cerrada sin una observación previa más alta, no hay
+  tiempo confiable externo; ver `TRUSTED_DEVICE_SECURITY.md`.
+- El auto-desbloqueo ocurre una sola vez después de los gates de preboot (updater,
+  reset, reubicación, restauración, actualización legacy) y `app.whenReady()`, antes
+  de registrar servicios; si el registro falta, expiró, está dañado, el estado
+  verificado no es `active`, el SO no ofrece almacenamiento seguro o el perfil se
+  copió a otro usuario/equipo, se solicita la contraseña maestra. El estado público
+  muestra `unverified` cuando la integridad o el protector no pueden verificarse y no
+  anuncia una modalidad persistente activa si el intento falló.
+- La revocación por fila elimina solo el registro elegido; si la fila es la
+  autorización actual, rota el token y la UI lo etiqueta como revocación actual. El
+  cierre ordenado de la aplicación limpia la DEK en memoria mediante el servicio de
+  ciclo de vida del vault.
+- El panel del almacén incorpora estado de protección, preferencia actual, estado y
+  fechas de la autorización del equipo, administración/revocación de autorizaciones
+  conocidas, «Olvidar todos los equipos autorizados», «Restaurar modo estricto» y
+  «Desactivar modo estricto» cuando aplica.
+- Límite documentado: la revocación es local al anfitrión; las copias antiguas del
+  perfil y los equipos desconectados conservan su autorización hasta actualizarse o
+  revocarse allí. Ver `TRUSTED_DEVICE_ARCHITECTURE.md` y
+  `TRUSTED_DEVICE_SECURITY.md`.

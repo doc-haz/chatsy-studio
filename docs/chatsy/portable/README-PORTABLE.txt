@@ -46,6 +46,17 @@ CREDENTIAL VAULT (MASTER-PASSWORD ENCRYPTION)
   remote-access identity, plugin secrets and explicitly sensitive preferences.
 - You can lock the vault manually in Settings > General. While locked, encrypted secrets
   are not exposed by the app.
+- Optional auto-unlock: when unlocking you can choose "Always ask for the master
+  password" (default), "Remember for this session", "Remember for 24 hours", "Remember
+  for 7 days" or "Remember on this device until revoked".
+- "Remember on this device" uses OS-protected storage and leaves a local authorization
+  on the host, outside the portable folder (on Windows,
+  `%APPDATA%\ChatsyStudio\trusted-devices`). It does not store the master password, is
+  not synced to the cloud and is not included in `chatsy-data/` or backups. On shared
+  computers use "Always ask" or "Remember for this session". Manual lock, master
+  password change, revocation and "Restore strict mode" invalidate authorizations for
+  the updated profile; old copies and disconnected devices keep their local
+  authorization until updated or revoked there.
 - Migration from legacy storage is automatic, non-destructive and keeps the original
   data until sealing completes.
 - Export independent encrypted backups (with their own backup password) from the vault

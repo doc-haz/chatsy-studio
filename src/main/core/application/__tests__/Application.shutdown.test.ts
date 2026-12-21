@@ -8,11 +8,17 @@
  * that handler, with a real LifecycleManager underneath.
  */
 
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+
 import { mockMainLoggerService } from '@test-mocks/MainLoggerService'
 import { app } from 'electron'
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 
 import { bootConfigService } from '@main/data/bootConfig'
+import { credentialVault } from '@main/services/credentials/credentialVault'
+import { CredentialVaultLifecycleService } from '@main/services/credentials/CredentialVaultLifecycleService'
 
 import { BaseService } from '../../lifecycle/BaseService'
 import { SERVICE_STOP_TIMEOUT_MS, SHUTDOWN_TIMEOUT_MS } from '../../lifecycle/constants'
@@ -234,5 +240,33 @@ describe('Application shutdown', () => {
     expect(exitSpy).not.toHaveBeenCalled()
     expect(messages('info')).toContainEqual(expect.stringContaining('Shutdown complete ('))
     expect(messages('warn')).not.toContainEqual(expect.stringContaining('not cleanly'))
+  })
+
+  it('clears the live credential vault DEK through the real will-quit shutdown path', async () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'chatsy-vault-shutdown-'))
+    try {
+      credentialVault.configureForTesting({
+        vaultFile: path.join(tempDir, 'vault.json'),
+        backupDir: path.join(tempDir, 'backups'),
+        trustedDeviceDir: path.join(tempDir, 'trusted-devices')
+      })
+      credentialVault.initialize('synthetic shutdown password 020')
+      const dek = credentialVault.getDekOrThrow()
+      expect(credentialVault.isUnlocked()).toBe(true)
+      expect(dek.some((byte) => byte !== 0)).toBe(true)
+
+      const application = Application.getInstance()
+      ServiceContainer.getInstance().register(CredentialVaultLifecycleService)
+      await runWillQuit(application)
+
+      expect(credentialVault.isUnlocked()).toBe(false)
+      expect(dek.every((byte) => byte === 0)).toBe(true)
+      expect(() => credentialVault.getDekOrThrow()).toThrow(/bloqueado/)
+      expect(exitSpy).not.toHaveBeenCalled()
+      expect(appExit).toHaveBeenCalledWith(0)
+    } finally {
+      credentialVault.configureForTesting(null)
+      fs.rmSync(tempDir, { recursive: true, force: true })
+    }
   })
 })
