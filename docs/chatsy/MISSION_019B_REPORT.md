@@ -66,7 +66,13 @@ ninguna prueba de funcionalidad LOCAL AI/TASTE, Vault/TDA, migración, sync, cl�
 
 ## 6. Commits locales
 
-{{COMMITS}}
+| Commit | Descripción |
+|---|---|
+| `4c2f16712bcf5c64d0e6f0e352da73c0c60d9df6` | Contratos compartidos de OLA 0, pruebas, documentos e índices |
+
+El commit de esta actualización del informe es posterior; su hash se muestra en
+`git log -1 -- docs/chatsy/MISSION_019B_REPORT.md`. No se hizo push ni se publicó nada; no se
+modificaron las ramas/worktrees de DIESEL o EXTRA.
 
 ## 7. Bloqueadores
 
