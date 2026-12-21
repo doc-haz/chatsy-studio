@@ -164,7 +164,9 @@ describe('PortableUpdaterEngine end-to-end state machine', () => {
       'manifest.json',
       'manifest.sig.json',
       'artifact.sig.json',
-      'checksums.sig.json'
+      'checksums.sig.json',
+      'installed-release.json',
+      'installed-release.json.sig.json'
     ]) {
       expect(fs.existsSync(path.join(authorityDir, name))).toBe(true)
     }

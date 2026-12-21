@@ -57,7 +57,15 @@ const helper: HelperModule = {
     rawHelper.runApply({
       authority: helperAuthorities.get(String(options.transactionId)),
       ...options
+    }),
+  runRecover: (options) => {
+    const current = readTransaction(String(options.root))
+    const txId = options.transactionId ? String(options.transactionId) : current?.transactionId
+    return rawHelper.runRecover({
+      ...(txId ? { authority: helperAuthorities.get(txId) } : {}),
+      ...options
     })
+  }
 }
 const tempDirs: string[] = []
 
@@ -166,6 +174,8 @@ function setupTree(
   fs.writeFileSync(path.join(authorityDir, 'manifest.sig.json'), release.manifestSigBytes)
   fs.writeFileSync(path.join(authorityDir, 'artifact.sig.json'), release.artifactSigBytes)
   fs.writeFileSync(path.join(authorityDir, 'checksums.sig.json'), release.checksumsSigBytes)
+  fs.writeFileSync(path.join(authorityDir, 'installed-release.json'), release.installedReleaseBytes)
+  fs.writeFileSync(path.join(authorityDir, 'installed-release.json.sig.json'), release.installedReleaseSigBytes)
   writeUpdaterState(root, {
     schemaVersion: 1,
     currentVersion: fromVersion,
@@ -204,6 +214,8 @@ function restageRelease(fixture: TreeFixture, release: TestReleaseFixture, files
   fs.writeFileSync(path.join(authorityDir, 'manifest.sig.json'), release.manifestSigBytes)
   fs.writeFileSync(path.join(authorityDir, 'artifact.sig.json'), release.artifactSigBytes)
   fs.writeFileSync(path.join(authorityDir, 'checksums.sig.json'), release.checksumsSigBytes)
+  fs.writeFileSync(path.join(authorityDir, 'installed-release.json'), release.installedReleaseBytes)
+  fs.writeFileSync(path.join(authorityDir, 'installed-release.json.sig.json'), release.installedReleaseSigBytes)
   const current = readTransaction(fixture.root)
   if (!current) throw new Error('missing transaction')
   writeTransaction(fixture.root, {

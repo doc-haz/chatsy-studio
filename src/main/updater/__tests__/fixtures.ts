@@ -1,10 +1,13 @@
 import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, sign } from 'node:crypto'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import zlib from 'node:zlib'
 
 import { NORMATIVE_CRITICAL_FILES } from '@shared/updater/contracts'
+import { channelForVersion } from '@shared/updater/versions'
 
+import { produceSignedReleaseAnchor } from '../../../../scripts/chatsy/produce-release-anchor.mjs'
 import { getUpdaterPaths } from '../paths'
 import { createDetachedEd25519SignatureFile } from '../signature'
 import type { KeyRoleMap } from '../trustPolicy'
@@ -422,6 +425,8 @@ export interface TestReleaseFixture {
   readonly descriptorSigBytes: Buffer
   readonly artifactSigBytes: Buffer
   readonly checksumsSigBytes: Buffer
+  readonly installedReleaseBytes: Buffer
+  readonly installedReleaseSigBytes: Buffer
   readonly rootPolicyBytes: Buffer
   readonly rootPolicySigBytes: Buffer
   readonly rootPolicy: Record<string, unknown>
@@ -437,6 +442,8 @@ export interface TestReleaseFixture {
   readonly artifactUrl: string
   readonly artifactSigUrl: string
   readonly checksumsSigUrl: string
+  readonly installedReleaseUrl: string
+  readonly installedReleaseSigUrl: string
   readonly keys: ReturnType<typeof createTestKeys>
 }
 
@@ -454,6 +461,8 @@ export function createTestRelease(options: TestReleaseOptions): TestReleaseFixtu
   const assetUrl = `${baseUrl}/${tag}/${assetName}`
   const artifactSigUrl = `${assetUrl}.sig.json`
   const checksumsSigUrl = `${baseUrl}/${tag}/SHA256SUMS.txt.sig.json`
+  const installedReleaseUrl = `${baseUrl}/${tag}/installed-release.json`
+  const installedReleaseSigUrl = `${installedReleaseUrl}.sig.json`
   const manifestFile = `chatsy-update-manifest-${options.version}.json`
   const manifestUrl = `${baseUrl}/${tag}/${manifestFile}`
   const manifestSigUrl = `${manifestUrl}.sig.json`
@@ -496,6 +505,8 @@ export function createTestRelease(options: TestReleaseOptions): TestReleaseFixtu
           ...(options.notesUrl ? { notesUrl: options.notesUrl } : {}),
           criticalFiles,
           checksumsSignatureUrl: checksumsSigUrl,
+          installedReleaseUrl,
+          installedReleaseSignatureUrl: installedReleaseSigUrl,
           assets: [
             {
               platform: 'windows',
@@ -616,6 +627,58 @@ export function createTestRelease(options: TestReleaseOptions): TestReleaseFixtu
     privateKeyPem: keys.privateKeyPem,
     keyId
   })
+  // Produce the anchor through the REAL producer script (F24-01).
+  let installedReleaseBytes: Buffer
+  let installedReleaseSigBytes: Buffer
+  if (
+    schemaVersion === 2 &&
+    !options.overrideManifest &&
+    channelForVersion(options.version) === options.channel &&
+    (options.rootSignerIndices?.length ?? 2) >= 2 &&
+    !options.revokedKeyIds?.includes(keyId)
+  ) {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'chatsy-fixture-prod-'))
+    try {
+      const tmpZip = path.join(tmpDir, assetName)
+      fs.writeFileSync(tmpZip, zipBytes)
+      const produced = produceSignedReleaseAnchor({
+        version: options.version,
+        channel: options.channel,
+        zipPath: tmpZip,
+        manifestBytes,
+        rootPolicyBytes: rootPolicySigned.policyBytes,
+        rootPolicySignatureBytes: rootPolicySigned.signatureBytes,
+        rootKeys: rootAuthority.rootKeys,
+        rootThreshold: rootAuthority.rootThreshold,
+        privateKeyPem: keys.privateKeyPem,
+        keyId,
+        installedAt: publishedAt,
+        now: new Date(publishedAt)
+      })
+      installedReleaseBytes = produced.anchorBytes
+      installedReleaseSigBytes = produced.anchorSigBytes
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true })
+    }
+  } else {
+    const anchor = {
+      schemaVersion: 1,
+      product: 'CHATSY STUDIO',
+      version: options.version,
+      channel: options.channel,
+      manifestSha256,
+      artifactSha256: sha256Hex(zipBytes),
+      criticalFiles,
+      installedAt: publishedAt
+    }
+    installedReleaseBytes = Buffer.from(`${JSON.stringify(anchor, null, 2)}\n`, 'utf8')
+    installedReleaseSigBytes = createDetachedEd25519SignatureFile({
+      fileBytes: installedReleaseBytes,
+      fileName: 'installed-release.json',
+      privateKeyPem: keys.privateKeyPem,
+      keyId
+    })
+  }
   const responses = new Map<string, Buffer>([
     [rootPolicyUrl, rootPolicySigned.policyBytes],
     [rootPolicySigUrl, rootPolicySigned.signatureBytes],
@@ -625,6 +688,8 @@ export function createTestRelease(options: TestReleaseOptions): TestReleaseFixtu
     [manifestSigUrl, manifestSigBytes],
     [artifactSigUrl, artifactSigBytes],
     [checksumsSigUrl, checksumsSigBytes],
+    [installedReleaseUrl, installedReleaseBytes],
+    [installedReleaseSigUrl, installedReleaseSigBytes],
     [assetUrl, zipBytes]
   ])
   return {
@@ -639,6 +704,8 @@ export function createTestRelease(options: TestReleaseOptions): TestReleaseFixtu
     descriptorSigBytes,
     artifactSigBytes,
     checksumsSigBytes,
+    installedReleaseBytes,
+    installedReleaseSigBytes,
     rootPolicyBytes: rootPolicySigned.policyBytes,
     rootPolicySigBytes: rootPolicySigned.signatureBytes,
     rootPolicy: rootPolicySigned.policy,
@@ -654,6 +721,8 @@ export function createTestRelease(options: TestReleaseOptions): TestReleaseFixtu
     artifactUrl: assetUrl,
     artifactSigUrl,
     checksumsSigUrl,
+    installedReleaseUrl,
+    installedReleaseSigUrl,
     keys
   }
 }

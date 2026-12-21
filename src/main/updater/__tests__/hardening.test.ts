@@ -180,6 +180,8 @@ function createFixture(
   fs.writeFileSync(path.join(authorityDir, 'manifest.sig.json'), release.manifestSigBytes)
   fs.writeFileSync(path.join(authorityDir, 'artifact.sig.json'), release.artifactSigBytes)
   fs.writeFileSync(path.join(authorityDir, 'checksums.sig.json'), release.checksumsSigBytes)
+  fs.writeFileSync(path.join(authorityDir, 'installed-release.json'), release.installedReleaseBytes)
+  fs.writeFileSync(path.join(authorityDir, 'installed-release.json.sig.json'), release.installedReleaseSigBytes)
   writeUpdaterState(root, {
     schemaVersion: 1,
     currentVersion: oldVersion,

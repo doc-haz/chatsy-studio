@@ -132,6 +132,8 @@ function stageReleaseForHelper(
   fs.writeFileSync(path.join(authDir, 'manifest.sig.json'), fixture.manifestSigBytes)
   fs.writeFileSync(path.join(authDir, 'artifact.sig.json'), fixture.artifactSigBytes)
   fs.writeFileSync(path.join(authDir, 'checksums.sig.json'), fixture.checksumsSigBytes)
+  fs.writeFileSync(path.join(authDir, 'installed-release.json'), fixture.installedReleaseBytes)
+  fs.writeFileSync(path.join(authDir, 'installed-release.json.sig.json'), fixture.installedReleaseSigBytes)
   writeTransaction(root, tx)
   return tx
 }

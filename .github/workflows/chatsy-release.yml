@@ -475,6 +475,8 @@ jobs:
               notesUrl: `https://github.com/${process.env.REPOSITORY}/releases/tag/${tag}`,
               criticalFiles,
               checksumsSignatureUrl: `${downloadBase}/SHA256SUMS.txt.sig.json`,
+              installedReleaseUrl: `${downloadBase}/installed-release.json`,
+              installedReleaseSignatureUrl: `${downloadBase}/installed-release.json.sig.json`,
               assets: [
                 {
                   platform: 'windows',
@@ -543,6 +545,20 @@ jobs:
             process.exit(1)
           })
           NODE
+
+          # Produce and self-verify installed-release.json + .sig.json using the
+          # real anchor producer script (F24-01). Requires owner-provisioned
+          # 2-of-3 root policy and pinned root keys before workflow activation.
+          node scripts/chatsy/produce-release-anchor.mjs \
+            --version "$VERSION" \
+            --channel "$CHANNEL" \
+            --zip "release-assets/CHATSY-STUDIO-${VERSION}-win-x64-portable.zip" \
+            --manifest "release-assets/chatsy-update-manifest-${VERSION}.json" \
+            --root-policy "docs/release/root-policy.json" \
+            --root-policy-sig "docs/release/root-policy.json.sig.json" \
+            --root-keys "docs/release/chatsy-root-keys.json" \
+            --key-id "$MANIFEST_KEY_ID" \
+            --out-dir "release-assets"
 
       - name: Verify manifest, signature metadata and checksum consistency
         shell: bash

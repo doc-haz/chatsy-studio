@@ -449,6 +449,8 @@ export const updateManifestV2Schema = z
     minimumVersion: releaseVersionSchema.optional(),
     criticalFiles: z.array(criticalFileEntrySchema).min(1).max(16),
     checksumsSignatureUrl: httpsUrlSchema('checksums signature URL').optional(),
+    installedReleaseUrl: httpsUrlSchema('installed release anchor URL').optional(),
+    installedReleaseSignatureUrl: httpsUrlSchema('installed release anchor signature URL').optional(),
     attestation: attestationMetadataSchema.optional(),
     assets: z.array(updateAssetSchema).min(1).max(32)
   })
@@ -528,6 +530,36 @@ export const updateManifestV2Schema = z
               code: 'custom',
               path: ['checksumsSignatureUrl'],
               message: 'checksumsSignatureUrl must point to SHA256SUMS.txt.sig.json'
+            })
+          }
+        } catch {
+          // Handled by URL schema.
+        }
+      }
+      if (manifest.installedReleaseUrl) {
+        try {
+          const base = decodeURIComponent(new URL(manifest.installedReleaseUrl).pathname.split('/').pop() ?? '')
+          if (base !== 'installed-release.json') {
+            context.addIssue({
+              code: 'custom',
+              path: ['installedReleaseUrl'],
+              message: 'installedReleaseUrl must point to installed-release.json'
+            })
+          }
+        } catch {
+          // Handled by URL schema.
+        }
+      }
+      if (manifest.installedReleaseSignatureUrl) {
+        try {
+          const base = decodeURIComponent(
+            new URL(manifest.installedReleaseSignatureUrl).pathname.split('/').pop() ?? ''
+          )
+          if (base !== 'installed-release.json.sig.json') {
+            context.addIssue({
+              code: 'custom',
+              path: ['installedReleaseSignatureUrl'],
+              message: 'installedReleaseSignatureUrl must point to installed-release.json.sig.json'
             })
           }
         } catch {

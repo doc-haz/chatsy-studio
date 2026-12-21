@@ -33,6 +33,7 @@ import {
   checkForUpdate,
   verifyArtifactFile,
   verifyArtifactSignature,
+  verifyCandidateInstalledAnchor,
   verifyChecksumsSignature,
   verifyCriticalFiles,
   type UpdateCandidate,
@@ -186,6 +187,10 @@ export class PortableUpdaterEngine {
     }
     if (candidate.checksumsSignatureBytes) {
       files.push(['checksums.sig.json', candidate.checksumsSignatureBytes])
+    }
+    if (candidate.installedReleaseBytes && candidate.installedReleaseSignatureBytes) {
+      files.push(['installed-release.json', candidate.installedReleaseBytes])
+      files.push(['installed-release.json.sig.json', candidate.installedReleaseSignatureBytes])
     }
     for (const [name, bytes] of files) {
       atomicWriteFileDurable(path.join(authorityDir, name), bytes, 0o600)
@@ -629,6 +634,27 @@ export class PortableUpdaterEngine {
           keyRoles: delegated.keyRoles
         })
       }
+      if (
+        this.target.platform === 'windows' &&
+        (!candidate.installedReleaseBytes || !candidate.installedReleaseSignatureBytes)
+      ) {
+        throw new UpdaterError(
+          'HELPER_ANCHOR_INVALID',
+          'v2 Windows release requires signed installed-release.json anchor'
+        )
+      }
+      if (candidate.installedReleaseBytes && candidate.installedReleaseSignatureBytes) {
+        verifyCandidateInstalledAnchor({
+          anchorBytes: candidate.installedReleaseBytes,
+          anchorSignatureBytes: candidate.installedReleaseSignatureBytes,
+          manifest: candidate.manifest,
+          manifestSha256: candidate.manifestSha256,
+          asset: candidate.asset,
+          publicKeys: delegated.publicKeys,
+          revokedKeyIds: delegated.revokedKeyIds,
+          keyRoles: delegated.keyRoles
+        })
+      }
       const authenticodeLabel = await verifyExtractedExecutableAuthenticode({
         extractedRoot: extractedDir,
         platform: this.target.platform,
@@ -803,6 +829,27 @@ export class PortableUpdaterEngine {
           extractedRoot: extractedDir,
           signatureBytes: candidate.checksumsSignatureBytes,
           channel: candidate.manifest.channel,
+          publicKeys: delegated.publicKeys,
+          revokedKeyIds: delegated.revokedKeyIds,
+          keyRoles: delegated.keyRoles
+        })
+      }
+      if (
+        this.target.platform === 'windows' &&
+        (!candidate.installedReleaseBytes || !candidate.installedReleaseSignatureBytes)
+      ) {
+        throw new UpdaterError(
+          'HELPER_ANCHOR_INVALID',
+          'v2 Windows release requires signed installed-release.json anchor'
+        )
+      }
+      if (candidate.installedReleaseBytes && candidate.installedReleaseSignatureBytes) {
+        verifyCandidateInstalledAnchor({
+          anchorBytes: candidate.installedReleaseBytes,
+          anchorSignatureBytes: candidate.installedReleaseSignatureBytes,
+          manifest: candidate.manifest,
+          manifestSha256: candidate.manifestSha256,
+          asset: candidate.asset,
           publicKeys: delegated.publicKeys,
           revokedKeyIds: delegated.revokedKeyIds,
           keyRoles: delegated.keyRoles

@@ -3,7 +3,9 @@ import fs from 'node:fs'
 
 import {
   channelDescriptorV2Schema,
+  installedReleaseAnchorSchema,
   updateManifestV2Schema,
+  validateNormativeCriticalFiles,
   type ChannelDescriptorV2,
   type ReleaseKeyRole,
   type RootPolicy,
@@ -71,6 +73,8 @@ export interface UpdateCandidate {
   readonly descriptorSignatureBytes: Buffer
   readonly artifactSignatureBytes?: Buffer
   readonly checksumsSignatureBytes?: Buffer
+  readonly installedReleaseBytes?: Buffer
+  readonly installedReleaseSignatureBytes?: Buffer
   readonly descriptorUrl: string
 }
 
@@ -351,6 +355,39 @@ export async function checkForUpdate(input: CheckForUpdateInput): Promise<Update
     throw new UpdaterError('SIGNATURE_INVALID', 'v2 Windows release requires checksumsSignatureUrl')
   }
 
+  // Fetch and verify mandatory signed installed-release.json anchor (F24-01 / ZCU-03).
+  let installedReleaseBytes: Buffer | undefined
+  let installedReleaseSignatureBytes: Buffer | undefined
+  if (manifest.installedReleaseUrl && manifest.installedReleaseSignatureUrl) {
+    assertBasenameMatches(manifest.installedReleaseUrl, 'installed-release.json', 'MANIFEST_INVALID')
+    assertBasenameMatches(manifest.installedReleaseSignatureUrl, 'installed-release.json.sig.json', 'MANIFEST_INVALID')
+    const anchorResponse = await input.http.fetchBytes(manifest.installedReleaseUrl, {
+      maxBytes: DESCRIPTOR_MAX_BYTES,
+      timeoutMs: 20_000
+    })
+    const anchorSigResponse = await input.http.fetchBytes(manifest.installedReleaseSignatureUrl, {
+      maxBytes: SIGNATURE_MAX_BYTES,
+      timeoutMs: 20_000
+    })
+    verifyCandidateInstalledAnchor({
+      anchorBytes: anchorResponse.bytes,
+      anchorSignatureBytes: anchorSigResponse.bytes,
+      manifest,
+      manifestSha256: manifestVerification.sha256,
+      asset,
+      publicKeys: delegated.publicKeys,
+      revokedKeyIds: delegated.revokedKeyIds,
+      keyRoles: delegated.keyRoles
+    })
+    installedReleaseBytes = anchorResponse.bytes
+    installedReleaseSignatureBytes = anchorSigResponse.bytes
+  } else if (target.platform === 'windows') {
+    throw new UpdaterError(
+      'HELPER_ANCHOR_INVALID',
+      'v2 Windows release requires installedReleaseUrl and installedReleaseSignatureUrl'
+    )
+  }
+
   return {
     channel: input.channel,
     rootPolicy: verifiedRoot.policy,
@@ -372,7 +409,74 @@ export async function checkForUpdate(input: CheckForUpdateInput): Promise<Update
     descriptorSignatureBytes: descriptorSigResponse.bytes,
     ...(artifactSignatureBytes ? { artifactSignatureBytes } : {}),
     ...(checksumsSignatureBytes ? { checksumsSignatureBytes } : {}),
+    ...(installedReleaseBytes ? { installedReleaseBytes } : {}),
+    ...(installedReleaseSignatureBytes ? { installedReleaseSignatureBytes } : {}),
     descriptorUrl: descriptorResponse.finalUrl
+  }
+}
+
+/**
+ * Verify a candidate release's signed `installed-release.json` anchor against
+ * the delegated key, role, channel, v2 manifest hash, artifact hash, and
+ * normative criticalFiles[] before staging or rotation (F24-01 / ZCU-03).
+ */
+export function verifyCandidateInstalledAnchor(input: {
+  readonly anchorBytes: Buffer
+  readonly anchorSignatureBytes: Buffer
+  readonly manifest: UpdateManifestV2
+  readonly manifestSha256: string
+  readonly asset: UpdateAsset
+  readonly publicKeys: Readonly<Record<string, string>>
+  readonly revokedKeyIds: ReadonlySet<string>
+  readonly keyRoles: KeyRoleMap
+}): void {
+  const verification = verifyDetachedEd25519Signature({
+    fileBytes: input.anchorBytes,
+    expectedFileName: 'installed-release.json',
+    signatureBytes: input.anchorSignatureBytes,
+    publicKeys: input.publicKeys,
+    revokedKeyIds: input.revokedKeyIds
+  })
+  assertKeyAuthorizedForRoleAndChannel({
+    keyId: verification.keyId,
+    expectedRole: expectedRoleForChannel(input.manifest.channel),
+    channel: input.manifest.channel,
+    keyRoles: input.keyRoles
+  })
+  let raw: unknown
+  try {
+    raw = JSON.parse(input.anchorBytes.toString('utf8'))
+  } catch (error) {
+    throw new UpdaterError('HELPER_ANCHOR_INVALID', 'Candidate installed-release.json is not valid JSON', {
+      cause: error
+    })
+  }
+  const parsed = installedReleaseAnchorSchema.safeParse(raw)
+  if (!parsed.success) {
+    throw new UpdaterError('HELPER_ANCHOR_INVALID', 'Candidate installed-release.json does not match anchor schema')
+  }
+  const anchor = parsed.data
+  const criticalError = validateNormativeCriticalFiles(anchor.criticalFiles, 'windows')
+  if (criticalError) {
+    throw new UpdaterError('HELPER_ANCHOR_INVALID', `Candidate anchor criticalFiles invalid: ${criticalError}`)
+  }
+  if (anchor.version !== input.manifest.version || anchor.channel !== input.manifest.channel) {
+    throw new UpdaterError('HELPER_ANCHOR_INVALID', 'Candidate anchor version/channel does not match manifest')
+  }
+  if (!safeHexEqual(anchor.manifestSha256, input.manifestSha256)) {
+    throw new UpdaterError('HELPER_ANCHOR_INVALID', 'Candidate anchor manifestSha256 does not match manifest')
+  }
+  if (!safeHexEqual(anchor.artifactSha256, input.asset.sha256)) {
+    throw new UpdaterError('HELPER_ANCHOR_INVALID', 'Candidate anchor artifactSha256 does not match manifest asset')
+  }
+  for (const entry of anchor.criticalFiles) {
+    const manifestEntry = input.manifest.criticalFiles.find((item) => item.path === entry.path)
+    if (!manifestEntry || manifestEntry.size !== entry.size || !safeHexEqual(manifestEntry.sha256, entry.sha256)) {
+      throw new UpdaterError(
+        'HELPER_ANCHOR_INVALID',
+        `Candidate anchor critical file mismatch vs manifest: ${entry.path}`
+      )
+    }
   }
 }
 

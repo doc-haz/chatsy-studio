@@ -232,22 +232,26 @@ function fsyncDirBestEffort(directory) {
   }
 }
 
-function atomicWriteJson(filePath, value) {
+function atomicWriteFile(filePath, data, mode = 0o600) {
   assertSafeDirectory(path.dirname(filePath))
   const existing = lstatOrNull(filePath)
   if (existing && (existing.isSymbolicLink() || (existing.isFile() && existing.nlink > 1) || !existing.isFile())) {
     throw new HelperError('UNSAFE_PATH', 'Refusing to replace a symlink, hardlink or non-regular file')
   }
   const tempPath = `${filePath}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`
-  const fd = fs.openSync(tempPath, 'wx', 0o600)
+  const fd = fs.openSync(tempPath, 'wx', mode)
   try {
-    fs.writeFileSync(fd, `${JSON.stringify(value, null, 2)}\n`, 'utf8')
+    fs.writeFileSync(fd, data)
     fs.fsyncSync(fd)
   } finally {
     fs.closeSync(fd)
   }
   fs.renameSync(tempPath, filePath)
   fsyncDirBestEffort(path.dirname(filePath))
+}
+
+function atomicWriteJson(filePath, value) {
+  atomicWriteFile(filePath, `${JSON.stringify(value, null, 2)}\n`, 0o600)
 }
 
 function readJsonOrNull(filePath) {
@@ -1105,7 +1109,14 @@ function validateManifestForHelper(raw, descriptor) {
   assertExactKeys(
     raw,
     ['schemaVersion', 'product', 'channel', 'version', 'releasedAt', 'requiresDataBackup', 'criticalFiles', 'assets'],
-    ['notesUrl', 'minimumVersion', 'checksumsSignatureUrl', 'attestation'],
+    [
+      'notesUrl',
+      'minimumVersion',
+      'checksumsSignatureUrl',
+      'installedReleaseUrl',
+      'installedReleaseSignatureUrl',
+      'attestation'
+    ],
     'manifest v2'
   )
   validateCriticalFilesForHelper(raw.criticalFiles)
@@ -1115,6 +1126,20 @@ function validateManifestForHelper(raw, descriptor) {
     !basenameMatchesUrl(raw.checksumsSignatureUrl, 'SHA256SUMS.txt.sig.json')
   ) {
     throw new HelperError('AUTH_INVALID', 'Manifest v2 requires valid checksumsSignatureUrl')
+  }
+  if (
+    typeof raw.installedReleaseUrl !== 'string' ||
+    !isHttpsUrl(raw.installedReleaseUrl) ||
+    !basenameMatchesUrl(raw.installedReleaseUrl, 'installed-release.json')
+  ) {
+    throw new HelperError('AUTH_INVALID', 'Manifest v2 requires valid installedReleaseUrl')
+  }
+  if (
+    typeof raw.installedReleaseSignatureUrl !== 'string' ||
+    !isHttpsUrl(raw.installedReleaseSignatureUrl) ||
+    !basenameMatchesUrl(raw.installedReleaseSignatureUrl, 'installed-release.json.sig.json')
+  ) {
+    throw new HelperError('AUTH_INVALID', 'Manifest v2 requires valid installedReleaseSignatureUrl')
   }
   if (raw.product !== 'CHATSY STUDIO') {
     throw new HelperError('AUTH_INVALID', 'Unsupported manifest product')
@@ -1712,9 +1737,29 @@ async function authenticateStagedRelease(paths, transaction, options) {
   )
   assertKeyRoleForHelper(csKeyId, expectedRole, manifestRaw.channel, effectiveAuthority)
 
+  // F24-01 / ZCU-03: verify candidate installed-release.json anchor before swap.
+  const installedReleaseBytes = readFileNoLinks(path.join(authorityDir, 'installed-release.json'), 256 * 1024)
+  const installedReleaseSigBytes = readFileNoLinks(
+    path.join(authorityDir, 'installed-release.json.sig.json'),
+    64 * 1024
+  )
+  verifyInstalledReleaseAnchorForHelper(
+    installedReleaseBytes,
+    installedReleaseSigBytes,
+    manifestRaw,
+    manifestBytes,
+    asset,
+    effectiveAuthority,
+    expectedRole
+  )
+
   return {
     authority: effectiveAuthority,
     rootPolicy: verifiedRoot.policy,
+    rootPolicyBytes,
+    rootPolicySigBytes,
+    installedReleaseBytes,
+    installedReleaseSigBytes,
     descriptor,
     manifest: manifestRaw,
     asset,
@@ -1722,6 +1767,233 @@ async function authenticateStagedRelease(paths, transaction, options) {
     artifactPath,
     stagingDir,
     extractedDir
+  }
+}
+
+function verifyInstalledReleaseAnchorForHelper(
+  anchorBytes,
+  anchorSigBytes,
+  manifestRaw,
+  manifestBytes,
+  asset,
+  effectiveAuthority,
+  expectedRole
+) {
+  const anchorKeyId = verifyDetachedEd25519Signature(
+    anchorBytes,
+    'installed-release.json',
+    anchorSigBytes,
+    effectiveAuthority
+  )
+  assertKeyRoleForHelper(anchorKeyId, expectedRole, manifestRaw.channel, effectiveAuthority)
+  let anchor
+  try {
+    anchor = JSON.parse(anchorBytes.toString('utf8'))
+  } catch (error) {
+    throw new HelperError('AUTH_INVALID', 'Candidate installed-release.json is not valid JSON', { cause: error })
+  }
+  assertExactKeys(
+    anchor,
+    [
+      'schemaVersion',
+      'product',
+      'version',
+      'channel',
+      'manifestSha256',
+      'artifactSha256',
+      'criticalFiles',
+      'installedAt'
+    ],
+    [],
+    'installed-release anchor'
+  )
+  if (anchor.schemaVersion !== 1 || anchor.product !== 'CHATSY STUDIO') {
+    throw new HelperError('AUTH_INVALID', 'Unsupported installed-release.json schema or product')
+  }
+  if (anchor.version !== manifestRaw.version || anchor.channel !== manifestRaw.channel) {
+    throw new HelperError('AUTH_INVALID', 'Candidate anchor version/channel does not match manifest')
+  }
+  if (anchor.manifestSha256 !== sha256Buffer(manifestBytes)) {
+    throw new HelperError('AUTH_INVALID', 'Candidate anchor manifestSha256 does not match manifest bytes')
+  }
+  if (anchor.artifactSha256 !== asset.sha256) {
+    throw new HelperError('AUTH_INVALID', 'Candidate anchor artifactSha256 does not match manifest asset')
+  }
+  if (typeof anchor.installedAt !== 'string' || !ISO_UTC_PATTERN.test(anchor.installedAt)) {
+    throw new HelperError('AUTH_INVALID', 'Candidate anchor installedAt is invalid')
+  }
+  validateCriticalFilesForHelper(anchor.criticalFiles)
+  for (const entry of anchor.criticalFiles) {
+    const manifestEntry = manifestRaw.criticalFiles.find((item) => item.path === entry.path)
+    if (!manifestEntry || manifestEntry.sha256 !== entry.sha256 || manifestEntry.size !== entry.size) {
+      throw new HelperError('AUTH_INVALID', `Candidate anchor critical file mismatch: ${entry.path}`)
+    }
+  }
+  return anchor
+}
+
+function readRootVersionFromFileOrNull(filePath) {
+  try {
+    const stats = lstatOrNull(filePath)
+    if (!stats || stats.isSymbolicLink() || !stats.isFile() || stats.nlink > 1) return null
+    const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'))
+    return Number.isSafeInteger(parsed.rootVersion) && parsed.rootVersion > 0 ? parsed.rootVersion : null
+  } catch {
+    return null
+  }
+}
+
+function snapshotPreviousAuthority(paths, rollbackDir) {
+  const prevDir = path.join(rollbackDir, 'authority-prev')
+  assertSafeDirectory(prevDir)
+  const files = [
+    ['installed-release.json', paths.installedReleaseFile],
+    ['installed-release.json.sig.json', paths.installedReleaseSigFile],
+    ['root-policy.json', paths.rootPolicyFile],
+    ['root-policy.json.sig.json', paths.rootPolicySigFile]
+  ]
+  const entries = []
+  for (const [name, source] of files) {
+    const stats = lstatOrNull(source)
+    if (!stats || stats.isSymbolicLink() || !stats.isFile() || stats.nlink > 1) continue
+    const bytes = fs.readFileSync(source)
+    const dest = path.join(prevDir, name)
+    atomicWriteFile(dest, bytes, 0o600)
+    entries.push({ name, sha256: sha256Buffer(bytes), size: bytes.length })
+  }
+  const rootVersion = readRootVersionFromFileOrNull(paths.rootPolicyFile)
+  atomicWriteJson(path.join(prevDir, 'prev-authority-snapshot.json'), {
+    schemaVersion: SCHEMA_VERSION,
+    ...(rootVersion !== null ? { rootVersion } : {}),
+    entries
+  })
+}
+
+function rotateInstalledAuthorityOnCommit(paths, transaction, authenticated, options) {
+  let resolvedAuth = authenticated
+  let installedReleaseBytes = resolvedAuth && resolvedAuth.installedReleaseBytes
+  let installedReleaseSigBytes = resolvedAuth && resolvedAuth.installedReleaseSigBytes
+  let rootPolicyBytes = resolvedAuth && resolvedAuth.rootPolicyBytes
+  let rootPolicySigBytes = resolvedAuth && resolvedAuth.rootPolicySigBytes
+  let nextRootVersion =
+    resolvedAuth && resolvedAuth.rootPolicy && Number.isSafeInteger(resolvedAuth.rootPolicy.rootVersion)
+      ? resolvedAuth.rootPolicy.rootVersion
+      : null
+
+  if (!installedReleaseBytes || !installedReleaseSigBytes || !rootPolicyBytes || !rootPolicySigBytes) {
+    // Recovery commit path (runRecover): load staged authority from disk and
+    // cryptographically verify root 2-of-3 + delegated anchor signature before rotation.
+    const authorityDir = path.join(paths.stagingDir, safeTransactionId(transaction.transactionId), 'authority')
+    const authority = normalizeAuthority(options && options.authority)
+    const nowMs = options && options.now instanceof Date ? options.now.getTime() : Date.now()
+    const stateInfo = readUpdaterStateForHelper(paths)
+    rootPolicyBytes = readFileNoLinks(path.join(authorityDir, 'root-policy.json'), 256 * 1024)
+    rootPolicySigBytes = readFileNoLinks(path.join(authorityDir, 'root-policy.json.sig.json'), 64 * 1024)
+    const verifiedRoot = verifyRootPolicyForHelper(
+      rootPolicyBytes,
+      rootPolicySigBytes,
+      authority,
+      stateInfo.status === 'ok' ? stateInfo.state : null,
+      nowMs
+    )
+    const effectiveAuthority = verifiedRoot.delegatedAuthority
+    const manifestBytes = readFileNoLinks(path.join(authorityDir, 'manifest.json'), 1024 * 1024)
+    const manifestRaw = JSON.parse(manifestBytes.toString('utf8'))
+    const descriptorBytes = readFileNoLinks(path.join(authorityDir, 'descriptor.json'), 256 * 1024)
+    const descriptor = JSON.parse(descriptorBytes.toString('utf8'))
+    const expectedRole = transaction.channel === 'dev' ? 'dev-internal' : 'prod-primary'
+    const asset = validateManifestForHelper(manifestRaw, descriptor)
+    installedReleaseBytes = readFileNoLinks(path.join(authorityDir, 'installed-release.json'), 256 * 1024)
+    installedReleaseSigBytes = readFileNoLinks(path.join(authorityDir, 'installed-release.json.sig.json'), 64 * 1024)
+    const anchor = verifyInstalledReleaseAnchorForHelper(
+      installedReleaseBytes,
+      installedReleaseSigBytes,
+      manifestRaw,
+      manifestBytes,
+      asset,
+      effectiveAuthority,
+      expectedRole
+    )
+    if (
+      anchor.version !== transaction.toVersion ||
+      anchor.channel !== transaction.channel ||
+      anchor.manifestSha256 !== transaction.manifestSha256 ||
+      anchor.artifactSha256 !== transaction.artifactSha256
+    ) {
+      throw new HelperError('AUTH_INVALID', 'Recovery anchor does not match committed transaction')
+    }
+    nextRootVersion = verifiedRoot.policy.rootVersion
+    resolvedAuth = {
+      authority: effectiveAuthority,
+      rootPolicy: verifiedRoot.policy,
+      descriptor,
+      rootPolicyBytes,
+      rootPolicySigBytes,
+      installedReleaseBytes,
+      installedReleaseSigBytes
+    }
+  }
+
+  assertSafeDirectory(paths.updatesDir)
+  // Never downgrade root-policy.json during commit.
+  const currentRootVersion = readRootVersionFromFileOrNull(paths.rootPolicyFile)
+  if (nextRootVersion !== null && (currentRootVersion === null || nextRootVersion >= currentRootVersion)) {
+    atomicWriteFile(paths.rootPolicyFile, rootPolicyBytes, 0o600)
+    atomicWriteFile(paths.rootPolicySigFile, rootPolicySigBytes, 0o600)
+    if (
+      sha256File(paths.rootPolicyFile) !== sha256Buffer(rootPolicyBytes) ||
+      sha256File(paths.rootPolicySigFile) !== sha256Buffer(rootPolicySigBytes)
+    ) {
+      throw new HelperError('HELPER_FAILED', 'Rotated root policy failed post-write integrity verification')
+    }
+  }
+  atomicWriteFile(paths.installedReleaseFile, installedReleaseBytes, 0o600)
+  atomicWriteFile(paths.installedReleaseSigFile, installedReleaseSigBytes, 0o600)
+  if (
+    sha256File(paths.installedReleaseFile) !== sha256Buffer(installedReleaseBytes) ||
+    sha256File(paths.installedReleaseSigFile) !== sha256Buffer(installedReleaseSigBytes)
+  ) {
+    throw new HelperError('HELPER_FAILED', 'Rotated installed-release anchor failed post-write integrity verification')
+  }
+  return resolvedAuth
+}
+
+function restorePreviousAuthorityOnRollback(paths, rollbackDir) {
+  const prevDir = path.join(rollbackDir, 'authority-prev')
+  const snapshotPath = path.join(prevDir, 'prev-authority-snapshot.json')
+  const snapshot = readJsonOrNull(snapshotPath)
+  if (!snapshot || !Array.isArray(snapshot.entries)) return
+
+  const byName = new Map()
+  for (const entry of snapshot.entries) {
+    if (entry && typeof entry.name === 'string' && typeof entry.sha256 === 'string') {
+      byName.set(entry.name, entry)
+    }
+  }
+  const restoreOne = (name, dest) => {
+    const entry = byName.get(name)
+    if (!entry) return
+    const src = path.join(prevDir, name)
+    const bytes = readFileNoLinks(src, 256 * 1024, 'RECOVERY_REQUIRED')
+    if (sha256Buffer(bytes) !== entry.sha256) {
+      throw new HelperError('RECOVERY_REQUIRED', `Previous authority backup corrupted: ${name}`)
+    }
+    atomicWriteFile(dest, bytes, 0o600)
+    if (sha256File(dest) !== entry.sha256) {
+      throw new HelperError('RECOVERY_REQUIRED', `Restored authority file failed verification: ${name}`)
+    }
+  }
+
+  // Always restore the previous release anchor so it matches the restored app tree.
+  restoreOne('installed-release.json', paths.installedReleaseFile)
+  restoreOne('installed-release.json.sig.json', paths.installedReleaseSigFile)
+
+  // NEVER downgrade root-policy.json if on-disk rootVersion is newer than snapshot.
+  const currentRootVersion = readRootVersionFromFileOrNull(paths.rootPolicyFile)
+  const snapshotRootVersion = Number.isSafeInteger(snapshot.rootVersion) ? snapshot.rootVersion : null
+  if (snapshotRootVersion !== null && (currentRootVersion === null || currentRootVersion <= snapshotRootVersion)) {
+    restoreOne('root-policy.json', paths.rootPolicyFile)
+    restoreOne('root-policy.json.sig.json', paths.rootPolicySigFile)
   }
 }
 
@@ -2305,8 +2577,9 @@ function writeUpdaterStateForHelper(paths, state) {
   atomicWriteJson(paths.stateFile, state)
 }
 
-function recordStateAfterCommit(paths, transaction, authenticated) {
-  const now = nowIso()
+function recordStateAfterCommit(paths, transaction, authenticated, options) {
+  const nowDate = options && options.now instanceof Date ? options.now : new Date()
+  const now = nowDate.toISOString()
   const read = readUpdaterStateForHelper(paths)
   let base = read.status === 'ok' ? read.state : null
   if (read.status === 'corrupt') quarantineCorruptStateForHelper(paths, 'state')
@@ -2340,7 +2613,7 @@ function recordStateAfterCommit(paths, transaction, authenticated) {
   const nextMaxChannelSequence = isPlainObject(base.maxChannelSequence) ? { ...base.maxChannelSequence } : {}
   if (nextSeq !== undefined) nextMaxChannelSequence[transaction.channel] = nextSeq
   const prevSeenMs = typeof base.lastSeenAt === 'string' ? Date.parse(base.lastSeenAt) : Number.NaN
-  const nextLastSeenAt = Number.isFinite(prevSeenMs) && prevSeenMs > Date.now() ? base.lastSeenAt : now
+  const nextLastSeenAt = Number.isFinite(prevSeenMs) && prevSeenMs > nowDate.getTime() ? base.lastSeenAt : now
   const authRootVersion =
     authenticated && authenticated.rootPolicy && Number.isInteger(authenticated.rootPolicy.rootVersion)
       ? authenticated.rootPolicy.rootVersion
@@ -2480,6 +2753,7 @@ function swapApplication(root, transaction, options, authenticated) {
   assertSafeDirectory(rollbackAppDir)
   writeInventorySnapshot(path.join(rollbackDir, 'old-inventory.json'), oldInventory)
   writeInventorySnapshot(path.join(stagingDir, 'new-inventory.json'), newInventory)
+  snapshotPreviousAuthority(paths, rollbackDir)
 
   // Unknown user files must never be overwritten by the new package.
   for (const relative of newInventory.keys()) {
@@ -2671,6 +2945,7 @@ function rollbackApplication(root, transaction, options) {
   }
   fsyncDirBestEffort(paths.root)
   fsyncDirBestEffort(paths.dataRoot)
+  restorePreviousAuthorityOnRollback(paths, rollbackDir)
   maybeHit(options, 'rollback-complete')
   current = writeTransaction(paths, current, {
     phase: 'rolled-back',
@@ -2741,7 +3016,8 @@ async function waitForHealthAndCommit(root, transaction, child, options, authent
   while (Date.now() < deadline) {
     const health = readHealth(paths, transaction.transactionId)
     if (health && health.status === 'ok' && health.version === transaction.toVersion) {
-      recordStateAfterCommit(paths, transaction, authenticated)
+      const committedAuth = rotateInstalledAuthorityOnCommit(paths, transaction, authenticated, options)
+      recordStateAfterCommit(paths, transaction, committedAuth, options)
       const committed = writeTransaction(paths, transaction, { phase: 'committed', error: undefined })
       cleanupAfterCommit(root, committed)
       return { status: 'committed', transaction: committed }
@@ -2943,7 +3219,8 @@ async function runRecover(options) {
         health.version === transaction.toVersion &&
         currentVersion === transaction.toVersion
       ) {
-        recordStateAfterCommit(paths, transaction)
+        const committedAuth = rotateInstalledAuthorityOnCommit(paths, transaction, null, options)
+        recordStateAfterCommit(paths, transaction, committedAuth, options)
         const committed = writeTransaction(paths, transaction, { phase: 'committed', error: undefined })
         cleanupAfterCommit(paths.root, committed)
         return { status: 'committed', transaction: committed }
