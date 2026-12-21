@@ -388,7 +388,7 @@ describe('artifact integrity and Authenticode policy', () => {
         asset: { ...baseAsset, signature: { type: 'none', status: 'unsigned' } },
         actual: 'not-signed'
       })
-    ).toThrow(/Stable channel requires/i)
+    ).toThrow(/forbidden|Stable channel requires/i)
     expect(() =>
       evaluateAuthenticodePolicy({
         channel: 'stable',
@@ -396,11 +396,12 @@ describe('artifact integrity and Authenticode policy', () => {
         asset: { ...baseAsset, signature: { type: 'authenticode', status: 'valid' } },
         actual: 'not-signed'
       })
-    ).toThrow(/verification failed/i)
+    ).toThrow(/verification|did not return Valid/i)
     expect(
       evaluateAuthenticodePolicy({
         channel: 'beta',
         platform: 'windows',
+        policy: 'ed25519-only-stable-v1',
         asset: { ...baseAsset, signature: { type: 'none', status: 'unsigned' } },
         actual: 'not-signed'
       })

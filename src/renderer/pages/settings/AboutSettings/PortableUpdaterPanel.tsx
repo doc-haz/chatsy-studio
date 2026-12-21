@@ -219,7 +219,12 @@ export function PortableUpdaterPanel({ theme }: { readonly theme: ThemeMode }) {
                   {t('settings.about.nativeUpdater.size')}: {formatBytes(release.size)}
                 </div>
                 <div className="text-muted-foreground">
-                  {t('settings.about.nativeUpdater.signature')}: {signatureLabel}
+                  {t('settings.about.nativeUpdater.signature')}:{' '}
+                  {release.releaseSignature === 'ed25519-verified' ? 'Ed25519 Verificada' : 'No verificada'} ·{' '}
+                  Integridad: {release.integrityVerified ? 'Verificada' : 'Pendiente'} · Authenticode: {signatureLabel}
+                  {release.authenticode === 'unsigned' && release.authenticodePolicy === 'ed25519-only-stable-v1'
+                    ? ' (política $0 — SmartScreen puede advertir en el primer arranque manual)'
+                    : ''}
                 </div>
                 <div className="text-muted-foreground">
                   {t('settings.about.nativeUpdater.backup', {

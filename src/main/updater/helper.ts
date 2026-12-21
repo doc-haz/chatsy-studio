@@ -3,15 +3,34 @@ import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { PINNED_RELEASE_PUBLIC_KEYS, REVOKED_RELEASE_KEY_IDS } from './config'
+import { installedReleaseAnchorSchema } from '@shared/updater/contracts'
+import type { AuthenticodePolicy } from '@shared/updater/types'
+import type { UpdateChannel } from '@shared/updater/versions'
+
+import {
+  CHANNEL_AUTHENTICODE_POLICIES,
+  PINNED_RELEASE_KEY_ROLES,
+  PINNED_RELEASE_PUBLIC_KEYS,
+  PINNED_ROOT_KEYS,
+  REVOKED_RELEASE_KEY_IDS,
+  ROOT_SIGNATURE_THRESHOLD
+} from './config'
 import { UpdaterError } from './errors'
 import { atomicWriteFileDurable, copyFileDurable, lstatOrNull, removeTreeNoFollow } from './fs'
 import helperSource from './helper/apply-update.cjs?raw'
 import { getUpdaterPaths } from './paths'
+import { verifyDetachedEd25519Signature } from './signature'
+import { readUpdaterState } from './state'
+import { assertKeyAuthorizedForRoleAndChannel, type KeyRoleMap } from './trustPolicy'
 
 export interface HelperAuthority {
   readonly publicKeys: Readonly<Record<string, string>>
   readonly revokedKeyIds: readonly string[]
+  readonly keyRoles?: KeyRoleMap
+  readonly rootKeys?: Readonly<Record<string, string>>
+  readonly rootThreshold?: number
+  readonly channelPolicies?: Readonly<Partial<Record<UpdateChannel, AuthenticodePolicy>>>
+  readonly requireInstalledAnchor?: boolean
 }
 
 export interface HelperBundle {
@@ -34,7 +53,11 @@ const AUTHORITY_PLACEHOLDER = "'__CHATSY_HELPER_AUTHORITY_JSON__'"
 function productionHelperAuthority(): HelperAuthority {
   return {
     publicKeys: PINNED_RELEASE_PUBLIC_KEYS,
-    revokedKeyIds: [...REVOKED_RELEASE_KEY_IDS]
+    revokedKeyIds: [...REVOKED_RELEASE_KEY_IDS],
+    keyRoles: PINNED_RELEASE_KEY_ROLES,
+    rootKeys: PINNED_ROOT_KEYS,
+    rootThreshold: ROOT_SIGNATURE_THRESHOLD,
+    channelPolicies: CHANNEL_AUTHENTICODE_POLICIES
   }
 }
 
@@ -51,7 +74,94 @@ function normalizeAuthority(authority: HelperAuthority | undefined): HelperAutho
     publicKeys[keyId] = pem
   }
   const revokedKeyIds = [...new Set(source.revokedKeyIds.filter((id) => typeof id === 'string' && id.length > 0))]
-  return { publicKeys, revokedKeyIds }
+  return {
+    publicKeys,
+    revokedKeyIds,
+    ...(source.keyRoles ? { keyRoles: source.keyRoles } : {}),
+    ...(source.rootKeys ? { rootKeys: source.rootKeys } : {}),
+    ...(source.rootThreshold !== undefined ? { rootThreshold: source.rootThreshold } : {}),
+    ...(source.channelPolicies ? { channelPolicies: source.channelPolicies } : {}),
+    ...(source.requireInstalledAnchor !== undefined ? { requireInstalledAnchor: source.requireInstalledAnchor } : {})
+  }
+}
+
+/**
+ * Verify the running executable against a cryptographically signed
+ * `installed-release.json` anchor bound to `state.lastHealthyRelease` (ZCU-03).
+ *
+ * An unsigned or locally modified JSON next to the helper is NEVER trusted.
+ */
+export function verifyInstalledReleaseAnchor(
+  root: string,
+  authority: HelperAuthority,
+  executablePath: string = process.execPath
+): { readonly version: string; readonly expectedExeSha256: string } {
+  const paths = getUpdaterPaths(root)
+  const anchorStats = lstatOrNull(paths.installedReleaseFile)
+  const sigStats = lstatOrNull(paths.installedReleaseSigFile)
+  if (!anchorStats || anchorStats.isSymbolicLink() || !anchorStats.isFile() || anchorStats.nlink > 1) {
+    throw new UpdaterError('HELPER_ANCHOR_INVALID', 'Signed installed-release.json anchor is missing or unsafe')
+  }
+  if (!sigStats || sigStats.isSymbolicLink() || !sigStats.isFile() || sigStats.nlink > 1) {
+    throw new UpdaterError('HELPER_ANCHOR_INVALID', 'installed-release.json.sig.json is missing or unsafe')
+  }
+  const anchorBytes = fs.readFileSync(paths.installedReleaseFile)
+  const sigBytes = fs.readFileSync(paths.installedReleaseSigFile)
+  const stateRead = readUpdaterState(root)
+  if (stateRead.status !== 'ok') {
+    throw new UpdaterError('HELPER_ANCHOR_INVALID', 'Anti-replay state is unavailable to bind installed-release anchor')
+  }
+  const effectiveRevoked = new Set<string>([...authority.revokedKeyIds, ...(stateRead.state.revokedKeyIds ?? [])])
+  const verification = verifyDetachedEd25519Signature({
+    fileBytes: anchorBytes,
+    expectedFileName: 'installed-release.json',
+    signatureBytes: sigBytes,
+    publicKeys: authority.publicKeys,
+    revokedKeyIds: effectiveRevoked
+  })
+  let raw: unknown
+  try {
+    raw = JSON.parse(anchorBytes.toString('utf8'))
+  } catch (error) {
+    throw new UpdaterError('HELPER_ANCHOR_INVALID', 'installed-release.json is not valid JSON', { cause: error })
+  }
+  const parsed = installedReleaseAnchorSchema.safeParse(raw)
+  if (!parsed.success) {
+    throw new UpdaterError('HELPER_ANCHOR_INVALID', 'installed-release.json does not match anchor schema')
+  }
+  const anchor = parsed.data
+  assertKeyAuthorizedForRoleAndChannel({
+    keyId: verification.keyId,
+    expectedRole: anchor.channel === 'dev' ? 'dev-internal' : 'prod-primary',
+    channel: anchor.channel,
+    keyRoles: authority.keyRoles
+  })
+  const healthy = stateRead.state.lastHealthyRelease
+  if (
+    !healthy ||
+    healthy.version !== anchor.version ||
+    healthy.channel !== anchor.channel ||
+    healthy.manifestSha256 !== anchor.manifestSha256 ||
+    healthy.artifactSha256 !== anchor.artifactSha256
+  ) {
+    throw new UpdaterError(
+      'HELPER_ANCHOR_INVALID',
+      'installed-release.json anchor does not match confirmed state.lastHealthyRelease'
+    )
+  }
+  const exeEntry = anchor.criticalFiles.find((entry) => entry.path === 'CHATSY STUDIO.exe')
+  if (!exeEntry) {
+    throw new UpdaterError('HELPER_ANCHOR_INVALID', 'installed-release.json anchor is missing CHATSY STUDIO.exe hash')
+  }
+  const actualExePath = fs.realpathSync(executablePath)
+  const actualExeSha = sha256File(actualExePath)
+  if (actualExeSha !== exeEntry.sha256) {
+    throw new UpdaterError(
+      'HELPER_ANCHOR_INVALID',
+      'Running executable SHA-256 does not match the signed installed-release anchor'
+    )
+  }
+  return { version: anchor.version, expectedExeSha256: exeEntry.sha256 }
 }
 
 /** Inject the compiled authority into the standalone helper source at bundle time. */
@@ -116,6 +226,9 @@ export function writeHelperBundle(root: string, options: { readonly authority?: 
   assertRealDirectory(helperDir)
 
   const authority = normalizeAuthority(options.authority)
+  if (authority.requireInstalledAnchor) {
+    verifyInstalledReleaseAnchor(root, authority, process.execPath)
+  }
   const renderedScript = renderHelperScript(authority)
   const scriptSha256 = createHash('sha256').update(renderedScript, 'utf8').digest('hex')
   const helperScript = path.join(helperDir, 'apply-update.cjs')
@@ -167,6 +280,9 @@ export function verifyHelperBundle(root: string, options: { readonly authority?:
   assertRealDirectory(paths.updatesDir)
   assertRealDirectory(helperDir)
   const authority = normalizeAuthority(options.authority)
+  if (authority.requireInstalledAnchor) {
+    verifyInstalledReleaseAnchor(root, authority, process.execPath)
+  }
   const renderedScript = renderHelperScript(authority)
   const expectedScriptSha = createHash('sha256').update(renderedScript, 'utf8').digest('hex')
   const expectedExeSha = sha256File(fs.realpathSync(process.execPath))
