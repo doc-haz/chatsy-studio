@@ -1,0 +1,35 @@
+{
+  "mission": "MISSION_023_TASTE_ENGINE",
+  "date": "2026-12-21",
+  "branch": "mission023-taste-engine",
+  "baseCommit": "c204d2c665",
+  "testFile": "src/main/features/taste/__tests__/tasteE2E.test.ts",
+  "runCommand": "vitest run --project main src/main/features/taste/__tests__/tasteE2E.test.ts --no-file-parallelism --maxWorkers=2 --testTimeout=20000",
+  "isolation": true,
+  "maxWorkers": 2,
+  "fileParallelism": false,
+  "result": "PASS",
+  "syntheticData": true,
+  "clinicalP2": "disabled",
+  "cloudSync": "disabled",
+  "evidence": {
+    "detectedCorrection": "owner_correction",
+    "candidateStatus": "proposed",
+    "candidateVisible": true,
+    "confirmedStatus": "active",
+    "appliedWithLocalModel": true,
+    "appliedWithRemoteModel": true,
+    "persistedAfterRestart": true,
+    "revisionAfterRestart": 6,
+    "revokedStopsApplying": true,
+    "projectScopeIsolated": true,
+    "assistantScopeIsolated": true,
+    "disabledServiceBlocked": true,
+    "clinicalDisabled": true,
+    "cloudSyncDisabled": true
+  },
+  "disabledTransmission": {
+    "unitTest": "src/main/features/taste/__tests__/tastePromptContext.test.ts",
+    "assertion": "buildTasteContextBlock returns undefined when the feature flag is disabled"
+  }
+}
