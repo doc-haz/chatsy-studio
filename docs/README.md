@@ -28,6 +28,11 @@ MISSION 019-B delivered the wave-0 shared contracts as code and tests (LOCAL AI,
 Universal Provider Registry, TASTE, VaultPort and attempt observer). Owner decisions OD-02..OD-06
 remain pending and no LOCAL AI/TASTE functionality is implemented or activated.
 
+MISSION 019-C records the owner resolutions (OD-02, OD-04, OD-05 and OD-06 approved as alternative 1;
+OD-03 approved with modified timeout values), prepares the documentary G0/G1 readiness matrix and the
+definitive MISSION 022/023 execution packages. Functional implementation remains blocked until the
+gates are formally confirmed and express authorization is given.
+
 See [chatsy/OFFICIAL_REPOSITORY_LAUNCH.md](chatsy/OFFICIAL_REPOSITORY_LAUNCH.md) (MISSION 017
 launch report, publication checklist, remote evidence and owner decision matrix),
 [chatsy/RELEASE_V031.md](chatsy/RELEASE_V031.md),
@@ -157,6 +162,15 @@ launch report, publication checklist, remote evidence and owner decision matrix)
 - [chatsy/SHARED_CONTRACTS_VALIDATION.md](chatsy/SHARED_CONTRACTS_VALIDATION.md) — executed validation of the wave-0 contracts.
 - [chatsy/PARALLEL_IMPLEMENTATION_HANDOFF.md](chatsy/PARALLEL_IMPLEMENTATION_HANDOFF.md) — independent modification boundaries for EXTRA (022) and NOVA (023).
 - [chatsy/MISSION_019B_REPORT.md](chatsy/MISSION_019B_REPORT.md) — MISSION 019-B verdict, deliverables, commits, controls and blockers.
+
+## MISSION 019-C — Owner decisions and implementation gates (documentary)
+
+- [chatsy/OWNER_DECISIONS_APPROVED.md](chatsy/OWNER_DECISIONS_APPROVED.md) — approved owner resolutions OD-02..OD-06 and binding principles (free, non-commercial, portable, $0 MXN).
+- [chatsy/G0_G1_READINESS_MATRIX.md](chatsy/G0_G1_READINESS_MATRIX.md) — documentary evidence for G0/G1 and the consolidated SEC-01..SEC-05 policy; no finding declared closed.
+- [chatsy/MISSION_022_EXECUTION_PACKAGE.md](chatsy/MISSION_022_EXECUTION_PACKAGE.md) — definitive LOCAL AI universal implementation package for EXTRA (not started).
+- [chatsy/MISSION_023_EXECUTION_PACKAGE.md](chatsy/MISSION_023_EXECUTION_PACKAGE.md) — definitive CHATSY TASTE ENGINE implementation package for NOVA (not started; clinical/cloud disabled).
+- [chatsy/PARALLEL_DEVELOPMENT_COORDINATION.md](chatsy/PARALLEL_DEVELOPMENT_COORDINATION.md) — coordination, file ownership and what may start versus what remains blocked.
+- [chatsy/MISSION_019C_REPORT.md](chatsy/MISSION_019C_REPORT.md) — MISSION 019-C verdict, deliverables, SHA-256 hashes, commits and pending conditions.
 
 ## Development documentation
 

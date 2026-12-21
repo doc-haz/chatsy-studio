@@ -83,6 +83,15 @@ activated, MISSION 020 is still not integrated and G7 remains mandatory. See
 [docs/chatsy/WAVE_ZERO_CONTRACTS.md](docs/chatsy/WAVE_ZERO_CONTRACTS.md) and
 [docs/chatsy/MISSION_019B_REPORT.md](docs/chatsy/MISSION_019B_REPORT.md).
 
+MISSION 019-C records the owner resolutions for `OD-02..OD-06` (OD-03 approved with modified timeout
+values), the binding free/non-commercial/portable principles with a $0 MXN distribution budget, the
+documentary G0/G1 readiness matrix and the definitive MISSION 022/023 execution packages. No LOCAL
+AI/TASTE functionality is implemented or activated; formal gate confirmation and express
+authorization are still required, MISSION 020 remains BLOCKED and G7 remains mandatory. See
+[docs/chatsy/OWNER_DECISIONS_APPROVED.md](docs/chatsy/OWNER_DECISIONS_APPROVED.md),
+[docs/chatsy/G0_G1_READINESS_MATRIX.md](docs/chatsy/G0_G1_READINESS_MATRIX.md) and
+[docs/chatsy/MISSION_019C_REPORT.md](docs/chatsy/MISSION_019C_REPORT.md).
+
 ## Frozen v1.0.0 scope (six remaining objectives)
 
 Only the **six objectives below** are in scope for v1.0.0. Adding any new feature to v1.0.0 requires
