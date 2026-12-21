@@ -30,6 +30,12 @@ export { TasteRegistryRecorder } from './registry/tasteRegistryRecorder'
 export { createTasteKeyProvider } from './vaultKeyProvider'
 export { createCredentialVaultTastePort } from './credentialVaultPort'
 export { TasteService, type TasteServiceOptions } from './tasteService'
+export { getTasteService, isTasteEnabled, resetTasteRuntime } from './tasteRuntime'
+export {
+  buildTasteContextBlock,
+  buildTastePromptBlock,
+  conservativeTasteProfile
+} from './conversation/tastePromptContext'
 export {
   createVaultPort,
   VaultPortError,

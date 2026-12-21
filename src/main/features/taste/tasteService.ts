@@ -1,6 +1,12 @@
 import path from 'node:path'
 
-import type { ModelContextProfileV1, TasteExportEnvelopeV1, TastePreferenceRecordV1 } from '@shared/data/types/taste'
+import type {
+  ModelContextProfileV1,
+  TasteConflictV1,
+  TasteExportEnvelopeV1,
+  TasteHistoryEntryV1,
+  TastePreferenceRecordV1
+} from '@shared/data/types/taste'
 import type { ProviderAttemptFactV1 } from '@shared/data/types/universalRegistry'
 
 import { compileTasteContext, type TasteCompiledContext } from './context/tasteContextCompiler'
@@ -78,6 +84,62 @@ export class TasteService {
 
   public importEnvelope(envelope: TasteExportEnvelopeV1, mode: 'merge' | 'replace' = 'merge') {
     return this.requireStore().importEnvelope(envelope, mode)
+  }
+
+  public getStore(): TasteStore {
+    return this.requireStore()
+  }
+
+  public listPreferences(includeRevoked = false): TastePreferenceRecordV1[] {
+    return this.requireStore().listPreferences(includeRevoked)
+  }
+
+  public listCandidates(): TastePreferenceRecordV1[] {
+    return this.requireStore()
+      .listPreferences(true)
+      .filter((record) => record.status === 'proposed')
+  }
+
+  public listHistory(limit = 100): TasteHistoryEntryV1[] {
+    return this.requireStore().listHistory().slice(-limit)
+  }
+
+  public listConflicts(): TasteConflictV1[] {
+    return this.requireStore().listConflicts()
+  }
+
+  public listReceipts(limit = 100): ProviderAttemptFactV1[] {
+    return this.requireRecorder().list().slice(-limit)
+  }
+
+  public setPreference(input: TasteCorrectionInput): TastePreferenceRecordV1 {
+    return this.requireLearning().captureCorrection(input)
+  }
+
+  public confirmCandidate(preferenceId: string): TastePreferenceRecordV1 {
+    return this.requireLearning().confirmCandidate(preferenceId)
+  }
+
+  public revokePreference(preferenceId: string, reason?: string): TastePreferenceRecordV1 {
+    return this.requireStore().revokePreference(preferenceId, reason)
+  }
+
+  public resolveConflict(conflictId: string, resolution: string): TasteConflictV1 {
+    return this.requireStore().resolveConflict(conflictId, resolution)
+  }
+
+  public getStatus() {
+    const store = this.requireStore()
+    const preferences = store.listPreferences(true)
+    return {
+      enabled: true,
+      unlocked: true,
+      spaceId: store.getSpaceId(),
+      revision: store.getRevision(),
+      preferenceCount: preferences.filter((record) => record.status === 'active').length,
+      candidateCount: preferences.filter((record) => record.status === 'proposed').length,
+      conflictCount: store.listConflicts().filter((conflict) => conflict.state === 'open').length
+    }
   }
 
   private requireStore(): TasteStore {
