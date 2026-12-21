@@ -20,7 +20,7 @@ Implementar el paquete R-01..R-13 del informe de auditoría `MISSION_020A_REPORT
 | Tema | Decisión 020-B | Motivo |
 |---|---|---|
 | **R-01 revocación** | Rotar `trust.token` siempre que exista, aun si el directorio de autorizaciones está ausente/ilegible; limpieza de archivos secundaria. Distinguir ausente/ilegible. Si la escritura del vault falla, no informar éxito: propagar error y escribir marcador `vault.trust-revocation.json` si es posible. | Cumple el contrato de bloqueo manual/revocación de OLA-H05/D21-H06; el token es la garantía criptográfica. |
-| **R-02 temporal** | Ancla `<vaultFingerprint>.clock` protegida por SO con `highWaterMs` + `uptimeSeconds`; tolerancia 60 s; fail-closed ante ausente/corrupto/retroceso/futuro/uptime inconsistente; base nueva solo por contraseña explícita. Límite documentado: reloj editado con app cerrada sin observación previa. | Defensa proporcionada sin introducir una dependencia de tiempo externo ni cambiar el esquema criptográfico del vault; se documenta honestamente el límite. |
+| **R-02 temporal** | Ancla `<vaultFingerprint>.clock` protegida por SO con `highWaterMs` + `uptimeSeconds` + `bootId` best-effort; tolerancia 60 s; fail-closed ante ausente/corrupto/retroceso/futuro/uptime inconsistente; desde la remediación 024-E/TDA-02, caída de uptime, cambio de `bootId`, `bootId` ausente con SO que lo provee o uptime inválido rechazan `24h`/`7d` con `clock_restart` y exigen contraseña; `until_revoked` (sin TTL) sobrevive al reinicio; base nueva solo por contraseña explícita. Límite documentado: tolerancia 60 s y, sin `bootId` disponible del SO, un reinicio enmascarado tras superar el uptime base no es detectable sin fuente de arranque confiable. | Defensa proporcionada sin introducir una dependencia de tiempo externo ni cambiar el esquema criptográfico del vault; se documenta honestamente el límite. |
 | **R-04 arranque** | Extraer `runPrebootAutoUnlockSequence` y llamar al auto-desbloqueo después de todos los gates de preboot y `app.whenReady()`, antes de `registerAll`/bootstrap. G7 no se declara cerrado por esto. | Evita competir con updater/reset/reubicación/restauración; mantiene G7 separado. |
 | **R-05 strict portable** | **Ruta A**: bandera persistida `trust.strictMode=true` en `vault.json`, bloqueo de modalidades persistentes, UI deshabilitada, auto-desbloqueo sin lecturas/escrituras del almacén, limpieza de autorizaciones/anclas y desactivación explícita (`disable_strict`). `feature.credentials.trusted_device_dir` se añadió a `NO_ENSURE` en `pathRegistry.ts` para que resolver la ruta no auto-cree el directorio del anfitrión; solo una escritura real de autorización/ancla lo materializa. No se editaron contratos congelados de OLA 0. | Aplica el modo estricto como invariante ejecutable sin romper compatibilidad de vaults v0.3.1. El opt-in portable fuera de `chatsy-data/` queda documentado como excepción cuando strict no está activo (OLA-H07 / D21-H07). |
 | **R-06 estado verificado** | `verifyCurrent` valida estructura + protector + descifrado AAD + ancla temporal; estados `active/expired/corrupt/unverified`; `unlockMode` persistente solo si `active` y sin fallo de intento. | Evita presentar como activa una autorización que no puede usarse (TDA-05/A-07). |
@@ -47,6 +47,8 @@ Implementar el paquete R-01..R-13 del informe de auditoría `MISSION_020A_REPORT
 
 Pruebas adicionales de remediación: fallo de escritura del vault en `lock`/`unlock` con marcador pendiente; ancla temporal ausente/corrupta/uptime inconsistente; modo estricto persistido y desactivación explícita; cierre real `will-quit` con DEK en ceros; orden de preboot; CLI de higiene con centinelas sin fuga; escaneo de artefacto con PEM/POSIX/rutas privadas/tokens y allowlist contextual; staging con archivo raíz extra falla.
 
+**Remediación 024-E (TDA-02/E20-01):** `trustedDevice.test.ts` añade la regresión permanente del bypass reportado (autorización `24h`/`7d`, `shutdown()`, caída de uptime y reloj dentro del TTL → `tryAutoUnlock() === false`, estado `unverified` con `reason: clock_restart`, `unlockMode: always_ask`), el reinicio enmascarado con `bootId` distinto y uptime que supera la base, la ausencia de `bootId` cuando el SO lo provee, la lectura de uptime `NaN` y la supervivencia de `until_revoked` al reinicio con rechazo de retroceso de reloj.
+
 ## 4. Archivos modificados/creados (código y pruebas)
 
 **Main/shared:**
@@ -69,7 +71,7 @@ Pruebas adicionales de remediación: fallo de escritura del vault en `lock`/`unl
 - `.gitignore` (ignora `.portable-build*` de staging/candidatos)
 
 **Pruebas:**
-- `src/main/services/credentials/__tests__/trustedDevice.test.ts` (31 pruebas)
+- `src/main/services/credentials/__tests__/trustedDevice.test.ts` (33 pruebas)
 - `src/main/core/application/__tests__/Application.shutdown.test.ts` (cierre real)
 - `src/main/core/preboot/__tests__/startupSequence.test.ts` (nuevo)
 - `src/renderer/components/credentials/__tests__/CredentialVaultPanel.test.tsx` (6 pruebas)

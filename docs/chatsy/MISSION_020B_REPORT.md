@@ -11,7 +11,7 @@
 Se implementó y probó localmente el paquete completo R-01..R-13 sobre la candidata de 020 en una rama/worktree independiente:
 
 - **R-01 (TDA-01 HIGH):** revocación fail-closed; `trust.token` rota siempre que exista, aunque el almacén esté ausente/ilegible; distinción ausente vs ilegible; propagación de fallo de escritura del vault y marcador pendiente.
-- **R-02 (TDA-02 HIGH):** ancla temporal protegida por SO (`highWaterMs` + `uptimeSeconds`) con tolerancia de 60 s; rechazo fail-closed de retroceso, futuro, ancla ausente/corrupta/uptime inconsistente; límite de reloj local documentado honestamente.
+- **R-02 (TDA-02 HIGH):** ancla temporal protegida por SO (`highWaterMs` + `uptimeSeconds` + `bootId` best-effort) con tolerancia de 60 s; rechazo fail-closed de retroceso, futuro, ancla ausente/corrupta/uptime inconsistente; desde la remediación 024-E (E20-01), reinicio o discontinuidad no verificable (caída de uptime, cambio/ausencia de `bootId` con SO que lo provee, uptime inválido) exige contraseña maestra para `24h`/`7d` (`clock_restart`); solo `until_revoked` sobrevive al reinicio; límite documentado honestamente (tolerancia 60 s y `bootId` best-effort).
 - **R-03 (HYG-01 HIGH):** diagnósticos de higiene/artefactos sin imprimir valores detectados; pruebas centinela demuestran que tokens/rutas sintéticos no aparecen en stdout/stderr.
 - **R-04 (TDA-03 MEDIUM):** secuencia de preboot ordenada (`startupSequence.ts`) antes de `app.whenReady()` y del auto-desbloqueo, antes de servicios; G7 sigue separado.
 - **R-05 (TDA-04 MEDIUM):** ruta A con bandera persistida `trust.strictMode=true`, bloqueo de modalidades persistentes, UI deshabilitada/avisada, limpieza del almacén y desactivación explícita; `feature.credentials.trusted_device_dir` en `NO_ENSURE` para que resolver la ruta no auto-cree el directorio del anfitrión (detectado y corregido durante el smoke de la candidata real); sin editar contratos OLA 0.
@@ -42,9 +42,9 @@ Manifiesto de hashes: `docs/chatsy/MISSION_020B_SHA256SUMS.txt` (SHA-256 de los 
 
 SHA-256 de los otros cuatro entregables nuevos:
 
-- `acd23510581d406c19fde55a806a719f72b3c5f67518cad02e26163f13010f0b` — `docs/chatsy/TRUSTED_DEVICE_REMEDIATION_REPORT.md`
-- `dd5510e66bca27686ceb9ae11a932a6a8a94eee8a4ca0e213a0272dfae487267` — `docs/chatsy/TRUSTED_DEVICE_REMEDIATION_MATRIX.md`
-- `0d70104167438e066dbbbbbc9a65f898083d679b742967911acecfa4810b725e` — `docs/chatsy/TRUSTED_DEVICE_REGRESSION_TESTS.md`
+- `0d40c075ef8fee3828449b7bb6213e6c153a8166e9762e2d96dedf31557aa173` — `docs/chatsy/TRUSTED_DEVICE_REMEDIATION_REPORT.md`
+- `6ce436f919d4d933ac7ecdefad20a56ad5fdd5b51d6e88bb3127769608102103` — `docs/chatsy/TRUSTED_DEVICE_REMEDIATION_MATRIX.md`
+- `eb2f0971ea3820940168d5449ae20b84ed77dea549c21a7ffe6019447554b954` — `docs/chatsy/TRUSTED_DEVICE_REGRESSION_TESTS.md`
 - `b93a3be7bc51373c3fc83fbf4f1096087fa07d4ea97cb319a8649809987351e0` — `docs/chatsy/RELEASE_HYGIENE_REMEDIATION.md`
 
 El SHA-256 de `MISSION_020B_REPORT.md` y el de los otros cuatro se registran en `MISSION_020B_SHA256SUMS.txt` (manifiesto final de la rama).
@@ -62,7 +62,7 @@ El SHA-256 de `MISSION_020B_REPORT.md` y el de los otros cuatro se registran en 
 
 ## 4. Decisiones y riesgos residuales
 
-Ver `TRUSTED_DEVICE_REMEDIATION_REPORT.md` §2 y §7 y `TRUSTED_DEVICE_REMEDIATION_MATRIX.md` §3/§5. Resumen: R-05 ruta A; R-02 ancla temporal con límite honesto ante reloj editado con app cerrada sin observación previa; SEC-01..03 abiertos; G7 no cerrado; M-03 pendiente de reauditoría; campos físicos/Linux/Mac pendientes.
+Ver `TRUSTED_DEVICE_REMEDIATION_REPORT.md` §2 y §7 y `TRUSTED_DEVICE_REMEDIATION_MATRIX.md` §3/§5. Resumen: R-05 ruta A; R-02 ancla temporal con `highWaterMs` + `uptimeSeconds` + `bootId` best-effort, reinicio/discontinuidad exige contraseña en `24h`/`7d` (remediación 024-E/TDA-02) y residual honesto (tolerancia 60 s; sin `bootId` del SO, reinicio enmascarado tras superar el uptime base no es detectable); SEC-01..03 abiertos; G7 no cerrado; M-03 pendiente de reauditoría; campos físicos/Linux/Mac pendientes.
 
 ## 5. R-11 — Candidata interna real y smoke
 
@@ -132,9 +132,12 @@ pnpm exec oxfmt --check <archivos de código tocados>
 
 La matriz de pruebas y sondas A-01..A-09 está en `TRUSTED_DEVICE_REGRESSION_TESTS.md`; los límites de evidencia (protector simulado, campos físicos/Linux/Mac, G7, reauditoría) se mantienen explícitos.
 
+**Remediación 024-E (rama `mission020b-024e-remediation`):** `trustedDevice.test.ts` (33 pruebas) incluye la regresión E20-01/TDA-02; se ejecutaron además `src/main/services/credentials/__tests__`, `Application.shutdown.test.ts` y `startupSequence.test.ts` (5 archivos, **56 passed**), `typecheck:node` y `typecheck:web` (exit 0), `oxlint --deny-warnings` y `oxfmt --check` dirigidos (OK). Sin push, release ni activación de updater.
+
 ## 7. Commits locales y estado final del worktree
 
 - `4cb197c621a8141aae36aa575321141d89bce80b` — `fix(security): remediate trusted-device audit findings and release hygiene`: implementación R-01..R-13, pruebas permanentes, higiene/empaquetado, i18n, documentos empaquetados y actualización de verdad de estado de documentos 020 existentes.
+- `e4d4c08494` — `fix(security): require password after restart for timed trusted-device unlock (TDA-02)` en rama de remediación `mission020b-024e-remediation` (creada desde la candidata auditada `779df7aaa4`): `bootId` best-effort, rechazo `clock_restart` para `24h`/`7d`, regresiones E20-01/TDA-02 y actualización documental mínima.
 - Commit documental final de la rama (HEAD al cierre): agrega los cinco entregables nuevos de MISIÓN 020-B y `docs/chatsy/MISSION_020B_SHA256SUMS.txt`. Su hash no se incluye en su propio cuerpo; se reporta en la entrega final.
 - Sin push, sin merge a main/OLA 0, sin release ni firma. Worktree limpio de cambios productivos no comprometidos.
 
