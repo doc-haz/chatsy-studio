@@ -1,0 +1,11 @@
+# MISIÓN 021 — SHA-256 de los seis entregables preservados
+# Base funcional: b5393e94f113d7643b8a83b161b0a46783b868a8 (v0.3.1)
+# Commit de preservación: 67cc7c4c79d3b538de2bce75a7e998d2e56ca335
+# Fecha de cálculo: 2026-12-21 (America/Mexico_City)
+# Formato: sha256sum — rutas relativas a la raíz del repositorio.
+29ee1956735d86df4872fe423d78020a9d187e2daf10d0dd8e473fc90ea06109  docs/chatsy/DIESEL_HOME_COUPLING_AUDIT.md
+8b7d1b04a77091470d0d3c29f309cedc61ba2a5d37250ab6872279e1e71fdcfc  docs/chatsy/DIESEL_LOCAL_AI_PROVIDER_AUDIT.md
+5c5ca220ae30a22b6034feb04a2bf6b3f89dd222a50bcef9a9df93e3d4613ecf  docs/chatsy/DIESEL_LOCAL_AI_SECURITY_AUDIT.md
+8b1fa0c8a6bc3bba015d6a9c429808b9b68f55cb43253b75b57f082a3ea5a89a  docs/chatsy/DIESEL_LOCAL_AI_MIGRATION_AUDIT.md
+5560143345af8335064a22007b87f1663e1e08b119660920d67fd67b524aff82  docs/chatsy/DIESEL_LOCAL_AI_ACCEPTANCE_MATRIX.md
+9c52c5296fd948bc0fc46a07d967d975a7a5db1490496f3bfdd7dc77b8849f36  docs/chatsy/MISSION_021_REPORT.md
