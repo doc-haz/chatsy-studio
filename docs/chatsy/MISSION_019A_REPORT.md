@@ -106,7 +106,11 @@ escritor/integrador; los archivos de 020 permanecen congelados.
 |---|---|
 | `5319439c36de83c40dd64068694fbbca84395f06` | Merge documental de los commits congelados de MISIÓN 021/021-A sobre `mission019-final-architecture` |
 | `118c32e5d0a921456273f2bae80ad1c608559be6` | Cinco documentos de MISIÓN 019-A e índices (`docs/README.md`, `ROADMAP.md`, READMEs) |
-| (este informe) | Commit final de `MISSION_019A_REPORT.md`; su hash se muestra en `git log -1 -- docs/chatsy/MISSION_019A_REPORT.md` |
+| `b92ba99bfda69624d581e780945a39f494da23e8` | Informe final `MISSION_019A_REPORT.md` |
+| `2b0824a408ca3dbc75354349ff5818aa679ef8f6` | Normalización de redacción de REC-22 (sin cambio semántico) |
+
+El commit de esta actualización del informe es posterior a los listados; su hash se muestra en
+`git log -1 -- docs/chatsy/MISSION_019A_REPORT.md`.
 
 No se hizo push ni se publicó nada. No se modificaron las ramas/worktrees de DIESEL o EXTRA.
 
