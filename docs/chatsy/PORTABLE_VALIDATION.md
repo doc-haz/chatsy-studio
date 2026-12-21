@@ -1,5 +1,110 @@
 # CHATSY STUDIO — Validación portable y evidencia
 
+## v0.3.1 «ALWAYS PORTABLE» — Validación física externa (Misión 016, 2026-12-20/21)
+
+> **Informe completo:** `docs/chatsy/PHYSICAL_PORTABLE_VALIDATION.md` (matriz de compatibilidad, checklist de
+> instalación definitiva en CHATSY DRIVE, evidencia y hashes). **Veredicto físico:** PASS en el alcance ejecutado
+> (Windows 11 Pro x64, USB externo exFAT, sin administrador, datos sintéticos, harness aislado); sin defectos nuevos
+> bloqueantes; sin cambios funcionales, sin incremento de versión, sin push ni release público; updater productivo
+> deshabilitado y claves productivas ausentes.
+>
+> **Entorno y dispositivo confirmado por el propietario:** `H:\00_CHATSY_STUDIO` sobre USB **Kingston DataTraveler
+> 3.0**, volumen **H: AIR_RESCUE exFAT removible** (123,945,091,072 bytes; 53,175,779,328 libres al inicio). No se usó
+> ni escribió en `I: CHATSY_DRIVE` ni en otros discos; no se formateó ni reparticionó. Sesión `doc_haz`,
+> `isAdmin=false` (sin `SeDebugPrivilege`). Evidencia:
+> `%LOCALAPPDATA%\Temp\opencode\portable-val-031-physical\evidence\`.
+
+### F.1 Artefacto, integridad y preparación (Fase A)
+
+- **ZIP:** `dist/CHATSY-STUDIO-0.3.1-win-x64-portable.zip` — **449,495,914 bytes**.
+  - SHA-256: `6ca5684d2feab61e9eab0f40638df201b1dea92ecd569ecbef82b403e37fdc66` (coincide).
+  - SHA-512: `77463ee59e43d32135a6b47129e8facda3e7a46c361ff9f6ecb5e3f442f99e4e01161feb402e413a247fae76c56136dcfbe1a7008a28ff7aecc763c9ed4bf618` (coincide).
+- Checksums externos `SHA256SUMS-0.3.1.txt` (`57b86db0…`) y `SHA512SUMS-0.3.1.txt` (`95c53a09…`) coherentes;
+  históricos v0.3.0 (`f3b1bd37…91ef`) y v0.2.4 (`9278a21a…2ad`) intactos; `CHATSY STUDIO.exe` **`NotSigned`**
+  (`phase-e-authenticode.json`).
+- Extracción 7-Zip directa al USB en `H:\00_CHATSY_STUDIO\FASE B Ñandú 日本語\CHATSY STUDIO 0.3.1`:
+  **1,401 archivos / 1,115,796,706 bytes**, manifiesto interno `SHA256SUMS.txt` **1,400/1,400**, sin `chatsy-data`
+  preexistente ni `app-update.yml` (`phase-b-extraction.json`).
+- Fixture de actualización simulada `0.3.2-dev.1` (dev, clave Ed25519 efímera `chatsy-dev-test`, `testOnly:true`)
+  generado y verificado con `updater-simulation.mjs`; 6 archivos, sin clave privada persistida
+  (`simulated-release-031/`).
+
+### F.2 Portabilidad real en USB externo (Fase B)
+
+- **Ejecución directa sin instalación y sin administrador:** app empaquetada v0.3.1 con `isPackaged=true`,
+  `isPortable=true`, rutas bajo `H:\...\chatsy-data`; vault, defaults de privacidad/auto-update en `false`.
+- **Datos sintéticos creados** (sin datos clínicos): vault con contraseña ficticia; proveedor mock loopback
+  `127.0.0.1:18171` con API key cifrada; modelo `Mock Unicode`; asistente importado; MCP SSE inactivo; base de
+  conocimiento + ítem; Skill local; 3 archivos de usuario (incluido `archivo-Ñandú-日本語.txt` y binario 0–255); nota;
+  conversación real por UI con streaming SSE y exportación Markdown (`phase-b-seed-report.json`, 276 archivos en
+  `chatsy-data`; 0 secretos sintéticos en claro; escaneo posterior de 283 archivos/13,381,734 bytes sin hallazgos).
+- **Cierre/reapertura:** tres lanzamientos con perfiles de host **nuevos y vacíos** (incluidos reopen y
+  post-reconexión), cierres limpios código 0 (`forcedClose=false`); vault bloqueado/desbloqueado, preferencia sensible,
+  API key, asistente, MCP, KB, Skill, nota, conversación y follow-up persistidos; sin U+FFFD; solo loopback en
+  NetLog/proxy/netstat (0 conexiones TCP externas, 0 peticiones externas).
+- **Expulsión segura + reconexión física:** `Eject` COM retiró H: y el disco pasó a `No Media`; el propietario
+  desconectó/reconectó; manifiesto completo idéntico **2,164 entradas / 1,684 archivos** (0 añadidos/eliminados/
+  cambiados); app reabrió desde H:, vault/SQLite/chat íntegros y cierre limpio código 0
+  (`phase-b-eject.json`, `phase-b-post-reconnect-report.json`).
+- **Cambio real de letra H: → J: → H:** realizado por el propietario sin formatear. App desde `J:` con rutas
+  `J:\...`, árbol de app **1,401 archivos idéntico byte a byte**, hashes de usuario/nota/exportación/vault idénticos,
+  SQLite/chat/asistente, vault desbloqueado y cierre limpio código 0; **13/13 aserciones PASS**
+  (`phase-b-letter-change-report.json`). Volumen devuelto a H: y verificado (`phase-b-letter-restored.json`).
+
+### F.3 Persistencia, privacidad y límites (Fase C)
+
+- **22/22 aserciones PASS** (`phase-c-report.json`). En los 3 lanzamientos, 0 archivos propios de CHATSY STUDIO fuera
+  del directorio portable en `USERPROFILE/APPDATA/LOCALAPPDATA/TEMP/HOME` aislados; único archivo observado:
+  `StartupProfileData-NonInteractive` de PowerShell (cache de SO/herramienta, sin datos de la app).
+- Rutas legacy reales `C:\Users\doc_haz\AppData\Roaming\ChatsyStudio` y `C:\Users\doc_haz\.chatsy-studio` tienen mtime
+  anterior a la misión y no fueron modificadas; sin claves de Registro de CHATSY STUDIO creadas. Todo dato de la app
+  (SQLite, vault 439 bytes, user-files, user-notes, exports, cachés, logs, estado updater) reside bajo `chatsy-data`;
+  logs muestran `Native Updater engine initialized` con `"enabled":false`; sin transacción/helper/staging en uso normal.
+- **Process Monitor:** `NOT TESTED`/no viable porque Procmon 4.01 requiere elevación y la sesión no es administradora;
+  no se desactivaron protecciones ni se pidió UAC. La conclusión se apoya en perfiles aislados, manifiestos, NetLog,
+  proxy, netstat, rutas legacy y Registro. No se promete ausencia absoluta de rastros inevitables del SO anfitrión.
+
+### F.4 Actualización transaccional física y compatibilidad (Fases D/E)
+
+- **Fase D (simulación segura en `H:\00_CHATSY_STUDIO\FASE D - pruebas desechables 016`, sin desconexión física):**
+  **PASS**, 0 fallos; reporte final `phase-d-report.json` **35/35 aserciones PASS** (incluye 28/28 de la parte 1 y la
+  continuación + health commit). Se cubrió: release simulada firmada Ed25519 (`authenticodeSimulated:true`), semilla
+  de 15 archivos/15 directorios (SQLite/Unicode/desconocidos/vacío) preservada byte a byte, **3 respaldos v2
+  verificados** (15 archivos/15 directorios), interrupción controlada (`swap-old-mid`, `rollback-app-mid`), recuperación
+  preboot con app empaquetada (`--chatsy-update-health-check=8b4d7626-162a-4390-ba59-7085b69622b9`: marcador `ok`,
+  `committed`, state 0.3.1, limpieza rollback/staging/helper, respaldo conservado), rollback con cuarentena
+  (`recovery/8aa813e6-650c-49ad-a0ec-1ad31090f766/`), reintento y commit final, **espacio insuficiente**
+  (`INSUFFICIENT_SPACE` con cuota simulada de 1,024 bytes antes de pedir el ZIP), **archivo bloqueado**
+  (`FileShare.None`: falla antes de swap sin mutar app/datos) y **pérdida de acceso simulada** (unidad ausente `Z:`
+  falla cerrado sin crear rutas; recuperación posterior en ruta distinta completa `rolled-back`). El corte del
+  contenedor a 30 min durante el staging de la parte 1 se recuperó como `INTERRUPTED_BEFORE_SWAP` y se completó con
+  continuación sobre el estado verificado (no fue fallo del producto).
+- **Fase E:** **exFAT en USB externo independiente PASS** (Fases B/C/D/E; limitaciones: sin permisos POSIX/hardlinks/
+  symlinks/journaling, límite 4 GiB no alcanzado, usar expulsión segura); **Norton 360 activo** en este equipo sin
+  bloqueos, sin desactivar protecciones ni crear exclusiones (**PASS local**; VM limpia no probada). **NTFS en volumen
+  externo físico, FAT32, segunda PC/VM limpia, Norton en entorno limpio y Linux/TAR.GZ: NOT TESTED** (sin dispositivo/
+  entorno independiente; `I: CHATSY_DRIVE` real intacto). Evidencia previa M015 en NTFS local C: se conserva como
+  referencia, no como prueba física USB. Limitaciones FAT32 (4 GiB/archivo, sin journaling/permisos, etc.) y checklist
+  de instalación definitiva en CHATSY DRIVE están en `PHYSICAL_PORTABLE_VALIDATION.md` §5 y §7.
+
+### F.5 Evidencia e hashes clave
+
+- `phase-a-artifact-integrity.json` SHA-256 `395648f45afd2dca5eb3f16e50b3a031a6f818cc847fc71770446350976b2d9d`;
+  `phase-b-seed-report.json` `90bd07a9a2c94e864aae7b24753140a79929cd7c45f5e2cdee5cda61f02ae867`;
+  `phase-b-reopen-report.json` `34bf6629d363f1f3392da85b5e93023f40be9c1b9504d400599bba0d0bc5cbd0`;
+  `phase-b-manifest-before-eject.json` `e307df78898e5cc455a920d779aec1878ce4ba1e1a5f4461cbbaa9af9103f917`;
+  `phase-b-eject.json` `f99e5c3d51366003663fe4301ba75f8550438b08b7b1b989dd371bd832136281`;
+  `phase-b-post-reconnect-report.json` `91658e69cde093714851177a8a365d7a6588c6ba8f1b02e05c435eeaf3a114cf`;
+  `phase-b-letter-change-report.json` `1eca538af9a54acb99b05d9c5a012c958e4c0b9184caced52a4933b07a7a49f7`;
+  `phase-c-report.json` `013985ced6312ceb40fda0077ba3c7a2b7a3613d8412250b5b81f5b6ebf623c3`;
+  `phase-d-part1-dynamic.stdout.log` `14aa53cfba3693d1ee6bb7a1f4041ed8feb8409a5b0505ea6501a5f1bc3d397d`;
+  `dynamic-update-physical-cont-031.json` `1e5c23b137fb354dde6292c13516c909bee5147d2eb3a68794c8ed8fc61620ec`;
+  `phase-d-report.json` `f215a680f58594ddaeaba14d2dd032f5dd4dca8ce198f5884cfd8f3ab509e4af`.
+- Capturas: `phase-b-welcome.png`, `phase-b-main.png`, `seed-016-chat.png`, `phase-b-reopen-chat.png`,
+  `phase-b-reopen-followup.png`, `phase-b-post-reconnect-chat.png`, `phase-b-letter-change-J-chat.png`,
+  `health-commit-physical-016.png`. Scripts reproducibles copiados en `evidence/*.mjs.txt` y
+  `physical-d-*harness.ts.txt`; índice en `evidence-index.json`.
+
 ## v0.3.1 «ALWAYS PORTABLE» — Native Updater security & transactional hardening (2026-12-20)
 
 > Entorno: Windows 11 Pro x64 (10.0.26300), Node 26.15.1, pnpm 12.6.0, git 2.56.1.
