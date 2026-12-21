@@ -184,7 +184,7 @@ cierre real.
 | REC-19 | MIG-01 | PARCIAL | 019 prefería en sitio, pero mantenía clonado opcional. Se retira el clonado de la migración v1 y se congela el ID opaco. | RESUELTO_DOCUMENTAL / ABIERTO G3 |
 | REC-20 | MIG-02 | COINCIDE | 019 prohibía borrar/recrear y advertía la cascada; se ratifica. | RESUELTO_DOCUMENTAL / ABIERTO G3 |
 | REC-21 | MIG-03..MIG-05 | COINCIDE | 019 identificó resurrección, no-atomicidad y snapshot; se ratifica alcance y restricciones. | RESUELTO_DOCUMENTAL / ABIERTO G3 |
-| REC-22 | MIG-05, portabilidad | NO_VERIFICABLE | 019 y 021 coinciden en que no hay evidencia física; no se declara PASS. Pruebas `AC-PORT-01..05` pendientes. | ABIERTO_PRUEBAS G3 |
+| REC-22 | MIG-05, portabilidad | NO_VERIFICABLE | 019 y 021 coinciden en que no hay evidencia física; no se declara PASS. Pruebas `AC-PORT-01..05` aún no ejecutadas. | ABIERTO_PRUEBAS G3 |
 | REC-23 | REG-01..REG-05 | PARCIAL | 019 definió `Claim<T>`/inmutabilidad; no auditó heurísticas actuales. Se adoptan contratos y se prohíben inferencias. | RESUELTO_DOCUMENTAL / ABIERTO G4 |
 | REC-24 | Taste + seguridad | PARCIAL | 019 exigía Vault-only, sin secretos en renderer y evidencia local; 021 corrobora. Se condiciona a SEC-02/06/07 antes de recibos reales. | RESUELTO_DOCUMENTAL / ABIERTO G4 |
 | REC-25 | TDA (020) | PARCIAL | 019 definió contrato futuro; 020 implementa candidato no auditado. Interfaces revisadas y compatibles con condiciones; sin integración. | ABIERTO_AUDITORÍA G6 |
