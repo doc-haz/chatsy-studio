@@ -2,25 +2,39 @@ import { execFile } from 'node:child_process'
 import path from 'node:path'
 
 import type { UpdateAsset } from '@shared/updater/contracts'
+import type { AuthenticodePolicy } from '@shared/updater/types'
+import type { UpdateChannel } from '@shared/updater/versions'
 
-import type { UpdaterPlatformTarget } from './config'
-import { UpdaterError } from './errors'
+import { CHANNEL_AUTHENTICODE_POLICIES, type UpdaterPlatformTarget } from './config'
+import {
+  evaluateWindowsAuthenticodePolicy,
+  type AuthenticodeDisplayLabel,
+  type AuthenticodeObservation
+} from './trustPolicy'
 
-export type AuthenticodeActualStatus = 'valid' | 'not-signed' | 'invalid' | 'unavailable'
-export type AuthenticodeLabel = 'valid' | 'unsigned' | 'not-verified' | 'not-applicable'
+export type AuthenticodeActualStatus = 'valid' | 'not-signed' | 'unsigned' | 'invalid' | 'unavailable'
+export type AuthenticodeLabel = AuthenticodeDisplayLabel
 
 export type AuthenticodeVerifier = (filePath: string) => Promise<AuthenticodeActualStatus>
 
-function mapPowerShellStatus(status: string): AuthenticodeActualStatus {
+function mapPowerShellStatus(status: string): AuthenticodeObservation {
   if (status === 'Valid') return 'valid'
-  if (status === 'NotSigned') return 'not-signed'
+  if (status === 'NotSigned') return 'unsigned'
   return 'invalid'
+}
+
+export function normalizeAuthenticodeObservation(status: AuthenticodeActualStatus): AuthenticodeObservation {
+  if (status === 'valid') return 'valid'
+  if (status === 'not-signed' || status === 'unsigned') return 'unsigned'
+  if (status === 'invalid') return 'invalid'
+  return 'unavailable'
 }
 
 /**
  * Verifies an Authenticode signature without elevation. Kept separate from
- * Ed25519 manifest signatures: Authenticode authenticates Windows PE files,
- * while Ed25519 authenticates the channel descriptor and update manifest.
+ * Ed25519 release signatures: Authenticode authenticates Windows PE files
+ * to the OS, while Ed25519 authenticates descriptors, manifests, and ZIPs.
+ * Never maps `invalid` or `unavailable` to `unsigned` (ZCU-01).
  */
 export async function defaultAuthenticodeVerifier(filePath: string): Promise<AuthenticodeActualStatus> {
   if (process.platform !== 'win32') return 'unavailable'
@@ -53,43 +67,31 @@ export async function defaultAuthenticodeVerifier(filePath: string): Promise<Aut
 }
 
 export function evaluateAuthenticodePolicy(input: {
-  readonly channel: 'stable' | 'beta' | 'dev'
+  readonly channel: UpdateChannel
   readonly platform: UpdaterPlatformTarget['platform']
   readonly asset: UpdateAsset
   readonly actual: AuthenticodeActualStatus
+  readonly policy?: AuthenticodePolicy
+  readonly isV2Manifest?: boolean
 }): AuthenticodeLabel {
-  const { channel, platform, asset, actual } = input
-  if (platform !== 'windows') return 'not-applicable'
-  const declared = asset.signature
-  const declaredValid = declared.type === 'authenticode' && declared.status === 'valid'
-  if (declaredValid && actual !== 'valid') {
-    throw new UpdaterError(
-      'AUTHENTICODE_INVALID',
-      'Manifest declares a valid Authenticode signature but verification failed'
-    )
-  }
-  if (channel === 'stable') {
-    if (!declaredValid || actual !== 'valid') {
-      throw new UpdaterError(
-        'AUTHENTICODE_INVALID',
-        'Stable channel requires a valid Authenticode signature (declared and verified)'
-      )
-    }
-    return 'valid'
-  }
-  if (actual === 'valid') return 'valid'
-  if (actual === 'invalid') {
-    throw new UpdaterError('AUTHENTICODE_INVALID', 'Authenticode verification failed with an invalid signature')
-  }
-  if (actual === 'not-signed') return 'unsigned'
-  return 'not-verified'
+  const policy = input.policy ?? CHANNEL_AUTHENTICODE_POLICIES[input.channel]
+  return evaluateWindowsAuthenticodePolicy({
+    channel: input.channel,
+    platform: input.platform,
+    policy,
+    asset: input.asset,
+    actual: normalizeAuthenticodeObservation(input.actual),
+    isV2Manifest: input.isV2Manifest
+  })
 }
 
 export async function verifyExtractedExecutableAuthenticode(input: {
   readonly extractedRoot: string
   readonly platform: UpdaterPlatformTarget['platform']
-  readonly channel: 'stable' | 'beta' | 'dev'
+  readonly channel: UpdateChannel
   readonly asset: UpdateAsset
+  readonly policy?: AuthenticodePolicy
+  readonly isV2Manifest?: boolean
   readonly verifier?: AuthenticodeVerifier
 }): Promise<AuthenticodeLabel> {
   if (input.platform !== 'windows') return 'not-applicable'
@@ -100,6 +102,8 @@ export async function verifyExtractedExecutableAuthenticode(input: {
     channel: input.channel,
     platform: input.platform,
     asset: input.asset,
-    actual
+    actual,
+    policy: input.policy,
+    isV2Manifest: input.isV2Manifest
   })
 }

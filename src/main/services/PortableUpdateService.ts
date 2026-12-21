@@ -8,7 +8,7 @@ import { BaseService, DependsOn, Injectable, Phase, ServicePhase } from '@main/c
 import { PORTABLE_PATHS } from '@main/core/paths/constants'
 import { WindowType } from '@main/core/window/types'
 import { defaultAuthenticodeVerifier } from '@main/updater/authenticode'
-import { isNativeUpdaterRuntimeEnabled } from '@main/updater/config'
+import { ALLOWED_DOWNLOAD_HOSTS, isNativeUpdaterRuntimeEnabled } from '@main/updater/config'
 import { PortableUpdaterEngine } from '@main/updater/engine'
 import { spawnUpdaterHelperDetached, writeHelperBundle, type HelperAuthority } from '@main/updater/helper'
 import { UpdaterHttpClient } from '@main/updater/network'
@@ -44,7 +44,8 @@ export class PortableUpdateService extends BaseService {
         helperBytesEstimate,
         requireFullPortableLayout: true,
         http: new UpdaterHttpClient({
-          fetchImpl: (url, init) => net.fetch(url, init)
+          fetchImpl: (url, init) => net.fetch(url, init),
+          allowedHosts: ALLOWED_DOWNLOAD_HOSTS
         }),
         authenticodeVerifier: defaultAuthenticodeVerifier,
         prepareHelperBundle: (root, _transactionId, authority) => {

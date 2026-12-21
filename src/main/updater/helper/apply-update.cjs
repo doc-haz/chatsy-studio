@@ -701,11 +701,45 @@ function normalizeAuthority(value) {
       if (typeof keyId === 'string' && typeof pem === 'string') publicKeys[keyId] = pem
     }
   }
+  const keyRoles = {}
+  if (isPlainObject(source.keyRoles)) {
+    for (const [keyId, entry] of Object.entries(source.keyRoles)) {
+      if (
+        typeof keyId === 'string' &&
+        isPlainObject(entry) &&
+        typeof entry.role === 'string' &&
+        Array.isArray(entry.channels)
+      ) {
+        keyRoles[keyId] = { role: entry.role, channels: entry.channels.filter((c) => typeof c === 'string') }
+      }
+    }
+  }
   let revokedList = []
   if (Array.isArray(source.revokedKeyIds)) revokedList = source.revokedKeyIds
   else if (source.revokedKeyIds instanceof Set) revokedList = [...source.revokedKeyIds]
   const revokedKeyIds = new Set(revokedList.filter((keyId) => typeof keyId === 'string'))
-  return { publicKeys, revokedKeyIds }
+  const channelPolicies = isPlainObject(source.channelPolicies) ? source.channelPolicies : {}
+  const rootKeys = isPlainObject(source.rootKeys) ? source.rootKeys : {}
+  const rootThreshold = Number.isInteger(source.rootThreshold) ? source.rootThreshold : 2
+  return {
+    publicKeys,
+    keyRoles,
+    hasKeyRoles: Object.keys(keyRoles).length > 0,
+    revokedKeyIds,
+    channelPolicies,
+    rootKeys,
+    rootThreshold
+  }
+}
+
+const NORMATIVE_CRITICAL_FILES = ['CHATSY STUDIO.exe', 'resources/app.asar', 'chatsy-portable.json', 'SHA256SUMS.txt']
+
+function assertKeyRoleForHelper(keyId, expectedRole, channel, authority) {
+  if (!authority.hasKeyRoles) return
+  const entry = authority.keyRoles[keyId]
+  if (!entry || entry.role !== expectedRole || !entry.channels.includes(channel)) {
+    throw new HelperError('AUTH_INVALID', `Signing key ${keyId} is not authorized for ${expectedRole}/${channel}`)
+  }
 }
 
 function verifyDetachedEd25519Signature(fileBytes, expectedFileName, signatureBytes, authority) {
@@ -773,24 +807,65 @@ function verifyDetachedEd25519Signature(fileBytes, expectedFileName, signatureBy
 }
 
 function validateDescriptorForHelper(raw) {
-  assertExactKeys(
-    raw,
-    [
-      'schemaVersion',
-      'product',
-      'channel',
-      'latestVersion',
-      'releaseTag',
-      'manifestFile',
-      'manifestUrl',
-      'manifestSignatureUrl',
-      'publishedAt'
-    ],
-    ['minimumUpdaterVersion'],
-    'descriptor'
-  )
-  if (raw.schemaVersion !== 1 || raw.product !== 'CHATSY STUDIO') {
-    throw new HelperError('AUTH_INVALID', 'Unsupported descriptor schema/product')
+  if (!isPlainObject(raw)) throw new HelperError('AUTH_INVALID', 'Descriptor must be an object')
+  if (raw.schemaVersion === 2) {
+    assertExactKeys(
+      raw,
+      [
+        'schemaVersion',
+        'product',
+        'channel',
+        'sequence',
+        'publishedAt',
+        'expires',
+        'latestVersion',
+        'releaseTag',
+        'manifestFile',
+        'manifestSha256',
+        'manifestUrl',
+        'manifestSignatureUrl'
+      ],
+      ['minimumUpdaterVersion', 'revokedVersions'],
+      'descriptor v2'
+    )
+    if (!Number.isSafeInteger(raw.sequence) || raw.sequence <= 0) {
+      throw new HelperError('AUTH_INVALID', 'Invalid descriptor v2 sequence')
+    }
+    if (typeof raw.expires !== 'string' || !ISO_UTC_PATTERN.test(raw.expires)) {
+      throw new HelperError('AUTH_INVALID', 'Invalid descriptor v2 expires')
+    }
+    if (Date.parse(raw.expires) <= Date.parse(raw.publishedAt)) {
+      throw new HelperError('AUTH_INVALID', 'Descriptor v2 expires must follow publishedAt')
+    }
+    if (typeof raw.manifestSha256 !== 'string' || !SHA256_HEX.test(raw.manifestSha256)) {
+      throw new HelperError('AUTH_INVALID', 'Invalid descriptor v2 manifestSha256')
+    }
+    if (raw.revokedVersions !== undefined && !Array.isArray(raw.revokedVersions)) {
+      throw new HelperError('AUTH_INVALID', 'Invalid descriptor v2 revokedVersions')
+    }
+  } else {
+    assertExactKeys(
+      raw,
+      [
+        'schemaVersion',
+        'product',
+        'channel',
+        'latestVersion',
+        'releaseTag',
+        'manifestFile',
+        'manifestUrl',
+        'manifestSignatureUrl',
+        'publishedAt'
+      ],
+      ['minimumUpdaterVersion'],
+      'descriptor'
+    )
+    if (raw.schemaVersion !== 1) {
+      throw new HelperError('AUTH_INVALID', 'Unsupported descriptor schema')
+    }
+  }
+  if (raw.product !== 'CHATSY STUDIO') {
+    throw new HelperError('AUTH_INVALID', 'Unsupported descriptor product')
   }
   if (!UPDATE_CHANNELS.has(raw.channel)) throw new HelperError('AUTH_INVALID', 'Invalid descriptor channel')
   const parsed = parseVersion(raw.latestVersion)
@@ -819,15 +894,50 @@ function validateDescriptorForHelper(raw) {
   return raw
 }
 
+function validateCriticalFilesForHelper(entries) {
+  if (!Array.isArray(entries) || entries.length !== NORMATIVE_CRITICAL_FILES.length) {
+    throw new HelperError('AUTH_INVALID', 'Manifest v2 criticalFiles must match the normative set')
+  }
+  const expected = new Set(NORMATIVE_CRITICAL_FILES)
+  const seen = new Set()
+  for (const entry of entries) {
+    assertExactKeys(entry, ['path', 'sha256', 'size'], [], 'criticalFile')
+    if (typeof entry.path !== 'string' || !expected.has(entry.path) || seen.has(entry.path)) {
+      throw new HelperError('AUTH_INVALID', `Invalid or duplicate criticalFile: ${entry.path}`)
+    }
+    if (typeof entry.sha256 !== 'string' || !SHA256_HEX.test(entry.sha256)) {
+      throw new HelperError('AUTH_INVALID', `Invalid criticalFile sha256: ${entry.path}`)
+    }
+    if (!Number.isSafeInteger(entry.size) || entry.size <= 0) {
+      throw new HelperError('AUTH_INVALID', `Invalid criticalFile size: ${entry.path}`)
+    }
+    seen.add(entry.path)
+  }
+}
+
 function validateManifestForHelper(raw, descriptor) {
-  assertExactKeys(
-    raw,
-    ['schemaVersion', 'product', 'channel', 'version', 'releasedAt', 'requiresDataBackup', 'assets'],
-    ['notesUrl', 'minimumVersion'],
-    'manifest'
-  )
-  if (raw.schemaVersion !== 1 || raw.product !== 'CHATSY STUDIO') {
-    throw new HelperError('AUTH_INVALID', 'Unsupported manifest schema/product')
+  if (!isPlainObject(raw)) throw new HelperError('AUTH_INVALID', 'Manifest must be an object')
+  if (raw.schemaVersion === 2) {
+    assertExactKeys(
+      raw,
+      ['schemaVersion', 'product', 'channel', 'version', 'releasedAt', 'requiresDataBackup', 'criticalFiles', 'assets'],
+      ['notesUrl', 'minimumVersion', 'checksumsSignatureUrl', 'attestation'],
+      'manifest v2'
+    )
+    validateCriticalFilesForHelper(raw.criticalFiles)
+  } else {
+    assertExactKeys(
+      raw,
+      ['schemaVersion', 'product', 'channel', 'version', 'releasedAt', 'requiresDataBackup', 'assets'],
+      ['notesUrl', 'minimumVersion'],
+      'manifest'
+    )
+    if (raw.schemaVersion !== 1) {
+      throw new HelperError('AUTH_INVALID', 'Unsupported manifest schema')
+    }
+  }
+  if (raw.product !== 'CHATSY STUDIO') {
+    throw new HelperError('AUTH_INVALID', 'Unsupported manifest product')
   }
   if (raw.channel !== descriptor.channel || raw.version !== descriptor.latestVersion) {
     throw new HelperError('AUTH_INVALID', 'Manifest does not match signed descriptor channel/version')
@@ -893,12 +1003,32 @@ function validateManifestForHelper(raw, descriptor) {
     if (typeof asset.sha512 !== 'string' || !SHA512_HEX.test(asset.sha512)) {
       throw new HelperError('AUTH_INVALID', 'Invalid manifest asset sha512')
     }
-    assertExactKeys(asset.signature, ['type', 'status'], ['keyId', 'value'], 'asset signature')
-    if (!['authenticode', 'checksum-signature', 'none'].includes(asset.signature.type)) {
+    assertExactKeys(
+      asset.signature,
+      ['type', 'status'],
+      ['authenticodeStatus', 'artifactSignatureUrl', 'keyId', 'value'],
+      'asset signature'
+    )
+    if (!['authenticode', 'ed25519-artifact', 'checksum-signature', 'none'].includes(asset.signature.type)) {
       throw new HelperError('AUTH_INVALID', 'Invalid manifest asset signature type')
     }
     if (!['valid', 'unsigned', 'not-verified'].includes(asset.signature.status)) {
       throw new HelperError('AUTH_INVALID', 'Invalid manifest asset signature status')
+    }
+    if (raw.schemaVersion === 2 && asset.platform === 'windows') {
+      if (asset.signature.type !== 'ed25519-artifact') {
+        throw new HelperError('AUTH_INVALID', 'Manifest v2 Windows asset must use ed25519-artifact signature')
+      }
+      if (!['valid', 'unsigned'].includes(asset.signature.authenticodeStatus)) {
+        throw new HelperError('AUTH_INVALID', 'Manifest v2 Windows asset must declare authenticodeStatus')
+      }
+      if (
+        typeof asset.signature.artifactSignatureUrl !== 'string' ||
+        !isHttpsUrl(asset.signature.artifactSignatureUrl) ||
+        !basenameMatchesUrl(asset.signature.artifactSignatureUrl, `${asset.name}.sig.json`)
+      ) {
+        throw new HelperError('AUTH_INVALID', 'Manifest v2 Windows asset requires valid artifactSignatureUrl')
+      }
     }
     const key = `${asset.platform}:${asset.arch}:${asset.kind}`
     if (seen.has(key)) throw new HelperError('AUTH_INVALID', 'Duplicate manifest asset target')
@@ -1240,15 +1370,65 @@ async function authenticateStagedRelease(paths, transaction, options) {
     throw new HelperError('AUTH_INVALID', 'Descriptor channel is missing')
   }
   const descriptorFileName = `chatsy-channel-${descriptorRaw.channel}.json`
-  verifyDetachedEd25519Signature(descriptorBytes, descriptorFileName, descriptorSigBytes, authority)
+  const stateInfoPre = readUpdaterStateForHelper(paths)
+  const effectiveAuthority = {
+    ...authority,
+    revokedKeyIds: new Set([
+      ...authority.revokedKeyIds,
+      ...(stateInfoPre.status === 'ok' && Array.isArray(stateInfoPre.state.revokedKeyIds)
+        ? stateInfoPre.state.revokedKeyIds
+        : [])
+    ])
+  }
+  const expectedRole = descriptorRaw.channel === 'dev' ? 'dev-internal' : 'prod-primary'
+  const descriptorKeyId = verifyDetachedEd25519Signature(
+    descriptorBytes,
+    descriptorFileName,
+    descriptorSigBytes,
+    effectiveAuthority
+  )
+  assertKeyRoleForHelper(descriptorKeyId, expectedRole, descriptorRaw.channel, effectiveAuthority)
   const descriptor = validateDescriptorForHelper(descriptorRaw)
-  verifyDetachedEd25519Signature(manifestBytes, descriptor.manifestFile, manifestSigBytes, authority)
+  if (descriptor.schemaVersion === 2) {
+    const manifestDigest = sha256Buffer(manifestBytes)
+    if (manifestDigest !== descriptor.manifestSha256) {
+      throw new HelperError('AUTH_INVALID', 'Manifest SHA-256 does not match descriptor manifestSha256')
+    }
+    const nowMs = options && options.now instanceof Date ? options.now.getTime() : Date.now()
+    if (Date.parse(descriptor.expires) < nowMs) {
+      throw new HelperError('AUTH_INVALID', `Descriptor expired at ${descriptor.expires}`)
+    }
+  }
+  const manifestKeyId = verifyDetachedEd25519Signature(
+    manifestBytes,
+    descriptor.manifestFile,
+    manifestSigBytes,
+    effectiveAuthority
+  )
+  assertKeyRoleForHelper(manifestKeyId, expectedRole, descriptor.channel, effectiveAuthority)
   try {
     manifestRaw = JSON.parse(manifestBytes.toString('utf8'))
   } catch (error) {
     throw new HelperError('AUTH_INVALID', 'Manifest is not valid JSON', { cause: error })
   }
   const asset = validateManifestForHelper(manifestRaw, descriptor)
+  // Reject signature.type "none" on Stable and v2 manifests (ZCU-01).
+  if (asset.signature.type === 'none' && (manifestRaw.channel === 'stable' || manifestRaw.schemaVersion === 2)) {
+    throw new HelperError('AUTH_INVALID', 'Release signature type "none" is forbidden on Stable/v2 releases')
+  }
+  // Enforce compiled per-channel Authenticode policy on v2 Stable (ZCU-01).
+  const compiledPolicy = effectiveAuthority.channelPolicies[manifestRaw.channel] || 'require-valid-authenticode'
+  if (
+    manifestRaw.channel === 'stable' &&
+    manifestRaw.schemaVersion === 2 &&
+    compiledPolicy === 'require-valid-authenticode' &&
+    asset.signature.authenticodeStatus !== 'valid'
+  ) {
+    throw new HelperError(
+      'AUTH_INVALID',
+      'Stable release requires Valid Authenticode under compiled require-valid-authenticode policy'
+    )
+  }
 
   if (!parseVersion(transaction.fromVersion) || !parseVersion(transaction.toVersion)) {
     throw new HelperError('AUTH_INVALID', 'Journal versions are invalid')
@@ -1294,6 +1474,23 @@ async function authenticateStagedRelease(paths, transaction, options) {
   if (compareVersions(transaction.toVersion, stateInfo.state.maxHealthyVersion) <= 0) {
     throw new HelperError('AUTH_INVALID', 'Candidate is not newer than the confirmed healthy watermark')
   }
+  if (descriptor.schemaVersion === 2) {
+    const prevSeq =
+      isPlainObject(stateInfo.state.maxChannelSequence) &&
+      Number.isInteger(stateInfo.state.maxChannelSequence[transaction.channel])
+        ? stateInfo.state.maxChannelSequence[transaction.channel]
+        : undefined
+    if (prevSeq !== undefined && descriptor.sequence <= prevSeq) {
+      throw new HelperError('AUTH_INVALID', 'Descriptor sequence is not greater than persisted channel sequence')
+    }
+    const revokedVersions = new Set([
+      ...(Array.isArray(stateInfo.state.revokedVersions) ? stateInfo.state.revokedVersions : []),
+      ...(Array.isArray(descriptor.revokedVersions) ? descriptor.revokedVersions : [])
+    ])
+    if (revokedVersions.has(transaction.toVersion)) {
+      throw new HelperError('AUTH_INVALID', `Release version ${transaction.toVersion} is revoked`)
+    }
+  }
 
   const artifactPath = path.join(downloadDir, asset.name)
   const artifactStats = lstatOrNull(artifactPath)
@@ -1308,8 +1505,56 @@ async function authenticateStagedRelease(paths, transaction, options) {
     throw new HelperError('AUTH_INVALID', 'Staged artifact SHA-512 mismatch')
   }
 
+  // CC-01: direct detached Ed25519 signature over the exact ZIP bytes for v2.
+  if (manifestRaw.schemaVersion === 2) {
+    const artifactSigPath = path.join(authorityDir, 'artifact.sig.json')
+    const artifactSigBytes = readFileNoLinks(artifactSigPath, 64 * 1024)
+    const artifactBytes = fs.readFileSync(artifactPath)
+    const artifactKeyId = verifyDetachedEd25519Signature(
+      artifactBytes,
+      asset.name,
+      artifactSigBytes,
+      effectiveAuthority
+    )
+    assertKeyRoleForHelper(artifactKeyId, expectedRole, manifestRaw.channel, effectiveAuthority)
+  }
+
   const inventory = await verifyZipExtractedTree(artifactPath, extractedDir)
-  return { authority, descriptor, manifest: manifestRaw, asset, inventory, artifactPath, stagingDir, extractedDir }
+
+  // CC-02 / ZCU-10: verify every normative critical file in extractedDir.
+  if (manifestRaw.schemaVersion === 2) {
+    for (const entry of manifestRaw.criticalFiles) {
+      const target = path.join(extractedDir, ...entry.path.split('/'))
+      const stats = lstatOrNull(target)
+      if (!stats || stats.isSymbolicLink() || !stats.isFile() || stats.nlink > 1) {
+        throw new HelperError('AUTH_INVALID', `Critical file missing or unsafe: ${entry.path}`)
+      }
+      if (stats.size !== entry.size || sha256File(target) !== entry.sha256) {
+        throw new HelperError('AUTH_INVALID', `Critical file mismatch: ${entry.path}`)
+      }
+    }
+    if (manifestRaw.checksumsSignatureUrl) {
+      const checksumsSigBytes = readFileNoLinks(path.join(authorityDir, 'checksums.sig.json'), 64 * 1024)
+      const checksumsBytes = fs.readFileSync(path.join(extractedDir, 'SHA256SUMS.txt'))
+      const csKeyId = verifyDetachedEd25519Signature(
+        checksumsBytes,
+        'SHA256SUMS.txt',
+        checksumsSigBytes,
+        effectiveAuthority
+      )
+      assertKeyRoleForHelper(csKeyId, expectedRole, manifestRaw.channel, effectiveAuthority)
+    }
+  }
+  return {
+    authority: effectiveAuthority,
+    descriptor,
+    manifest: manifestRaw,
+    asset,
+    inventory,
+    artifactPath,
+    stagingDir,
+    extractedDir
+  }
 }
 
 // ---------------------------------------------------------------------------

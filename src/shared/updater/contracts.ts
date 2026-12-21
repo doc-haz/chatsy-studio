@@ -62,8 +62,10 @@ export const updateAssetSchema = z
     sha256: z.string().regex(sha256Pattern),
     sha512: z.string().regex(sha512Pattern),
     signature: z.strictObject({
-      type: z.enum(['authenticode', 'checksum-signature', 'none']),
+      type: z.enum(['authenticode', 'ed25519-artifact', 'checksum-signature', 'none']),
       status: z.enum(['valid', 'unsigned', 'not-verified']),
+      authenticodeStatus: z.enum(['valid', 'unsigned']).optional(),
+      artifactSignatureUrl: httpsUrlSchema('artifact signature URL').optional(),
       keyId: z.string().min(1).max(128).optional(),
       value: z.string().max(8192).optional()
     })
@@ -230,7 +232,355 @@ export const signatureEnvelopeSchema = z.strictObject({
   signature: z.string().min(1).max(1024).regex(base64Pattern)
 })
 
+// ---------------------------------------------------------------------------
+// Zero-cost v2 contracts (MISSION 024-D: ZCU-01..04, ZCU-10)
+// ---------------------------------------------------------------------------
+
+/**
+ * Normative critical file set for Windows x64 portable releases (ZCU-10).
+ * The rendered `apply-update.cjs` helper script injects compiled authority at
+ * runtime and is intentionally excluded from static file hashing; its template
+ * is authenticated via `resources/app.asar` and the signed manifest.
+ */
+export const NORMATIVE_CRITICAL_FILES = [
+  'CHATSY STUDIO.exe',
+  'resources/app.asar',
+  'chatsy-portable.json',
+  'SHA256SUMS.txt'
+] as const
+
+export const releaseKeyRoleSchema = z.enum(['root-recovery', 'prod-primary', 'dev-internal'])
+
+export const criticalFileEntrySchema = z.strictObject({
+  path: z
+    .string()
+    .min(1)
+    .max(255)
+    .refine(
+      (value) => !value.startsWith('/') && !/^[A-Za-z]:/.test(value) && !value.includes('..') && !value.includes('\\'),
+      {
+        message: 'critical file path must be a normalized relative POSIX path'
+      }
+    ),
+  sha256: z.string().regex(sha256Pattern),
+  size: z.number().int().positive()
+})
+
+export const multiSignatureEnvelopeSchema = z
+  .strictObject({
+    schemaVersion: z.literal(1),
+    algorithm: z.literal('ed25519'),
+    file: z.string().min(1).max(255),
+    sha256: z.string().regex(sha256Pattern),
+    signatures: z
+      .array(
+        z.strictObject({
+          keyId: z.string().min(1).max(128),
+          signature: z.string().min(1).max(1024).regex(base64Pattern)
+        })
+      )
+      .min(1)
+      .max(16)
+  })
+  .superRefine((envelope, context) => {
+    const seen = new Set<string>()
+    for (const [index, entry] of envelope.signatures.entries()) {
+      if (seen.has(entry.keyId)) {
+        context.addIssue({
+          code: 'custom',
+          path: ['signatures', index, 'keyId'],
+          message: `duplicate signature keyId ${entry.keyId}`
+        })
+      }
+      seen.add(entry.keyId)
+    }
+  })
+
+export const rootPolicyKeyEntrySchema = z.strictObject({
+  keyId: z.string().min(1).max(128),
+  role: releaseKeyRoleSchema,
+  publicKeyPem: z.string().min(32).max(4096),
+  channels: z.array(updateChannelSchema).min(1).max(3),
+  expiresAt: z.string().regex(isoUtcPattern).optional()
+})
+
+/**
+ * Threshold-signed offline root policy (2-of-3 recommended/required by default).
+ * Revocations issued here persist locally and cannot be dropped by a primary-
+ * signed channel descriptor with a higher sequence (ZCU-02).
+ */
+export const rootPolicySchema = z
+  .strictObject({
+    schemaVersion: z.literal(1),
+    product: z.literal('CHATSY STUDIO'),
+    rootVersion: z.number().int().positive(),
+    issuedAt: z.string().regex(isoUtcPattern),
+    expires: z.string().regex(isoUtcPattern),
+    minimumRootVersion: z.number().int().positive(),
+    threshold: z.number().int().min(2).max(9),
+    keys: z.array(rootPolicyKeyEntrySchema).min(1).max(32),
+    revokedKeyIds: z.array(z.string().min(1).max(128)).max(128),
+    revokedVersions: z.array(releaseVersionSchema).max(256)
+  })
+  .superRefine((policy, context) => {
+    if (policy.minimumRootVersion > policy.rootVersion) {
+      context.addIssue({
+        code: 'custom',
+        path: ['minimumRootVersion'],
+        message: 'minimumRootVersion cannot exceed rootVersion'
+      })
+    }
+    if (Date.parse(policy.expires) <= Date.parse(policy.issuedAt)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['expires'],
+        message: 'root policy expires must be after issuedAt'
+      })
+    }
+    const seen = new Set<string>()
+    for (const [index, key] of policy.keys.entries()) {
+      if (seen.has(key.keyId)) {
+        context.addIssue({
+          code: 'custom',
+          path: ['keys', index, 'keyId'],
+          message: `duplicate keyId ${key.keyId}`
+        })
+      }
+      seen.add(key.keyId)
+    }
+  })
+
+/**
+ * Channel descriptor v2 adds monotonic `sequence`, anti-freeze `expires`,
+ * snapshot binding `manifestSha256`, and optional `revokedVersions`.
+ * Primary descriptors deliberately CANNOT carry `revokedKeyIds` (ZCU-02).
+ */
+export const channelDescriptorV2Schema = z
+  .strictObject({
+    schemaVersion: z.literal(2),
+    product: z.literal('CHATSY STUDIO'),
+    channel: updateChannelSchema,
+    sequence: z.number().int().positive(),
+    publishedAt: z.string().regex(isoUtcPattern),
+    expires: z.string().regex(isoUtcPattern),
+    latestVersion: releaseVersionSchema,
+    releaseTag: z.string().min(2).max(80),
+    manifestFile: z.string().min(1).max(255),
+    manifestSha256: z.string().regex(sha256Pattern),
+    manifestUrl: httpsUrlSchema('manifest URL'),
+    manifestSignatureUrl: httpsUrlSchema('manifest signature URL'),
+    minimumUpdaterVersion: releaseVersionSchema.optional(),
+    revokedVersions: z.array(releaseVersionSchema).max(256).optional()
+  })
+  .superRefine((descriptor, context) => {
+    if (channelForVersion(descriptor.latestVersion) !== descriptor.channel) {
+      context.addIssue({
+        code: 'custom',
+        path: ['channel'],
+        message: 'descriptor channel does not match latestVersion prerelease channel'
+      })
+    }
+    if (descriptor.releaseTag !== `v${descriptor.latestVersion}`) {
+      context.addIssue({ code: 'custom', path: ['releaseTag'], message: 'releaseTag must be v<latestVersion>' })
+    }
+    if (Date.parse(descriptor.expires) <= Date.parse(descriptor.publishedAt)) {
+      context.addIssue({ code: 'custom', path: ['expires'], message: 'expires must be after publishedAt' })
+    }
+    const expectedManifest = `chatsy-update-manifest-${descriptor.latestVersion}.json`
+    if (descriptor.manifestFile !== expectedManifest) {
+      context.addIssue({
+        code: 'custom',
+        path: ['manifestFile'],
+        message: `manifestFile must be ${expectedManifest}`
+      })
+    }
+    try {
+      const basename = decodeURIComponent(new URL(descriptor.manifestUrl).pathname.split('/').pop() ?? '')
+      if (basename !== descriptor.manifestFile) {
+        context.addIssue({ code: 'custom', path: ['manifestUrl'], message: 'manifestUrl basename mismatch' })
+      }
+      const sigBasename = decodeURIComponent(new URL(descriptor.manifestSignatureUrl).pathname.split('/').pop() ?? '')
+      if (sigBasename !== `${descriptor.manifestFile}.sig.json`) {
+        context.addIssue({
+          code: 'custom',
+          path: ['manifestSignatureUrl'],
+          message: 'manifestSignatureUrl must point to <manifestFile>.sig.json'
+        })
+      }
+    } catch {
+      // Handled by URL schema.
+    }
+  })
+
+export const attestationMetadataSchema = z.strictObject({
+  bundleUrl: httpsUrlSchema('attestation bundle URL').optional(),
+  sha256: z.string().regex(sha256Pattern).optional(),
+  repositoryId: z.string().min(1).max(64).optional(),
+  signerWorkflow: z.string().min(1).max(255).optional()
+})
+
+export function validateNormativeCriticalFiles(
+  entries: readonly { readonly path: string; readonly sha256: string; readonly size: number }[],
+  platform: 'windows' | 'linux'
+): string | null {
+  if (platform !== 'windows') return null
+  const expected = new Set<string>(NORMATIVE_CRITICAL_FILES)
+  const seen = new Set<string>()
+  for (const entry of entries) {
+    if (seen.has(entry.path)) return `duplicate critical file ${entry.path}`
+    if (!expected.has(entry.path)) return `unexpected critical file ${entry.path}`
+    seen.add(entry.path)
+  }
+  for (const required of expected) {
+    if (!seen.has(required)) return `missing critical file ${required}`
+  }
+  return null
+}
+
+export const updateManifestV2Schema = z
+  .strictObject({
+    schemaVersion: z.literal(2),
+    product: z.literal('CHATSY STUDIO'),
+    channel: updateChannelSchema,
+    version: releaseVersionSchema,
+    releasedAt: z.string().regex(isoUtcPattern),
+    requiresDataBackup: z.boolean(),
+    notesUrl: httpsUrlSchema('notes URL').optional(),
+    minimumVersion: releaseVersionSchema.optional(),
+    criticalFiles: z.array(criticalFileEntrySchema).min(1).max(16),
+    checksumsSignatureUrl: httpsUrlSchema('checksums signature URL').optional(),
+    attestation: attestationMetadataSchema.optional(),
+    assets: z.array(updateAssetSchema).min(1).max(32)
+  })
+  .superRefine((manifest, context) => {
+    if (channelForVersion(manifest.version) !== manifest.channel) {
+      context.addIssue({
+        code: 'custom',
+        path: ['channel'],
+        message: 'manifest channel does not match version prerelease channel'
+      })
+    }
+    const keys = new Set<string>()
+    let hasWindowsAsset = false
+    for (const [index, asset] of manifest.assets.entries()) {
+      const key = `${asset.platform}:${asset.arch}:${asset.kind}`
+      if (keys.has(key)) {
+        context.addIssue({ code: 'custom', path: ['assets', index], message: `duplicate asset target ${key}` })
+      }
+      keys.add(key)
+      if (asset.platform === 'windows') {
+        hasWindowsAsset = true
+        const expectedName = `CHATSY-STUDIO-${manifest.version}-win-x64-portable.zip`
+        if (asset.name !== expectedName) {
+          context.addIssue({
+            code: 'custom',
+            path: ['assets', index, 'name'],
+            message: `asset name must be ${expectedName}`
+          })
+        }
+        // In v2, Windows assets must declare direct Ed25519 artifact signing or valid Authenticode + Ed25519.
+        if (asset.signature.type !== 'ed25519-artifact') {
+          context.addIssue({
+            code: 'custom',
+            path: ['assets', index, 'signature', 'type'],
+            message: 'v2 Windows assets must use signature.type "ed25519-artifact"'
+          })
+        }
+        if (!asset.signature.authenticodeStatus) {
+          context.addIssue({
+            code: 'custom',
+            path: ['assets', index, 'signature', 'authenticodeStatus'],
+            message: 'v2 Windows assets must declare authenticodeStatus ("valid" or "unsigned")'
+          })
+        }
+        if (!asset.signature.artifactSignatureUrl) {
+          context.addIssue({
+            code: 'custom',
+            path: ['assets', index, 'signature', 'artifactSignatureUrl'],
+            message: 'v2 Windows assets must include artifactSignatureUrl (<asset>.sig.json)'
+          })
+        } else {
+          try {
+            const sigName = decodeURIComponent(
+              new URL(asset.signature.artifactSignatureUrl).pathname.split('/').pop() ?? ''
+            )
+            if (sigName !== `${asset.name}.sig.json`) {
+              context.addIssue({
+                code: 'custom',
+                path: ['assets', index, 'signature', 'artifactSignatureUrl'],
+                message: 'artifactSignatureUrl basename must be <asset>.sig.json'
+              })
+            }
+          } catch {
+            // Handled by URL schema.
+          }
+        }
+      }
+    }
+    if (hasWindowsAsset) {
+      const error = validateNormativeCriticalFiles(manifest.criticalFiles, 'windows')
+      if (error) context.addIssue({ code: 'custom', path: ['criticalFiles'], message: error })
+      if (manifest.checksumsSignatureUrl) {
+        try {
+          const base = decodeURIComponent(new URL(manifest.checksumsSignatureUrl).pathname.split('/').pop() ?? '')
+          if (base !== 'SHA256SUMS.txt.sig.json') {
+            context.addIssue({
+              code: 'custom',
+              path: ['checksumsSignatureUrl'],
+              message: 'checksumsSignatureUrl must point to SHA256SUMS.txt.sig.json'
+            })
+          }
+        } catch {
+          // Handled by URL schema.
+        }
+      }
+    }
+    if (manifest.minimumVersion && isValidReleaseVersion(manifest.minimumVersion)) {
+      if (versionCoreCompare(manifest.minimumVersion, manifest.version) > 0) {
+        context.addIssue({
+          code: 'custom',
+          path: ['minimumVersion'],
+          message: 'minimumVersion cannot be newer than version'
+        })
+      }
+    }
+  })
+
+/**
+ * Signed installed-release anchor (ZCU-03). Must be signed by an authorized
+ * release key (`prod-primary` or `dev-internal` matching the build) and bound
+ * to `state.lastHealthyRelease`; an unsigned local JSON is never trusted.
+ */
+export const installedReleaseAnchorSchema = z
+  .strictObject({
+    schemaVersion: z.literal(1),
+    product: z.literal('CHATSY STUDIO'),
+    version: releaseVersionSchema,
+    channel: updateChannelSchema,
+    manifestSha256: z.string().regex(sha256Pattern),
+    artifactSha256: z.string().regex(sha256Pattern),
+    criticalFiles: z.array(criticalFileEntrySchema).min(1).max(16),
+    installedAt: z.string().regex(isoUtcPattern)
+  })
+  .superRefine((anchor, context) => {
+    const error = validateNormativeCriticalFiles(anchor.criticalFiles, 'windows')
+    if (error) context.addIssue({ code: 'custom', path: ['criticalFiles'], message: error })
+  })
+
+export const anyChannelDescriptorSchema = z.union([channelDescriptorSchema, channelDescriptorV2Schema])
+export const anyUpdateManifestSchema = z.union([updateManifestSchema, updateManifestV2Schema])
+
 export type UpdateAsset = z.infer<typeof updateAssetSchema>
 export type UpdateManifest = z.infer<typeof updateManifestSchema>
+export type UpdateManifestV2 = z.infer<typeof updateManifestV2Schema>
+export type AnyUpdateManifest = z.infer<typeof anyUpdateManifestSchema>
 export type ChannelDescriptor = z.infer<typeof channelDescriptorSchema>
+export type ChannelDescriptorV2 = z.infer<typeof channelDescriptorV2Schema>
+export type AnyChannelDescriptor = z.infer<typeof anyChannelDescriptorSchema>
 export type SignatureEnvelope = z.infer<typeof signatureEnvelopeSchema>
+export type MultiSignatureEnvelope = z.infer<typeof multiSignatureEnvelopeSchema>
+export type RootPolicy = z.infer<typeof rootPolicySchema>
+export type RootPolicyKeyEntry = z.infer<typeof rootPolicyKeyEntrySchema>
+export type ReleaseKeyRole = z.infer<typeof releaseKeyRoleSchema>
+export type CriticalFileEntry = z.infer<typeof criticalFileEntrySchema>
+export type InstalledReleaseAnchor = z.infer<typeof installedReleaseAnchorSchema>

@@ -21,13 +21,21 @@ import {
 import type { AuthenticodeVerifier } from './authenticode'
 import { verifyExtractedExecutableAuthenticode } from './authenticode'
 import {
+  resolveChannelAuthenticodePolicy,
   resolvePlatformTarget,
   resolveUpdaterFeedConfig,
   type UpdaterFeedConfig,
   type UpdaterPlatformTarget
 } from './config'
 import { UpdaterError, isUpdaterError, toErrorPayload, toUpdaterError, type UpdaterErrorCode } from './errors'
-import { verifyArtifactFile, checkForUpdate, type UpdateCandidate } from './feed'
+import {
+  checkForUpdate,
+  verifyArtifactFile,
+  verifyArtifactSignature,
+  verifyChecksumsSignature,
+  verifyCriticalFiles,
+  type UpdateCandidate
+} from './feed'
 import {
   atomicWriteFileDurable,
   ensureSafeDirectory,
@@ -51,7 +59,12 @@ import {
   planUpdateSpace
 } from './plan'
 import { loadUpdaterSettings, saveUpdaterSettings } from './settings'
-import { assertCandidateAgainstState, requireUpdaterState } from './state'
+import {
+  assertCandidateAgainstState,
+  assertDescriptorFreshnessAndSequence,
+  recordChannelSequenceAndClock,
+  requireUpdaterState
+} from './state'
 import fs from './updaterFs'
 
 export interface PortableUpdaterEngineOptions {
@@ -120,12 +133,18 @@ export class PortableUpdaterEngine {
   private writeAuthorityBundle(stagingDir: string, candidate: UpdateCandidate): void {
     const authorityDir = path.join(stagingDir, 'authority')
     ensureSafeDirectory(authorityDir)
-    const files: ReadonlyArray<readonly [string, Buffer]> = [
+    const files: Array<readonly [string, Buffer]> = [
       ['descriptor.json', candidate.descriptorBytes],
       ['descriptor.sig.json', candidate.descriptorSignatureBytes],
       ['manifest.json', candidate.manifestBytes],
       ['manifest.sig.json', candidate.manifestSignatureBytes]
     ]
+    if (candidate.artifactSignatureBytes) {
+      files.push(['artifact.sig.json', candidate.artifactSignatureBytes])
+    }
+    if (candidate.checksumsSignatureBytes) {
+      files.push(['checksums.sig.json', candidate.checksumsSignatureBytes])
+    }
     for (const [name, bytes] of files) {
       atomicWriteFileDurable(path.join(authorityDir, name), bytes, 0o600)
     }
@@ -142,8 +161,10 @@ export class PortableUpdaterEngine {
 
   private releaseSummaryFor(
     candidate: UpdateCandidate,
-    authenticode: NativeUpdaterReleaseSummary['authenticode']
+    authenticode: NativeUpdaterReleaseSummary['authenticode'],
+    options: { readonly integrityVerified?: boolean } = {}
   ): NativeUpdaterReleaseSummary {
+    const config = this.feedConfig()
     return {
       version: candidate.manifest.version,
       channel: candidate.manifest.channel,
@@ -159,6 +180,9 @@ export class PortableUpdaterEngine {
       arch: candidate.asset.arch,
       kind: candidate.asset.kind,
       authenticode,
+      releaseSignature: 'ed25519-verified',
+      integrityVerified: options.integrityVerified ?? false,
+      authenticodePolicy: resolveChannelAuthenticodePolicy(candidate.manifest.channel, config),
       manifestKeyId: candidate.manifestKeyId,
       descriptorKeyId: candidate.descriptorKeyId
     }
@@ -169,6 +193,11 @@ export class PortableUpdaterEngine {
     platform: UpdaterPlatformTarget['platform']
   ): NativeUpdaterReleaseSummary['authenticode'] {
     if (platform !== 'windows') return 'not-applicable'
+    if (asset.signature.type === 'ed25519-artifact') {
+      if (asset.signature.authenticodeStatus === 'valid') return 'valid'
+      if (asset.signature.authenticodeStatus === 'unsigned') return 'unsigned'
+      return 'not-verified'
+    }
     if (asset.signature.type === 'authenticode' && asset.signature.status === 'valid') return 'valid'
     if (asset.signature.status === 'unsigned' || asset.signature.type === 'none') return 'unsigned'
     return 'not-verified'
@@ -271,15 +300,20 @@ export class PortableUpdaterEngine {
       // Fail closed before network I/O if the anti-replay state is missing/corrupt.
       const state = requireUpdaterState(this.root)
       const config = this.feedConfig()
+      const now = this.now()
       const candidate = await checkForUpdate({
         currentVersion: this.currentVersion,
         channel: this.settings.channel,
         config,
         http: this.http,
         platform: this.target,
-        maxHealthyVersion: state.maxHealthyVersion
+        maxHealthyVersion: state.maxHealthyVersion,
+        persistedRevokedKeyIds: state.revokedKeyIds,
+        persistedRevokedVersions: state.revokedVersions,
+        maxChannelSequence: state.maxChannelSequence?.[this.settings.channel],
+        now
       })
-      this.lastCheckedAt = this.now().toISOString()
+      this.lastCheckedAt = now.toISOString()
       if (!candidate) {
         this.candidate = null
         this.candidateAuthority = null
@@ -294,13 +328,38 @@ export class PortableUpdaterEngine {
         channel: this.settings.channel,
         minimumUpdaterVersion: candidate.descriptor.minimumUpdaterVersion
       })
+      if (candidate.descriptor.schemaVersion === 2) {
+        assertDescriptorFreshnessAndSequence({
+          state,
+          channel: this.settings.channel,
+          version: candidate.manifest.version,
+          sequence: candidate.descriptor.sequence,
+          expires: candidate.descriptor.expires,
+          descriptorRevokedVersions: candidate.descriptor.revokedVersions,
+          now
+        })
+        // Persist clock high-water and revoked versions immediately; defer
+        // advancing maxChannelSequence until commit so transient download
+        // failures and rollbacks can safely retry the same candidate (ZCU-04).
+        recordChannelSequenceAndClock(
+          this.root,
+          this.settings.channel,
+          undefined,
+          candidate.descriptor.revokedVersions,
+          now
+        )
+      }
       this.candidate = candidate
       this.candidateAuthority = {
         publicKeys: { ...config.publicKeys },
-        revokedKeyIds: [...config.revokedKeyIds]
+        revokedKeyIds: [...new Set([...config.revokedKeyIds, ...(state.revokedKeyIds ?? [])])],
+        ...(config.keyRoles ? { keyRoles: config.keyRoles } : {}),
+        ...(config.rootKeys ? { rootKeys: config.rootKeys } : {}),
+        ...(config.rootThreshold !== undefined ? { rootThreshold: config.rootThreshold } : {}),
+        ...(config.channelPolicies ? { channelPolicies: config.channelPolicies } : {})
       }
       const label = PortableUpdaterEngine.initialAuthenticodeLabel(candidate.asset, this.target.platform)
-      this.releaseSummary = this.releaseSummaryFor(candidate, label)
+      this.releaseSummary = this.releaseSummaryFor(candidate, label, { integrityVerified: false })
       this.status = 'available'
       return this.emitState()
     } catch (error) {
@@ -418,6 +477,7 @@ export class PortableUpdaterEngine {
         descriptorSha256: candidate.descriptorSha256,
         descriptorKeyId: candidate.descriptorKeyId,
         manifestKeyId: candidate.manifestKeyId,
+        ...(candidate.descriptor.schemaVersion === 2 ? { descriptorSequence: candidate.descriptor.sequence } : {}),
         // Every update performs a full verified backup, independent of manifest hints.
         requiresDataBackup: true,
         pendingDataMigrations: false
@@ -450,6 +510,18 @@ export class PortableUpdaterEngine {
         }
       })
       verifyArtifactFile(artifactPath, candidate.asset)
+      const config = this.feedConfig()
+      if (candidate.artifactSignatureBytes) {
+        verifyArtifactSignature({
+          filePath: artifactPath,
+          asset: candidate.asset,
+          signatureBytes: candidate.artifactSignatureBytes,
+          channel: candidate.manifest.channel,
+          publicKeys: config.publicKeys,
+          revokedKeyIds: new Set(this.candidateAuthority.revokedKeyIds),
+          keyRoles: config.keyRoles
+        })
+      }
 
       const inspected =
         this.target.platform === 'windows'
@@ -473,11 +545,26 @@ export class PortableUpdaterEngine {
         platform: this.target.platform,
         requireFullPortableLayout: this.options.requireFullPortableLayout ?? true
       })
+      if (candidate.manifest.schemaVersion === 2) {
+        verifyCriticalFiles(extractedDir, candidate.manifest.criticalFiles)
+        if (candidate.checksumsSignatureBytes) {
+          verifyChecksumsSignature({
+            extractedRoot: extractedDir,
+            signatureBytes: candidate.checksumsSignatureBytes,
+            channel: candidate.manifest.channel,
+            publicKeys: config.publicKeys,
+            revokedKeyIds: new Set(this.candidateAuthority.revokedKeyIds),
+            keyRoles: config.keyRoles
+          })
+        }
+      }
       const authenticodeLabel = await verifyExtractedExecutableAuthenticode({
         extractedRoot: extractedDir,
         platform: this.target.platform,
         channel: candidate.manifest.channel,
         asset: candidate.asset,
+        policy: resolveChannelAuthenticodePolicy(candidate.manifest.channel, config),
+        isV2Manifest: candidate.manifest.schemaVersion === 2,
         verifier: this.authenticodeVerifier
       })
       let migrationDetection: { pending: boolean; reason: string }
@@ -488,7 +575,7 @@ export class PortableUpdaterEngine {
         // migrations; the full verified backup is performed for every update.
         migrationDetection = { pending: true, reason: 'detection-failed' }
       }
-      this.releaseSummary = this.releaseSummaryFor(candidate, authenticodeLabel)
+      this.releaseSummary = this.releaseSummaryFor(candidate, authenticodeLabel, { integrityVerified: true })
       updateTransaction(this.root, transaction, {
         phase: 'staged',
         requiresDataBackup: true,
@@ -598,7 +685,30 @@ export class PortableUpdaterEngine {
         throw new UpdaterError('AUTH_INVALID', 'Verified release authority is unavailable for install')
       }
       // Re-verify before handing control to the helper (TOCTOU between stage and install).
+      const config = this.feedConfig()
+      if (candidate.descriptor.schemaVersion === 2) {
+        const currentState = requireUpdaterState(this.root)
+        assertDescriptorFreshnessAndSequence({
+          state: currentState,
+          channel: candidate.manifest.channel,
+          version: candidate.manifest.version,
+          expires: candidate.descriptor.expires,
+          descriptorRevokedVersions: candidate.descriptor.revokedVersions,
+          now: this.now()
+        })
+      }
       verifyArtifactFile(artifactPath, candidate.asset)
+      if (candidate.artifactSignatureBytes) {
+        verifyArtifactSignature({
+          filePath: artifactPath,
+          asset: candidate.asset,
+          signatureBytes: candidate.artifactSignatureBytes,
+          channel: candidate.manifest.channel,
+          publicKeys: authority.publicKeys,
+          revokedKeyIds: new Set(authority.revokedKeyIds),
+          keyRoles: authority.keyRoles
+        })
+      }
       if (this.target.platform === 'windows') {
         await verifyExtractedTreeMatchesZip(artifactPath, extractedDir)
       }
@@ -606,11 +716,26 @@ export class PortableUpdaterEngine {
         platform: this.target.platform,
         requireFullPortableLayout: this.options.requireFullPortableLayout ?? true
       })
+      if (candidate.manifest.schemaVersion === 2) {
+        verifyCriticalFiles(extractedDir, candidate.manifest.criticalFiles)
+        if (candidate.checksumsSignatureBytes) {
+          verifyChecksumsSignature({
+            extractedRoot: extractedDir,
+            signatureBytes: candidate.checksumsSignatureBytes,
+            channel: candidate.manifest.channel,
+            publicKeys: authority.publicKeys,
+            revokedKeyIds: new Set(authority.revokedKeyIds),
+            keyRoles: authority.keyRoles
+          })
+        }
+      }
       const label = await verifyExtractedExecutableAuthenticode({
         extractedRoot: extractedDir,
         platform: this.target.platform,
         channel: candidate.manifest.channel,
         asset: candidate.asset,
+        policy: resolveChannelAuthenticodePolicy(candidate.manifest.channel, config),
+        isV2Manifest: candidate.manifest.schemaVersion === 2,
         verifier: this.authenticodeVerifier
       })
       const rollbackBytes = this.measureCurrentAppBytes()
@@ -629,7 +754,7 @@ export class PortableUpdaterEngine {
       assertSameVolume(this.root, stagingDir)
       this.writeAuthorityBundle(stagingDir, candidate)
       this.options.prepareHelperBundle?.(this.root, transaction.transactionId, authority)
-      this.releaseSummary = this.releaseSummaryFor(candidate, label)
+      this.releaseSummary = this.releaseSummaryFor(candidate, label, { integrityVerified: true })
       updateTransaction(this.root, transaction, { phase: 'awaiting-restart' })
       this.status = 'awaiting-restart'
       this.lastError = null
