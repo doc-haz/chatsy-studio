@@ -224,13 +224,16 @@ export const TasteExportPayloadV1Schema = z
 
 export type TasteExportPayloadV1 = z.infer<typeof TasteExportPayloadV1Schema>
 
-export const TasteExportEnvelopeV1Schema = z.strictObject({
-  format: z.literal('chatsy-taste'),
-  version: z.literal(2),
+export const TastePortableEnvelopeV1Schema = z.strictObject({
+  format: z.literal('chatsy-taste-portable'),
+  version: z.literal(1),
   spaceId: z.string().min(1),
   keyEpoch: z.number().int().positive(),
   objectId: z.string().min(1),
+  tskFingerprint: z.string().min(1),
+  kdfSalt: z.string().min(1),
+  keybox: TasteSealedPayloadSchema,
   sealed: TasteSealedPayloadSchema
 })
 
-export type TasteExportEnvelopeV1 = z.infer<typeof TasteExportEnvelopeV1Schema>
+export type TastePortableEnvelopeV1 = z.infer<typeof TastePortableEnvelopeV1Schema>

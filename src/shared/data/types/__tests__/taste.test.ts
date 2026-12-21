@@ -8,9 +8,9 @@ import {
   TASTE_KNOWLEDGE_AUTOAPPLY_DEFAULT,
   TASTE_OWNER_SPACE_INITIAL_LANGUAGE,
   TasteConflictV1Schema,
-  TasteExportEnvelopeV1Schema,
   TasteExportPayloadV1Schema,
   TasteHistoryEntryV1Schema,
+  TastePortableEnvelopeV1Schema,
   TastePreferenceRecordV1Schema,
   TasteRevocationV1Schema,
   TasteScopeTypeSchema
@@ -58,13 +58,18 @@ const revocation = {
   epoch: 1
 } as const
 
+const sealed = { v: 1, iv: 'aXY=', tag: 'dGFn', data: 'ZGF0YQ==' } as const
+
 const envelope = {
-  format: 'chatsy-taste',
-  version: 2,
+  format: 'chatsy-taste-portable',
+  version: 1,
   spaceId: 'space-1',
   keyEpoch: 1,
   objectId: 'obj-1',
-  sealed: { v: 1, iv: 'aXY=', tag: 'dGFn', data: 'ZGF0YQ==' }
+  tskFingerprint: 'fingerprint-1',
+  kdfSalt: 'c2FsdA==',
+  keybox: sealed,
+  sealed
 } as const
 
 const exportPayload = {
@@ -181,16 +186,16 @@ describe('TasteExportPayloadV1Schema', () => {
   })
 })
 
-describe('TasteExportEnvelopeV1Schema', () => {
-  it('accepts an encrypted authenticated envelope', () => {
-    expect(TasteExportEnvelopeV1Schema.safeParse(envelope).success).toBe(true)
+describe('TastePortableEnvelopeV1Schema', () => {
+  it('accepts an encrypted authenticated portable envelope', () => {
+    expect(TastePortableEnvelopeV1Schema.safeParse(envelope).success).toBe(true)
   })
 
   it('rejects a plaintext payload envelope', () => {
     expect(
-      TasteExportEnvelopeV1Schema.safeParse({
-        format: 'chatsy-taste',
-        version: 2,
+      TastePortableEnvelopeV1Schema.safeParse({
+        format: 'chatsy-taste-portable',
+        version: 1,
         spaceId: 'space-1',
         keyEpoch: 1,
         objectId: 'obj-1',

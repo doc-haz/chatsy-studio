@@ -7198,6 +7198,7 @@
   "settings.taste.confirm": "Confirm",
   "settings.taste.revoke": "Revoke",
   "settings.taste.empty": "No items yet.",
+  "settings.taste.transferPassword": "Transfer password",
   "settings.taste.export": "Export",
   "settings.taste.import": "Import",
   "settings.taste.exported": "Taste export copied to clipboard.",

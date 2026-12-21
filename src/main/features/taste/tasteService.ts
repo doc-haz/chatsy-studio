@@ -3,8 +3,8 @@ import path from 'node:path'
 import type {
   ModelContextProfileV1,
   TasteConflictV1,
-  TasteExportEnvelopeV1,
   TasteHistoryEntryV1,
+  TastePortableEnvelopeV1,
   TastePreferenceRecordV1
 } from '@shared/data/types/taste'
 import type { ProviderAttemptFactV1 } from '@shared/data/types/universalRegistry'
@@ -85,12 +85,16 @@ export class TasteService {
     return this.requireRecorder().record(fact)
   }
 
-  public exportEnvelope(): TasteExportEnvelopeV1 {
-    return this.requireStore().exportEnvelope()
+  public exportEnvelope(transferPassword: string): TastePortableEnvelopeV1 {
+    return this.requireStore().exportEnvelope(transferPassword)
   }
 
-  public importEnvelope(envelope: TasteExportEnvelopeV1, mode: 'merge' | 'replace' = 'merge') {
-    return this.requireStore().importEnvelope(envelope, mode)
+  public importEnvelope(
+    envelope: TastePortableEnvelopeV1,
+    transferPassword: string,
+    mode: 'merge' | 'replace' = 'merge'
+  ) {
+    return this.requireStore().importEnvelope(envelope, transferPassword, mode)
   }
 
   public getStore(): TasteStore {

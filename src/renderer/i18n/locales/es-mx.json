@@ -7198,6 +7198,7 @@
   "settings.taste.confirm": "Confirmar",
   "settings.taste.revoke": "Revocar",
   "settings.taste.empty": "Aún no hay elementos.",
+  "settings.taste.transferPassword": "Contraseña de transferencia",
   "settings.taste.export": "Exportar",
   "settings.taste.import": "Importar",
   "settings.taste.exported": "Exportación de Taste copiada al portapapeles.",

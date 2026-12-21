@@ -2,8 +2,8 @@ import * as z from 'zod'
 
 import {
   TasteConflictV1Schema,
-  TasteExportEnvelopeV1Schema,
   TasteHistoryEntryV1Schema,
+  TastePortableEnvelopeV1Schema,
   TastePreferenceRecordV1Schema,
   TasteScopeRefSchema
 } from '@shared/data/types/taste'
@@ -76,11 +76,15 @@ export const tasteRequestSchemas = {
     output: TasteConflictV1Schema
   }),
   'taste.export': defineRoute({
-    input: z.void(),
-    output: TasteExportEnvelopeV1Schema
+    input: z.strictObject({ transferPassword: z.string().min(8) }),
+    output: TastePortableEnvelopeV1Schema
   }),
   'taste.import': defineRoute({
-    input: z.strictObject({ envelope: TasteExportEnvelopeV1Schema, mode: z.literal('merge') }),
+    input: z.strictObject({
+      envelope: TastePortableEnvelopeV1Schema,
+      transferPassword: z.string().min(8),
+      mode: z.literal('merge')
+    }),
     output: TasteImportSummarySchema
   })
 } as const

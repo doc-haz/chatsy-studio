@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from 'node:crypto'
+import { createHmac, randomBytes, randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 
@@ -6,15 +6,15 @@ import * as z from 'zod'
 
 import {
   TasteConflictV1Schema,
-  TasteExportEnvelopeV1Schema,
   TasteExportPayloadV1Schema,
   TasteHistoryEntryV1Schema,
+  TastePortableEnvelopeV1Schema,
   TastePreferenceRecordV1Schema,
   TasteRevocationV1Schema,
   type TasteConflictV1,
-  type TasteExportEnvelopeV1,
   type TasteExportPayloadV1,
   type TasteHistoryEntryV1,
+  type TastePortableEnvelopeV1,
   type TastePreferenceRecordV1,
   type TasteRevocationV1
 } from '@shared/data/types/taste'
@@ -62,6 +62,7 @@ const TasteStoreFileV2Schema = z.strictObject({
   version: z.literal(TASTE_STORE_VERSION),
   spaceId: z.string().min(1),
   keyEpoch: z.number().int().positive(),
+  tskFingerprint: z.string().min(1),
   revision: z.number().int().nonnegative(),
   updatedAt: z.iso.datetime(),
   wrappedTsk: SealedPayloadSchema,
@@ -84,6 +85,8 @@ type TasteStoreFileV2 = z.infer<typeof TasteStoreFileV2Schema>
 const KEK_INFO = 'chatsy-taste/v1/local-wrap'
 const CONTENT_INFO = 'chatsy-taste/v1/content'
 const SYNC_INFO = 'chatsy-taste/v1/sync'
+const TRANSFER_INFO = 'chatsy-taste/v1/transfer-wrap'
+const FINGERPRINT_INFO = 'chatsy-taste/v1/fingerprint'
 
 function keyboxAad(spaceId: string, keyEpoch: number): string {
   return `chatsy-taste/v1/keybox|${spaceId}|${keyEpoch}`
@@ -95,6 +98,18 @@ function recordAad(spaceId: string, table: string, id: string, keyEpoch: number)
 
 function objectAad(spaceId: string, objectId: string, keyEpoch: number): string {
   return `chatsy-taste/v1/object|${spaceId}|${objectId}|${keyEpoch}`
+}
+
+function transferAad(spaceId: string, keyEpoch: number, kdfSalt: string, objectId: string): string {
+  return `chatsy-taste/v1/transfer|${spaceId}|${keyEpoch}|${kdfSalt}|${objectId}`
+}
+
+function deriveKTransfer(transferPassword: string, kdfSalt: Buffer): Buffer {
+  return deriveTasteKey(Buffer.from(transferPassword, 'utf8'), kdfSalt, TRANSFER_INFO)
+}
+
+function fingerprintTsk(tsk: Buffer): string {
+  return createHmac('sha256', tsk).update(FINGERPRINT_INFO).digest('hex')
 }
 
 function deriveKekLocal(dek: Buffer, spaceId: string): Buffer {
@@ -267,7 +282,10 @@ export class TasteStore {
     return updated
   }
 
-  public exportEnvelope(): TasteExportEnvelopeV1 {
+  public exportEnvelope(transferPassword: string): TastePortableEnvelopeV1 {
+    if (transferPassword.length < 8) {
+      throw new TasteStoreError('TASTE_VALIDATION_FAILED', 'transfer password is too short')
+    }
     const payload = this.requirePayload()
     const tsk = this.requireTsk()
     const objectId = `obj_${randomUUID()}`
@@ -282,44 +300,110 @@ export class TasteStore {
     if (!parsedPayload.success) {
       throw new TasteStoreError('TASTE_VALIDATION_FAILED', 'export payload rejected by allowlist')
     }
+    const kdfSalt = randomBytes(16)
+    const keybox = sealTastePayload(
+      deriveKTransfer(transferPassword, kdfSalt),
+      tsk.toString('base64'),
+      transferAad(payload.spaceId, this.keyEpoch, kdfSalt.toString('base64'), objectId)
+    )
     const sealed = sealTastePayload(
       deriveKSync(tsk, payload.spaceId),
       JSON.stringify(parsedPayload.data),
       objectAad(payload.spaceId, objectId, this.keyEpoch)
     )
-    const parsed = TasteExportEnvelopeV1Schema.safeParse({
-      format: 'chatsy-taste',
-      version: 2,
+    const parsed = TastePortableEnvelopeV1Schema.safeParse({
+      format: 'chatsy-taste-portable',
+      version: 1,
       spaceId: payload.spaceId,
       keyEpoch: this.keyEpoch,
       objectId,
+      tskFingerprint: fingerprintTsk(tsk),
+      kdfSalt: kdfSalt.toString('base64'),
+      keybox,
       sealed
     })
     if (!parsed.success) throw new TasteStoreError('TASTE_VALIDATION_FAILED', 'export envelope rejected')
     return parsed.data
   }
 
-  public importEnvelope(envelope: TasteExportEnvelopeV1, mode: 'merge' | 'replace' = 'merge'): TasteImportResult {
-    const parsed = TasteExportEnvelopeV1Schema.safeParse(envelope)
+  public importEnvelope(
+    envelope: TastePortableEnvelopeV1,
+    transferPassword: string,
+    mode: 'merge' | 'replace' = 'merge'
+  ): TasteImportResult {
+    if (transferPassword.length < 8) {
+      throw new TasteStoreError('TASTE_VALIDATION_FAILED', 'transfer password is too short')
+    }
+    const parsed = TastePortableEnvelopeV1Schema.safeParse(envelope)
     if (!parsed.success) throw new TasteStoreError('TASTE_VALIDATION_FAILED', 'import envelope invalid')
     const incoming = parsed.data
-    const payload = this.requirePayload()
-    const tsk = this.requireTsk()
-    if (incoming.spaceId !== payload.spaceId) {
-      throw new TasteStoreError('TASTE_VALIDATION_FAILED', 'import spaceId does not match this Taste Space')
+    const kdfSalt = Buffer.from(incoming.kdfSalt, 'base64')
+    let tsk: Buffer
+    try {
+      tsk = Buffer.from(
+        openTastePayload(
+          deriveKTransfer(transferPassword, kdfSalt),
+          incoming.keybox,
+          transferAad(incoming.spaceId, incoming.keyEpoch, incoming.kdfSalt, incoming.objectId)
+        ),
+        'base64'
+      )
+    } catch {
+      throw new TasteStoreError('TASTE_VALIDATION_FAILED', 'transfer keybox failed authentication')
+    }
+    if (tsk.length !== 32 || fingerprintTsk(tsk) !== incoming.tskFingerprint) {
+      throw new TasteStoreError('TASTE_VALIDATION_FAILED', 'transfer fingerprint mismatch')
     }
     let plaintext: string
     try {
       plaintext = openTastePayload(
-        deriveKSync(tsk, payload.spaceId),
+        deriveKSync(tsk, incoming.spaceId),
         incoming.sealed,
         objectAad(incoming.spaceId, incoming.objectId, incoming.keyEpoch)
       )
     } catch {
-      throw new TasteStoreError('TASTE_VALIDATION_FAILED', 'import envelope failed authentication')
+      throw new TasteStoreError('TASTE_VALIDATION_FAILED', 'import payload failed authentication')
     }
     const importPayload = TasteExportPayloadV1Schema.safeParse(JSON.parse(plaintext))
     if (!importPayload.success) throw new TasteStoreError('TASTE_VALIDATION_FAILED', 'import payload rejected')
+
+    if (!fs.existsSync(this.options.filePath) && this.isEmptyPayload()) {
+      this.tsk = tsk
+      this.keyEpoch = incoming.keyEpoch
+      this.payload = {
+        spaceId: incoming.spaceId,
+        revision: 0,
+        updatedAt: new Date().toISOString(),
+        preferences: importPayload.data.preferences,
+        history: importPayload.data.history,
+        conflicts: importPayload.data.conflicts,
+        revocations: importPayload.data.revocations
+      }
+      this.touch(this.payload)
+      this.save()
+      return {
+        imported: importPayload.data.preferences.length,
+        conflicts: 0,
+        ignored: 0,
+        revision: this.payload.revision
+      }
+    }
+
+    const payload = this.requirePayload()
+    if (incoming.spaceId !== payload.spaceId) {
+      throw new TasteStoreError('TASTE_VALIDATION_FAILED', 'import spaceId does not match this Taste Space')
+    }
+    if (fingerprintTsk(this.requireTsk()) !== incoming.tskFingerprint) {
+      throw new TasteStoreError('TASTE_VALIDATION_FAILED', 'import would silently substitute an existing space')
+    }
+    return this.applyImportedPayload(payload, importPayload.data, mode)
+  }
+
+  private applyImportedPayload(
+    payload: TasteStorePayloadV1,
+    importPayload: TasteExportPayloadV1,
+    mode: 'merge' | 'replace'
+  ): TasteImportResult {
     if (mode === 'replace') {
       payload.preferences = []
       payload.history = []
@@ -328,7 +412,7 @@ export class TasteStore {
     }
 
     const revokedIds = new Set(payload.revocations.map((revocation) => revocation.preferenceId))
-    for (const revocation of importPayload.data.revocations) {
+    for (const revocation of importPayload.revocations) {
       revokedIds.add(revocation.preferenceId)
       if (!payload.revocations.some((item) => item.revocationId === revocation.revocationId)) {
         payload.revocations.push(revocation)
@@ -349,7 +433,7 @@ export class TasteStore {
     let imported = 0
     let conflicts = 0
     let ignored = 0
-    for (const record of importPayload.data.preferences) {
+    for (const record of importPayload.preferences) {
       if (revokedIds.has(record.preferenceId)) {
         ignored += 1
         continue
@@ -393,6 +477,18 @@ export class TasteStore {
     return { imported, conflicts, ignored, revision: payload.revision }
   }
 
+  private isEmptyPayload(): boolean {
+    const payload = this.payload
+    if (!payload) return false
+    return (
+      payload.revision === 0 &&
+      payload.preferences.length === 0 &&
+      payload.history.length === 0 &&
+      payload.conflicts.length === 0 &&
+      payload.revocations.length === 0
+    )
+  }
+
   public createSnapshot(snapshotPath: string): void {
     this.save()
     fs.copyFileSync(this.options.filePath, snapshotPath)
@@ -425,6 +521,9 @@ export class TasteStore {
       throw new TasteStoreError('TASTE_STORE_CORRUPT', 'TASTE root key could not be unwrapped')
     }
     if (tsk.length !== 32) throw new TasteStoreError('TASTE_STORE_CORRUPT', 'TASTE root key is invalid')
+    if (fingerprintTsk(tsk) !== file.tskFingerprint) {
+      throw new TasteStoreError('TASTE_STORE_CORRUPT', 'TASTE space fingerprint mismatch')
+    }
 
     const preferences: TastePreferenceRecordV1[] = []
     const history: TasteHistoryEntryV1[] = []
@@ -595,6 +694,7 @@ export class TasteStore {
       version: TASTE_STORE_VERSION,
       spaceId: payload.spaceId,
       keyEpoch: this.keyEpoch,
+      tskFingerprint: fingerprintTsk(tsk),
       revision: payload.revision,
       updatedAt: payload.updatedAt,
       wrappedTsk,

@@ -7198,6 +7198,7 @@
   "settings.taste.confirm": "确认",
   "settings.taste.revoke": "撤销",
   "settings.taste.empty": "暂无项目。",
+  "settings.taste.transferPassword": "传输密码",
   "settings.taste.export": "导出",
   "settings.taste.import": "导入",
   "settings.taste.exported": "Taste 导出已复制到剪贴板。",

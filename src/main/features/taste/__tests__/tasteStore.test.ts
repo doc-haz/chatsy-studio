@@ -9,6 +9,8 @@ import type { TastePreferenceRecordV1 } from '@shared/data/types/taste'
 import { TasteStore, TasteStoreError } from '../store/tasteStore'
 
 const KEY = Buffer.alloc(32, 7)
+const OTHER_KEY = Buffer.alloc(32, 9)
+const TRANSFER_PASSWORD = 'transfer-password'
 
 function preference(overrides: Partial<TastePreferenceRecordV1> = {}): TastePreferenceRecordV1 {
   const now = new Date().toISOString()
@@ -28,9 +30,9 @@ function preference(overrides: Partial<TastePreferenceRecordV1> = {}): TastePref
   }
 }
 
-function createStore(keyProvider: () => Buffer = () => KEY) {
+function createStore(keyProvider: () => Buffer = () => KEY, name = 'taste.store.json') {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chatsy-taste-'))
-  const filePath = path.join(dir, 'taste.store.json')
+  const filePath = path.join(dir, name)
   const store = new TasteStore({ filePath, keyProvider })
   store.open()
   return { store, filePath, dir }
@@ -53,6 +55,7 @@ describe('TasteStore', () => {
     expect(raw).not.toContain('language')
     expect(raw).toContain('"version":2')
     expect(raw).toContain('wrappedTsk')
+    expect(raw).toContain('tskFingerprint')
 
     const reopened = new TasteStore({ filePath, keyProvider: () => KEY })
     reopened.open()
@@ -82,25 +85,70 @@ describe('TasteStore', () => {
     expect(store.listRevocations()).toHaveLength(1)
   })
 
-  it('exports an authenticated envelope without plaintext and rejects tampering', () => {
+  it('exports a portable envelope without plaintext and rejects tampering or wrong passwords', () => {
     const { store, filePath, dir } = createStore()
     store.savePreference(preference())
-    const envelope = store.exportEnvelope()
-    expect(JSON.stringify(envelope)).not.toContain('es-MX')
-    expect(JSON.stringify(envelope)).not.toContain('language')
-    expect(envelope.version).toBe(2)
+    const envelope = store.exportEnvelope(TRANSFER_PASSWORD)
+    const serialized = JSON.stringify(envelope)
+    expect(serialized).not.toContain('es-MX')
+    expect(serialized).not.toContain('language')
+    expect(serialized).not.toContain('"tsk"')
+    expect(envelope.format).toBe('chatsy-taste-portable')
 
     const target = sameSpaceStore(filePath, dir)
-    expect(() => target.importEnvelope({ ...envelope, sealed: { ...envelope.sealed, data: 'AAAA' } })).toThrow(
+    expect(() =>
+      target.importEnvelope({ ...envelope, sealed: { ...envelope.sealed, data: 'AAAA' } }, TRANSFER_PASSWORD)
+    ).toThrow(TasteStoreError)
+    expect(() => target.importEnvelope(envelope, 'wrong-transfer-password')).toThrow(TasteStoreError)
+  })
+
+  it('rejects a portable import into a different non-empty Taste Space', () => {
+    const source = createStore().store
+    source.savePreference(preference())
+    const target = createStore().store
+    target.savePreference(preference({ preferenceId: 'local' }))
+    expect(() => target.importEnvelope(source.exportEnvelope(TRANSFER_PASSWORD), TRANSFER_PASSWORD)).toThrow(
       TasteStoreError
     )
   })
 
-  it('rejects an import from a different Taste Space', () => {
-    const source = createStore().store
-    source.savePreference(preference())
-    const target = createStore().store
-    expect(() => target.importEnvelope(source.exportEnvelope())).toThrow(TasteStoreError)
+  it('transfers a space between independent installations with different vaults and DEKs', () => {
+    const first = createStore(() => KEY, 'first.store.json')
+    first.store.savePreference(preference({ preferenceId: 'active', value: 'es-MX' }))
+    first.store.savePreference(preference({ preferenceId: 'revoked', value: 'en-US' }))
+    first.store.revokePreference('revoked', 'owner revoked')
+    const envelope = first.store.exportEnvelope(TRANSFER_PASSWORD)
+
+    const second = createStore(() => OTHER_KEY, 'second.store.json')
+    const result = second.store.importEnvelope(envelope, TRANSFER_PASSWORD)
+
+    expect(result.imported).toBe(2)
+    expect(second.store.getSpaceId()).toBe(first.store.getSpaceId())
+    expect(second.store.getPreference('active')?.value).toBe('es-MX')
+    expect(second.store.getPreference('revoked')?.status).toBe('revoked')
+    expect(second.store.listRevocations()).toHaveLength(1)
+
+    const firstFile = JSON.parse(fs.readFileSync(first.filePath, 'utf8')) as {
+      tskFingerprint: string
+      wrappedTsk: unknown
+    }
+    const secondFile = JSON.parse(fs.readFileSync(second.filePath, 'utf8')) as {
+      tskFingerprint: string
+      wrappedTsk: unknown
+    }
+    expect(secondFile.tskFingerprint).toBe(firstFile.tskFingerprint)
+    expect(secondFile.wrappedTsk).not.toEqual(firstFile.wrappedTsk)
+
+    const reopenedFirst = new TasteStore({ filePath: first.filePath, keyProvider: () => KEY })
+    reopenedFirst.open()
+    expect(reopenedFirst.getPreference('active')?.value).toBe('es-MX')
+
+    const reopenedSecond = new TasteStore({ filePath: second.filePath, keyProvider: () => OTHER_KEY })
+    reopenedSecond.open()
+    expect(reopenedSecond.getPreference('active')?.value).toBe('es-MX')
+
+    const wrongVault = new TasteStore({ filePath: second.filePath, keyProvider: () => KEY })
+    expect(() => wrongVault.open()).toThrow(TasteStoreError)
   })
 
   it('imports new preferences and detects conflicts within the same space', () => {
@@ -112,12 +160,12 @@ describe('TasteStore', () => {
     source.savePreference(preference({ preferenceId: 'shared', value: 'es-MX' }))
     const target = sameSpaceStore(baseCopy, dir)
     target.savePreference(preference({ preferenceId: 'shared', value: 'en-US' }))
-    const conflict = target.importEnvelope(source.exportEnvelope())
+    const conflict = target.importEnvelope(source.exportEnvelope(TRANSFER_PASSWORD), TRANSFER_PASSWORD)
     expect(conflict.conflicts).toBe(1)
     expect(target.listConflicts()).toHaveLength(1)
 
     const fresh = sameSpaceStore(baseCopy, dir)
-    const imported = fresh.importEnvelope(source.exportEnvelope())
+    const imported = fresh.importEnvelope(source.exportEnvelope(TRANSFER_PASSWORD), TRANSFER_PASSWORD)
     expect(imported.imported).toBe(1)
     expect(fresh.getPreference('shared')?.value).toBe('es-MX')
   })
@@ -128,7 +176,7 @@ describe('TasteStore', () => {
     const target = sameSpaceStore(filePath, dir)
     target.revokePreference('shared', 'owner revoked')
 
-    const result = target.importEnvelope(source.exportEnvelope())
+    const result = target.importEnvelope(source.exportEnvelope(TRANSFER_PASSWORD), TRANSFER_PASSWORD)
     expect(result.ignored).toBeGreaterThanOrEqual(1)
     expect(target.getPreference('shared')?.status).toBe('revoked')
   })

@@ -44,7 +44,7 @@
       "detail": "TSK is independent and wrapped by an HKDF-derived KEK; each record uses K_content with AAD binding space/table/id/version"
     },
     "E23-03": {
-      "test": "src/main/features/taste/__tests__/tasteStore.test.ts#exports an authenticated envelope without plaintext and rejects tampering; #rejects an import from a different Taste Space; #never reactivates a revoked preference from an import",
+      "test": "src/main/features/taste/__tests__/tasteStore.test.ts#exports an authenticated envelope without plaintext and rejects tampering; #rejects an import into an existing different Taste Space; #never reactivates a revoked preference from an import",
       "verified": true,
       "detail": "export/import is encrypted and authenticated, validates spaceId and keeps revocations authoritative"
     },
@@ -52,6 +52,18 @@
       "test": "src/main/features/taste/__tests__/tasteRuntime.test.ts",
       "verified": true,
       "detail": "engine/learning/registry flags gate the runtime; clinical and cloud sync remain forced disabled; lock drops the cached service"
+    }
+  },
+  "diesel024fCorrections": {
+    "F23-01": {
+      "test": "src/main/features/taste/__tests__/tasteStore.test.ts#transfers a space between two independent installations with different vaults and keys",
+      "verified": true,
+      "detail": "portable export wraps the TSK with a transfer-password HKDF key; the destination unwraps it, adopts the space and re-wraps the TSK with its own Vault DEK; spaceId, history, revocations, fingerprint and conflict handling are preserved; silent substitution is rejected"
+    },
+    "F23-02": {
+      "test": "src/main/features/taste/__tests__/tasteRuntime.registration.test.ts",
+      "verified": true,
+      "detail": "the eight approved flags are registered in preferenceSchemas.ts and verified through the real PreferenceService and runtime; clinical and sync remain forced disabled"
     }
   }
 }

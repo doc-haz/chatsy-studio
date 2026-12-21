@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ipcApi } from '@renderer/ipc'
-import type { TasteExportEnvelopeV1, TastePreferenceRecordV1 } from '@shared/data/types/taste'
+import type { TastePortableEnvelopeV1, TastePreferenceRecordV1 } from '@shared/data/types/taste'
 
 interface TasteStatus {
   enabled: boolean
@@ -49,6 +49,7 @@ export function TastePreferencesPanel() {
   const [candidates, setCandidates] = useState<TastePreferenceRecordV1[]>([])
   const [facet, setFacet] = useState('language')
   const [value, setValue] = useState('es-MX')
+  const [transferPassword, setTransferPassword] = useState('')
   const [message, setMessage] = useState<string | null>(null)
 
   const refresh = useCallback(async () => {
@@ -106,15 +107,15 @@ export function TastePreferencesPanel() {
 
   const exportPreferences = () =>
     run(async () => {
-      const envelope = await ipcApi.request('taste.export')
+      const envelope = await ipcApi.request('taste.export', { transferPassword })
       await navigator.clipboard.writeText(JSON.stringify(envelope))
     }, 'settings.taste.exported')
 
   const importPreferences = () =>
     run(async () => {
       const text = await navigator.clipboard.readText()
-      const envelope = JSON.parse(text) as TasteExportEnvelopeV1
-      await ipcApi.request('taste.import', { envelope, mode: 'merge' })
+      const envelope = JSON.parse(text) as TastePortableEnvelopeV1
+      await ipcApi.request('taste.import', { envelope, transferPassword, mode: 'merge' })
     }, 'settings.taste.imported')
 
   if (status && !status.enabled) {
@@ -147,6 +148,15 @@ export function TastePreferencesPanel() {
             className="rounded-md border border-border bg-transparent px-2 py-1"
             value={value}
             onChange={(event) => setValue(event.target.value)}
+          />
+        </label>
+        <label className="flex flex-col text-sm">
+          <span className="text-muted-foreground">{t('settings.taste.transferPassword')}</span>
+          <input
+            className="rounded-md border border-border bg-transparent px-2 py-1"
+            type="password"
+            value={transferPassword}
+            onChange={(event) => setTransferPassword(event.target.value)}
           />
         </label>
         <button type="button" className={buttonClass} onClick={() => void savePreference()}>

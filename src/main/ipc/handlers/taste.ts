@@ -62,8 +62,9 @@ export function createTasteHandlers(deps: TasteHandlerDeps): IpcHandlersFor<type
       run(() => requireService().revokePreference(preferenceId, reason)),
     'taste.resolve_conflict': async ({ conflictId, resolution }) =>
       run(() => requireService().resolveConflict(conflictId, resolution)),
-    'taste.export': async () => run(() => requireService().exportEnvelope()),
-    'taste.import': async ({ envelope, mode }) => run(() => requireService().importEnvelope(envelope, mode))
+    'taste.export': async ({ transferPassword }) => run(() => requireService().exportEnvelope(transferPassword)),
+    'taste.import': async ({ envelope, transferPassword, mode }) =>
+      run(() => requireService().importEnvelope(envelope, transferPassword, mode))
   }
 }
 

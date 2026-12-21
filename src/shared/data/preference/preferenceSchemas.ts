@@ -778,6 +778,22 @@ export interface PreferenceSchemas {
     'shortcut.topic.rename': PreferenceTypes.PreferenceShortcutType
     // target-key-definitions/complex/complex
     'shortcut.topic.sidebar.toggle': PreferenceTypes.PreferenceShortcutType
+    // redux/settings/tasteAutoactivateEnabled
+    'taste.autoactivate.enabled': boolean
+    // redux/settings/tasteClinicalEnabled
+    'taste.clinical.enabled': boolean
+    // redux/settings/tasteEngineEnabled
+    'taste.engine.enabled': boolean
+    // redux/settings/tasteLearningEnabled
+    'taste.learning.enabled': boolean
+    // redux/settings/tastePerformanceEnabled
+    'taste.performance.enabled': boolean
+    // redux/settings/tasteRegistryEnabled
+    'taste.registry.enabled': boolean
+    // redux/settings/tasteSyncDriveEnabled
+    'taste.sync.drive.enabled': boolean
+    // redux/settings/tasteSyncOneDriveEnabled
+    'taste.sync.onedrive.enabled': boolean
     // redux/settings/enableTopicNaming
     'topic.naming.enabled': boolean
     // redux/settings/topicNamingPrompt
@@ -1187,6 +1203,14 @@ export const DefaultPreferences: PreferenceSchemas = {
     'shortcut.topic.prev': { binding: ['CommandOrControl', 'Alt', 'Up'], enabled: true },
     'shortcut.topic.rename': { binding: ['CommandOrControl', 'T'], enabled: false },
     'shortcut.topic.sidebar.toggle': { binding: ['CommandOrControl', ']'], enabled: true },
+    'taste.autoactivate.enabled': false,
+    'taste.clinical.enabled': false,
+    'taste.engine.enabled': false,
+    'taste.learning.enabled': false,
+    'taste.performance.enabled': false,
+    'taste.registry.enabled': false,
+    'taste.sync.drive.enabled': false,
+    'taste.sync.onedrive.enabled': false,
     'topic.naming.enabled': true,
     'topic.naming_prompt': '',
     'topic.tab.display_mode': 'assistant',
