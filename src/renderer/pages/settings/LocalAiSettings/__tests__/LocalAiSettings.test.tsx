@@ -263,7 +263,8 @@ describe('LocalAiSettingsPage', () => {
           latencyMs: 25,
           origin: 'http://127.0.0.1:11434',
           transportClass: 'same_device',
-          decision: 'allowed_loopback'
+          decision: 'allowed_loopback',
+          generationReceipt: 'SYNTH-MAIN-RECEIPT'
         }
       },
       'local_ai.save_provider': (input: unknown) => {
@@ -345,8 +346,9 @@ describe('LocalAiSettingsPage', () => {
       localOnly: true,
       networkConsent: false,
       enabled: true,
-      generationTest: { modelId: 'qwen3:8b', completed: true, streamingObserved: true }
+      generationReceipt: 'SYNTH-MAIN-RECEIPT'
     })
+    expect(payload).not.toHaveProperty('generationTest')
     expect((payload.models as Array<{ wireModelId: string }>).map((model) => model.wireModelId)).toEqual([
       'qwen3:8b',
       'manual-model:Q4'

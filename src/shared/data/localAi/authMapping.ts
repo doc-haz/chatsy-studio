@@ -124,11 +124,42 @@ export const LOCAL_AI_SENSITIVE_EXTRA_HEADER_NAMES = new Set([
   'host',
   'cookie',
   'cookie2',
-  'x-api-key',
-  'api-key',
-  'x-auth-token'
+  'set-cookie'
 ])
 
+/** Case-insensitive contract patterns for potentially sensitive custom headers. */
+export const LOCAL_AI_SENSITIVE_EXTRA_HEADER_PATTERNS = [
+  '*api-key*',
+  '*token*',
+  '*secret*',
+  '*password*',
+  'x-auth*'
+] as const
+
+const SENSITIVE_HEADER_FRAGMENTS = ['api-key', 'api_key', 'apikey', 'token', 'secret', 'password'] as const
+
 export function isSensitiveExtraHeaderName(name: string): boolean {
-  return LOCAL_AI_SENSITIVE_EXTRA_HEADER_NAMES.has(name.trim().toLowerCase())
+  const normalized = name.trim().toLowerCase()
+  if (!normalized) return false
+  if (LOCAL_AI_SENSITIVE_EXTRA_HEADER_NAMES.has(normalized)) return true
+  if (normalized.startsWith('x-auth')) return true
+  return SENSITIVE_HEADER_FRAGMENTS.some((fragment) => normalized.includes(fragment))
+}
+
+/** Names only (never values) of sensitive custom headers for advisory detection. */
+export function listSensitiveExtraHeaderNames(
+  extraHeaders: Record<string, string | null | undefined> | null | undefined
+): string[] {
+  if (!extraHeaders) return []
+  const names: string[] = []
+  for (const [name, value] of Object.entries(extraHeaders)) {
+    if (typeof value === 'string' && isSensitiveExtraHeaderName(name)) names.push(name)
+  }
+  return names
+}
+
+export function hasSensitiveExtraHeaders(
+  extraHeaders: Record<string, string | null | undefined> | null | undefined
+): boolean {
+  return listSensitiveExtraHeaderNames(extraHeaders).length > 0
 }

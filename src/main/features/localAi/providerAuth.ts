@@ -2,6 +2,8 @@ import { providerService } from '@main/data/services/ProviderService'
 import type { AuthConfig, Provider } from '@shared/data/types/provider'
 
 import { resolveLocalAiRuntimeAuth, type LocalAiRuntimeAuthResolution } from './auth'
+import { LocalAiTransportError } from './errors'
+import { localAiHasLegacySecretHeaders } from './settings'
 
 export interface ResolveLocalAiProviderAuthOptions {
   readonly apiKeyOverride?: string
@@ -16,9 +18,16 @@ export interface ResolveLocalAiProviderAuthOptions {
  * closed when the vault is locked or no credential exists.
  */
 export function resolveLocalAiProviderAuth(
-  provider: Pick<Provider, 'id'>,
+  provider: Pick<Provider, 'id' | 'settings'>,
   options: ResolveLocalAiProviderAuthOptions = {}
 ): { readonly authConfig: AuthConfig | null; readonly resolution: LocalAiRuntimeAuthResolution } {
+  if (localAiHasLegacySecretHeaders(provider.settings)) {
+    throw new LocalAiTransportError(
+      'POLICY_BLOCKED',
+      'policy',
+      'El proveedor tiene cabeceras sensibles fuera del almacén de credenciales; migra la credencial al Vault antes de continuar'
+    )
+  }
   const authConfig = providerService.getAuthConfig(provider.id)
   const isExplicitNone = authConfig?.type === 'api-key' && authConfig.required === false
 

@@ -1,8 +1,9 @@
 import { sql } from 'drizzle-orm'
 
 import type { DbType } from '@data/db/types'
+import { hasSensitiveExtraHeaders } from '@shared/data/localAi/authMapping'
 import { CHATSY_HOME_PROVIDER_ID } from '@shared/data/presets/chatsyHome'
-import type { LocalAiMigrationClassification } from '@shared/data/types/provider'
+import type { LocalAiMigrationClassification, ProviderSettings } from '@shared/data/types/provider'
 
 import { validateLocalAiTimeoutOverrides } from '../settings'
 
@@ -254,13 +255,15 @@ export async function migrateChatsyHomeProvider(
   }
 
   const now = options.now ?? new Date()
+  const needsSecretMigration = hasSensitiveExtraHeaders((settings as ProviderSettings | null)?.extraHeaders)
   const nextSettings: Record<string, unknown> = {
     ...settings,
     localAi: {
       ...localAi,
       migratedFrom: 'chatsy-home',
       migratedAt: now.toISOString(),
-      migrationClassification: classification
+      migrationClassification: classification,
+      ...(needsSecretMigration ? { needsSecretMigration: true } : {})
     }
   }
 

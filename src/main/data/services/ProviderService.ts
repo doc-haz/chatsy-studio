@@ -34,6 +34,7 @@ import {
 } from '@data/services/utils/singleFileRef'
 import { loggerService } from '@logger'
 import {
+  inspectLocalAiSecretHeaders,
   LocalAiValidationError,
   sanitizeProviderSettingsForRenderer,
   validateAuthConfigForLocalAi,
@@ -329,6 +330,15 @@ function rowToRuntimeProvider(
   const settings: ProviderSettings = {
     ...DEFAULT_PROVIDER_SETTINGS,
     ...row.providerSettings
+  }
+  // Legacy rows that still hold sensitive custom headers outside the Vault are
+  // flagged on read (advisory, no values logged) and blocked from network use
+  // until an explicit migration removes them and stores the credential in Vault.
+  if (settings.localAi) {
+    const { needsSecretMigration } = inspectLocalAiSecretHeaders(settings)
+    if (needsSecretMigration) {
+      settings.localAi = { ...settings.localAi, needsSecretMigration: true }
+    }
   }
 
   // An uploaded logo's file id lives in the ref table (single source of truth);
@@ -665,6 +675,20 @@ class ProviderService {
           validateAuthConfigForLocalAi(effectiveAuthConfig)
         }
       })
+      if (updates.providerSettings?.localAi) {
+        // Validation above only passes when no sensitive headers remain.
+        // Keep or set the advisory marker based on the effective rows so an
+        // explicit cleanup/migration clears it without rewriting header values
+        // silently.
+        const { needsSecretMigration } = inspectLocalAiSecretHeaders(updates.providerSettings)
+        const nextLocalAi = { ...updates.providerSettings.localAi }
+        if (needsSecretMigration) {
+          nextLocalAi.needsSecretMigration = true
+        } else {
+          delete nextLocalAi.needsSecretMigration
+        }
+        updates.providerSettings = { ...updates.providerSettings, localAi: nextLocalAi }
+      }
 
       if (dto.isEnabled !== undefined) updates.isEnabled = dto.isEnabled
 
@@ -706,6 +730,18 @@ class ProviderService {
     const newProviders = providers.filter((provider) => !existingIds.has(provider.providerId))
 
     if (newProviders.length === 0) return 0
+
+    // Import path: validate the same LOCAL AI constraints as create/update
+    // before inserting any row.
+    for (const provider of newProviders) {
+      const settings = provider.providerSettings
+      if (!settings?.localAi) continue
+      assertValidLocalAiMutation(() => {
+        validateEndpointConfigs(provider.endpointConfigs)
+        validateLocalAiProviderSettings(settings)
+        validateAuthConfigForLocalAi(provider.authConfig ?? null)
+      })
+    }
 
     const preparedProviders = newProviders.map((provider) => ({
       ...provider,

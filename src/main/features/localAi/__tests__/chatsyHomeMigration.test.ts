@@ -255,4 +255,19 @@ describe('CHATSY HOME in-place migration (OD-05)', () => {
     ).rejects.toThrow('disk full')
     expect(readRawRow(dbh.sqlite)).toEqual(before)
   })
+
+  it('marks legacy sensitive extraHeaders without rewriting them during migration', async () => {
+    insertProviderRow(dbh.sqlite, {
+      provider_settings: JSON.stringify({
+        extraHeaders: { 'X-Auth-Secret': 'SYNTH-CHATSY-LEGACY', 'X-Custom': 'keep' },
+        localAi: { engineHint: 'openai_compatible' }
+      })
+    })
+    const report = await migrateChatsyHomeProvider(dbh.db, { enabled: true })
+    expect(report).toMatchObject({ classification: 'CUSTOM_OR_REFERENCED', migrated: true })
+    const after = readRawRow(dbh.sqlite)!
+    const settings = JSON.parse(after.provider_settings!)
+    expect(settings.extraHeaders).toEqual({ 'X-Auth-Secret': 'SYNTH-CHATSY-LEGACY', 'X-Custom': 'keep' })
+    expect(settings.localAi.needsSecretMigration).toBe(true)
+  })
 })

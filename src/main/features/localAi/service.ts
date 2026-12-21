@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 
@@ -35,6 +35,9 @@ import {
 import { createLocalAiFetch } from './security/localAiFetch'
 import { authorizeLocalAiUrl, classifyLocalAiEndpointUrl, createNetworkGrant } from './security/networkPolicy'
 import {
+  collectProviderEndpointUrls,
+  isLocalAiProvider,
+  localAiHasLegacySecretHeaders,
   LocalAiValidationError,
   validateAuthConfigForLocalAi,
   validateLocalAiEndpointUrl,
@@ -137,10 +140,184 @@ function errorResult(
   return sanitizedError('UNKNOWN', 'unknown', fallbackMessage)
 }
 
+const GENERATION_RECEIPT_TTL_MS = 10 * 60 * 1000
+const MAX_GENERATION_RECEIPTS = 128
+const GENERATION_PROBE_ID = 'local-ai-wizard-generation'
+const GENERATION_PROBE_VERSION = '1'
+
+interface GenerationReceipt {
+  readonly modelId: string
+  readonly baseUrl: string
+  readonly endpointType: LocalAiEndpointTypeDto
+  readonly origin: string
+  readonly endpointFingerprint: string
+  readonly authFingerprint: string
+  readonly streamingObserved: boolean
+  readonly testedAt: string
+  readonly expiresAtMs: number
+}
+
+/**
+ * In-memory, main-owned receipts for generation tests that actually ran in
+ * main. Tokens are random, single-use, short-lived and bound to endpoint,
+ * model and auth headers, so a renderer cannot forge VERIFIED evidence.
+ */
+const generationReceipts = new Map<string, GenerationReceipt>()
+
+function normalizeReceiptBaseUrl(baseUrl: string): string {
+  return baseUrl.trim().replace(/\/+$/, '')
+}
+
+function fingerprintAuthHeaders(headers: Record<string, string>): string {
+  const canonical = Object.entries(headers)
+    .map(([name, value]) => [name.toLowerCase(), value] as const)
+    .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+  return createHash('sha256').update(JSON.stringify(canonical), 'utf8').digest('hex')
+}
+
+function purgeExpiredGenerationReceipts(nowMs: number): void {
+  for (const [token, receipt] of generationReceipts) {
+    if (receipt.expiresAtMs <= nowMs) generationReceipts.delete(token)
+  }
+}
+
+function issueGenerationReceipt(input: {
+  modelId: string
+  baseUrl: string
+  endpointType: LocalAiEndpointTypeDto
+  origin: string
+  endpointFingerprint: string
+  authFingerprint: string
+  streamingObserved: boolean
+}): string {
+  const nowMs = Date.now()
+  purgeExpiredGenerationReceipts(nowMs)
+  while (generationReceipts.size >= MAX_GENERATION_RECEIPTS) {
+    const oldest = generationReceipts.keys().next()
+    if (oldest.done) break
+    generationReceipts.delete(oldest.value)
+  }
+  const token = randomBytes(32).toString('base64url')
+  generationReceipts.set(token, {
+    modelId: input.modelId,
+    baseUrl: normalizeReceiptBaseUrl(input.baseUrl),
+    endpointType: input.endpointType,
+    origin: input.origin,
+    endpointFingerprint: input.endpointFingerprint,
+    authFingerprint: input.authFingerprint,
+    streamingObserved: input.streamingObserved,
+    testedAt: new Date(nowMs).toISOString(),
+    expiresAtMs: nowMs + GENERATION_RECEIPT_TTL_MS
+  })
+  return token
+}
+
+function consumeGenerationReceipt(
+  token: string,
+  expected: {
+    readonly modelIds: readonly string[]
+    readonly baseUrl: string
+    readonly endpointType: LocalAiEndpointTypeDto
+    readonly origin: string
+    readonly endpointFingerprint: string
+    readonly authFingerprint: string
+  }
+): GenerationReceipt {
+  const nowMs = Date.now()
+  purgeExpiredGenerationReceipts(nowMs)
+  const receipt = generationReceipts.get(token)
+  if (!receipt) {
+    throw new LocalAiValidationError(
+      'generationReceipt',
+      'La prueba de generación no es válida o expiró; vuelve a probarla'
+    )
+  }
+  generationReceipts.delete(token)
+  if (receipt.expiresAtMs <= nowMs) {
+    throw new LocalAiValidationError(
+      'generationReceipt',
+      'La prueba de generación no es válida o expiró; vuelve a probarla'
+    )
+  }
+  if (
+    !expected.modelIds.includes(receipt.modelId) ||
+    receipt.baseUrl !== normalizeReceiptBaseUrl(expected.baseUrl) ||
+    receipt.endpointType !== expected.endpointType ||
+    receipt.origin !== expected.origin ||
+    receipt.endpointFingerprint !== expected.endpointFingerprint ||
+    receipt.authFingerprint !== expected.authFingerprint
+  ) {
+    throw new LocalAiValidationError(
+      'generationReceipt',
+      'La prueba de generación no corresponde a este proveedor, modelo o destino; vuelve a probarla'
+    )
+  }
+  return receipt
+}
+
+/**
+ * Stored credentials may only be reused when the target is an existing LOCAL
+ * AI provider and the requested origin exactly matches the persisted origin.
+ * This check runs before any credential read or network call.
+ */
+function assertExistingLocalAiProviderOrigin(existingProviderId: string, baseUrl: string): void {
+  const urlError = validateLocalAiEndpointUrl(baseUrl)
+  if (urlError) throw new LocalAiValidationError('baseUrl', urlError)
+  let requestedOrigin: string
+  try {
+    requestedOrigin = new URL(baseUrl).origin
+  } catch {
+    throw new LocalAiValidationError('baseUrl', 'La dirección no es una URL válida')
+  }
+  let provider: ReturnType<typeof providerService.getByProviderId>
+  try {
+    provider = providerService.getByProviderId(existingProviderId)
+  } catch {
+    throw new LocalAiValidationError('existingProviderId', 'El proveedor guardado no está disponible')
+  }
+  if (!isLocalAiProvider(provider)) {
+    throw new LocalAiValidationError(
+      'existingProviderId',
+      'La credencial almacenada solo puede reutilizarse para un proveedor LOCAL AI'
+    )
+  }
+  if (localAiHasLegacySecretHeaders(provider.settings)) {
+    throw new LocalAiValidationError(
+      'existingProviderId',
+      'El proveedor guardado tiene cabeceras sensibles fuera del almacén de credenciales; migra la credencial antes de continuar'
+    )
+  }
+  const origins = new Set<string>()
+  for (const raw of collectProviderEndpointUrls(provider.endpointConfigs)) {
+    try {
+      origins.add(new URL(raw).origin)
+    } catch {
+      // Ignore malformed persisted entries; they never authorize an origin.
+    }
+  }
+  const lastProbeOrigin = provider.settings?.localAi?.lastProbe?.origin
+  if (typeof lastProbeOrigin === 'string') {
+    try {
+      origins.add(new URL(lastProbeOrigin).origin)
+    } catch {
+      // Ignore malformed persisted entries.
+    }
+  }
+  if (!origins.has(requestedOrigin)) {
+    throw new LocalAiValidationError(
+      'existingProviderId',
+      'El destino solicitado no coincide con el origen autorizado del proveedor guardado'
+    )
+  }
+}
+
 function resolveDraftAuthHeaders(
   auth: LocalAiAuthInputDto,
-  existingProviderId?: string
+  target: { readonly baseUrl: string; readonly existingProviderId?: string }
 ): { readonly headers: Record<string, string>; readonly authConfig: AuthConfig; readonly secret?: string } {
+  if (target.existingProviderId) {
+    assertExistingLocalAiProviderOrigin(target.existingProviderId, target.baseUrl)
+  }
   if (auth.mode === 'none') {
     if (auth.headerName !== undefined || auth.prefix !== undefined) {
       throw new LocalAiValidationError('auth', 'El modo sin autenticación no admite cabecera ni prefijo')
@@ -172,7 +349,8 @@ function resolveDraftAuthHeaders(
     }
   }
 
-  if (existingProviderId) {
+  if (target.existingProviderId) {
+    const existingProviderId = target.existingProviderId
     const storedAuthConfig = providerService.getAuthConfig(existingProviderId)
     const mode = auth.mode as LocalAiAuthMode
     const storedIsNone = storedAuthConfig?.type === 'api-key' && storedAuthConfig.required === false
@@ -184,6 +362,11 @@ function resolveDraftAuthHeaders(
         retriable: false
       })
     }
+    const storedHeaderName = storedAuthConfig?.type === 'api-key' ? storedAuthConfig.headerName?.trim() : undefined
+    const storedPrefix = storedAuthConfig?.type === 'api-key' ? (storedAuthConfig.prefix ?? '') : ''
+    if (storedHeaderName && !isValidLocalAiHeaderName(storedHeaderName)) {
+      throw new LocalAiTransportError('POLICY_BLOCKED', 'auth', 'La cabecera de autenticación guardada no es válida')
+    }
     const apiKey = providerService.getRotatedApiKey(existingProviderId)
     if (!apiKey) {
       throw new LocalAiTransportError('AUTH_REQUIRED', 'auth', 'No hay una credencial guardada para este proveedor', {
@@ -191,12 +374,8 @@ function resolveDraftAuthHeaders(
       })
     }
     const headers: Record<string, string> = {}
-    if (
-      storedAuthConfig?.type === 'api-key' &&
-      storedAuthConfig.headerName &&
-      storedAuthConfig.headerName.toLowerCase() !== 'authorization'
-    ) {
-      headers[storedAuthConfig.headerName] = `${storedAuthConfig.prefix ?? ''}${apiKey}`
+    if (storedHeaderName && storedHeaderName.toLowerCase() !== 'authorization') {
+      headers[storedHeaderName] = `${storedPrefix}${apiKey}`
     } else {
       headers.Authorization = `Bearer ${apiKey}`
     }
@@ -326,7 +505,10 @@ export const localAiService = {
     try {
       const validatedTimeouts = validateLocalAiTimeoutOverrides(input.timeouts)
       const timeouts = resolveLocalAiTimeouts(validatedTimeouts)
-      const auth = resolveDraftAuthHeaders(input.auth, input.existingProviderId)
+      const auth = resolveDraftAuthHeaders(input.auth, {
+        baseUrl: input.baseUrl,
+        existingProviderId: input.existingProviderId
+      })
       const classification = await classifyLocalAiEndpointUrl(input.baseUrl)
       origin = classification.origin
       probeTransportClass = classification.transportClass
@@ -451,7 +633,10 @@ export const localAiService = {
     try {
       const validatedTimeouts = validateLocalAiTimeoutOverrides(input.timeouts)
       const timeouts = resolveLocalAiTimeouts(validatedTimeouts)
-      const auth = resolveDraftAuthHeaders(input.auth, input.existingProviderId)
+      const auth = resolveDraftAuthHeaders(input.auth, {
+        baseUrl: input.baseUrl,
+        existingProviderId: input.existingProviderId
+      })
       const classification = await classifyLocalAiEndpointUrl(input.baseUrl)
       origin = classification.origin
       transportClass = classification.transportClass
@@ -568,6 +753,17 @@ export const localAiService = {
         ? contentChunks > 0 && rawChunks > 0
         : hasNonEmptyGenerationResult(input.endpointType, fullText)
       const streamingObserved = stream && contentChunks > 0
+      const generationReceipt = completed
+        ? issueGenerationReceipt({
+            modelId: input.modelId,
+            baseUrl: input.baseUrl,
+            endpointType: input.endpointType,
+            origin: classification.origin,
+            endpointFingerprint: computeEndpointFingerprint(classification.origin, input.endpointType),
+            authFingerprint: fingerprintAuthHeaders(auth.headers),
+            streamingObserved
+          })
+        : undefined
       emitLocalAiAttemptFact(
         buildLocalAiAttemptFact({
           providerInstanceAlias: input.existingProviderId ?? 'local-ai-draft',
@@ -592,7 +788,8 @@ export const localAiService = {
         decision:
           classification.transportClass === 'same_device'
             ? ('allowed_loopback' as const)
-            : ('allowed_granted_origin' as const)
+            : ('allowed_granted_origin' as const),
+        ...(generationReceipt ? { generationReceipt } : {})
       }
     } catch (error) {
       const failure = errorResult(error, 'No fue posible completar la prueba de generación')
@@ -632,7 +829,8 @@ export const localAiService = {
     localOnly?: boolean
     networkConsent?: boolean
     models: LocalAiModelDescriptorDto[]
-    generationTest?: { modelId: string; completed: boolean; streamingObserved?: boolean }
+    /** Main-issued receipt from a generation test executed by main. */
+    generationReceipt?: string
     enabled?: boolean
   }) {
     let providerCreatedId: string | null = null
@@ -654,7 +852,7 @@ export const localAiService = {
         seenModelIds.add(model.wireModelId)
       }
 
-      const auth = resolveDraftAuthHeaders(input.auth)
+      const auth = resolveDraftAuthHeaders(input.auth, { baseUrl: input.baseUrl })
       if (input.auth.mode !== 'none' && !auth.secret) {
         throw new LocalAiTransportError('AUTH_REQUIRED', 'auth', 'Se requiere una credencial para este proveedor', {
           retriable: false
@@ -690,6 +888,25 @@ export const localAiService = {
         providerId,
         transientGrants: grant ? [grant] : []
       })
+
+      const endpointFingerprint = computeEndpointFingerprint(authorized.origin, input.endpointType)
+      let consumedReceipt: GenerationReceipt | undefined
+      if (input.generationReceipt !== undefined) {
+        consumedReceipt = consumeGenerationReceipt(input.generationReceipt.trim(), {
+          modelIds: input.models.map((model) => model.wireModelId),
+          baseUrl: input.baseUrl,
+          endpointType: input.endpointType,
+          origin: authorized.origin,
+          endpointFingerprint,
+          authFingerprint: fingerprintAuthHeaders(auth.headers)
+        })
+      }
+      if (input.enabled === true && !consumedReceipt) {
+        throw new LocalAiValidationError(
+          'enabled',
+          'No se puede habilitar el proveedor sin una prueba de generación verificada por la aplicación'
+        )
+      }
 
       const adapterFamily =
         input.endpointType === 'ollama-chat'
@@ -796,8 +1013,6 @@ export const localAiService = {
       })
       modelService.create(modelDtos.map((dto) => ({ dto })))
 
-      const endpointFingerprint = computeEndpointFingerprint(authorized.origin, input.endpointType)
-      const nowIso = new Date().toISOString()
       let evidenceCount = 0
       for (const descriptor of input.models) {
         const declarations = [...(descriptor.capabilities ?? [])]
@@ -852,41 +1067,37 @@ export const localAiService = {
         }
       }
 
-      if (input.generationTest?.completed) {
-        const targetModel = input.models.find((model) => model.wireModelId === input.generationTest!.modelId)
-        if (targetModel) {
+      if (consumedReceipt) {
+        recordCapabilityEvidence(getDb(), {
+          providerId,
+          modelId: consumedReceipt.modelId,
+          capability: 'chat',
+          state: 'VERIFIED',
+          source: 'probe',
+          probeId: GENERATION_PROBE_ID,
+          probeVersion: GENERATION_PROBE_VERSION,
+          testedAt: consumedReceipt.testedAt,
+          endpointFingerprint
+        })
+        evidenceCount += 1
+        if (consumedReceipt.streamingObserved) {
           recordCapabilityEvidence(getDb(), {
             providerId,
-            modelId: targetModel.wireModelId,
-            capability: 'chat',
+            modelId: consumedReceipt.modelId,
+            capability: 'streaming',
             state: 'VERIFIED',
+            value: true,
             source: 'probe',
-            probeId: 'local-ai-wizard-generation',
-            probeVersion: '1',
-            testedAt: nowIso,
+            probeId: GENERATION_PROBE_ID,
+            probeVersion: GENERATION_PROBE_VERSION,
+            testedAt: consumedReceipt.testedAt,
             endpointFingerprint
           })
           evidenceCount += 1
-          if (input.generationTest.streamingObserved) {
-            recordCapabilityEvidence(getDb(), {
-              providerId,
-              modelId: targetModel.wireModelId,
-              capability: 'streaming',
-              state: 'VERIFIED',
-              value: true,
-              source: 'probe',
-              probeId: 'local-ai-wizard-generation',
-              probeVersion: '1',
-              testedAt: nowIso,
-              endpointFingerprint
-            })
-            evidenceCount += 1
-          }
         }
-      }
-
-      if (input.enabled && input.generationTest?.completed) {
-        providerService.update(providerId, { isEnabled: true })
+        if (input.enabled === true) {
+          providerService.update(providerId, { isEnabled: true })
+        }
       }
 
       return {

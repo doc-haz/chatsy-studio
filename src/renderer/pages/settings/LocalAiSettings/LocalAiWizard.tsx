@@ -316,7 +316,7 @@ export function LocalAiWizard({ onCancel, onSaved }: LocalAiWizardProps) {
         setGenerationError(result.error)
         return
       }
-      if (!result.completed) {
+      if (!result.completed || !result.generationReceipt) {
         setGenerationError({ code: 'INVALID_RESPONSE', phase: 'protocol' })
         return
       }
@@ -411,16 +411,10 @@ export function LocalAiWizard({ onCancel, onSaved }: LocalAiWizardProps) {
             }
           : {})
       })),
-      ...(generationResult?.completed
-        ? {
-            generationTest: {
-              modelId: effectiveGenerationModelId ?? selectedModels[0].wireModelId,
-              completed: true,
-              streamingObserved: generationResult.streamingObserved
-            }
-          }
+      ...(generationResult?.completed && generationResult.generationReceipt
+        ? { generationReceipt: generationResult.generationReceipt }
         : {}),
-      enabled: enableAfterSave && Boolean(generationResult?.completed)
+      enabled: enableAfterSave && Boolean(generationResult?.completed && generationResult.generationReceipt)
     }
     try {
       const result = await ipcApi.request('local_ai.save_provider', payload)
@@ -995,7 +989,7 @@ export function LocalAiWizard({ onCancel, onSaved }: LocalAiWizardProps) {
             <label className="flex items-start gap-2 text-xs">
               <Checkbox
                 checked={enableAfterSave}
-                disabled={!generationResult?.completed}
+                disabled={!(generationResult?.completed && generationResult.generationReceipt)}
                 onCheckedChange={(checked) => setEnableAfterSave(checked === true)}
                 aria-label={t('localAi.wizard.review.enableLabel')}
               />
@@ -1004,7 +998,7 @@ export function LocalAiWizard({ onCancel, onSaved }: LocalAiWizardProps) {
                 <span className="block text-muted-foreground">{t('localAi.wizard.review.enableHint')}</span>
               </span>
             </label>
-            {!generationResult?.completed && (
+            {!(generationResult?.completed && generationResult.generationReceipt) && (
               <p className="m-0 text-xs text-muted-foreground">{t('localAi.wizard.review.notTestedWarning')}</p>
             )}
           </div>

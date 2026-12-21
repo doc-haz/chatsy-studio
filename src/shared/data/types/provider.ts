@@ -193,7 +193,9 @@ export const LocalAiProviderSettingsSchema = z.strictObject({
       transportClass: NetworkTransportClassSchema,
       ok: z.boolean()
     })
-    .optional()
+    .optional(),
+  /** Main-owned advisory marker for legacy sensitive custom headers outside the Vault. */
+  needsSecretMigration: z.boolean().optional()
 })
 
 export type LocalAiProviderSettings = z.infer<typeof LocalAiProviderSettingsSchema>
@@ -204,7 +206,8 @@ export const LocalAiProviderSettingsCreateSchema = LocalAiProviderSettingsSchema
   migratedAt: true,
   migrationClassification: true,
   networkGrants: true,
-  lastProbe: true
+  lastProbe: true,
+  needsSecretMigration: true
 })
 
 /**

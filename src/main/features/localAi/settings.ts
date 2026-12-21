@@ -1,4 +1,9 @@
-import { isValidLocalAiHeaderName, isSensitiveExtraHeaderName } from '@shared/data/localAi/authMapping'
+import {
+  hasSensitiveExtraHeaders,
+  isSensitiveExtraHeaderName,
+  isValidLocalAiHeaderName,
+  listSensitiveExtraHeaderNames
+} from '@shared/data/localAi/authMapping'
 import {
   LOCAL_AI_DEFAULT_TIMEOUTS,
   LOCAL_AI_TIMEOUT_BOUNDS,
@@ -140,10 +145,17 @@ export function validateEndpointConfigs(endpointConfigs: unknown): void {
   }
 }
 
-export function validateLocalAiExtraHeaders(extraHeaders: Record<string, string> | null | undefined): void {
+/**
+ * Reject potentially sensitive custom headers (case-insensitive contract
+ * patterns) when a value is being written. `null` values are RFC 7396 removals
+ * used by explicit cleanup/migration patches and do not store a secret.
+ */
+export function validateLocalAiExtraHeaders(
+  extraHeaders: Record<string, string | null | undefined> | null | undefined
+): void {
   if (!extraHeaders) return
   for (const [name, value] of Object.entries(extraHeaders)) {
-    if (typeof value !== 'string') continue
+    if (value === null || value === undefined) continue
     if (isSensitiveExtraHeaderName(name)) {
       throw new LocalAiValidationError(
         'providerSettings.extraHeaders',
@@ -151,6 +163,21 @@ export function validateLocalAiExtraHeaders(extraHeaders: Record<string, string>
       )
     }
   }
+}
+
+/** Advisory detection for legacy rows; returns metadata only, never values. */
+export function inspectLocalAiSecretHeaders(settings: ProviderSettings | null | undefined): {
+  readonly needsSecretMigration: boolean
+  readonly sensitiveHeaderNames: string[]
+} {
+  if (!settings?.localAi) return { needsSecretMigration: false, sensitiveHeaderNames: [] }
+  const sensitiveHeaderNames = listSensitiveExtraHeaderNames(settings.extraHeaders)
+  return { needsSecretMigration: sensitiveHeaderNames.length > 0, sensitiveHeaderNames }
+}
+
+export function localAiHasLegacySecretHeaders(settings: ProviderSettings | null | undefined): boolean {
+  if (!settings?.localAi) return false
+  return settings.localAi.needsSecretMigration === true || hasSensitiveExtraHeaders(settings.extraHeaders)
 }
 
 export function validateLocalAiProviderSettings(settings: ProviderSettings | null | undefined): void {

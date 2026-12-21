@@ -142,12 +142,9 @@ async function generateWithConfig(
 }
 
 describe('LOCAL AI runtime config and auth injection', () => {
-  it('sends no auth headers at all in none mode and strips secret extraHeaders', async () => {
+  it('sends no auth headers at all in none mode while keeping non-sensitive extraHeaders', async () => {
     const server = await startServer()
-    const provider = makeLocalProvider(server.url, {
-      Authorization: 'Bearer SYNTH-LEAK',
-      'X-Custom': 'keep-me'
-    })
+    const provider = makeLocalProvider(server.url, { 'X-Custom': 'keep-me' })
     const settings = await generateWithConfig(provider, { type: 'api-key', required: false })
     expect(settings.apiKey).toBe('')
     expect(server.requests[0]?.headers.authorization).toBeUndefined()
@@ -157,6 +154,24 @@ describe('LOCAL AI runtime config and auth injection', () => {
     const headers = defaultHeaders(provider)
     expect(headers.authorization).toBeUndefined()
     expect(headers['x-custom']).toBe('keep-me')
+  })
+
+  it('blocks network use for legacy sensitive extraHeaders until explicit Vault migration', async () => {
+    const server = await startServer()
+    const legacyVariants: Array<Record<string, string>> = [
+      { Authorization: 'Bearer SYNTH-LEAK' },
+      { 'X-Auth-Secret': 'SYNTH-LEAK' },
+      { 'X-Goog-Api-Key': 'SYNTH-LEAK' }
+    ]
+    for (const legacyHeaders of legacyVariants) {
+      const provider = makeLocalProvider(server.url, legacyHeaders)
+      expect(() => defaultHeaders(provider)).toThrow(/migra la credencial/)
+      await expect(generateWithConfig(provider, { type: 'api-key', required: false })).rejects.toMatchObject({
+        code: 'POLICY_BLOCKED',
+        phase: 'policy'
+      })
+    }
+    expect(server.requests).toHaveLength(0)
   })
 
   it('injects canonical Authorization Bearer exactly once for bearer mode', async () => {

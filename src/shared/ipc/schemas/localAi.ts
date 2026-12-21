@@ -158,7 +158,9 @@ export const localAiRequestSchemas = {
         latencyMs: z.number().nonnegative(),
         origin: z.string().min(1),
         transportClass: NetworkTransportClassSchema,
-        decision: NetworkPolicyDecisionSchema
+        decision: NetworkPolicyDecisionSchema,
+        /** Single-use, short-lived receipt issued by main only when completed. */
+        generationReceipt: z.string().min(1).max(256).optional()
       }),
       negativeResultSchema
     ])
@@ -175,13 +177,8 @@ export const localAiRequestSchemas = {
       localOnly: z.boolean().optional(),
       networkConsent: z.boolean().optional(),
       models: z.array(modelDescriptorSchema).min(1).max(200),
-      generationTest: z
-        .object({
-          modelId: z.string().min(1).max(512),
-          completed: z.boolean(),
-          streamingObserved: z.boolean().optional()
-        })
-        .optional(),
+      /** Main-issued receipt from `local_ai.test_generation`; never renderer claims. */
+      generationReceipt: z.string().min(1).max(256).optional(),
       enabled: z.boolean().optional()
     }),
     output: z.union([

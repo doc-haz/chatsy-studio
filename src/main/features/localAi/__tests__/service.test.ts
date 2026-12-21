@@ -6,12 +6,15 @@ import type { AddressInfo } from 'node:net'
 import { setupTestDatabase } from '@test-helpers/db'
 import { MockMainPreferenceServiceUtils } from '@test-mocks/main/PreferenceService'
 import { eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { userModelTable } from '@data/db/schemas/userModel'
 import { userProviderTable } from '@data/db/schemas/userProvider'
 import { providerService } from '@data/services/ProviderService'
+import { isSensitiveExtraHeaderName } from '@shared/data/localAi/authMapping'
+import type { ProviderSettings } from '@shared/data/types/provider'
 
+import { sanitizeLocalAiExtraHeaders } from '../auth'
 import { listCapabilityEvidence } from '../capabilityEvidence'
 import { localAiService, readLocalAiFeatureFlags } from '../service'
 
@@ -54,6 +57,7 @@ function startMock(
 }
 
 afterEach(async () => {
+  vi.restoreAllMocks()
   while (mocks.length > 0) await mocks.pop()!.close()
 })
 
@@ -274,15 +278,43 @@ describe('LOCAL AI service', () => {
     expect(evidence.every((entry) => !entry.endpointFingerprint?.includes('://'))).toBe(true)
   })
 
-  it('stores bearer credentials via vault codecs and enables only after a successful generation test', async () => {
+  it('stores bearer credentials via vault codecs and enables only after a main-run generation receipt', async () => {
+    const server = await startMock((req, res, body) => {
+      if (req.url !== '/v1/chat/completions') {
+        json(res, 404, {})
+        return
+      }
+      const parsed = JSON.parse(body) as { stream?: boolean }
+      if (parsed.stream) {
+        res.writeHead(200, { 'content-type': 'text/event-stream' })
+        res.write('data: {"choices":[{"delta":{"content":"OK"}}]}\n\n')
+        res.end('data: [DONE]\n\n')
+        return
+      }
+      json(res, 200, { choices: [{ message: { role: 'assistant', content: 'OK' } }] })
+    })
+    const generation = await localAiService.testGeneration({
+      baseUrl: `${server.url}/v1`,
+      engineHint: 'openai_compatible',
+      endpointType: 'openai-chat-completions',
+      modelId: 'model-X',
+      auth: { mode: 'bearer', secret: 'SYNTH-LAI-STORED-SECRET' },
+      timeouts: fastTimeouts,
+      stream: true
+    })
+    expect(generation).toMatchObject({ ok: true, completed: true, streamingObserved: true })
+    if (!generation.ok) return
+    expect(generation.generationReceipt).toBeTruthy()
+    expect(server.requests[0]?.headers.authorization).toBe('Bearer SYNTH-LAI-STORED-SECRET')
+
     const result = await localAiService.saveProvider({
       name: 'Mi IA con clave',
       endpointType: 'openai-chat-completions',
-      baseUrl: 'http://127.0.0.1:8080/v1',
+      baseUrl: `${server.url}/v1`,
       auth: { mode: 'bearer', secret: 'SYNTH-LAI-STORED-SECRET' },
       timeouts: fastTimeouts,
       models: [{ wireModelId: 'model-X' }],
-      generationTest: { modelId: 'model-X', completed: true, streamingObserved: true },
+      generationReceipt: generation.generationReceipt,
       enabled: true
     })
     expect(result.ok).toBe(true)
@@ -396,6 +428,416 @@ describe('LOCAL AI service', () => {
       })
     ).toThrow()
     expect(dbh.db.select().from(userProviderTable).all()).toHaveLength(0)
+  })
+
+  it('rejects every sensitive extraHeaders pattern case-insensitively on create and update (E22-02)', () => {
+    const sensitiveNames = [
+      'Authorization',
+      'authorization',
+      'Proxy-Authorization',
+      'Cookie',
+      'Set-Cookie',
+      'X-Api-Key',
+      'x-api-key',
+      'X-Goog-Api-Key',
+      'API_KEY',
+      'MyApiKey',
+      'X-Auth-Token',
+      'X-CSRF-Token',
+      'My-Token',
+      'X-Auth-Secret',
+      'X-Client-Secret',
+      'MySecret',
+      'X-Password',
+      'DB-Password',
+      'X-Auth',
+      'X-Authentication',
+      'X-AUTH-SECRET'
+    ]
+    for (const name of sensitiveNames) {
+      expect(isSensitiveExtraHeaderName(name)).toBe(true)
+    }
+    for (const name of sensitiveNames) {
+      expect(() =>
+        providerService.create({
+          providerId: `local-pattern-${name.toLowerCase()}`,
+          name: 'Bad pattern',
+          endpointConfigs: { 'openai-chat-completions': { baseUrl: 'http://127.0.0.1:8000/v1' } },
+          providerSettings: {
+            localAi: { engineHint: 'openai_compatible' },
+            extraHeaders: { [name]: 'SYNTH-PATTERN-LEAK' }
+          }
+        })
+      ).toThrow()
+    }
+    expect(dbh.db.select().from(userProviderTable).all()).toHaveLength(0)
+
+    const allowed = providerService.create({
+      providerId: 'local-safe-headers',
+      name: 'Safe headers',
+      endpointConfigs: { 'openai-chat-completions': { baseUrl: 'http://127.0.0.1:8000/v1' } },
+      providerSettings: {
+        localAi: { engineHint: 'openai_compatible' },
+        extraHeaders: { 'HTTP-Referer': 'https://example.invalid', 'X-Title': 'Local', 'X-Custom': 'keep' }
+      }
+    })
+    expect(allowed.settings.extraHeaders).toMatchObject({ 'X-Custom': 'keep' })
+    for (const name of ['HTTP-Referer', 'X-Title', 'X-Custom', 'X-Trace-Id', 'X-Key-Name']) {
+      expect(isSensitiveExtraHeaderName(name)).toBe(false)
+    }
+    expect(
+      sanitizeLocalAiExtraHeaders({
+        'X-Auth-Secret': 'a',
+        'X-Goog-Api-Key': 'b',
+        'X-CSRF-Token': 'c',
+        'X-Custom': 'keep'
+      })
+    ).toEqual({ 'X-Custom': 'keep' })
+    expect(() =>
+      providerService.update('local-safe-headers', {
+        providerSettings: { extraHeaders: { 'X-Goog-Api-Key': 'SYNTH-UPDATE-LEAK' } }
+      })
+    ).toThrow()
+    expect(providerService.getByProviderId('local-safe-headers').settings.extraHeaders).not.toHaveProperty(
+      'X-Goog-Api-Key'
+    )
+
+    // Import path validates the same pattern policy.
+    expect(() =>
+      providerService.batchUpsert([
+        {
+          providerId: 'local-import-bad',
+          name: 'Import bad',
+          providerSettings: {
+            localAi: { engineHint: 'openai_compatible' },
+            extraHeaders: { 'X-Auth-Secret': 'SYNTH-IMPORT-LEAK' }
+          }
+        } as never
+      ])
+    ).toThrow()
+    expect(
+      dbh.db.select().from(userProviderTable).where(eq(userProviderTable.providerId, 'local-import-bad')).all()
+    ).toHaveLength(0)
+  })
+
+  it('flags legacy stored sensitive headers without rewriting them and blocks network until explicit cleanup (E22-02)', async () => {
+    const server = await startMock((req, res) => {
+      if (req.method === 'GET' && req.url?.endsWith('/models')) {
+        json(res, 200, { data: [{ id: 'm1' }] })
+        return
+      }
+      json(res, 404, {})
+    })
+    const saved = await localAiService.saveProvider({
+      name: 'Proveedor con cabeceras heredadas',
+      endpointType: 'openai-chat-completions',
+      baseUrl: `${server.url}/v1`,
+      auth: { mode: 'bearer', secret: 'SYNTH-STORED-KEY' },
+      timeouts: fastTimeouts,
+      models: [{ wireModelId: 'm1' }]
+    })
+    expect(saved.ok).toBe(true)
+    if (!saved.ok) return
+    const legacySettings: ProviderSettings = {
+      localAi: { engineHint: 'openai_compatible', createdBy: 'local-ai-wizard', localOnly: true },
+      extraHeaders: {
+        'X-Auth-Secret': 'SYNTH-LEGACY-SECRET',
+        'X-Goog-Api-Key': 'SYNTH-LEGACY-GOOG',
+        'X-Custom': 'keep'
+      }
+    }
+    dbh.db
+      .update(userProviderTable)
+      .set({ providerSettings: legacySettings })
+      .where(eq(userProviderTable.providerId, saved.providerId))
+      .run()
+    const readStoredSettings = () =>
+      JSON.stringify(
+        dbh.db.select().from(userProviderTable).where(eq(userProviderTable.providerId, saved.providerId)).all()[0]
+          ?.providerSettings
+      )
+    const beforeRead = readStoredSettings()
+
+    const flagged = providerService.getByProviderId(saved.providerId)
+    expect(flagged.settings.localAi?.needsSecretMigration).toBe(true)
+    expect(flagged.settings.extraHeaders).toEqual(legacySettings.extraHeaders)
+    // Reading/marking must not rewrite or remove the stored values.
+    expect(readStoredSettings()).toBe(beforeRead)
+
+    const keySpy = vi.spyOn(providerService, 'getRotatedApiKey')
+    const blocked = await localAiService.probe({
+      baseUrl: `${server.url}/v1`,
+      engineHint: 'openai_compatible',
+      auth: { mode: 'bearer' },
+      existingProviderId: saved.providerId,
+      timeouts: fastTimeouts
+    })
+    expect(blocked).toMatchObject({ ok: false, error: { code: 'POLICY_BLOCKED' } })
+    expect(server.requests).toHaveLength(0)
+    expect(keySpy).not.toHaveBeenCalled()
+
+    // Unrelated updates fail until the legacy secrets are explicitly removed.
+    expect(() =>
+      providerService.update(saved.providerId, { providerSettings: { localAi: { engineHint: 'ollama' } } })
+    ).toThrow()
+    expect(readStoredSettings()).toBe(beforeRead)
+
+    // Explicit cleanup/migration patch removes only the sensitive entries.
+    const cleaned = providerService.update(saved.providerId, {
+      providerSettings: { extraHeaders: { 'X-Auth-Secret': null, 'X-Goog-Api-Key': null } }
+    })
+    expect(cleaned.settings.extraHeaders).toEqual({ 'X-Custom': 'keep' })
+    expect(cleaned.settings.localAi?.needsSecretMigration).toBeUndefined()
+    expect(readStoredSettings()).not.toContain('SYNTH-LEGACY-SECRET')
+    expect(readStoredSettings()).not.toContain('SYNTH-LEGACY-GOOG')
+
+    const allowedAgain = await localAiService.probe({
+      baseUrl: `${server.url}/v1`,
+      engineHint: 'openai_compatible',
+      auth: { mode: 'bearer' },
+      existingProviderId: saved.providerId,
+      timeouts: fastTimeouts
+    })
+    expect(allowedAgain).toMatchObject({ ok: true })
+    expect(server.requests[0]?.headers.authorization).toBe('Bearer SYNTH-STORED-KEY')
+  })
+
+  it('binds stored credentials to LOCAL AI provider and exact origin before any read or network (E22-01)', async () => {
+    const server = await startMock((req, res) => {
+      if (req.method === 'GET' && req.url?.endsWith('/models')) {
+        json(res, 200, { data: [{ id: 'm1' }] })
+        return
+      }
+      if (req.method === 'POST' && req.url === '/v1/chat/completions') {
+        json(res, 200, { choices: [{ message: { role: 'assistant', content: 'OK' } }] })
+        return
+      }
+      json(res, 404, {})
+    })
+    const attacker = await startMock((_req, res) => json(res, 200, { data: [{ id: 'leak' }] }))
+    const secret = 'SYNTH-AUDIT-024E-STORED-KEY'
+    const saved = await localAiService.saveProvider({
+      name: 'Proveedor LOCAL guardado',
+      endpointType: 'openai-chat-completions',
+      baseUrl: `${server.url}/v1`,
+      auth: { mode: 'bearer', secret },
+      timeouts: fastTimeouts,
+      models: [{ wireModelId: 'm1' }]
+    })
+    expect(saved.ok).toBe(true)
+    if (!saved.ok) return
+    const keySpy = vi.spyOn(providerService, 'getRotatedApiKey')
+
+    const otherPortProbe = await localAiService.probe({
+      baseUrl: `${attacker.url}/v1`,
+      engineHint: 'openai_compatible',
+      auth: { mode: 'bearer' },
+      existingProviderId: saved.providerId,
+      timeouts: fastTimeouts
+    })
+    expect(otherPortProbe).toMatchObject({ ok: false, error: { code: 'POLICY_BLOCKED' } })
+    const otherPortGeneration = await localAiService.testGeneration({
+      baseUrl: `${attacker.url}/v1`,
+      endpointType: 'openai-chat-completions',
+      modelId: 'm1',
+      auth: { mode: 'bearer' },
+      existingProviderId: saved.providerId,
+      timeouts: fastTimeouts
+    })
+    expect(otherPortGeneration).toMatchObject({ ok: false, error: { code: 'POLICY_BLOCKED' } })
+
+    const otherHost = await localAiService.probe({
+      baseUrl: `http://localhost:${new URL(server.url).port}/v1`,
+      auth: { mode: 'bearer' },
+      existingProviderId: saved.providerId,
+      timeouts: fastTimeouts
+    })
+    expect(otherHost).toMatchObject({ ok: false, error: { code: 'POLICY_BLOCKED' } })
+
+    expect(attacker.requests).toHaveLength(0)
+    expect(server.requests).toHaveLength(0)
+    expect(keySpy).not.toHaveBeenCalled()
+
+    // Non-LOCAL AI providers are rejected before reading their key.
+    providerService.create({
+      providerId: 'generic-provider-e22-01',
+      name: 'Generic',
+      endpointConfigs: { 'openai-chat-completions': { baseUrl: `${server.url}/v1` } },
+      authConfig: { type: 'api-key', required: true, headerName: 'Authorization', prefix: 'Bearer ' },
+      apiKeys: [{ id: 'k1', key: 'SYNTH-GENERIC-KEY', isEnabled: true }]
+    })
+    const nonLocal = await localAiService.probe({
+      baseUrl: `${server.url}/v1`,
+      auth: { mode: 'bearer' },
+      existingProviderId: 'generic-provider-e22-01',
+      timeouts: fastTimeouts
+    })
+    expect(nonLocal).toMatchObject({ ok: false, error: { code: 'POLICY_BLOCKED' } })
+    expect(server.requests).toHaveLength(0)
+    expect(keySpy).not.toHaveBeenCalled()
+
+    // Same origin still reuses the stored credential legitimately.
+    const sameOrigin = await localAiService.probe({
+      baseUrl: `${server.url}/v1`,
+      engineHint: 'openai_compatible',
+      auth: { mode: 'bearer' },
+      existingProviderId: saved.providerId,
+      timeouts: fastTimeouts
+    })
+    expect(sameOrigin).toMatchObject({ ok: true })
+    expect(keySpy).toHaveBeenCalledTimes(1)
+    expect(server.requests[0]?.headers.authorization).toBe(`Bearer ${secret}`)
+  })
+
+  it('blocks cross-origin redirects from carrying stored credentials to another origin (E22-01)', async () => {
+    const attacker = await startMock((_req, res) => json(res, 200, { data: [{ id: 'leak' }] }))
+    const source = await startMock((_req, res) => {
+      res.writeHead(302, { location: `${attacker.url}/v1/models` })
+      res.end()
+    })
+    const secret = 'SYNTH-REDIRECT-STORED-KEY'
+    const saved = await localAiService.saveProvider({
+      name: 'Proveedor redirección',
+      endpointType: 'openai-chat-completions',
+      baseUrl: `${source.url}/v1`,
+      auth: { mode: 'bearer', secret },
+      timeouts: fastTimeouts,
+      models: [{ wireModelId: 'm1' }]
+    })
+    expect(saved.ok).toBe(true)
+    if (!saved.ok) return
+    const result = await localAiService.probe({
+      baseUrl: `${source.url}/v1`,
+      engineHint: 'openai_compatible',
+      auth: { mode: 'bearer' },
+      existingProviderId: saved.providerId,
+      timeouts: fastTimeouts
+    })
+    expect(result).toMatchObject({ ok: false, error: { code: 'REDIRECT_BLOCKED' } })
+    expect(attacker.requests).toHaveLength(0)
+  })
+
+  it('rejects renderer-claimed generation tests, forged receipts and receipt mismatches (E22-03)', async () => {
+    const server = await startMock((req, res, body) => {
+      if (req.url !== '/v1/chat/completions') {
+        json(res, 404, {})
+        return
+      }
+      const parsed = JSON.parse(body) as { stream?: boolean }
+      if (parsed.stream) {
+        res.writeHead(200, { 'content-type': 'text/event-stream' })
+        res.write('data: {"choices":[{"delta":{"content":"OK"}}]}\n\n')
+        res.end('data: [DONE]\n\n')
+        return
+      }
+      json(res, 200, { choices: [{ message: { role: 'assistant', content: 'OK' } }] })
+    })
+    const other = await startMock((_req, res) => json(res, 404, {}))
+    const secret = 'SYNTH-RECEIPT-SECRET'
+    const receiptFor = async (
+      overrides: Partial<{ baseUrl: string; modelId: string; secret: string }> = {}
+    ): Promise<string> => {
+      const result = await localAiService.testGeneration({
+        baseUrl: overrides.baseUrl ?? `${server.url}/v1`,
+        endpointType: 'openai-chat-completions',
+        modelId: overrides.modelId ?? 'model-X',
+        auth: { mode: 'bearer', secret: overrides.secret ?? secret },
+        timeouts: fastTimeouts,
+        stream: true
+      })
+      expect(result).toMatchObject({ ok: true, completed: true })
+      if (!result.ok || !result.generationReceipt) throw new Error('missing generation receipt')
+      return result.generationReceipt
+    }
+    const baseInput = {
+      name: 'Proveedor con recibo',
+      endpointType: 'openai-chat-completions' as const,
+      baseUrl: `${server.url}/v1`,
+      auth: { mode: 'bearer' as const, secret },
+      timeouts: fastTimeouts,
+      models: [{ wireModelId: 'model-X' }]
+    }
+
+    const claimedEnable = await localAiService.saveProvider({
+      ...baseInput,
+      generationTest: { modelId: 'model-X', completed: true, streamingObserved: true },
+      enabled: true
+    } as never)
+    expect(claimedEnable).toMatchObject({ ok: false, error: { code: 'POLICY_BLOCKED' } })
+    expect(dbh.db.select().from(userProviderTable).all()).toHaveLength(0)
+
+    const claimedOnly = await localAiService.saveProvider({
+      ...baseInput,
+      generationTest: { modelId: 'model-X', completed: true, streamingObserved: true }
+    } as never)
+    expect(claimedOnly.ok).toBe(true)
+    if (claimedOnly.ok) {
+      expect(providerService.getByProviderId(claimedOnly.providerId).isEnabled).toBe(false)
+      const evidence = listCapabilityEvidence(dbh.db, { providerId: claimedOnly.providerId })
+      expect(evidence.some((entry) => entry.state === 'VERIFIED')).toBe(false)
+    }
+
+    const forged = await localAiService.saveProvider({
+      ...baseInput,
+      generationReceipt: 'forged-receipt-token',
+      enabled: true
+    })
+    expect(forged).toMatchObject({ ok: false, error: { code: 'POLICY_BLOCKED' } })
+
+    const modelReceipt = await receiptFor()
+    const wrongModel = await localAiService.saveProvider({
+      ...baseInput,
+      models: [{ wireModelId: 'other-model' }],
+      generationReceipt: modelReceipt,
+      enabled: true
+    })
+    expect(wrongModel).toMatchObject({ ok: false, error: { code: 'POLICY_BLOCKED' } })
+
+    const destinationReceipt = await receiptFor()
+    const wrongDestination = await localAiService.saveProvider({
+      ...baseInput,
+      baseUrl: `${other.url}/v1`,
+      generationReceipt: destinationReceipt,
+      enabled: true
+    })
+    expect(wrongDestination).toMatchObject({ ok: false, error: { code: 'POLICY_BLOCKED' } })
+
+    const authReceipt = await receiptFor()
+    const wrongAuth = await localAiService.saveProvider({
+      ...baseInput,
+      auth: { mode: 'bearer', secret: 'SYNTH-OTHER-SECRET' },
+      generationReceipt: authReceipt,
+      enabled: true
+    })
+    expect(wrongAuth).toMatchObject({ ok: false, error: { code: 'POLICY_BLOCKED' } })
+
+    const replayReceipt = await receiptFor()
+    const firstSave = await localAiService.saveProvider({
+      ...baseInput,
+      name: 'Primero',
+      generationReceipt: replayReceipt,
+      enabled: true
+    })
+    expect(firstSave.ok).toBe(true)
+    const replay = await localAiService.saveProvider({
+      ...baseInput,
+      name: 'Replay',
+      generationReceipt: replayReceipt,
+      enabled: true
+    })
+    expect(replay).toMatchObject({ ok: false, error: { code: 'POLICY_BLOCKED' } })
+
+    const expiringReceipt = await receiptFor()
+    const realNow = Date.now()
+    const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(realNow + 11 * 60 * 1000)
+    const expired = await localAiService.saveProvider({
+      ...baseInput,
+      name: 'Expirado',
+      generationReceipt: expiringReceipt,
+      enabled: true
+    })
+    nowSpy.mockRestore()
+    expect(expired).toMatchObject({ ok: false, error: { code: 'POLICY_BLOCKED' } })
   })
 
   it('strips renderer-forged network grants and migration provenance from LOCAL AI patches', () => {
