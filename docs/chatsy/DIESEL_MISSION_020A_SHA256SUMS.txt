@@ -1,0 +1,9 @@
+# MISIÓN 020-A — SHA-256 de los cuatro entregables preservados
+# Candidata auditada: 7a04490c9b86c5fec5a97d682cb6784135e4023c
+# Commit de preservación de los informes: 8aea320e8ee93e464ed12a0c8052b3df0c15564b
+# Fecha de cálculo: 2026-12-21 (America/Mexico_City)
+# Formato: sha256sum — rutas relativas a la raíz del repositorio.
+8fd1bd54d8791025f14ff4fa191091e809286708848c60fba32bc675fdf39fb1  docs/chatsy/DIESEL_TRUSTED_DEVICE_AUDIT.md
+d711b5319383af49102bd547182eb9045673cb7108de52c8636156be132d46a1  docs/chatsy/DIESEL_TRUSTED_DEVICE_SECURITY_MATRIX.md
+b4131c6af94a9b058f57b36f4b814f92b0345e1a2bd8cdec9e47fcd9318ee917  docs/chatsy/DIESEL_RELEASE_HYGIENE_AUDIT.md
+7f31dc1482e9ba569b5be27526dc3b73a9cb63c91ce811daecbeb3b3d509824d  docs/chatsy/MISSION_020A_REPORT.md
