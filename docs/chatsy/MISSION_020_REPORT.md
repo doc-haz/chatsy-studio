@@ -76,8 +76,9 @@ Documentos de diseño y seguridad: `TRUSTED_DEVICE_ARCHITECTURE.md`, `TRUSTED_DE
 
 ## 5. Commits locales
 
-- `a81a998661` — `feat(credentials): add trusted-device auto-unlock and M-03 release hygiene` (código, pruebas, traducciones, documentos y controles).
-- Commit de cierre documental: el commit que añade este informe y la validación final en la rama `mission020-trusted-device`.
+- `a81a998661` — `feat(credentials): add trusted-device auto-unlock and M-03 release hygiene` (código, pruebas, traducciones, documentos de arquitectura/seguridad/validación/higiene y controles).
+- `c07f0cea23` — `docs(chatsy): add mission 020 final report` (este informe).
+- Commit documental que registra los hashes anteriores: el último commit de la rama `mission020-trusted-device`.
 
 No se hizo push. El trabajo de NOVA/DIESEL y el worktree `mission017-worktree` no se modificaron.
 
