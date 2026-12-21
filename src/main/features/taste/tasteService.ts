@@ -21,11 +21,19 @@ import { TasteStore, TasteStoreError } from './store/tasteStore'
 import { createTasteKeyProvider } from './vaultKeyProvider'
 import type { VaultPort } from './vaultPort'
 
+export interface TasteServiceFeatures {
+  readonly learning: boolean
+  readonly registry: boolean
+}
+
 export interface TasteServiceOptions {
   readonly rootDir: string
   readonly vaultPort: VaultPort
   readonly enabled: boolean
+  readonly features?: TasteServiceFeatures
 }
+
+const DEFAULT_FEATURES: TasteServiceFeatures = { learning: true, registry: true }
 
 export class TasteService {
   private store: TasteStore | null = null
@@ -40,6 +48,7 @@ export class TasteService {
 
   public open(): boolean {
     if (!this.options.enabled) throw new TasteStoreError('TASTE_DISABLED', 'TASTE is disabled by feature flag')
+    this.assertVaultUnlocked()
     const tasteDir = path.join(this.options.rootDir, 'taste')
     const store = new TasteStore({
       filePath: path.join(tasteDir, 'taste.store.json'),
@@ -53,9 +62,7 @@ export class TasteService {
   }
 
   public close(): void {
-    this.store = null
-    this.learning = null
-    this.recorder = null
+    this.invalidate()
   }
 
   public captureCorrection(input: TasteCorrectionInput): TastePreferenceRecordV1 {
@@ -142,18 +149,45 @@ export class TasteService {
     }
   }
 
+  private features(): TasteServiceFeatures {
+    return this.options.features ?? DEFAULT_FEATURES
+  }
+
+  private assertVaultUnlocked(): void {
+    if (!this.options.vaultPort.isUnlocked()) {
+      this.invalidate()
+      throw new TasteStoreError('TASTE_LOCKED', 'Credential Vault is locked')
+    }
+  }
+
+  private invalidate(): void {
+    this.store?.close()
+    this.store = null
+    this.learning = null
+    this.recorder = null
+  }
+
   private requireStore(): TasteStore {
-    if (!this.store) throw new TasteStoreError('TASTE_DISABLED', 'TASTE service is not open')
-    return this.store
+    this.assertVaultUnlocked()
+    if (!this.store || !this.store.isOpen()) {
+      this.open()
+    }
+    const store = this.store
+    if (!store || !store.isUnlocked()) throw new TasteStoreError('TASTE_LOCKED', 'TASTE store is locked')
+    return store
   }
 
   private requireLearning(): TasteLearningEngine {
-    if (!this.learning) throw new TasteStoreError('TASTE_DISABLED', 'TASTE service is not open')
+    if (!this.features().learning) throw new TasteStoreError('TASTE_DISABLED', 'TASTE learning is disabled')
+    this.requireStore()
+    if (!this.learning) throw new TasteStoreError('TASTE_LOCKED', 'TASTE learning is unavailable')
     return this.learning
   }
 
   private requireRecorder(): TasteRegistryRecorder {
-    if (!this.recorder) throw new TasteStoreError('TASTE_DISABLED', 'TASTE service is not open')
+    if (!this.features().registry) throw new TasteStoreError('TASTE_DISABLED', 'TASTE registry is disabled')
+    this.requireStore()
+    if (!this.recorder) throw new TasteStoreError('TASTE_LOCKED', 'TASTE registry is unavailable')
     return this.recorder
   }
 }

@@ -1,10 +1,15 @@
-import { createCipheriv, createDecipheriv, randomBytes, timingSafeEqual } from 'node:crypto'
+import { createCipheriv, createDecipheriv, hkdfSync, randomBytes, timingSafeEqual } from 'node:crypto'
 
 export const TASTE_CRYPTO_VERSION = 1 as const
 
 const KEY_BYTES = 32
 const IV_BYTES = 12
 const TAG_BYTES = 16
+
+export function deriveTasteKey(secret: Buffer, salt: Buffer | string, info: string): Buffer {
+  const derived = hkdfSync('sha256', secret, salt, info, KEY_BYTES)
+  return Buffer.from(derived)
+}
 
 export interface TasteSealedPayload {
   readonly v: typeof TASTE_CRYPTO_VERSION

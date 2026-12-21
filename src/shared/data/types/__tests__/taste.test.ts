@@ -3,13 +3,13 @@ import { describe, expect, it } from 'vitest'
 import {
   ModelContextProfileV1Schema,
   TASTE_CLINICAL_P2_ENABLED_DEFAULT,
-  TASTE_CONTRACT_VERSION,
   TASTE_FEATURE_FLAG_DEFAULTS,
   TASTE_GLOBAL_LANGUAGE_PREFERENCE,
   TASTE_KNOWLEDGE_AUTOAPPLY_DEFAULT,
   TASTE_OWNER_SPACE_INITIAL_LANGUAGE,
   TasteConflictV1Schema,
   TasteExportEnvelopeV1Schema,
+  TasteExportPayloadV1Schema,
   TasteHistoryEntryV1Schema,
   TastePreferenceRecordV1Schema,
   TasteRevocationV1Schema,
@@ -60,15 +60,19 @@ const revocation = {
 
 const envelope = {
   format: 'chatsy-taste',
-  version: TASTE_CONTRACT_VERSION,
-  exportedAt: at,
+  version: 2,
   spaceId: 'space-1',
-  payload: {
-    preferences: [preference],
-    history: [historyEntry],
-    conflicts: [conflict],
-    revocations: [revocation]
-  }
+  keyEpoch: 1,
+  objectId: 'obj-1',
+  sealed: { v: 1, iv: 'aXY=', tag: 'dGFn', data: 'ZGF0YQ==' }
+} as const
+
+const exportPayload = {
+  exportedAt: at,
+  preferences: [preference],
+  history: [historyEntry],
+  conflicts: [conflict],
+  revocations: [revocation]
 } as const
 
 describe('TASTE contract defaults', () => {
@@ -151,9 +155,9 @@ describe('ModelContextProfileV1Schema', () => {
   })
 })
 
-describe('TasteExportEnvelopeV1Schema', () => {
-  it('accepts an allowlisted export envelope', () => {
-    expect(TasteExportEnvelopeV1Schema.safeParse(envelope).success).toBe(true)
+describe('TasteExportPayloadV1Schema', () => {
+  it('accepts an allowlisted export payload', () => {
+    expect(TasteExportPayloadV1Schema.safeParse(exportPayload).success).toBe(true)
   })
 
   it.each([
@@ -163,19 +167,35 @@ describe('TasteExportEnvelopeV1Schema', () => {
     ['endpoint', { endpoint: 'http://localhost:11434' }]
   ])('rejects a forbidden key %s nested inside a preference value', (_label, forbidden) => {
     expect(
-      TasteExportEnvelopeV1Schema.safeParse({
-        ...envelope,
-        payload: {
-          ...envelope.payload,
-          preferences: [{ ...preference, value: forbidden }]
-        }
+      TasteExportPayloadV1Schema.safeParse({
+        ...exportPayload,
+        preferences: [{ ...preference, value: forbidden }]
       }).success
     ).toBe(false)
   })
 
   it('rejects an unknown top-level export field', () => {
-    expect(TasteExportEnvelopeV1Schema.safeParse({ ...envelope, endpoint: 'http://localhost:11434' }).success).toBe(
+    expect(TasteExportPayloadV1Schema.safeParse({ ...exportPayload, endpoint: 'http://localhost:11434' }).success).toBe(
       false
     )
+  })
+})
+
+describe('TasteExportEnvelopeV1Schema', () => {
+  it('accepts an encrypted authenticated envelope', () => {
+    expect(TasteExportEnvelopeV1Schema.safeParse(envelope).success).toBe(true)
+  })
+
+  it('rejects a plaintext payload envelope', () => {
+    expect(
+      TasteExportEnvelopeV1Schema.safeParse({
+        format: 'chatsy-taste',
+        version: 2,
+        spaceId: 'space-1',
+        keyEpoch: 1,
+        objectId: 'obj-1',
+        payload: exportPayload
+      }).success
+    ).toBe(false)
   })
 })

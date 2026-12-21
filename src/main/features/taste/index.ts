@@ -28,8 +28,8 @@ export {
 } from './context/tasteContextCompiler'
 export { TasteRegistryRecorder } from './registry/tasteRegistryRecorder'
 export { createTasteKeyProvider } from './vaultKeyProvider'
-export { createCredentialVaultTastePort } from './credentialVaultPort'
-export { TasteService, type TasteServiceOptions } from './tasteService'
+export { createCredentialVaultTastePort, subscribeCredentialVaultStatus } from './credentialVaultPort'
+export { TasteService, type TasteServiceFeatures, type TasteServiceOptions } from './tasteService'
 export { getTasteService, isTasteEnabled, resetTasteRuntime } from './tasteRuntime'
 export {
   buildTasteContextBlock,

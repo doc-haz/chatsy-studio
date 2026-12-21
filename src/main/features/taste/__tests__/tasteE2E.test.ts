@@ -124,4 +124,52 @@ describe('TASTE engine end-to-end with synthetic data', () => {
       fs.rmSync(rootDir, { recursive: true, force: true })
     }
   })
+
+  it('blocks TASTE immediately when the vault locks and enforces feature flags', () => {
+    const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), 'chatsy-taste-e2e-'))
+    try {
+      let unlocked = true
+      const mutablePort = createVaultPort({
+        getStatus: () => (unlocked ? 'unlocked' : 'locked'),
+        isUnlocked: () => unlocked,
+        getDekOrThrow: () => Buffer.alloc(32, 7)
+      })
+      const service = new TasteService({ rootDir, vaultPort: mutablePort, enabled: true })
+      service.open()
+      service.setPreference({
+        facet: 'language',
+        scope: { type: 'global', id: null },
+        value: 'es-MX',
+        source: 'owner_explicit'
+      })
+      expect(service.listPreferences()).toHaveLength(1)
+
+      unlocked = false
+      expect(() => service.listPreferences()).toThrow(TasteStoreError)
+      expect(() => service.exportEnvelope()).toThrow(TasteStoreError)
+      expect(() => service.getStore()).toThrow(TasteStoreError)
+
+      unlocked = true
+      expect(service.listPreferences()).toHaveLength(1)
+
+      const learningOff = new TasteService({
+        rootDir,
+        vaultPort: mutablePort,
+        enabled: true,
+        features: { learning: false, registry: false }
+      })
+      learningOff.open()
+      expect(() =>
+        learningOff.setPreference({
+          facet: 'language',
+          scope: { type: 'global', id: null },
+          value: 'es-MX',
+          source: 'owner_explicit'
+        })
+      ).toThrow(TasteStoreError)
+      expect(() => learningOff.recordAttempt({} as never)).toThrow(TasteStoreError)
+    } finally {
+      fs.rmSync(rootDir, { recursive: true, force: true })
+    }
+  })
 })

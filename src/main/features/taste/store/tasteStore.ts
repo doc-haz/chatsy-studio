@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 
@@ -7,20 +7,22 @@ import * as z from 'zod'
 import {
   TasteConflictV1Schema,
   TasteExportEnvelopeV1Schema,
+  TasteExportPayloadV1Schema,
   TasteHistoryEntryV1Schema,
   TastePreferenceRecordV1Schema,
   TasteRevocationV1Schema,
   type TasteConflictV1,
   type TasteExportEnvelopeV1,
+  type TasteExportPayloadV1,
   type TasteHistoryEntryV1,
   type TastePreferenceRecordV1,
   type TasteRevocationV1
 } from '@shared/data/types/taste'
 
-import { openTastePayload, sealTastePayload, type TasteSealedPayload } from '../crypto/tasteCrypto'
+import { deriveTasteKey, openTastePayload, sealTastePayload } from '../crypto/tasteCrypto'
 
 export const TASTE_STORE_FORMAT = 'chatsy-taste-store' as const
-export const TASTE_STORE_VERSION = 1 as const
+export const TASTE_STORE_VERSION = 2 as const
 export const TASTE_STORE_AAD = 'chatsy:taste:store:v1' as const
 
 export type TasteKeyProvider = () => Buffer
@@ -42,15 +44,28 @@ export class TasteStoreError extends Error {
   }
 }
 
-const TasteStoreFileV1Schema = z.strictObject({
+const SealedPayloadSchema = z.strictObject({
+  v: z.literal(1),
+  iv: z.string().min(1),
+  tag: z.string().min(1),
+  data: z.string().min(1)
+})
+
+const StoreRecordSchema = z.strictObject({
+  id: z.string().min(1),
+  table: z.enum(['preference', 'history', 'conflict', 'revocation']),
+  sealed: SealedPayloadSchema
+})
+
+const TasteStoreFileV2Schema = z.strictObject({
   format: z.literal(TASTE_STORE_FORMAT),
   version: z.literal(TASTE_STORE_VERSION),
-  sealed: z.strictObject({
-    v: z.literal(1),
-    iv: z.string().min(1),
-    tag: z.string().min(1),
-    data: z.string().min(1)
-  })
+  spaceId: z.string().min(1),
+  keyEpoch: z.number().int().positive(),
+  revision: z.number().int().nonnegative(),
+  updatedAt: z.iso.datetime(),
+  wrappedTsk: SealedPayloadSchema,
+  records: z.array(StoreRecordSchema)
 })
 
 const TasteStorePayloadV1Schema = z.strictObject({
@@ -64,6 +79,35 @@ const TasteStorePayloadV1Schema = z.strictObject({
 })
 
 type TasteStorePayloadV1 = z.infer<typeof TasteStorePayloadV1Schema>
+type TasteStoreFileV2 = z.infer<typeof TasteStoreFileV2Schema>
+
+const KEK_INFO = 'chatsy-taste/v1/local-wrap'
+const CONTENT_INFO = 'chatsy-taste/v1/content'
+const SYNC_INFO = 'chatsy-taste/v1/sync'
+
+function keyboxAad(spaceId: string, keyEpoch: number): string {
+  return `chatsy-taste/v1/keybox|${spaceId}|${keyEpoch}`
+}
+
+function recordAad(spaceId: string, table: string, id: string, keyEpoch: number): string {
+  return `chatsy-taste/v1/record|${spaceId}|${table}|${id}|${keyEpoch}`
+}
+
+function objectAad(spaceId: string, objectId: string, keyEpoch: number): string {
+  return `chatsy-taste/v1/object|${spaceId}|${objectId}|${keyEpoch}`
+}
+
+function deriveKekLocal(dek: Buffer, spaceId: string): Buffer {
+  return deriveTasteKey(dek, spaceId, KEK_INFO)
+}
+
+function deriveKContent(tsk: Buffer, table: string, id: string, keyEpoch: number): Buffer {
+  return deriveTasteKey(tsk, `${table}|${id}|${keyEpoch}`, CONTENT_INFO)
+}
+
+function deriveKSync(tsk: Buffer, spaceId: string): Buffer {
+  return deriveTasteKey(tsk, spaceId, SYNC_INFO)
+}
 
 export interface TasteImportResult {
   readonly imported: number
@@ -79,16 +123,33 @@ export interface TasteStoreOptions {
 
 export class TasteStore {
   private payload: TasteStorePayloadV1 | null = null
+  private tsk: Buffer | null = null
+  private keyEpoch = 1
 
   constructor(private readonly options: TasteStoreOptions) {}
 
   public open(): void {
-    const payload = this.readPayloadFromDisk()
-    this.payload = payload ?? this.createEmptyPayload()
+    const file = this.readFileFromDisk()
+    if (!file) {
+      this.payload = this.createEmptyPayload()
+      this.tsk = randomBytes(32)
+      this.keyEpoch = 1
+      return
+    }
+    this.loadFromFile(file)
   }
 
   public isOpen(): boolean {
     return this.payload !== null
+  }
+
+  public isUnlocked(): boolean {
+    return this.payload !== null && this.tsk !== null
+  }
+
+  public close(): void {
+    this.payload = null
+    this.tsk = null
   }
 
   public getSpaceId(): string {
@@ -208,22 +269,33 @@ export class TasteStore {
 
   public exportEnvelope(): TasteExportEnvelopeV1 {
     const payload = this.requirePayload()
-    const envelope = {
-      format: 'chatsy-taste',
-      version: 1,
+    const tsk = this.requireTsk()
+    const objectId = `obj_${randomUUID()}`
+    const exportPayload: TasteExportPayloadV1 = {
       exportedAt: new Date().toISOString(),
+      preferences: payload.preferences,
+      history: payload.history,
+      conflicts: payload.conflicts,
+      revocations: payload.revocations
+    }
+    const parsedPayload = TasteExportPayloadV1Schema.safeParse(exportPayload)
+    if (!parsedPayload.success) {
+      throw new TasteStoreError('TASTE_VALIDATION_FAILED', 'export payload rejected by allowlist')
+    }
+    const sealed = sealTastePayload(
+      deriveKSync(tsk, payload.spaceId),
+      JSON.stringify(parsedPayload.data),
+      objectAad(payload.spaceId, objectId, this.keyEpoch)
+    )
+    const parsed = TasteExportEnvelopeV1Schema.safeParse({
+      format: 'chatsy-taste',
+      version: 2,
       spaceId: payload.spaceId,
-      payload: {
-        preferences: payload.preferences,
-        history: payload.history,
-        conflicts: payload.conflicts,
-        revocations: payload.revocations
-      }
-    }
-    const parsed = TasteExportEnvelopeV1Schema.safeParse(envelope)
-    if (!parsed.success) {
-      throw new TasteStoreError('TASTE_VALIDATION_FAILED', 'export envelope rejected by allowlist')
-    }
+      keyEpoch: this.keyEpoch,
+      objectId,
+      sealed
+    })
+    if (!parsed.success) throw new TasteStoreError('TASTE_VALIDATION_FAILED', 'export envelope rejected')
     return parsed.data
   }
 
@@ -232,21 +304,65 @@ export class TasteStore {
     if (!parsed.success) throw new TasteStoreError('TASTE_VALIDATION_FAILED', 'import envelope invalid')
     const incoming = parsed.data
     const payload = this.requirePayload()
+    const tsk = this.requireTsk()
+    if (incoming.spaceId !== payload.spaceId) {
+      throw new TasteStoreError('TASTE_VALIDATION_FAILED', 'import spaceId does not match this Taste Space')
+    }
+    let plaintext: string
+    try {
+      plaintext = openTastePayload(
+        deriveKSync(tsk, payload.spaceId),
+        incoming.sealed,
+        objectAad(incoming.spaceId, incoming.objectId, incoming.keyEpoch)
+      )
+    } catch {
+      throw new TasteStoreError('TASTE_VALIDATION_FAILED', 'import envelope failed authentication')
+    }
+    const importPayload = TasteExportPayloadV1Schema.safeParse(JSON.parse(plaintext))
+    if (!importPayload.success) throw new TasteStoreError('TASTE_VALIDATION_FAILED', 'import payload rejected')
     if (mode === 'replace') {
       payload.preferences = []
       payload.history = []
       payload.conflicts = []
       payload.revocations = []
     }
+
+    const revokedIds = new Set(payload.revocations.map((revocation) => revocation.preferenceId))
+    for (const revocation of importPayload.data.revocations) {
+      revokedIds.add(revocation.preferenceId)
+      if (!payload.revocations.some((item) => item.revocationId === revocation.revocationId)) {
+        payload.revocations.push(revocation)
+      }
+      const index = payload.preferences.findIndex((item) => item.preferenceId === revocation.preferenceId)
+      if (index >= 0 && payload.preferences[index].status !== 'revoked') {
+        const current = payload.preferences[index]
+        payload.preferences[index] = {
+          ...current,
+          status: 'revoked',
+          revision: current.revision + 1,
+          updatedAt: new Date().toISOString()
+        }
+        payload.history.push(this.createHistory(revocation.preferenceId, current.revision + 1, 'revoke', 'migration'))
+      }
+    }
+
     let imported = 0
     let conflicts = 0
     let ignored = 0
-    for (const record of incoming.payload.preferences) {
+    for (const record of importPayload.data.preferences) {
+      if (revokedIds.has(record.preferenceId)) {
+        ignored += 1
+        continue
+      }
       const local = payload.preferences.find((item) => item.preferenceId === record.preferenceId)
       if (!local) {
         payload.preferences.push({ ...record, revision: record.revision + 1, updatedAt: new Date().toISOString() })
         payload.history.push(this.createHistory(record.preferenceId, record.revision + 1, 'import', 'migration'))
         imported += 1
+        continue
+      }
+      if (local.status === 'revoked') {
+        ignored += 1
         continue
       }
       if (record.revision > local.revision) {
@@ -278,31 +394,102 @@ export class TasteStore {
   }
 
   public createSnapshot(snapshotPath: string): void {
-    const payload = this.requirePayload()
-    const sealed = sealTastePayload(this.requireKey(), JSON.stringify(payload), TASTE_STORE_AAD)
-    this.writeEnvelope(snapshotPath, sealed)
+    this.save()
+    fs.copyFileSync(this.options.filePath, snapshotPath)
   }
 
   public restoreFromSnapshot(snapshotPath: string): void {
-    const payload = this.readPayloadFromDiskAt(snapshotPath)
-    if (!payload) throw new TasteStoreError('TASTE_STORE_CORRUPT', 'snapshot not found')
-    this.payload = payload
+    const file = this.readFileFromDiskAt(snapshotPath)
+    if (!file) throw new TasteStoreError('TASTE_STORE_CORRUPT', 'snapshot not found')
+    this.loadFromFile(file)
     this.save()
   }
 
   public recoverFromBackup(): boolean {
     const backupPath = `${this.options.filePath}.bak`
     if (!fs.existsSync(backupPath)) return false
-    const payload = this.readPayloadFromDiskAt(backupPath)
-    if (!payload) return false
-    this.payload = payload
+    const file = this.readFileFromDiskAt(backupPath)
+    if (!file) return false
+    this.loadFromFile(file)
     this.save()
     return true
+  }
+
+  private loadFromFile(file: TasteStoreFileV2): void {
+    const dek = this.requireKey()
+    const kek = deriveKekLocal(dek, file.spaceId)
+    let tsk: Buffer
+    try {
+      tsk = Buffer.from(openTastePayload(kek, file.wrappedTsk, keyboxAad(file.spaceId, file.keyEpoch)), 'base64')
+    } catch {
+      throw new TasteStoreError('TASTE_STORE_CORRUPT', 'TASTE root key could not be unwrapped')
+    }
+    if (tsk.length !== 32) throw new TasteStoreError('TASTE_STORE_CORRUPT', 'TASTE root key is invalid')
+
+    const preferences: TastePreferenceRecordV1[] = []
+    const history: TasteHistoryEntryV1[] = []
+    const conflicts: TasteConflictV1[] = []
+    const revocations: TasteRevocationV1[] = []
+    for (const record of file.records) {
+      let plaintext: string
+      try {
+        plaintext = openTastePayload(
+          deriveKContent(tsk, record.table, record.id, file.keyEpoch),
+          record.sealed,
+          recordAad(file.spaceId, record.table, record.id, file.keyEpoch)
+        )
+      } catch {
+        throw new TasteStoreError('TASTE_STORE_CORRUPT', 'TASTE record failed authentication')
+      }
+      const json: unknown = JSON.parse(plaintext)
+      switch (record.table) {
+        case 'preference': {
+          const parsedRecord = TastePreferenceRecordV1Schema.safeParse(json)
+          if (!parsedRecord.success) throw new TasteStoreError('TASTE_VALIDATION_FAILED', 'preference rejected')
+          preferences.push(parsedRecord.data)
+          break
+        }
+        case 'history': {
+          const parsedRecord = TasteHistoryEntryV1Schema.safeParse(json)
+          if (!parsedRecord.success) throw new TasteStoreError('TASTE_VALIDATION_FAILED', 'history rejected')
+          history.push(parsedRecord.data)
+          break
+        }
+        case 'conflict': {
+          const parsedRecord = TasteConflictV1Schema.safeParse(json)
+          if (!parsedRecord.success) throw new TasteStoreError('TASTE_VALIDATION_FAILED', 'conflict rejected')
+          conflicts.push(parsedRecord.data)
+          break
+        }
+        case 'revocation': {
+          const parsedRecord = TasteRevocationV1Schema.safeParse(json)
+          if (!parsedRecord.success) throw new TasteStoreError('TASTE_VALIDATION_FAILED', 'revocation rejected')
+          revocations.push(parsedRecord.data)
+          break
+        }
+      }
+    }
+    this.tsk = tsk
+    this.keyEpoch = file.keyEpoch
+    this.payload = {
+      spaceId: file.spaceId,
+      revision: file.revision,
+      updatedAt: file.updatedAt,
+      preferences,
+      history,
+      conflicts,
+      revocations
+    }
   }
 
   private requirePayload(): TasteStorePayloadV1 {
     if (!this.payload) throw new TasteStoreError('TASTE_LOCKED', 'TASTE store is not open')
     return this.payload
+  }
+
+  private requireTsk(): Buffer {
+    if (!this.tsk) throw new TasteStoreError('TASTE_LOCKED', 'TASTE root key is unavailable')
+    return this.tsk
   }
 
   private requireKey(): Buffer {
@@ -322,7 +509,7 @@ export class TasteStore {
 
   private createEmptyPayload(): TasteStorePayloadV1 {
     return {
-      spaceId: randomUUID(),
+      spaceId: `tsp_${randomUUID()}`,
       revision: 0,
       updatedAt: new Date().toISOString(),
       preferences: [],
@@ -354,11 +541,11 @@ export class TasteStore {
     payload.updatedAt = new Date().toISOString()
   }
 
-  private readPayloadFromDisk(): TasteStorePayloadV1 | null {
-    return this.readPayloadFromDiskAt(this.options.filePath)
+  private readFileFromDisk(): TasteStoreFileV2 | null {
+    return this.readFileFromDiskAt(this.options.filePath)
   }
 
-  private readPayloadFromDiskAt(filePath: string): TasteStorePayloadV1 | null {
+  private readFileFromDiskAt(filePath: string): TasteStoreFileV2 | null {
     if (!fs.existsSync(filePath)) return null
     let raw: string
     try {
@@ -372,45 +559,54 @@ export class TasteStore {
     } catch {
       throw new TasteStoreError('TASTE_STORE_CORRUPT', 'TASTE store is not valid JSON')
     }
-    const file = TasteStoreFileV1Schema.safeParse(parsedJson)
+    const file = TasteStoreFileV2Schema.safeParse(parsedJson)
     if (!file.success) throw new TasteStoreError('TASTE_STORE_VERSION_UNSUPPORTED', 'unsupported TASTE store file')
-    let plaintext: string
-    try {
-      plaintext = openTastePayload(this.requireKey(), file.data.sealed, TASTE_STORE_AAD)
-    } catch (error) {
-      if (error instanceof TasteStoreError) throw error
-      throw new TasteStoreError('TASTE_STORE_CORRUPT', 'TASTE store could not be decrypted')
-    }
-    let payloadJson: unknown
-    try {
-      payloadJson = JSON.parse(plaintext)
-    } catch {
-      throw new TasteStoreError('TASTE_STORE_CORRUPT', 'TASTE payload is not valid JSON')
-    }
-    const payload = TasteStorePayloadV1Schema.safeParse(payloadJson)
-    if (!payload.success) throw new TasteStoreError('TASTE_VALIDATION_FAILED', 'TASTE payload rejected')
-    return payload.data
+    return file.data
   }
 
   private save(): void {
     const payload = this.requirePayload()
-    const sealed = sealTastePayload(this.requireKey(), JSON.stringify(payload), TASTE_STORE_AAD)
+    const tsk = this.requireTsk()
+    const dek = this.requireKey()
+    const wrappedTsk = sealTastePayload(
+      deriveKekLocal(dek, payload.spaceId),
+      tsk.toString('base64'),
+      keyboxAad(payload.spaceId, this.keyEpoch)
+    )
+    const records: TasteStoreFileV2['records'] = []
+    const sealRecord = (table: string, id: string, value: unknown) => {
+      records.push({
+        id,
+        table: table as 'preference' | 'history' | 'conflict' | 'revocation',
+        sealed: sealTastePayload(
+          deriveKContent(tsk, table, id, this.keyEpoch),
+          JSON.stringify(value),
+          recordAad(payload.spaceId, table, id, this.keyEpoch)
+        )
+      })
+    }
+    for (const record of payload.preferences) sealRecord('preference', record.preferenceId, record)
+    for (const record of payload.history) sealRecord('history', record.historyId, record)
+    for (const record of payload.conflicts) sealRecord('conflict', record.conflictId, record)
+    for (const record of payload.revocations) sealRecord('revocation', record.revocationId, record)
+
+    const file: TasteStoreFileV2 = {
+      format: TASTE_STORE_FORMAT,
+      version: TASTE_STORE_VERSION,
+      spaceId: payload.spaceId,
+      keyEpoch: this.keyEpoch,
+      revision: payload.revision,
+      updatedAt: payload.updatedAt,
+      wrappedTsk,
+      records
+    }
     const target = this.options.filePath
     fs.mkdirSync(path.dirname(target), { recursive: true })
     if (fs.existsSync(target)) {
       fs.copyFileSync(target, `${target}.bak`)
     }
-    this.writeEnvelope(target, sealed)
-  }
-
-  private writeEnvelope(target: string, sealed: TasteSealedPayload): void {
-    const envelope = {
-      format: TASTE_STORE_FORMAT,
-      version: TASTE_STORE_VERSION,
-      sealed
-    }
     const temp = `${target}.${process.pid}.tmp`
-    fs.writeFileSync(temp, JSON.stringify(envelope), 'utf8')
+    fs.writeFileSync(temp, JSON.stringify(file), 'utf8')
     fs.renameSync(temp, target)
   }
 }
