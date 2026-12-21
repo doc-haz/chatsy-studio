@@ -60,7 +60,13 @@ final de la misión.
 
 ## 5. Commits locales
 
-{{COMMITS}}
+| Commit | Descripción |
+|---|---|
+| `e2bd7f36d93057f7ad48886ecd3ba0c825e28698` | Seis documentos de MISIÓN 019-C e índices (`docs/README.md`, `ROADMAP.md`) |
+
+El commit de esta actualización del informe es posterior; su hash se muestra en
+`git log -1 -- docs/chatsy/MISSION_019C_REPORT.md`. No se hizo push ni se publicó nada; no se
+modificaron las ramas/worktrees de DIESEL o EXTRA.
 
 ## 6. Controles ejecutados
 
