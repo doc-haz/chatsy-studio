@@ -1,5 +1,5 @@
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router'
-import { ArrowLeft, Check, House, KeyRound } from 'lucide-react'
+import { ArrowLeft, Check, KeyRound, Plug } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -40,8 +40,6 @@ import { PrivacyPolicyLink } from '../privacy/PrivacyPolicyLink'
 type OnboardingStep = 'welcome' | 'provider' | 'select-model'
 type OnboardingCompletionStatus = Exclude<OnboardingProviderSetupStatus, 'pending'>
 type PrivacyChoiceAction = () => void | Promise<void>
-
-export const CHATSY_HOME_ONBOARDING_PROVIDER_ID = 'chatsy-home'
 
 const PESSIMISTIC_PREFERENCE_OPTIONS = { optimistic: false } as const
 const isOnboardingModel = (model: Model) => !isManagedCherryProviderId(model.providerId) && !isNonChatModel(model)
@@ -280,11 +278,10 @@ export default function OnboardingPage() {
                       type="button"
                       size="lg"
                       className="h-11 w-full rounded-xl"
-                      loading={isCompleting}
                       disabled={isUpdatingPrivacy || isCompleting}
-                      onClick={() => openProviderSetup(CHATSY_HOME_ONBOARDING_PROVIDER_ID)}>
-                      <House size={16} />
-                      {t('onboarding.welcome.connect_chatsy_home')}
+                      onClick={() => openProviderSetup()}>
+                      <Plug size={16} />
+                      {t('onboarding.welcome.connect_local_ai')}
                     </Button>
                     <Button
                       type="button"

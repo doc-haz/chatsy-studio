@@ -15,6 +15,8 @@ import {
   type EndpointConfig,
   type EndpointConfigOverride,
   EndpointConfigOverrideSchema,
+  LocalAiProviderSettingsCreateSchema,
+  LocalAiProviderSettingsPatchSchema,
   type Provider,
   type ProviderSettings,
   ProviderSettingsSchema
@@ -48,7 +50,9 @@ const ProviderEndpointConfigsSchema = z.partialRecord(EndpointTypeSchema, Endpoi
 >
 
 /** Provider settings accepted while creating a provider. */
-const ProviderSettingsCreateSchema = ProviderSettingsSchema.partial()
+const ProviderSettingsCreateSchema = ProviderSettingsSchema.extend({
+  localAi: LocalAiProviderSettingsCreateSchema.optional()
+}).partial()
 
 /** RFC 7396 merge patch accepted while updating an existing provider. */
 const ProviderSettingsMergePatchSchema = z.object({
@@ -87,7 +91,8 @@ const ProviderSettingsMergePatchSchema = z.object({
   notes: ProviderSettingsSchema.shape.notes.nullable().optional(),
   isAuthed: ProviderSettingsSchema.shape.isAuthed.nullable().optional(),
   oauthUsername: ProviderSettingsSchema.shape.oauthUsername.nullable().optional(),
-  oauthAvatar: ProviderSettingsSchema.shape.oauthAvatar.nullable().optional()
+  oauthAvatar: ProviderSettingsSchema.shape.oauthAvatar.nullable().optional(),
+  localAi: LocalAiProviderSettingsPatchSchema.nullable().optional()
 })
 
 // ============================================================================

@@ -20,7 +20,23 @@ describe('Mission 004 seeders', () => {
     return rows.find((row) => row.scope === 'default' && row.key === key)?.value
   }
 
-  it('seeds CHATSY HOME as a preconfigured custom OpenAI-compatible provider once', async () => {
+  it('never seeds CHATSY HOME by default on a clean profile', async () => {
+    new ChatsyHomeProviderSeeder().run(dbh.db)
+    const providers = await dbh.db
+      .select()
+      .from(userProviderTable)
+      .where(eq(userProviderTable.providerId, CHATSY_HOME_PROVIDER_ID))
+
+    expect(providers).toHaveLength(0)
+    expect(
+      dbh.sqlite.prepare(`SELECT count(*) as count FROM user_provider WHERE provider_id = 'chatsy-home'`).get()
+    ).toEqual({ count: 0 })
+  })
+
+  it('seeds CHATSY HOME only with the explicit legacy flag and preserves user edits', async () => {
+    await dbh.db
+      .insert(preferenceTable)
+      .values({ scope: 'default', key: 'feature.chatsy_home.legacy_seed.enabled', value: true })
     new ChatsyHomeProviderSeeder().run(dbh.db)
     const [provider] = await dbh.db
       .select()
@@ -36,10 +52,7 @@ describe('Mission 004 seeders', () => {
       isEnabled: true
     })
     expect(provider?.endpointConfigs?.['openai-chat-completions']?.baseUrl).toBe('http://localhost:3000/v1')
-  })
 
-  it('does not overwrite user edits to CHATSY HOME on later runs', async () => {
-    new ChatsyHomeProviderSeeder().run(dbh.db)
     await dbh.db
       .update(userProviderTable)
       .set({
@@ -52,13 +65,13 @@ describe('Mission 004 seeders', () => {
 
     new ChatsyHomeProviderSeeder().run(dbh.db)
 
-    const [provider] = await dbh.db
+    const [edited] = await dbh.db
       .select()
       .from(userProviderTable)
       .where(eq(userProviderTable.providerId, CHATSY_HOME_PROVIDER_ID))
       .limit(1)
-    expect(provider).toMatchObject({ name: 'Mi CHATSY HOME' })
-    expect(provider?.endpointConfigs?.['openai-chat-completions']?.baseUrl).toBe('http://192.168.1.10:3000/v1')
+    expect(edited).toMatchObject({ name: 'Mi CHATSY HOME' })
+    expect(edited?.endpointConfigs?.['openai-chat-completions']?.baseUrl).toBe('http://192.168.1.10:3000/v1')
   })
 
   it('migrates only untouched legacy translate defaults to es-MX', async () => {

@@ -34,6 +34,13 @@ import {
 } from '@data/services/utils/singleFileRef'
 import { loggerService } from '@logger'
 import {
+  LocalAiValidationError,
+  sanitizeProviderSettingsForRenderer,
+  validateAuthConfigForLocalAi,
+  validateEndpointConfigs,
+  validateLocalAiProviderSettings
+} from '@main/features/localAi/settings'
+import {
   decodeProviderApiKeys,
   decodeProviderAuthConfig,
   encodeProviderApiKeys,
@@ -167,6 +174,17 @@ function assertManagedCherryProviderMutationAllowed(providerId: string, operatio
   }
 
   throw DataApiErrorFactory.invalidOperation(operation, 'managed Cherry provider cannot be modified')
+}
+
+function assertValidLocalAiMutation(validate: () => void): void {
+  try {
+    validate()
+  } catch (error) {
+    if (error instanceof LocalAiValidationError) {
+      throw DataApiErrorFactory.validation({ [error.field]: [error.message] })
+    }
+    throw error
+  }
 }
 
 function assertProviderAvailable<T extends ProviderIdentity>(
@@ -510,7 +528,15 @@ class ProviderService {
       throw DataApiErrorFactory.invalidOperation(`create provider ${dto.providerId}`, 'provider is retired')
     }
     assertManagedCherryProviderMutationAllowed(dto.providerId, `create provider ${dto.providerId}`)
+    assertValidLocalAiMutation(() => {
+      validateEndpointConfigs(dto.endpointConfigs)
+      validateLocalAiProviderSettings(dto.providerSettings)
+      if (dto.providerSettings?.localAi) {
+        validateAuthConfigForLocalAi(dto.authConfig)
+      }
+    })
 
+    const sanitizedProviderSettings = sanitizeProviderSettingsForRenderer(dto.providerSettings)
     const endpointConfigs = projectEndpointConfigOverrides(
       dto.endpointConfigs,
       dto.providerId,
@@ -538,7 +564,7 @@ class ProviderService {
             defaultChatEndpoint,
             apiKeys: encodeProviderApiKeys(dto.providerId, dto.apiKeys ?? []),
             authConfig: encodeProviderAuthConfig(dto.providerId, dto.authConfig ?? null),
-            providerSettings: dto.providerSettings ?? null,
+            providerSettings: sanitizedProviderSettings ?? null,
             isEnabled: false
           }
           return insertWithOrderKey(tx, userProviderTable, values, {
@@ -577,6 +603,7 @@ class ProviderService {
         .select({
           ...providerAvailabilityColumns,
           endpointConfigs: userProviderTable.endpointConfigs,
+          authConfig: userProviderTable.authConfig,
           providerSettings: userProviderTable.providerSettings
         })
         .from(userProviderTable)
@@ -616,13 +643,28 @@ class ProviderService {
         updates.defaultChatEndpoint =
           dto.defaultChatEndpoint === presetMetadata?.defaultChatEndpoint ? null : dto.defaultChatEndpoint
       }
+      if (dto.endpointConfigs !== undefined) {
+        assertValidLocalAiMutation(() => validateEndpointConfigs(dto.endpointConfigs))
+      }
       if (dto.providerSettings !== undefined) {
+        const sanitizedPatch = sanitizeProviderSettingsForRenderer(dto.providerSettings)
         updates.providerSettings = applyJsonMergePatch(
           current.providerSettings,
-          dto.providerSettings
+          sanitizedPatch
         ) as Partial<ProviderSettings>
         if (updates.providerSettings?.billing) ProviderBillingSchema.parse(updates.providerSettings.billing)
       }
+      const effectiveSettings = dto.providerSettings !== undefined ? updates.providerSettings : current.providerSettings
+      assertValidLocalAiMutation(() => {
+        validateLocalAiProviderSettings(effectiveSettings)
+        if (effectiveSettings?.localAi) {
+          const effectiveAuthConfig =
+            dto.authConfig !== undefined
+              ? dto.authConfig
+              : decodeProviderAuthConfig(providerId, current.authConfig, true)
+          validateAuthConfigForLocalAi(effectiveAuthConfig)
+        }
+      })
 
       if (dto.isEnabled !== undefined) updates.isEnabled = dto.isEnabled
 

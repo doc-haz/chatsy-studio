@@ -29,6 +29,7 @@ import { type FileObservationEventSchemas, fileObservationRequestSchemas } from 
 import { fileProcessingRequestSchemas } from './fileProcessing'
 import { hermesDashboardRequestSchemas } from './hermesDashboard'
 import { knowledgeRequestSchemas } from './knowledge'
+import { localAiRequestSchemas } from './localAi'
 import { localModelRequestSchemas } from './localModel'
 import { type McpEventSchemas, mcpRequestSchemas } from './mcp'
 import { type MiniAppEventSchemas, miniAppRequestSchemas } from './miniApp'
@@ -100,6 +101,7 @@ export const ipcRequestSchemas = {
   ...fileObservationRequestSchemas,
   ...fileProcessingRequestSchemas,
   ...knowledgeRequestSchemas,
+  ...localAiRequestSchemas,
   ...localModelRequestSchemas,
   ...mcpRequestSchemas,
   ...miniAppRequestSchemas,

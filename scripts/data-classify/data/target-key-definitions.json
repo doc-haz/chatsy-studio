@@ -6,6 +6,48 @@
   },
   "definitions": [
     {
+      "targetKey": "feature.local_ai.enabled",
+      "type": "boolean",
+      "defaultValue": false,
+      "status": "classified",
+      "description": "LOCAL AI master feature flag (MISIÓN 022); disabled by default until gates G2/G7 authorize activation"
+    },
+    {
+      "targetKey": "feature.local_ai.wizard.enabled",
+      "type": "boolean",
+      "defaultValue": false,
+      "status": "classified",
+      "description": "LOCAL AI Connection Wizard feature flag; disabled by default"
+    },
+    {
+      "targetKey": "feature.local_ai.diagnostics.enabled",
+      "type": "boolean",
+      "defaultValue": false,
+      "status": "classified",
+      "description": "LOCAL AI diagnostics feature flag; disabled by default"
+    },
+    {
+      "targetKey": "feature.local_ai.capability_probes.enabled",
+      "type": "boolean",
+      "defaultValue": false,
+      "status": "classified",
+      "description": "LOCAL AI capability probes feature flag; disabled by default"
+    },
+    {
+      "targetKey": "feature.local_ai.chatsy_home_migration.enabled",
+      "type": "boolean",
+      "defaultValue": false,
+      "status": "classified",
+      "description": "Explicit in-place CHATSY HOME legacy provider migration feature flag; disabled by default"
+    },
+    {
+      "targetKey": "feature.chatsy_home.legacy_seed.enabled",
+      "type": "boolean",
+      "defaultValue": false,
+      "status": "classified",
+      "description": "Legacy CHATSY HOME seeder opt-in; disabled by default so clean profiles never seed CHATSY HOME"
+    },
+    {
       "targetKey": "feature.api_gateway.lan_http_enabled",
       "type": "boolean",
       "defaultValue": false,

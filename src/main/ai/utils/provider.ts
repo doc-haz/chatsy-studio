@@ -1,6 +1,8 @@
 import { providerRegistryService } from '@data/services/ProviderRegistryService'
 import { providerService } from '@data/services/ProviderService'
 import { TOKEN_DANCE_APP_URL } from '@main/ai/provider/constants'
+import { sanitizeLocalAiExtraHeaders } from '@main/features/localAi/auth'
+import { resolveLocalAiProviderAuth } from '@main/features/localAi/providerAuth'
 import { defaultAppHeaders, mergeHeaders, openRouterAppHeaders } from '@main/utils/http'
 import { ENDPOINT_TYPE, type EndpointType } from '@shared/data/types/model'
 import type { Provider } from '@shared/data/types/provider'
@@ -96,6 +98,15 @@ export function getProviderAppHeaders(provider: Provider): Record<string, string
 }
 
 export function defaultHeaders(provider: Provider): Record<string, string> {
+  if (provider.settings?.localAi) {
+    const { authConfig, resolution } = resolveLocalAiProviderAuth(provider)
+    const authHeaderName = authConfig?.type === 'api-key' ? authConfig.headerName : undefined
+    return mergeHeaders(
+      getProviderAppHeaders(provider),
+      sanitizeLocalAiExtraHeaders(getExtraHeaders(provider), authHeaderName),
+      resolution.headers
+    )
+  }
   const apiKey = providerService.getRotatedApiKey(provider.id)
   return mergeHeaders(
     getProviderAppHeaders(provider),

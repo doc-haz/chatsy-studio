@@ -23,6 +23,9 @@ import {
   ServerToolConfigSchema
 } from '@cherrystudio/provider-registry'
 
+import { LOCAL_AI_ENGINE_HINTS } from '../localAi/localAiDefaults'
+import { TransportTimeoutsSchema } from './localAiContract'
+import { NetworkGrantSchema, NetworkTransportClassSchema } from './networkPolicy'
 import { ProviderBillingSchema } from './providerBilling'
 
 export type { ServerTool, ServerToolConfig }
@@ -158,6 +161,79 @@ export const ANTHROPIC_CACHE_TTL_OPTIONS = ['5m', '1h'] as const
 const AnthropicCacheTtlSchema = z.enum(ANTHROPIC_CACHE_TTL_OPTIONS)
 export type AnthropicCacheTtl = z.infer<typeof AnthropicCacheTtlSchema>
 
+export const LocalAiEngineHintSchema = z.enum(LOCAL_AI_ENGINE_HINTS)
+export type LocalAiEngineHint = z.infer<typeof LocalAiEngineHintSchema>
+
+export const LOCAL_AI_MIGRATION_CLASSIFICATIONS = ['PRISTINE_SEED', 'CUSTOM_OR_REFERENCED', 'AMBIGUA'] as const
+
+export const LocalAiMigrationClassificationSchema = z.enum(LOCAL_AI_MIGRATION_CLASSIFICATIONS)
+export type LocalAiMigrationClassification = z.infer<typeof LocalAiMigrationClassificationSchema>
+
+/**
+ * LOCAL AI metadata persisted under `providerSettings.localAi`.
+ * Never holds secrets, URLs with credentials, or runtime transport-class truth.
+ */
+export const LocalAiProviderSettingsSchema = z.strictObject({
+  engineHint: LocalAiEngineHintSchema.optional(),
+  createdBy: z.enum(['local-ai-wizard', 'manual', 'migration']).optional(),
+  timeouts: TransportTimeoutsSchema.partial().optional(),
+  /** OD-06: LOCAL ONLY scope; fallback is never automatic. */
+  localOnly: z.boolean().optional(),
+  /** Migration provenance markers (written in main, never accepted from renderer PATCHes). */
+  migratedFrom: z.literal('chatsy-home').optional(),
+  migratedAt: z.iso.datetime().optional(),
+  migrationClassification: LocalAiMigrationClassificationSchema.optional(),
+  /** Explicit per-provider+origin network consent, written only by main. */
+  networkGrants: z.array(NetworkGrantSchema).optional(),
+  /** Last sanitized probe classification (not persisted truth for runtime policy). */
+  lastProbe: z
+    .strictObject({
+      at: z.iso.datetime(),
+      origin: z.string().min(1),
+      transportClass: NetworkTransportClassSchema,
+      ok: z.boolean()
+    })
+    .optional()
+})
+
+export type LocalAiProviderSettings = z.infer<typeof LocalAiProviderSettingsSchema>
+
+/** Renderer-writable subset of LOCAL AI settings (create DTO). */
+export const LocalAiProviderSettingsCreateSchema = LocalAiProviderSettingsSchema.omit({
+  migratedFrom: true,
+  migratedAt: true,
+  migrationClassification: true,
+  networkGrants: true,
+  lastProbe: true
+})
+
+/**
+ * Merge-patch shape accepted by the Data API. It mirrors the full LOCAL AI
+ * settings shape for runtime echo compatibility; ProviderService strips every
+ * non-writable field (migration markers, network grants, lastProbe) before
+ * merging, so renderers cannot forge consent or migration provenance.
+ */
+export const LocalAiProviderSettingsPatchSchema = z.object({
+  engineHint: LocalAiEngineHintSchema.nullable().optional(),
+  createdBy: z.enum(['local-ai-wizard', 'manual', 'migration']).nullable().optional(),
+  timeouts: z
+    .object({
+      connectMs: z.number().int().positive().nullable().optional(),
+      firstByteMs: z.number().int().positive().nullable().optional(),
+      idleMs: z.number().int().positive().nullable().optional(),
+      totalMs: z.number().int().positive().nullable().optional(),
+      discoveryMs: z.number().int().positive().nullable().optional()
+    })
+    .nullable()
+    .optional(),
+  localOnly: z.boolean().nullable().optional(),
+  migratedFrom: z.literal('chatsy-home').nullable().optional(),
+  migratedAt: z.string().nullable().optional(),
+  migrationClassification: LocalAiMigrationClassificationSchema.nullable().optional(),
+  networkGrants: z.array(NetworkGrantSchema).nullable().optional(),
+  lastProbe: LocalAiProviderSettingsSchema.shape.lastProbe.nullable().optional()
+})
+
 export const ProviderSettingsSchema = z.object({
   billing: ProviderBillingSchema.optional(),
   streamOptions: z
@@ -194,7 +270,10 @@ export const ProviderSettingsSchema = z.object({
   // GitHub Copilot auth state (stored here because v2 Provider has no isAuthed column)
   isAuthed: z.boolean().optional(),
   oauthUsername: z.string().optional(),
-  oauthAvatar: z.string().optional()
+  oauthAvatar: z.string().optional(),
+
+  // MISIÓN 022 — LOCAL AI metadata (never secrets; see LocalAiProviderSettingsSchema)
+  localAi: LocalAiProviderSettingsSchema.optional()
 })
 
 export type ProviderSettings = z.infer<typeof ProviderSettingsSchema>

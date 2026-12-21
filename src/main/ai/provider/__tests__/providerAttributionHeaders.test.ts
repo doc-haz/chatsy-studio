@@ -222,34 +222,34 @@ describe('provider attribution headers on the chat request boundary', () => {
     expect(headers.get('x-title')).toBe(APP_NAME)
   })
 
-  it('keeps CHATSY HOME independent from automatic CHATSY STUDIO attribution and honors its own headers', async () => {
-    const chatsyHome = makeProvider({
-      id: 'chatsy-home',
-      name: 'CHATSY HOME',
+  it('keeps custom local providers independent from automatic CHATSY STUDIO attribution and honors their own headers', async () => {
+    const customLocal = makeProvider({
+      id: 'local-test-gateway',
+      name: 'Local Test Gateway',
       presetProviderId: undefined,
       defaultChatEndpoint: ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS,
       endpointConfigs: {
         [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]: {
-          baseUrl: 'http://localhost:3000/v1',
+          baseUrl: 'http://127.0.0.1:18080/v1',
           adapterFamily: 'openai-compatible'
         }
       }
     })
 
-    const automatic = await captureRequestHeaders(chatsyHome)
+    const automatic = await captureRequestHeaders(customLocal)
     expect(automatic.has('http-referer')).toBe(false)
     expect(automatic.has('x-title')).toBe(false)
     expect(automatic.has('x-openrouter-title')).toBe(false)
 
     const explicit = await captureRequestHeaders({
-      ...chatsyHome,
+      ...customLocal,
       settings: {
-        ...chatsyHome.settings,
-        extraHeaders: { 'HTTP-Referer': 'http://localhost:3000', 'X-Title': 'CHATSY HOME' }
+        ...customLocal.settings,
+        extraHeaders: { 'HTTP-Referer': 'http://127.0.0.1:18080', 'X-Title': 'Local Test Gateway' }
       }
     })
-    expect(explicit.get('http-referer')).toBe('http://localhost:3000')
-    expect(explicit.get('x-title')).toBe('CHATSY HOME')
+    expect(explicit.get('http-referer')).toBe('http://127.0.0.1:18080')
+    expect(explicit.get('x-title')).toBe('Local Test Gateway')
     expect(explicit.has('x-openrouter-title')).toBe(false)
   })
 })

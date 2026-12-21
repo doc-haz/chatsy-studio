@@ -31,6 +31,7 @@ import { fileObservationHandlers } from './fileObservation'
 import { fileProcessingHandlers } from './fileProcessing'
 import { hermesDashboardHandlers } from './hermesDashboard'
 import { knowledgeHandlers } from './knowledge'
+import { localAiHandlers } from './localAi'
 import { localModelHandlers } from './localModel'
 import { mcpHandlers } from './mcp'
 import { miniAppHandlers } from './miniApp'
@@ -103,6 +104,7 @@ export const ipcHandlers: IpcHandlersFor<IpcRequestSchemas> = {
   ...fileProcessingHandlers,
   ...hermesDashboardHandlers,
   ...knowledgeHandlers,
+  ...localAiHandlers,
   ...localModelHandlers,
   ...mcpHandlers,
   ...miniAppHandlers,

@@ -28,7 +28,6 @@ import { useProviderDelete } from './useProviderDelete'
 import { type ProviderCreationContext, type SubmitProviderEditorParams, useProviderEditor } from './useProviderEditor'
 
 const PREFERRED_PROVIDER_IDS = new Set([
-  'chatsy-home',
   'commandcode',
   'opencode',
   'ollama',

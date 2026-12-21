@@ -10,6 +10,10 @@ import { application } from '@application'
 import { formatPrivateKey, hasProviderConfig, type StringKeys } from '@cherrystudio/ai-core/provider'
 import type { CherryInProviderSettings } from '@cherrystudio/ai-sdk-provider'
 import { providerService, type ResolvedProviderApiKey } from '@main/data/services/ProviderService'
+import { stripAuthLikeHeaders } from '@main/features/localAi/auth'
+import { resolveLocalAiProviderAuth } from '@main/features/localAi/providerAuth'
+import { createLocalAiFetch } from '@main/features/localAi/security/localAiFetch'
+import { resolveEffectiveLocalAiTimeouts } from '@main/features/localAi/settings'
 import { copilotService } from '@main/services/CopilotService'
 import { mergeHeaders } from '@main/utils/http'
 import { CHERRYAI_PROVIDER_ID, isManagedCherryCloudModel } from '@shared/data/presets/cherryai'
@@ -476,6 +480,36 @@ export async function resolveProviderAiSdkConfig(
   }
 
   const { config } = resolved
+  if (provider.settings?.localAi) {
+    const settings = config.providerSettings as {
+      apiKey?: string
+      headers?: Record<string, string | undefined>
+      fetch?: typeof globalThis.fetch
+    } & Record<string, unknown>
+    const existingKey = typeof settings.apiKey === 'string' ? settings.apiKey : ''
+    const { authConfig, resolution } = resolveLocalAiProviderAuth(provider, {
+      resolvedApiKey: options?.routeOnly ? undefined : existingKey,
+      routeOnly: options?.routeOnly
+    })
+    const authHeaderName = authConfig?.type === 'api-key' ? authConfig.headerName : undefined
+    const cleanHeaders = stripAuthLikeHeaders(
+      Object.fromEntries(
+        Object.entries(settings.headers ?? {}).filter(
+          (entry): entry is [string, string] => typeof entry[1] === 'string'
+        )
+      ),
+      authHeaderName
+    )
+    settings.headers = { ...cleanHeaders, ...resolution.headers }
+    settings.apiKey = resolution.sdkApiKey
+    if (!options?.routeOnly) {
+      settings.fetch = createLocalAiFetch({
+        providerId: provider.id,
+        timeouts: resolveEffectiveLocalAiTimeouts(provider.settings),
+        grants: provider.settings.localAi.networkGrants ?? []
+      })
+    }
+  }
   // Preserve provider-specific wrappers and the one-shot reasoning fallback (#24593).
   const baseFetch = withReasoningParamFallback(config.providerSettings.fetch ?? customFetch)
   // Other adapters can silently finish empty streams after removing heartbeats.

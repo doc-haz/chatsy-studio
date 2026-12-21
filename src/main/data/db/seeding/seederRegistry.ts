@@ -2,7 +2,6 @@ import type { ISeeder } from '../types'
 import { AgentSessionMessageTreeSeeder } from './seeders/AgentSessionMessageTreeSeeder'
 import { BrowserCapabilityUpgradeSeeder } from './seeders/browserCapabilityUpgradeSeeder'
 import { BuiltinMcpServerSeeder } from './seeders/builtinMcpServerSeeder'
-import { ChatsyHomeProviderSeeder } from './seeders/ChatsyHomeProviderSeeder'
 import { ChatsyIdentityUpgradeSeeder } from './seeders/ChatsyIdentityUpgradeSeeder'
 import { ChatsyOfficialAnnouncementDisableSeeder } from './seeders/ChatsyOfficialAnnouncementDisableSeeder'
 import { ChatsyTranslateDefaultUpgradeSeeder } from './seeders/ChatsyTranslateDefaultUpgradeSeeder'
@@ -46,7 +45,8 @@ export const seeders: ISeeder[] = [
   new BrowserCapabilityUpgradeSeeder(),
   new LegacyFileCleanupPolicySeeder(),
   new PresetProviderSeeder(),
-  new ChatsyHomeProviderSeeder(),
+  // MISIÓN 022: CHATSY HOME is not seeded on clean profiles. The legacy seeder
+  // remains opt-in only and is no longer registered here.
   new PoeChatEndpointUpgradeSeeder(),
   new CherryAiDefaultModelSeeder(),
   new CherryAssistantSeeder(),

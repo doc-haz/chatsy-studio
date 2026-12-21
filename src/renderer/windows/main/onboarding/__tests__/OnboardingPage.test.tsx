@@ -785,22 +785,23 @@ describe('OnboardingPage', () => {
     await waitFor(() => expect(MockUsePreferenceUtils.getPreferenceValue('app.language')).toBe('zh-CN'))
   })
 
-  it('opens provider setup for CHATSY HOME from the welcome action', async () => {
+  it('opens generic provider setup from the local AI welcome action', async () => {
     render(<OnboardingPage />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'onboarding.welcome.connect_chatsy_home' }))
+    fireEvent.click(screen.getByRole('button', { name: 'onboarding.welcome.connect_local_ai' }))
 
     expect(await screen.findByTestId('provider-settings')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /login_cherryin/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /login_cherry_cloud/ })).not.toBeInTheDocument()
   })
 
-  it('does not require external accounts on the welcome screen', () => {
+  it('does not require external accounts nor offer a CHATSY HOME CTA on the welcome screen', () => {
     render(<OnboardingPage />)
 
-    expect(screen.getByRole('button', { name: 'onboarding.welcome.connect_chatsy_home' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'onboarding.welcome.connect_local_ai' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'onboarding.welcome.setup_providers' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'onboarding.welcome.continue_without_setup' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'onboarding.welcome.connect_chatsy_home' })).not.toBeInTheDocument()
     expect(screen.queryByText(/onboarding\.welcome\.login_cherry/)).not.toBeInTheDocument()
   })
 })

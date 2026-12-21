@@ -5,6 +5,7 @@ import {
   Bot,
   Cloud,
   Command,
+  Cpu,
   Crop,
   FileBox,
   FileText,
@@ -74,6 +75,7 @@ export const BUILTIN_TOOLS_GROUP_KEY = 'settings.menuGroups.builtinTools'
 export const settingsMenu: readonly SettingsMenuEntry[] = [
   { route: '/settings/profile', titleKey: 'settings.profile.title', icon: createElement(UserRound) },
   { route: '/settings/provider', titleKey: 'settings.provider.title', icon: createElement(Cloud) },
+  { route: '/settings/local-ai', titleKey: 'settings.localAi.title', icon: createElement(Cpu) },
   {
     route: '/settings/local-agents',
     titleKey: 'local_agents.title',

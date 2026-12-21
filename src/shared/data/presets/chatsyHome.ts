@@ -1,4 +1,8 @@
+/**
+ * Frozen historical provider identifier for in-place migration only.
+ *
+ * CHATSY HOME is NOT a preset, is NOT seeded on clean profiles, and receives no
+ * UI priority or default endpoint. Legacy row shape constants live exclusively
+ * in the legacy seeder and the LOCAL AI migration module.
+ */
 export const CHATSY_HOME_PROVIDER_ID = 'chatsy-home' as const
-export const CHATSY_HOME_PROVIDER_NAME = 'CHATSY HOME' as const
-/** Default OpenAI-compatible endpoint; editable from the provider settings API Host field. */
-export const CHATSY_HOME_DEFAULT_BASE_URL = 'http://localhost:3000/v1' as const

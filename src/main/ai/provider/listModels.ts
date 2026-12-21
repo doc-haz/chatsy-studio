@@ -22,6 +22,11 @@ import * as z from 'zod'
 import { loggerService } from '@logger'
 import { providerRegistryService } from '@main/data/services/ProviderRegistryService'
 import { providerService } from '@main/data/services/ProviderService'
+import { discoverLocalAiModels } from '@main/features/localAi/discovery'
+import { LocalAiTransportError } from '@main/features/localAi/errors'
+import { resolveLocalAiProviderAuth } from '@main/features/localAi/providerAuth'
+import { createLocalAiFetch } from '@main/features/localAi/security/localAiFetch'
+import { resolveEffectiveLocalAiTimeouts } from '@main/features/localAi/settings'
 import { copilotService } from '@main/services/CopilotService'
 import { mergeHeaders } from '@main/utils/http'
 import { OPENAI_CODEX_PROVIDER_ID } from '@shared/data/presets/codex'
@@ -1665,16 +1670,71 @@ const fetchers: ModelFetcher[] = [
 
 // ── Public API ──
 
+async function listLocalAiModels(provider: Provider, signal?: AbortSignal): Promise<ProviderModelListing> {
+  const baseUrl = getBaseUrl(provider)
+  const { resolution } = resolveLocalAiProviderAuth(provider)
+  const timeouts = resolveEffectiveLocalAiTimeouts(provider.settings)
+  const fetchImpl = createLocalAiFetch({
+    providerId: provider.id,
+    timeouts,
+    grants: provider.settings?.localAi?.networkGrants ?? [],
+    discovery: true
+  })
+  const descriptors = await discoverLocalAiModels({
+    baseUrl,
+    engineHint: provider.settings?.localAi?.engineHint,
+    headers: resolution.headers,
+    fetchImpl,
+    signal,
+    maxBytes: 4 * 1024 * 1024
+  })
+  const capabilityMap: Record<string, ModelCapability> = {
+    reasoning: MODEL_CAPABILITY.REASONING,
+    tool_calling: MODEL_CAPABILITY.FUNCTION_CALL,
+    structured_output: MODEL_CAPABILITY.STRUCTURED_OUTPUT,
+    vision: MODEL_CAPABILITY.IMAGE_RECOGNITION,
+    embeddings: MODEL_CAPABILITY.EMBEDDING
+  }
+  const modalityMap: Record<string, (typeof MODALITY)[keyof typeof MODALITY]> = {
+    text: MODALITY.TEXT,
+    image: MODALITY.IMAGE,
+    audio: MODALITY.AUDIO,
+    video: MODALITY.VIDEO,
+    vector: MODALITY.VECTOR
+  }
+  return listing(
+    descriptors.map((descriptor) => {
+      const capabilities = (descriptor.capabilities ?? [])
+        .map((declaration) => capabilityMap[declaration.capability])
+        .filter((capability): capability is ModelCapability => Boolean(capability))
+      const inputModalities = (descriptor.inputModalities ?? [])
+        .map((modality) => modalityMap[modality.toLowerCase()])
+        .filter((modality): modality is (typeof MODALITY)[keyof typeof MODALITY] => Boolean(modality))
+      return toModel(descriptor.wireModelId, provider, {
+        name: descriptor.displayName ?? descriptor.wireModelId,
+        capabilities: [...new Set(capabilities)],
+        supportsStreaming: descriptor.supportsStreaming ?? false,
+        ...(inputModalities.length > 0 ? { inputModalities: [...new Set(inputModalities)] } : {}),
+        ...(descriptor.contextWindow !== undefined ? { contextWindow: descriptor.contextWindow } : {})
+      })
+    })
+  )
+}
+
 export async function listModels(
   provider: Provider,
   abortSignal?: AbortSignal,
   options?: { throwOnError?: boolean }
 ): Promise<ProviderModelListing> {
   try {
+    if (provider.settings?.localAi) {
+      return await listLocalAiModels(provider, abortSignal)
+    }
     const fetcher = fetchers.find((f) => f.match(provider))!
     return await fetcher.fetch(provider, abortSignal, options)
   } catch (error) {
-    logger.error('Error listing models', { providerId: provider.id, errorType: getErrorType(error) })
+    const errorType = error instanceof LocalAiTransportError ? error.code : getErrorType(error)
+    logger.error('Error listing models', { providerId: provider.id, errorType })
     if (options?.throwOnError) {
       throw error
     }
