@@ -65,6 +65,7 @@ import { ComputerUseService } from '@main/services/ComputerUseService'
 import { ConversationImportService } from '@main/services/conversationImport/ConversationImportService'
 import { ConversationNavigationService } from '@main/services/ConversationNavigationService'
 import { ConversationNotificationService } from '@main/services/ConversationNotificationService'
+import { CredentialVaultLifecycleService } from '@main/services/credentials/CredentialVaultLifecycleService'
 import { DeepSeekHarnessService } from '@main/services/deepSeekHarness'
 import { DoctorAgentService, DoctorService } from '@main/services/diagnostics'
 import { ErrorReportingService } from '@main/services/errorReporting'
@@ -255,7 +256,8 @@ export const services = {
   CherryInModelSyncService,
   SchedulerService,
   JobManager,
-  TrashService
+  TrashService,
+  CredentialVaultLifecycleService
 } as const
 
 /** Auto-derived service name to instance type mapping */

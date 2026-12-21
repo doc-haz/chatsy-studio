@@ -49,6 +49,18 @@ ALMACÉN DE CREDENCIALES (CIFRADO POR CONTRASEÑA MAESTRA)
   identidad de acceso remoto, secretos de plugins y preferencias sensibles explícitas.
 - Puedes bloquear el almacén manualmente en Configuración > General. Mientras está
   bloqueado, la aplicación no expone los secretos cifrados.
+- Desbloqueo automático opcional: al desbloquear puedes elegir "Solicitar contraseña
+  siempre" (predeterminado), "Recordar durante la sesión", "Recordar durante 24 horas",
+  "Recordar durante 7 días" o "Recordar en este equipo hasta revocación".
+- "Recordar en este equipo" usa el almacenamiento protegido del sistema operativo y
+  deja una autorización local en el anfitrión, fuera de la carpeta portable (en
+  Windows, `%APPDATA%\ChatsyStudio\trusted-devices`). No guarda la contraseña maestra,
+  no se sincroniza en la nube y no se incluye en `chatsy-data/` ni en los respaldos.
+  En equipos compartidos usa "Solicitar contraseña siempre" o "Recordar durante la
+  sesión". El bloqueo manual, el cambio de contraseña, la revocación y "Restaurar modo
+  estricto" invalidan las autorizaciones del perfil actualizado; las copias antiguas y
+  los equipos desconectados conservan su autorización local hasta actualizarse o
+  revocarse allí.
 - La migración desde datos heredados es automática, no destructiva y conserva los datos
   originales hasta completar el sellado.
 - Exporta respaldos cifrados independientes (con su propia contraseña de respaldo) desde

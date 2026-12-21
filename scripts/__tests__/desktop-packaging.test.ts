@@ -41,14 +41,27 @@ describe('desktop packaging', () => {
 
   it('validates portable staging before writing the ZIP and streams external checksums', () => {
     const script = readFileSync(path.join(projectRoot, 'scripts/chatsy/build-portable-zip.mjs'), 'utf8')
+    const stage = script.indexOf('stagePortableFiles()')
+    const hygieneCheck = script.indexOf("path.join(projectRoot, 'scripts/chatsy/check-release-hygiene.mjs')")
     const internalChecksums = script.indexOf('const checksummedFiles = writeInternalChecksums()')
     const artifactCheck = script.indexOf("path.join(projectRoot, 'scripts/chatsy/check-chatsy-artifacts.mjs')")
     const createZip = script.indexOf('await createZip()')
-    expect(internalChecksums).toBeGreaterThan(-1)
+    expect(stage).toBeGreaterThan(-1)
+    expect(hygieneCheck).toBeGreaterThan(stage)
+    expect(internalChecksums).toBeGreaterThan(hygieneCheck)
     expect(artifactCheck).toBeGreaterThan(internalChecksums)
     expect(createZip).toBeGreaterThan(artifactCheck)
     expect(script).not.toContain('hash.update(fs.readFileSync')
     expect(script).toContain("return hashFile(filePath, 'sha512')")
+  })
+
+  it('keeps the internal candidate mode separate from official dist artifacts', () => {
+    const script = readFileSync(path.join(projectRoot, 'scripts/chatsy/build-portable-zip.mjs'), 'utf8')
+    expect(script).toContain('--candidate-label')
+    expect(script).toContain('INTERNAL-CANDIDATE')
+    expect(script).toContain('Experimental candidate output must be separate from the official dist directory')
+    expect(script).toContain('internalCandidate: true')
+    expect(script).toContain('distributable: false')
   })
 
   it.each([
