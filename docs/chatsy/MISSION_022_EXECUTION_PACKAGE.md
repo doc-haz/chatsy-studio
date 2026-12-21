@@ -78,4 +78,18 @@ i18n, `package.json`, registro IPC y `_journal.json` los aplica el integrador ú
 
 Confirmación formal de `G0`/`G1` y autorización expresa; auditoría DIESEL de seguridad; definición
 MAGNA de distribución a costo cero para G7-U06; MISIÓN 020 BLOCKED (no integrar); sin servicios de
-pago, sin claves productivas, sin push/release. **Estado: NO INICIADO.**
+pago, sin claves productivas, sin push/release. **Estado histórico: NO INICIADO.**
+
+## 8. Estado de ejecución (EXTRA, 2026-12-21)
+
+Por instrucción del propietario se inició la implementación en el worktree aislado
+`C:\Azuara\Chatsy Studio-mission022`, rama `mission022-local-ai-universal`, base `d1282b3c77`
+(commit de código candidato `1420596402c1a61e48f30fab516e9b9c2fbf74fa`). La entrega cubre
+022-A (desacoplamiento/migración en sitio), 022-B (núcleo/auth/timeouts/capacidades/migración
+aditiva `0063`), 022-C (UI y asistente de 10 pasos), 022-D (seguridad de red/pinning/redirecciones)
+y 022-E (guías de usuario y documentación). Todas las banderas `feature.local_ai.*` y
+`feature.chatsy_home.legacy_seed.enabled` permanecen en **`false`**; no se integró a `main`, no se
+hizo push, no se publicó y no se tocaron MISIÓN 020 ni TASTE. Esta ejecución **no** declara
+aprobados `G0`/`G1`/`G2`/`G3`/`G7` ni cerrados `SEC-01..SEC-03`: la reauditoría independiente de
+DIESEL sigue pendiente. Detalle completo, pruebas ejecutadas, límites y pendientes en
+[MISSION_022_REPORT.md](MISSION_022_REPORT.md).

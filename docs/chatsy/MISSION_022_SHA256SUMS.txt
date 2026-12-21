@@ -1,0 +1,14 @@
+# MISIÓN 022 — SHA-256 de los entregables documentales
+# Rama: mission022-local-ai-universal
+# Base: d1282b3c77 (mission019c-owner-decisions)
+# Fecha de cálculo: 2026-12-21 (America/Mexico_City)
+# Formato: sha256sum — rutas relativas a la raíz del repositorio.
+a2ea30f4f776d970b06672eef486f647cf47b347161ab1433ab3c0bbd1b57df3  docs/chatsy/MISSION_022_REPORT.md
+dd4c0e05554c573e1357d90426a01d2b425d51f9c64329176a4734fea079bac2  docs/chatsy/MISSION_022_EXECUTION_PACKAGE.md
+93b72a063c41204b1dc056b3edc82420d7a140b7da01a31699cb939eca8f12b2  docs/user/local-ai.es.md
+d1787abd2c04cf5a38da67e6058478b46b297b6ba0d863662cb41c9a8cb4c93c  docs/user/local-ai.md
+12a917c1227148af23407e61d7c11a11ae2da0d7ed187d9ff8595513a40e656d  PROVIDERS.md
+642bed0fea2cba66f4edf07e52a8f07b4c82f7e0f3418d07f50680f6c3668a6a  FEATURES.md
+1118fcf07d3fc17504add7068a6047a324cfcdc8578d621b179940c58ed7b025  docs/chatsy/PROVIDERS_VALIDATION.md
+3ba38fe256fcf5b1007a2b27460cf5049d8295356f7231b6baeabd67c9db70b2  docs/chatsy/IDENTITY.md
+04724b9ed2941017679f4a1696c079ec172db5ad401e27dd40adeea7e9c5a741  ROADMAP.md

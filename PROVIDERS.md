@@ -125,3 +125,31 @@ the distinction between verified code and pending live validation.
   only. They do not imply endorsement or affiliation.
 - Upstream attribution: CHATSY STUDIO is an independent derivative based on Cherry Studio 2.2.8
   under AGPL-3.0-or-later; see [LICENSES.md](LICENSES.md) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## LOCAL AI universal (MISSION 022 implementation candidate)
+
+- Settings → LOCAL AI adds a guided 10-step connection flow for local or compatible endpoints
+  (llama.cpp, Ollama, LM Studio, OpenAI-compatible, vLLM, LocalAI, Jan, OVMS, GPUStack, oMLX,
+  Rapid-MLX, LiteLLM, Basalt, Strata and custom endpoints). Templates are editable suggestions:
+  selecting one records an `engineHint` and never declares compatibility or capabilities.
+- **CHATSY HOME is no longer seeded.** Clean profiles contain no `chatsy-home` provider row, seed
+  journal, onboarding CTA or preferred list position. Existing legacy rows remain intact and can be
+  migrated in place (preserving the opaque `providerId`, `providerId::modelId` models, encrypted
+  credentials/AAD and historical references) only through the explicit, idempotent, offline
+  migration action; a restricted local snapshot is written first.
+- Authentication supports explicit none (`{ type: 'api-key', required: false }`), canonical Bearer
+  and custom header with secrets stored only in the credential vault and injected only in main.
+- Network policy runs in main: loopback allowed; LAN requires explicit per-provider+origin consent;
+  remote requires HTTPS; metadata/link-local/multicast are blocked; DNS is validated and pinned
+  against rebinding; only same-origin redirects are followed; strict TLS is never globally disabled.
+- Timeouts default to OD-03 values (10 s connect, 180 s first byte, 180 s effective idle, 1,800 s
+  total, 30 s discovery) and are configurable per provider. Capability evidence is stored in additive
+  migration `0063` (`local_ai_capability_evidence`) with sanitized endpoint fingerprints.
+- **All `feature.local_ai.*` and `feature.chatsy_home.legacy_seed.enabled` flags remain `false` by
+  default.** This implementation is an isolated candidate pending independent DIESEL re-audit, G2,
+  G3 and G7; `SEC-01`/`SEC-02`/`SEC-03` remain open HIGH and no release or distribution is
+  authorized. Validation is automated against loopback mocks only; real LAN, remote HTTPS, proxy,
+  drive-letter and full DIESEL acceptance validation remain pending. See
+  [docs/chatsy/MISSION_022_REPORT.md](docs/chatsy/MISSION_022_REPORT.md) and
+  [docs/user/local-ai.es.md](docs/user/local-ai.es.md) /
+  [docs/user/local-ai.md](docs/user/local-ai.md).

@@ -116,7 +116,7 @@ pre-release intelligence report and audit 001; they do **not** expand the frozen
 | G-01 | Windows x64 artifacts signed with Authenticode and verified (`Get-AuthenticodeSignature` = `Valid`) — A-02 | **Open** (`NotSigned`) |
 | G-02 | Formal legal review (AGPL, third-party licenses, trademarks/attribution) — N-07 | **Open** (notices present; review pending) |
 | G-03 | Linux x64 validated on real hardware and Linux artifacts checksummed/signed as decided — C-01 | **Open** |
-| G-04 | Live validation of providers with owner credentials (Command Code GOAT, OpenCode Go, CHATSY HOME, SiliconFlow images, OpenRouter identity) | **Open** |
+| G-04 | Live validation of providers with owner credentials (Command Code GOAT, OpenCode Go, optional custom providers such as CHATSY HOME after MISSION 022 decoupling, SiliconFlow images, OpenRouter identity) | **Open** |
 | G-05 | Clean-VM/second-PC Windows validation, physical SSD/USB validation and controlled Norton validation | **Open** |
 | G-06 | Residual risks A-06/B-01/B-02 evaluated and accepted by the owner; audit 001 findings triaged by owner; no open CRITICAL/HIGH findings | **Partial** |
 | G-07 | Complete GitHub documentation (README EN/ES, FEATURES, PROVIDERS, ROADMAP, QUICKSTART, SECURITY, CONTRIBUTING, LICENSES, PRIVACY, guides, templates, visual assets) integrated and published | **Satisfied in MISSION 017** (official repository public; Social preview/avatar manual upload pending owner) |

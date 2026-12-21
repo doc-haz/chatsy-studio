@@ -18,7 +18,7 @@
 | Directorio de datos portable | `chatsy-data/` junto al ejecutable (`profile`, `home`, `config`, `credentials`, `logs`, `temp`, `backups`, `crashDumps`) |
 | Directorio de datos no portable | `%APPDATA%\ChatsyStudio` / `~/.config/ChatsyStudio` (solo `win-unpacked` sin marcador o builds no oficiales) |
 | Directorio de datos dev | `ChatsyStudioDev` (con `CS_DEV_USER_DATA_SUFFIX`) |
-| Directorio CHATSY HOME (`cherry.*` interno) | Portable: `chatsy-data/home`; no portable: `~/.chatsy-studio` |
+| Directorio CHATSY HOME (`cherry.*` interno) | Portable: `chatsy-data/home`; no portable: `~/.chatsy-studio` (directorio de datos de la app; **no** es el proveedor `chatsy-home`, que ya no se siembra por defecto) |
 | Logs | Portable: `chatsy-data/logs`; no portable: `<userData>/logs` |
 | Almacén de credenciales | Portable: `chatsy-data/credentials/vault.json` y `chatsy-data/credentials/backups/` |
 | Identidad visual | `resources/chatsy-branding/` (ver su README y el generador) |

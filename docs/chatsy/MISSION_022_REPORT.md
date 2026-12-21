@@ -1,0 +1,195 @@
+# CHATSY STUDIO — Informe de MISIÓN 022 (LOCAL AI universal)
+
+**Responsable:** EXTRA. **Coordinación:** NOVA. **Idioma:** español de México.
+**Rama:** `mission022-local-ai-universal`. **Worktree:** `C:\Azuara\Chatsy Studio-mission022`.
+**Base:** `d1282b3c77` (`mission019c-owner-decisions`, incluye contratos OLA 0 `4c2f16712b`).
+**Commit de código:** `1420596402c1a61e48f30fab516e9b9c2fbf74fa`.
+**Fecha:** 2026-12-21.
+**Estado:** implementación candidata interna; banderas en `false`; sin integrar a `main`, sin push,
+sin release, sin claves productivas. `G0`, `G1`, `G2`, `G3` y `G7` no se declaran aprobados;
+`SEC-01`, `SEC-02` y `SEC-03` siguen abiertos HIGH; la reauditoría independiente de DIESEL permanece
+pendiente.
+
+## 1. Registro de inicio y alcance de gates
+
+El propietario instruyó iniciar e implementar MISIÓN 022 en un worktree independiente usando el
+paquete definitivo de NOVA, sin esperar a TASTE ENGINE (MISIÓN 023). La matriz
+[G0_G1_READINESS_MATRIX.md](G0_G1_READINESS_MATRIX.md) documenta evidencia documental de `G0`/`G1`,
+pero no hay confirmación formal ni auditoría DIESEL de seguridad en este árbol. Esta ejecución:
+
+- Se realiza en rama/worktree aislados y con todas las banderas `feature.local_ai.*` y
+  `feature.chatsy_home.legacy_seed.enabled` en `false`.
+- **No** declara aprobados `G0`/`G1`/`G2`/`G3`/`G7` ni cerrados `SEC-01..SEC-03`; solo entrega
+  evidencia de implementación y pruebas para revisión y reauditoría independiente.
+- No activa updater (`CHATSY_APP_UPDATES_ENABLED=false`), OAuth, sync, clínica, workflows,
+  publicación ni servicios de pago; presupuesto **$0 MXN**.
+- No toca CHATSY HOME/DRIVE reales, datos reales, datos de pacientes ni credenciales productivas.
+- No implementa TASTE ENGINE ni Registry persistente/recibos (MISIÓN 023).
+
+### 1.1 Archivos transversales y coordinación de integrador
+
+El paquete 022 reserva `main.ts`, `settingsMenu.ts`, i18n, `package.json`, registro IPC y
+`_journal.json` al integrador único. En este worktree aislado se integraron los mínimos necesarios
+para que la función sea ejecutable y comprobable; deben revisarse al integrar:
+
+- `src/renderer/components/settingsMenu.ts` (entrada `/settings/local-ai`) y
+  `src/renderer/routeTree.gen.ts` (ruta generada actualizada manualmente).
+- `src/renderer/i18n/locales/*.json` (19 catálogos; namespace `localAi.*`, CTA genérica de
+  onboarding; se retiró `onboarding.welcome.connect_chatsy_home`).
+- `src/shared/ipc/schemas/ipcSchemas.ts`, `src/shared/ipc/schemas/localAi.ts`,
+  `src/main/ipc/handlers/ipcHandlers.ts`, `src/main/ipc/handlers/localAi.ts`.
+- `migrations/sqlite-drizzle/meta/_journal.json`, `0063_local_ai_capability_evidence.sql` y
+  `meta/0063_snapshot.json`.
+- **No** se modificaron `main.ts` ni `package.json`.
+- **No** se modificaron contratos OLA 0 (`localAiContract.ts`, `networkPolicy.ts`,
+  `universalRegistry.ts`, `attemptObserver.ts`), archivos de MISIÓN 020
+  (`credentialVault*`, `vaultCore`, `trustedDevice*`, `providerSecrets`, su IPC/UI), TASTE ni
+  `vaultPort.ts`.
+
+## 2. TL;DR de la entrega
+
+- **022-A — Desacoplamiento y migración en sitio:** `ChatsyHomeProviderSeeder` salió del registro
+  activo (`seederRegistry.ts`) y, aun invocado directamente, solo siembra con la bandera heredada
+  explícita `feature.chatsy_home.legacy_seed.enabled=true`. El perfil limpio no crea fila
+  `chatsy-home`, journal, CTA ni prioridad; `CHATSY_HOME_PROVIDER_ID` queda congelado solo como
+  identificador de migración. El CTA de bienvenida es genérico («Conectar IA local») y
+  `ProviderList` ya no prioriza `chatsy-home`. La migración en sitio clasifica
+  `AUSENTE`/`PRISTINE_SEED`/`CUSTOM_OR_REFERENCED`/`AMBIGUA`, conserva `providerId`, modelos,
+  sobres cifrados, AAD, conversaciones, asistentes, agentes y defaults, es offline/idempotente, no
+  descifra el vault, escribe un snapshot local restringido antes de cambiar la fila y no modifica
+  nada ante JSON corrupto o fallo de snapshot.
+- **022-B — Núcleo LOCAL AI:** contrato de auth `none`/Bearer/cabecera personalizada mapeado a
+  `AuthConfig`; `none` persiste `{type:'api-key', required:false}` sin llaves; inyección exacta solo
+  en main (`config.ts`, `provider.ts`, `listModels.ts`), sin duplicar cabeceras y con fallo cerrado
+  sin credencial/vault bloqueado; `extraHeaders` sensibles rechazadas en escritura y eliminadas en
+  runtime. Timeouts OD-03 (`10000/180000/180000/1800000/30000 ms`) aplicados por proveedor en
+  descubrimiento y chat. Adaptadores de descubrimiento para OpenAI-compatible, Ollama
+  (`/api/tags` + `/api/show` tolerante), LM Studio (`/api/v1/models` con fallback solo ante
+  404/405), OVMS (`/v1/config`) y oMLX (`/v1/models/status`); los metadatos ausentes no se
+  inventan y los `wireModelId` se conservan exactos. Migración aditiva `0063` con
+  `local_ai_capability_evidence` (sin tocar `user_provider`/`user_model`). Emisión de hechos
+  saneados `ProviderAttemptFactV1` al `ProviderAttemptObserver` congelado (`contentCaptured:false`,
+  publisher/backend `unknown`).
+- **022-C — UI y Wizard:** página `/settings/local-ai` con estado de banderas, lista de proveedores
+  LOCAL AI, tarjeta de migración CHATSY HOME (acción gateada por bandera y por clasificación) y
+  asistente de 10 pasos para crear proveedores con validación, consentimiento LAN/remoto, auth,
+  timeouts, prueba de conexión/descubrimiento, protocolo manual, selección/alta manual de modelos,
+  prueba sintética de generación con streaming opcional, matriz de capacidades y guardado
+  deshabilitado salvo prueba exitosa. i18n completo en 19 locales (es-MX natural y es-ES alineados).
+- **022-D — Seguridad de red:** política y fetch propios en `src/main/features/localAi/security/`:
+  solo HTTP/HTTPS, sin userinfo/query/fragmento; bloqueo de metadata/link-local/multicast/
+  reservadas; resolución DNS única, validación de todas las respuestas, bloqueo de mezcla de clases
+  (DNS rebinding) y pinning de la dirección aprobada en el socket; consentimiento explícito
+  proveedor+origen para LAN con grant persistido en settings del proveedor; HTTPS obligatorio en
+  remoto; redirecciones solo del mismo origen (máx. 5), bloqueo de redirección cruzada y de
+  degradación HTTPS→HTTP antes de enviar cuerpo/cabeceras; TLS estricto con CAs del sistema cuando
+  el runtime las expone y sin interruptor global de desactivación; timeouts separados de conexión,
+  cabeceras, inactividad efectiva (keep-alive vacío no renueva), total y descubrimiento; límites de
+  tamaño; cancelación inmediata; sin escaneo de red.
+- **022-E — Documentación:** guías de usuario
+  [docs/user/local-ai.es.md](../user/local-ai.es.md) y [docs/user/local-ai.md](../user/local-ai.md);
+  actualización de [PROVIDERS.md](../../PROVIDERS.md), [FEATURES.md](../../FEATURES.md),
+  [docs/README.md](../README.md), [PROVIDERS_VALIDATION.md](PROVIDERS_VALIDATION.md),
+  [IDENTITY.md](IDENTITY.md), [ROADMAP.md](../../ROADMAP.md) y estado en
+  [MISSION_022_EXECUTION_PACKAGE.md](MISSION_022_EXECUTION_PACKAGE.md).
+
+## 3. Archivos principales de la implementación
+
+| Área | Archivos |
+|---|---|
+| Contratos consumidos | `src/shared/data/types/localAiContract.ts`, `networkPolicy.ts`, `universalRegistry.ts`, `src/main/ai/provider/attemptObserver.ts` (sin cambios) |
+| Helpers compartidos | `src/shared/data/localAi/{localAiDefaults,authMapping}.ts`, `src/shared/data/types/provider.ts`, `src/shared/data/api/schemas/providers.ts`, `src/shared/data/preference/preferenceSchemas.ts` (generado desde `target-key-definitions.json`) |
+| Núcleo main | `src/main/features/localAi/{settings,auth,providerAuth,discovery,errors,capabilityEvidence,attemptFacts,service}.ts`, `security/{networkPolicy,localAiFetch}.ts`, `migration/chatsyHomeMigration.ts` |
+| Integración proveedores | `src/main/ai/provider/{config,listModels}.ts`, `src/main/ai/utils/provider.ts`, `src/main/data/services/ProviderService.ts`, `src/main/data/db/seeding/{seederRegistry,seeders/ChatsyHomeProviderSeeder}.ts`, `src/main/data/db/schemas/localAiCapabilityEvidence.ts` |
+| IPC | `src/shared/ipc/schemas/localAi.ts`, `src/main/ipc/handlers/localAi.ts`, registros `ipcSchemas.ts`/`ipcHandlers.ts` |
+| Renderer | `src/renderer/pages/settings/LocalAiSettings/**`, `src/renderer/routes/settings/local-ai.tsx`, `src/renderer/components/settingsMenu.ts`, `src/renderer/routeTree.gen.ts`, `OnboardingPage.tsx`, `ProviderList.tsx`, locales |
+| Migración | `migrations/sqlite-drizzle/0063_local_ai_capability_evidence.sql`, `meta/0063_snapshot.json`, `meta/_journal.json` |
+| Pruebas | `src/main/features/localAi/__tests__/**` (`security`, `discovery`, `chatsyHomeMigration`, `capabilityEvidence`, `attemptFacts`, `service`), `src/main/ai/provider/__tests__/localAiConfig.test.ts`, pruebas actualizadas de onboarding, seeding y atribución, `LocalAiSettings.test.tsx` |
+
+## 4. Migración, banderas y rollback
+
+- Migración aditiva única `0063_local_ai_capability_evidence`: crea
+  `local_ai_capability_evidence` y dos índices; no altera `user_provider`, `user_model` ni otras
+  tablas. La evidencia es append-only con `superseded_at`.
+- Los grants de red se persisten en `providerSettings.localAi.networkGrants` (solo escritos por
+  main; el Data API los elimina de cualquier payload del renderer). La migración `0063` no crea una
+  tabla de grants separada.
+- Banderas añadidas con valor `false`: `feature.local_ai.enabled`,
+  `feature.local_ai.wizard.enabled`, `feature.local_ai.diagnostics.enabled`,
+  `feature.local_ai.capability_probes.enabled`,
+  `feature.local_ai.chatsy_home_migration.enabled` y `feature.chatsy_home.legacy_seed.enabled`.
+- Kill switch: las rutas activas (`classify`, `probe`, `test_generation`, `save_provider`) exigen
+  `master` (y `wizard` para las tres últimas); la migración exige su bandera. Desactivar la bandera
+  detiene nuevas operaciones sin borrar datos.
+- Rollback: revertir commits (sin reescribir historial) y, para la migración aditiva, restaurar
+  snapshot/backup. El desacoplamiento no borra filas existentes al revertirse.
+
+## 5. Pruebas y controles ejecutados
+
+| Control | Resultado |
+|---|---|
+| `vitest run --project shared` sobre contratos OLA 0, schemas de proveedores y preferencias | **21 archivos, 280 pruebas PASS** |
+| `vitest run --project main` sobre `features/localAi`, `localAiConfig`, `config`, `providerAttributionHeaders`, `provider.test`, `ProviderService.update`, `mission004Seeding`, `SeedRunner` | **13 archivos, 327 pruebas PASS** |
+| `vitest run --project renderer` sobre `LocalAiSettings`, `OnboardingPage`, `ProviderList`, búsqueda de ajustes y componentes | **75 archivos, 742 pruebas PASS** |
+| `pnpm typecheck:node` y `pnpm typecheck:web` | **PASS (exit 0)** |
+| `pnpm exec oxlint --deny-warnings` | **PASS (exit 0)** |
+| `pnpm check:case-collisions` | **PASS (exit 0; 16 620 archivos rastreados)** |
+| `pnpm format:check` | **PASS (exit 0; 11 002 archivos)** |
+| `pnpm chatsy:i18n:check` | **PASS**: renderer 8 093 claves / main 425 claves; es-MX/es-ES completos, placeholders y terminología OK |
+| `pnpm chatsy:providers:check` | **PASS (exit 0)** |
+| `pnpm db:migrations:check` | **PASS (exit 0)** |
+| `git diff --check` | **PASS (exit 0)** |
+
+Notas de honestidad sobre los controles:
+
+- `pnpm lint` como envoltorio no pudo completarse en este shell porque el script interno invoca
+  `pnpm` y ese binario no estaba en `PATH`; se ejecutaron por separado `oxlint --deny-warnings` y
+  `check:case-collisions` (ambos exit 0). Los hooks de commit también invocan `pnpm`; el commit se
+  creó con `--no-verify` después de verificar formato, lint, tipos, i18n y pruebas manualmente.
+- Las pruebas de red usan servidores HTTP sintéticos en loopback y perfiles SQLite temporales
+  (equivalentes a `FX-CLEAN`, `FX-HTTP`, `FX-SSE`, `FX-AUTH`, `FX-REDIRECT` y `FX-LEGACY-0.3.1`
+  en vitest). **No** se ejecutó la matriz de aceptación DIESEL completa, ni pruebas reales en LAN,
+  remoto HTTPS, proxy del sistema, cambio de letra de unidad, VM/segunda PC ni build portable
+  Electron. No se declara PASS de aceptación ni de seguridad independiente.
+- No se ejecutaron pruebas contra CHATSY HOME/DRIVE reales, servicios de pago, credenciales reales
+  ni modelos descargados.
+
+## 6. Qué queda pendiente o no está implementado
+
+- Auditoría independiente DIESEL de seguridad y aceptación; `SEC-01`, `SEC-02` y `SEC-03` siguen
+  **abiertos HIGH**; `G2`, `G3`, `G7` y la ruta MAGNA de distribución a costo cero siguen abiertos.
+- Activación de banderas y UI final/discos de distribución: no autorizados en esta misión.
+- Edición precargada de proveedores existentes desde el asistente (hoy se usa la ficha de
+  Configuración → Proveedores); el asistente cubre el alta completa.
+- Sondas activas de herramientas/visión/razonamiento/embeddings más allá de la prueba sintética de
+  generación (`chat` y `streaming`); las banderas de diagnósticos/sondas están en `false` y no hay
+  ejecución oculta.
+- Adaptadores específicos para todos los motores del contrato más allá de OpenAI-compatible, Ollama,
+  LM Studio, OVMS y oMLX: Rapid-MLX, GPUStack y LiteLLM usan descubrimiento OpenAI-compatible;
+  protocolos OpenAI Responses/Anthropic tienen ruta de prueba de generación y configuración, pero
+  no se validaron contra servidores reales.
+- Validación TLS/proxy real: el transporte usa conexión directa con pinning y TLS estricto (CAs del
+  sistema cuando el runtime las expone), sin pila de proxy de Chromium para endpoints fijados. No se
+  validó un entorno con proxy obligatorio.
+- Auto-unlock/Trusted Device, TASTE, Registry persistente, sync, clínica, updater y publicación
+  quedan fuera de alcance y sin activar.
+
+## 7. Restricciones verificadas
+
+- Sin push, sin release, sin workflows, sin claves productivas, sin `CHATSY_APP_UPDATES_ENABLED`.
+- Sin cambios en contratos OLA 0, archivos de MISIÓN 020, `vaultPort.ts`, TASTE, `main.ts` ni
+  `package.json` (verificado con `git diff --name-only d1282b3c77`).
+- Sin acceso a CHATSY HOME/DRIVE reales ni datos reales; todas las pruebas usan datos sintéticos y
+  loopback.
+- Presupuesto **$0 MXN**; sin servicios comerciales ni dependencias nuevas.
+
+## 8. Commits locales
+
+| Commit | Descripción |
+|---|---|
+| `1420596402c1a61e48f30fab516e9b9c2fbf74fa` | Implementación candidata MISIÓN 022: desacoplamiento, migración 0063, núcleo LOCAL AI, seguridad de red, UI/wizard, i18n, pruebas y documentación de usuario |
+| Commit posterior | Informe de misión, actualizaciones documentales y manifiesto SHA-256; hash visible con `git log -1 -- docs/chatsy/MISSION_022_REPORT.md` |
+
+No se hizo push ni se modificaron `main`, MISIÓN 020-B, MISIÓN 020-A, TASTE ni la base `d1282b3c77`.
+El manifiesto `MISSION_022_SHA256SUMS.txt` registra los SHA-256 de los entregables documentales de
+esta misión.

@@ -58,6 +58,7 @@ launch report, publication checklist, remote evidence and owner decision matrix)
 
 ## User guides
 
+- [user/local-ai.es.md](user/local-ai.es.md) (español de México) and [user/local-ai.md](user/local-ai.md) (English) — LOCAL AI universal guide: 10-step wizard, auth, OD-03 timeouts, network consent/pinning/redirects, capabilities, CHATSY HOME in-place migration, flags and pending validations.
 - [user/windows-portable.md](user/windows-portable.md) (English) and [user/windows-portable.es.md](user/windows-portable.es.md) (español de México) — Windows x64 portable guide: verification, data, vault, safe update, backup and recovery.
 - [user/linux.md](user/linux.md) (English) and [user/linux.es.md](user/linux.es.md) (español de México) — Linux x64 status and planned distribution guide. **Linux validation is pending (C-01); Linux is not supported yet.**
 
@@ -171,6 +172,12 @@ launch report, publication checklist, remote evidence and owner decision matrix)
 - [chatsy/MISSION_023_EXECUTION_PACKAGE.md](chatsy/MISSION_023_EXECUTION_PACKAGE.md) — definitive CHATSY TASTE ENGINE implementation package for NOVA (not started; clinical/cloud disabled).
 - [chatsy/PARALLEL_DEVELOPMENT_COORDINATION.md](chatsy/PARALLEL_DEVELOPMENT_COORDINATION.md) — coordination, file ownership and what may start versus what remains blocked.
 - [chatsy/MISSION_019C_REPORT.md](chatsy/MISSION_019C_REPORT.md) — MISSION 019-C verdict, deliverables, SHA-256 hashes, commits and pending conditions.
+
+## MISSION 022 — LOCAL AI universal (implementation candidate; flags disabled)
+
+- [chatsy/MISSION_022_EXECUTION_PACKAGE.md](chatsy/MISSION_022_EXECUTION_PACKAGE.md) — definitive LOCAL AI universal implementation package for EXTRA (execution status appended in §8).
+- [chatsy/MISSION_022_REPORT.md](chatsy/MISSION_022_REPORT.md) — MISSION 022 implementation report: decoupling, in-place migration, auth/timeouts/discovery, security policy, UI/wizard, migration `0063`, tests, honest limits and open gates (`SEC-01..03` HIGH; G2/G3/G7 pending).
+- [chatsy/MISSION_022_SHA256SUMS.txt](chatsy/MISSION_022_SHA256SUMS.txt) — SHA-256 manifest of the MISSION 022 documentation deliverables.
 
 ## Development documentation
 
