@@ -3,6 +3,8 @@ import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 
+import { scanTextForReleaseHygiene } from './release-hygiene-rules.mjs'
+
 const require = createRequire(import.meta.url)
 const { extractFile, listPackage } = require('@electron/asar')
 
@@ -96,6 +98,14 @@ function addViolation(message) {
 function findTokens(buffer, sourceLabel) {
   for (const token of FORBIDDEN_TOKENS) {
     if (buffer.indexOf(token) !== -1) addViolation(`${sourceLabel} contains forbidden token "${token}"`)
+  }
+  // High-confidence private-data markers only: avoid false positives from
+  // synthetic code examples such as `C:\Foo` or PEM parser literals.
+  const hygiene = scanTextForReleaseHygiene(buffer.toString('utf8')).filter((finding) =>
+    ['windows-user-profile-path', 'known-api-token', 'authorization-header'].includes(finding.rule)
+  )
+  for (const finding of hygiene.slice(0, 5)) {
+    addViolation(`${sourceLabel} contains release hygiene violation [${finding.rule}] at line ${finding.line}`)
   }
 }
 

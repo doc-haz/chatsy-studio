@@ -32,6 +32,10 @@ import {
 } from '@main/core/preboot/updaterGate'
 import { resolveUserDataLocation } from '@main/core/preboot/userDataLocation'
 import { MINI_APP_SCHEME_DECLARATION } from '@main/features/miniApp/runtime/protocol'
+import {
+  attemptCredentialVaultAutoUnlock,
+  completeCredentialVaultAutoUnlock
+} from '@main/services/credentials/credentialVaultService'
 import { watchDatabaseUpgradeWindow } from '@main/services/databaseUpgradeWindow'
 import { runDataReset } from '@main/services/dataReset'
 import { initSentry } from '@main/services/errorReporting'
@@ -76,6 +80,17 @@ protocol.registerSchemesAsPrivileged([
 
 const logger = loggerService.withContext('MainEntry')
 
+let autoUnlockedFromTrustedDevice = false
+// Register before startApp() awaits app.whenReady() so a trusted-device
+// authorization unlocks the DEK before any WhenReady service can read secrets.
+void app.whenReady().then(() => {
+  try {
+    autoUnlockedFromTrustedDevice = attemptCredentialVaultAutoUnlock()
+  } catch (error) {
+    logger.warn('Credential vault auto-unlock skipped', error as Error)
+  }
+})
+
 const startApp = async () => {
   // Pending native update transactions are reconciled before any data reset,
   // restore promotion, migration or service opens user files.
@@ -115,6 +130,14 @@ const startApp = async () => {
 
   // Record current version for upgrade-path tracking
   versionService.recordCurrentVersion()
+
+  if (autoUnlockedFromTrustedDevice) {
+    try {
+      await completeCredentialVaultAutoUnlock()
+    } catch (error) {
+      logger.warn('Credential vault auto-unlock migration skipped', error as Error)
+    }
+  }
 
   // Legacy monolithic IPC registration — causes timing coupling between
   // bootstrap and IPC readiness. TODO(v2): decompose into per-service

@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 
 import { ZipArchive } from 'archiver'
 
+import { PACKAGED_CHATSY_DOCS } from './release-hygiene-rules.mjs'
 import { assertValidReleaseVersion } from './release-version.mjs'
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
@@ -102,14 +103,7 @@ function stagePortableFiles() {
 
   const docsTarget = path.join(unpackedDir, 'docs')
   fs.mkdirSync(docsTarget, { recursive: true })
-  for (const doc of [
-    'PORTABLE_ARCHITECTURE.md',
-    'PORTABLE_UPDATE_GUIDE.md',
-    'CREDENTIAL_VAULT.md',
-    'SECURITY.md',
-    'NORTON_DETECTIONS.md',
-    'IDENTITY.md'
-  ]) {
+  for (const doc of PACKAGED_CHATSY_DOCS) {
     const source = path.join(projectRoot, 'docs/chatsy', doc)
     if (!fs.existsSync(source)) throw new Error(`Required documentation is missing: docs/chatsy/${doc}`)
     fs.copyFileSync(source, path.join(docsTarget, doc))
@@ -175,6 +169,9 @@ async function main() {
   }
 
   stagePortableFiles()
+  // Release hygiene (M-03): block private paths, usernames, secrets, work files
+  // and stale docs before checksums or the ZIP are written to dist/.
+  run(process.execPath, [path.join(projectRoot, 'scripts/chatsy/check-release-hygiene.mjs'), '--unpacked', unpackedDir])
   const checksummedFiles = writeInternalChecksums()
 
   // Validate the complete staging tree (including internal checksums) before writing

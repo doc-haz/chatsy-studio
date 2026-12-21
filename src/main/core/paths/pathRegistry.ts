@@ -69,6 +69,9 @@ export function buildPathRegistry() {
   )
   const credentialRoot = PORTABLE_PATHS ? PORTABLE_PATHS.credentials : path.join(appUserData, 'Credentials')
   const credentialBackupRoot = PORTABLE_PATHS ? PORTABLE_PATHS.credentialBackups : path.join(credentialRoot, 'backups')
+  // Host-local, OS-protected trusted-device authorizations. Deliberately outside
+  // the portable tree and its chatsy-data/ profile.
+  const trustedDeviceRoot = path.join(app.getPath('appData'), 'ChatsyStudio', 'trusted-devices')
   const backupRoot = PORTABLE_PATHS ? PORTABLE_PATHS.backups : path.join(appUserData, 'Backups')
 
   return Object.freeze({
@@ -280,6 +283,8 @@ export function buildPathRegistry() {
     // CHATSY credential vault and encrypted backups
     'feature.credentials.vault_file': path.join(credentialRoot, 'vault.json'),
     'feature.credentials.backup_dir': credentialBackupRoot,
+    // Host-local trusted-device authorizations (outside portable chatsy-data)
+    'feature.credentials.trusted_device_dir': trustedDeviceRoot,
 
     // Cherry Cloud account credentials (device identity is retained when the session is cleared)
     'feature.cherry_account.credentials_file': path.join(credentialRoot, 'cherry-account.json'),

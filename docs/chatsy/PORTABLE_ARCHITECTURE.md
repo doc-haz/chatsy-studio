@@ -99,10 +99,17 @@ CHATSY-STUDIO-0.3.1-win-x64-portable/
 | `app.crash_dumps` | `chatsy-data/crashDumps` | `%APPDATA%\ChatsyStudio\Crashpad` (Electron) |
 | `feature.credentials.vault_file` | `chatsy-data/credentials/vault.json` | `<userData>/Credentials/vault.json` |
 | `feature.credentials.backup_dir` | `chatsy-data/credentials/backups` | `<userData>/Credentials/backups` |
+| `feature.credentials.trusted_device_dir` | `%APPDATA%\ChatsyStudio\trusted-devices` (fuera del perfil portable) | `<appData>/ChatsyStudio/trusted-devices` |
 | `feature.backup.portable_dir` | `chatsy-data/backups` | `<userData>/Backups` |
-| `cherry.bin` | `resources/app.asar.unpacked/resources/binaries/<platform-arch>` | `<CHERRY_HOME>/bin` |
 
 `BOOT_CONFIG_PATH` apunta a `chatsy-data/config/boot-config.json` en modo portable.
+
+**Excepción local explícita (MISIÓN 020):** solo las autorizaciones de Trusted Device
+(«Recordar en este equipo») usan almacenamiento protegido del sistema operativo en el
+anfitrión, fuera de `chatsy-data/`. No forman parte del perfil portable, no se copian
+al mover la carpeta ni se sincronizan en la nube. El modo estricto y las modalidades
+`always_ask`/`session` no crean persistencia en el anfitrión. Detalle en
+`TRUSTED_DEVICE_ARCHITECTURE.md` y `TRUSTED_DEVICE_SECURITY.md`.
 
 ## 4. Secuencia de arranque y validación de almacenamiento
 
@@ -225,3 +232,8 @@ permanece vigente.
   recientes del shell o almacenes de certificados) pueden mantener estado fuera de la
   carpeta; la aplicación no registra asociaciones ni escribe en el Registro.
 - La carpeta portable debe ser escribible y no puede estar en una ruta de solo lectura.
+- Trusted Device (MISIÓN 020) es la única excepción persistente en el anfitrión:
+  `%APPDATA%\ChatsyStudio\trusted-devices` (o equivalente) queda fuera de la carpeta
+  portable. En otro usuario/equipo no se puede descifrar; en el mismo usuario/equipo el
+  cambio de letra de unidad o carpeta no rompe la autorización. Las copias antiguas y
+  los equipos desconectados no se revocan remotamente; ver `TRUSTED_DEVICE_SECURITY.md`.

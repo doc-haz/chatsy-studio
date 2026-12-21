@@ -21,6 +21,7 @@
 | Directorio CHATSY HOME (`cherry.*` interno) | Portable: `chatsy-data/home`; no portable: `~/.chatsy-studio` |
 | Logs | Portable: `chatsy-data/logs`; no portable: `<userData>/logs` |
 | Almacén de credenciales | Portable: `chatsy-data/credentials/vault.json` y `chatsy-data/credentials/backups/` |
+| Autorizaciones Trusted Device (MISIÓN 020) | Fuera del perfil portable: `%APPDATA%\ChatsyStudio\trusted-devices` (Windows) o `<appData>/ChatsyStudio/trusted-devices`; no se copian con `chatsy-data/` |
 | Identidad visual | `resources/chatsy-branding/` (ver su README y el generador) |
 
 ## Decisiones y límites

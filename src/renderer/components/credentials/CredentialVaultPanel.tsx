@@ -1,16 +1,19 @@
 import { Lock, LockOpen, ShieldCheck } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
   Button,
+  ControlRow,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
   Input,
-  Label
+  Label,
+  RadioGroup,
+  RadioGroupItem
 } from '@cherrystudio/ui'
 import { ipcApi } from '@renderer/ipc'
 import { formatErrorMessage } from '@renderer/utils/error'
@@ -18,9 +21,42 @@ import type { OutputFor } from '@shared/ipc/types'
 
 type VaultStatus = OutputFor<'credential_vault.status.get'>
 type BackupEntry = OutputFor<'credential_vault.list_backups'>[number]
+type AuthorizationEntry = OutputFor<'credential_vault.trusted_devices.list'>[number]
+type UnlockMode = VaultStatus['unlockMode']
+type PersistentUnlockMode = Exclude<UnlockMode, 'always_ask' | 'session'>
+
+const UNLOCK_MODES: readonly UnlockMode[] = ['always_ask', 'session', '24h', '7d', 'until_revoked']
+const PERSISTENT_UNLOCK_MODES = new Set<UnlockMode>(['24h', '7d', 'until_revoked'])
+const MODALITY_KEYS: Record<UnlockMode, string> = {
+  always_ask: 'settings.credential_vault.modality.always_ask',
+  session: 'settings.credential_vault.modality.session',
+  '24h': 'settings.credential_vault.modality.24h',
+  '7d': 'settings.credential_vault.modality.7d',
+  until_revoked: 'settings.credential_vault.modality.until_revoked'
+}
+const AUTHORIZATION_STATUS_KEYS: Record<AuthorizationEntry['status'], string> = {
+  active: 'settings.credential_vault.authorization_status.active',
+  expired: 'settings.credential_vault.authorization_status.expired',
+  corrupt: 'settings.credential_vault.authorization_status.corrupt'
+}
+
+function isPersistentMode(mode: UnlockMode): mode is PersistentUnlockMode {
+  return PERSISTENT_UNLOCK_MODES.has(mode)
+}
+
+function formatDateTime(value: string | null | undefined, language: string | undefined): string {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  try {
+    return new Intl.DateTimeFormat(language || undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date)
+  } catch {
+    return date.toLocaleString()
+  }
+}
 
 export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (status: VaultStatus) => void }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [status, setStatus] = useState<VaultStatus | null>(null)
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -28,6 +64,8 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
   const [newPasswordConfirm, setNewPasswordConfirm] = useState('')
   const [backupPassword, setBackupPassword] = useState('')
   const [backups, setBackups] = useState<BackupEntry[]>([])
+  const [authorizations, setAuthorizations] = useState<AuthorizationEntry[]>([])
+  const [unlockMode, setUnlockMode] = useState<UnlockMode>('always_ask')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -48,12 +86,30 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
     }
   }, [])
 
+  const refreshAuthorizations = useCallback(async () => {
+    try {
+      setAuthorizations(await ipcApi.request('credential_vault.trusted_devices.list'))
+    } catch {
+      setAuthorizations([])
+    }
+  }, [])
+
   useEffect(() => {
     void ipcApi
       .request('credential_vault.status.get')
       .then(applyStatus)
       .catch((cause) => setError(formatErrorMessage(cause)))
   }, [applyStatus])
+
+  useEffect(() => {
+    void refreshAuthorizations()
+  }, [refreshAuthorizations, status?.status, status?.generation, status?.trustedDeviceError])
+
+  useEffect(() => {
+    if (status && !status.trustedDeviceAvailable && isPersistentMode(unlockMode)) {
+      setUnlockMode('always_ask')
+    }
+  }, [status, unlockMode])
 
   useEffect(() => {
     if (status?.status === 'unlocked') void refreshBackups()
@@ -74,6 +130,31 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
   }
 
   const minimumLength = status?.minPasswordLength ?? 8
+  const currentAuthorization = status?.currentAuthorization
+  const currentModalityLabel = status ? t(MODALITY_KEYS[status.unlockMode]) : t(MODALITY_KEYS.always_ask)
+
+  const authorizationStatusLabel = useCallback(
+    (authStatus: AuthorizationEntry['status']) => t(AUTHORIZATION_STATUS_KEYS[authStatus]),
+    [t]
+  )
+
+  const authorizationDates = useCallback(
+    (entry: { authorizedAt?: string | null; expiresAt?: string | null; modality?: string | null }) => {
+      const parts: string[] = []
+      if (entry.authorizedAt) {
+        parts.push(
+          t('settings.credential_vault.authorized_at', { date: formatDateTime(entry.authorizedAt, i18n.language) })
+        )
+      }
+      if (entry.expiresAt) {
+        parts.push(t('settings.credential_vault.expires_at', { date: formatDateTime(entry.expiresAt, i18n.language) }))
+      } else if (entry.modality === 'until_revoked') {
+        parts.push(t('settings.credential_vault.until_revoked'))
+      }
+      return parts
+    },
+    [i18n.language, t]
+  )
 
   const initialize = () =>
     run(async () => {
@@ -94,8 +175,12 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
 
   const unlock = () =>
     run(async () => {
-      const result = await ipcApi.request('credential_vault.unlock', { password })
+      const result = await ipcApi.request('credential_vault.unlock', {
+        password,
+        modality: unlockMode
+      })
       setPassword('')
+      setUnlockMode('always_ask')
       applyStatus(result.status)
       setNotice(t('settings.credential_vault.unlocked_notice'))
     })
@@ -103,6 +188,7 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
   const lock = () =>
     run(async () => {
       const next = await ipcApi.request('credential_vault.lock')
+      setUnlockMode('always_ask')
       applyStatus(next)
       setNotice(t('settings.credential_vault.locked_notice'))
     })
@@ -142,6 +228,50 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
       setNotice(t('settings.credential_vault.backup_restored'))
     })
 
+  const revokeCurrent = () =>
+    run(async () => {
+      const next = await ipcApi.request('credential_vault.trusted_devices.revoke_current')
+      applyStatus(next)
+      await refreshAuthorizations()
+      setNotice(t('settings.credential_vault.trusted_revoked_notice'))
+    })
+
+  const revokeAuthorization = (id: string) =>
+    run(async () => {
+      const next = await ipcApi.request('credential_vault.trusted_devices.revoke', { id })
+      applyStatus(next)
+      await refreshAuthorizations()
+      setNotice(t('settings.credential_vault.trusted_revoked_notice'))
+    })
+
+  const forgetAll = () =>
+    run(async () => {
+      const next = await ipcApi.request('credential_vault.trusted_devices.forget_all')
+      applyStatus(next)
+      await refreshAuthorizations()
+      setNotice(t('settings.credential_vault.trusted_forgotten_all_notice'))
+    })
+
+  const restoreStrict = () =>
+    run(async () => {
+      const next = await ipcApi.request('credential_vault.trusted_devices.restore_strict')
+      setPassword('')
+      setUnlockMode('always_ask')
+      applyStatus(next)
+      await refreshAuthorizations()
+      setNotice(t('settings.credential_vault.strict_mode_restored'))
+    })
+
+  const protectionSummary = useMemo(() => {
+    if (!status) return ''
+    if (status.trustedDeviceAvailable) {
+      return t('settings.credential_vault.trusted_available', {
+        backend: status.trustedDeviceBackend ?? t('settings.credential_vault.trusted_backend_os')
+      })
+    }
+    return t('settings.credential_vault.trusted_unavailable')
+  }, [status, t])
+
   if (!status) {
     return <div className="text-xs text-muted-foreground">{error || t('common.loading')}</div>
   }
@@ -169,6 +299,21 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
       <p className="text-xs leading-relaxed text-muted-foreground">
         {t('settings.credential_vault.encryption_scope_notice')}
       </p>
+
+      <div
+        className="flex flex-col gap-1 rounded-md border border-border-subtle bg-background-subtle p-2 text-xs"
+        data-testid="vault-protection-status">
+        <div className="flex items-center gap-1.5 font-medium">
+          <ShieldCheck className="size-3.5" aria-hidden="true" />
+          {t('settings.credential_vault.protection_status_title')}
+        </div>
+        <p className="leading-relaxed text-muted-foreground">
+          {t('settings.credential_vault.protection_status_description')}
+        </p>
+        <p className="leading-relaxed text-muted-foreground" data-testid="trusted-device-availability">
+          {protectionSummary}
+        </p>
+      </div>
 
       {status.status === 'uninitialized' ? (
         <form
@@ -238,6 +383,47 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
             onChange={(event) => setPassword(event.target.value)}
             className="h-8"
           />
+
+          <fieldset className="flex flex-col gap-2 rounded-md border border-border-subtle p-2">
+            <legend className="px-1 text-xs font-medium">
+              {t('settings.credential_vault.unlock_preferences_title')}
+            </legend>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {t('settings.credential_vault.unlock_preferences_description')}
+            </p>
+            <RadioGroup
+              value={unlockMode}
+              onValueChange={(value) => setUnlockMode(value as UnlockMode)}
+              disabled={busy}
+              aria-label={t('settings.credential_vault.unlock_mode_label')}
+              className="gap-1.5"
+              data-testid="vault-unlock-modality">
+              {UNLOCK_MODES.map((mode) => {
+                const persistent = isPersistentMode(mode)
+                const disabled = busy || (persistent && !status.trustedDeviceAvailable)
+                return (
+                  <ControlRow
+                    key={mode}
+                    className={disabled ? 'cursor-not-allowed text-xs text-muted-foreground' : 'text-xs'}
+                    control={<RadioGroupItem value={mode} disabled={disabled} aria-label={t(MODALITY_KEYS[mode])} />}>
+                    <span>{t(MODALITY_KEYS[mode])}</span>
+                  </ControlRow>
+                )
+              })}
+            </RadioGroup>
+            <div
+              className="flex flex-col gap-1 rounded-md border border-border-subtle bg-background-subtle p-2 text-xs leading-relaxed"
+              data-testid="remember-device-notice">
+              <span className="font-medium">{t('settings.credential_vault.remember_device_title')}</span>
+              <span className="text-muted-foreground">{t('settings.credential_vault.remember_device_notice')}</span>
+            </div>
+            {!status.trustedDeviceAvailable ? (
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {t('settings.credential_vault.trusted_unavailable')}
+              </p>
+            ) : null}
+          </fieldset>
+
           <div>
             <Button type="submit" size="sm" className="h-8" disabled={busy} loading={busy}>
               <LockOpen className="size-4" />
@@ -348,6 +534,150 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
             </div>
           </div>
         </>
+      ) : null}
+
+      {status.status !== 'uninitialized' || authorizations.length > 0 ? (
+        <div className="flex flex-col gap-2 border-t border-border-subtle pt-3" data-testid="trusted-device-management">
+          <div className="flex flex-col gap-1">
+            <div className="text-xs font-medium">{t('settings.credential_vault.device_management_title')}</div>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {t('settings.credential_vault.unlock_preference_current', { mode: currentModalityLabel })}
+            </p>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {t('settings.credential_vault.preference_change_hint')}
+            </p>
+          </div>
+
+          <div
+            className="flex flex-col gap-1 rounded-md border border-border-subtle bg-background-subtle p-2 text-xs"
+            data-testid="current-authorization">
+            <div className="flex flex-wrap items-center gap-1.5 font-medium">
+              <span>{t('settings.credential_vault.current_authorization_title')}</span>
+              <span className="font-normal text-muted-foreground">
+                {currentAuthorization
+                  ? t(AUTHORIZATION_STATUS_KEYS[currentAuthorization.status])
+                  : t('settings.credential_vault.authorization_status.none')}
+              </span>
+            </div>
+            {currentAuthorization && currentAuthorization.status !== 'corrupt' ? (
+              <>
+                {currentAuthorization.modality ? (
+                  <div className="text-muted-foreground">
+                    {t('settings.credential_vault.current_authorization_modality', {
+                      mode: t(MODALITY_KEYS[currentAuthorization.modality])
+                    })}
+                  </div>
+                ) : null}
+                {authorizationDates(currentAuthorization).map((line) => (
+                  <div key={line} className="text-muted-foreground">
+                    {line}
+                  </div>
+                ))}
+              </>
+            ) : null}
+            {currentAuthorization ? (
+              <div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 text-xs"
+                  disabled={busy}
+                  onClick={() => void revokeCurrent()}>
+                  {t('settings.credential_vault.revoke_current_authorization')}
+                </Button>
+              </div>
+            ) : null}
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <div className="text-xs font-medium">{t('settings.credential_vault.known_authorizations_title')}</div>
+            {authorizations.length === 0 ? (
+              <p className="text-xs text-muted-foreground" data-testid="known-authorizations-empty">
+                {t('settings.credential_vault.known_authorizations_empty')}
+              </p>
+            ) : (
+              <div className="flex flex-col gap-1.5" data-testid="known-authorizations-list">
+                {authorizations.map((authorization) => (
+                  <div
+                    key={authorization.id}
+                    className="flex flex-wrap items-start justify-between gap-2 rounded-md border border-border-subtle p-2 text-xs"
+                    data-testid="known-authorization-entry">
+                    <div className="flex min-w-0 flex-col gap-0.5">
+                      <div className="flex flex-wrap items-center gap-1.5 font-medium">
+                        <span>
+                          {authorization.modality
+                            ? t(MODALITY_KEYS[authorization.modality])
+                            : t('settings.credential_vault.authorization_corrupt_label')}
+                        </span>
+                        <span className="font-normal text-muted-foreground">
+                          {authorizationStatusLabel(authorization.status)}
+                        </span>
+                        {authorization.isCurrent ? (
+                          <span className="font-normal text-muted-foreground">
+                            · {t('settings.credential_vault.current_profile_badge')}
+                          </span>
+                        ) : null}
+                      </div>
+                      {authorizationDates(authorization).map((line) => (
+                        <div key={line} className="text-muted-foreground">
+                          {line}
+                        </div>
+                      ))}
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-7 text-xs"
+                      disabled={busy}
+                      onClick={() => void revokeAuthorization(authorization.id)}>
+                      {authorization.status === 'corrupt'
+                        ? t('settings.credential_vault.forget_authorization_entry')
+                        : t('settings.credential_vault.revoke_authorization_entry')}
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-8"
+              disabled={busy}
+              onClick={() => void forgetAll()}>
+              {t('settings.credential_vault.forget_all_devices')}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-8"
+              disabled={busy}
+              onClick={() => void restoreStrict()}>
+              {t('settings.credential_vault.restore_strict_mode')}
+            </Button>
+          </div>
+
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            {t('settings.credential_vault.shared_device_warning')}
+          </p>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            {t('settings.credential_vault.strict_portable_notice')}
+          </p>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            {t('settings.credential_vault.device_revocation_scope_notice')}
+          </p>
+          {status.trustedDeviceError ? (
+            <p role="alert" className="text-xs text-error" data-testid="trusted-device-error">
+              {status.trustedDeviceError}
+            </p>
+          ) : null}
+        </div>
       ) : null}
 
       {error ? (

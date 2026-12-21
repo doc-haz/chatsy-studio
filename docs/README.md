@@ -52,6 +52,11 @@ See [chatsy/REPOSITORY_RELEASE_READINESS.md](chatsy/REPOSITORY_RELEASE_READINESS
 - [chatsy/PORTABLE_ARCHITECTURE.md](chatsy/PORTABLE_ARCHITECTURE.md) — ALWAYS PORTABLE architecture and paths.
 - [chatsy/PORTABLE_UPDATE_GUIDE.md](chatsy/PORTABLE_UPDATE_GUIDE.md) — move, update, back up and recover the portable distribution.
 - [chatsy/CREDENTIAL_VAULT.md](chatsy/CREDENTIAL_VAULT.md) — encrypted credential vault design and scope.
+- [chatsy/TRUSTED_DEVICE_ARCHITECTURE.md](chatsy/TRUSTED_DEVICE_ARCHITECTURE.md) — MISIÓN 020 trusted-device auto-unlock architecture, modalities and storage outside the portable profile.
+- [chatsy/TRUSTED_DEVICE_SECURITY.md](chatsy/TRUSTED_DEVICE_SECURITY.md) — trusted-device threat model, OS protection, cryptographic revocation and documented limits.
+- [chatsy/TRUSTED_DEVICE_VALIDATION.md](chatsy/TRUSTED_DEVICE_VALIDATION.md) — MISIÓN 020 test matrix, simulated vs real vs pending validation.
+- [chatsy/RELEASE_HYGIENE_REPORT.md](chatsy/RELEASE_HYGIENE_REPORT.md) — M-03 residual private-path remediation and automated release hygiene controls.
+- [chatsy/MISSION_020_REPORT.md](chatsy/MISSION_020_REPORT.md) — MISIÓN 020 final implementation report and audit handoff.
 - [chatsy/SECURITY.md](chatsy/SECURITY.md) — technical controls and residual risks.
 - [chatsy/PORTABLE_VALIDATION.md](chatsy/PORTABLE_VALIDATION.md) — portable validation evidence and pending items.
 - [chatsy/RELEASE_V022.md](chatsy/RELEASE_V022.md) — v0.2.2 release, validation and update report.

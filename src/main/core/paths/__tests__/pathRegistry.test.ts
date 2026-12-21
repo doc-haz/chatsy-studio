@@ -42,6 +42,15 @@ afterEach(() => {
 })
 
 describe('buildPathRegistry', () => {
+  it('keeps trusted-device authorizations in host appData outside the portable data layout', () => {
+    const registry = buildPathRegistry()
+    expect(registry['feature.credentials.vault_file']).toBe(path.join('/mock/userData', 'Credentials', 'vault.json'))
+    expect(registry['feature.credentials.trusted_device_dir']).toBe(
+      path.join('/mock/appData', 'ChatsyStudio', 'trusted-devices')
+    )
+    expect(registry['feature.credentials.trusted_device_dir']).not.toContain('chatsy-data')
+  })
+
   it('keeps the terminal executable outside asar while reading WASM assets through Electron', () => {
     getAppPathMock.mockReturnValue('/mock/app.asar')
     const registry = buildPathRegistry()

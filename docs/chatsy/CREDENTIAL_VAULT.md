@@ -187,3 +187,31 @@ Procedimiento de recuperación:
 - El diseño criptográfico fue auditado por NOVA en la MISIÓN 009 (`AUDIT_V020_NOVA.md`)
   y revisado por EXTRA en la MISIÓN 010 (`AUDIT_V021_EXTRA.md`); no sustituye una
   auditoría criptográfica formal externa ni una revisión legal.
+
+## 8. Trusted Device Auto-Unlock (MISIÓN 020)
+
+La MISIÓN 020 añade modalidades opcionales de desbloqueo automático sin cambiar
+AES-256-GCM, scrypt, la DEK, los AAD por scope ni el formato de los respaldos cifrados:
+
+- `always_ask` (predeterminado), `session`, `24h`, `7d` y `until_revoked`.
+- El diálogo de desbloqueo muestra las opciones y el bloque visible **«Recordar en
+  este equipo»**, que explica que usa almacenamiento protegido del sistema operativo
+  (DPAPI en Windows; keyring/Secret Service verificado en Linux) y deja una
+  autorización local en el anfitrión.
+- Las autorizaciones locales se guardan fuera de `chatsy-data/`, en
+  `%APPDATA%\ChatsyStudio\trusted-devices` (o el equivalente de `appData`), y no se
+  incluyen en el perfil portable, en el ZIP ni en los respaldos cifrados.
+- `vault.json` admite un campo opcional `trust` (`version: 1`, token aleatorio de 32
+  bytes) para invalidar criptográficamente autorizaciones anteriores al bloquear
+  manualmente, cambiar la contraseña maestra, revocar o restaurar el modo estricto.
+  Los vaults v0.3.1 sin `trust` siguen siendo compatibles.
+- El auto-desbloqueo ocurre al inicio antes de que los servicios lean credenciales;
+  si el registro falta, expiró, está dañado, el SO no ofrece almacenamiento seguro o
+  el perfil se copió a otro usuario/equipo, se solicita la contraseña maestra.
+- El panel del almacén incorpora estado de protección, preferencia actual, estado y
+  fechas de la autorización del equipo, administración/revocación de autorizaciones
+  conocidas, «Olvidar todos los equipos autorizados» y «Restaurar modo estricto».
+- Límite documentado: la revocación es local al anfitrión; las copias antiguas del
+  perfil y los equipos desconectados conservan su autorización hasta actualizarse o
+  revocarse allí. Ver `TRUSTED_DEVICE_ARCHITECTURE.md` y
+  `TRUSTED_DEVICE_SECURITY.md`.

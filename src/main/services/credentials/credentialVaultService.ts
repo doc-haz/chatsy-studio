@@ -30,6 +30,7 @@ import {
   isEncryptedProviderValue,
   isSealedAuthConfig
 } from './providerSecrets'
+import { isUnlockModality, type TrustedDeviceAuthorizationSummary, type UnlockModality } from './trustedDevice'
 import {
   CredentialVaultError,
   decryptCredentialBackup,
@@ -417,15 +418,39 @@ export async function initializeCredentialVault(password: string): Promise<{
   return { status: credentialVault.getPublicStatus(), migration }
 }
 
-export async function unlockCredentialVault(password: string): Promise<{
+export async function unlockCredentialVault(
+  password: string,
+  modality: UnlockModality = 'always_ask'
+): Promise<{
   status: ReturnType<typeof credentialVault.getPublicStatus>
   migration: MigrationSummary
 }> {
+  const mode = isUnlockModality(modality) ? modality : 'always_ask'
   const previousPreferences = captureSensitivePreferenceSnapshot()
-  credentialVault.unlock(password)
+  credentialVault.unlock(password, mode)
   const migration = await migrateLegacyCredentialStorage()
   await notifyPreferencesChanged(previousPreferences)
   return { status: credentialVault.getPublicStatus(), migration }
+}
+
+/** Early startup attempt: unlock the DEK only (safe before services initialize). */
+export function attemptCredentialVaultAutoUnlock(): boolean {
+  return credentialVault.tryAutoUnlock()
+}
+
+/** Finish an early auto-unlock once DB/preferences are ready. */
+export async function completeCredentialVaultAutoUnlock(): Promise<boolean> {
+  if (!credentialVault.isUnlocked()) return false
+  const previousPreferences = captureSensitivePreferenceSnapshot()
+  await migrateLegacyCredentialStorage()
+  await notifyPreferencesChanged(previousPreferences)
+  return true
+}
+
+/** Test/helper entry point for a full auto-unlock attempt. */
+export async function tryAutoUnlockCredentialVault(): Promise<boolean> {
+  if (!attemptCredentialVaultAutoUnlock()) return false
+  return completeCredentialVaultAutoUnlock()
 }
 
 export async function lockCredentialVault(): Promise<ReturnType<typeof credentialVault.getPublicStatus>> {
@@ -437,6 +462,29 @@ export async function lockCredentialVault(): Promise<ReturnType<typeof credentia
 
 export function changeCredentialVaultPassword(newPassword: string): ReturnType<typeof credentialVault.getPublicStatus> {
   return credentialVault.changePassword(newPassword)
+}
+
+export function listTrustedDeviceAuthorizations(): TrustedDeviceAuthorizationSummary[] {
+  return credentialVault.listTrustedDeviceAuthorizations()
+}
+
+export function revokeCurrentTrustedDeviceAuthorization(): ReturnType<typeof credentialVault.getPublicStatus> {
+  return credentialVault.revokeCurrentTrustedDeviceAuthorization()
+}
+
+export function revokeTrustedDeviceAuthorization(id: string): ReturnType<typeof credentialVault.getPublicStatus> {
+  return credentialVault.revokeTrustedDeviceAuthorization(id)
+}
+
+export function forgetAllTrustedDeviceAuthorizations(): ReturnType<typeof credentialVault.getPublicStatus> {
+  return credentialVault.forgetAllTrustedDeviceAuthorizations()
+}
+
+export async function restoreStrictCredentialVaultMode(): Promise<ReturnType<typeof credentialVault.getPublicStatus>> {
+  const previousPreferences = captureSensitivePreferenceSnapshot()
+  const status = credentialVault.restoreStrictMode()
+  await notifyPreferencesChanged(previousPreferences)
+  return status
 }
 
 async function collectCredentialSnapshot(): Promise<CredentialBackupSnapshotV1> {
