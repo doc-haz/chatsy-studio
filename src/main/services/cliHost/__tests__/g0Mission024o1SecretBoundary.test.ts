@@ -156,8 +156,13 @@ describe('G0 024-O1 — no managed CLI credentials cross the boundary', () => {
         modelId: 'deepseek::gpt-5',
         configBlob: {}
       })
-      expect(applied.resolved).toBe(false)
-      if (!applied.resolved) expect(applied.error).toBeInstanceOf(IpcError)
+      // Q13: broker architecture returns structured fail-closed `{ success: false }` instead of throwing IpcError.
+      if (applied.resolved) {
+        expect(applied.result).toMatchObject({ success: false })
+        expectNoSecretMaterial(applied.result)
+      } else {
+        expect(applied.error).toBeInstanceOf(IpcError)
+      }
 
       const rawWrite = await dispatch('code_cli.write_config', {
         cliTool: 'openai-codex',
@@ -168,8 +173,12 @@ describe('G0 024-O1 — no managed CLI credentials cross the boundary', () => {
           }
         ]
       })
-      expect(rawWrite.resolved).toBe(false)
-      if (!rawWrite.resolved) expect(rawWrite.error).toBeInstanceOf(IpcError)
+      if (rawWrite.resolved) {
+        expect(rawWrite.result).toMatchObject({ success: false })
+        expectNoSecretMaterial(rawWrite.result)
+      } else {
+        expect(rawWrite.error).toBeInstanceOf(IpcError)
+      }
 
       expect(writtenPayloads).toEqual([])
       expectNoSecretMaterial(writtenPayloads)
@@ -192,10 +201,14 @@ describe('G0 024-O1 — no managed CLI credentials cross the boundary', () => {
         }))
       )
       const read = await dispatch('code_cli.read_config', { targets: ['codex-auth', 'codex-config'] })
-      expect(read.resolved).toBe(false)
-      if (!read.resolved) expect(read.error).toBeInstanceOf(IpcError)
-      if (read.resolved) expectNoSecretMaterial(read.result)
+      // Q13: read_config stays active with structured fail-closed redaction; sentinel MUST NEVER appear in output.
       expectNoSecretMaterial(read)
+      if (read.resolved) {
+        expect(JSON.stringify(read.result)).not.toContain(G0_SENTINEL_SECRET)
+        expect(JSON.stringify(read.result)).toContain('[REDACTED]')
+      } else {
+        expect(read.error).toBeInstanceOf(IpcError)
+      }
     })
 
     it('[B-03] leaves legacy CLI sync, gateway and terminal APIs unreachable without any gateway lease', async () => {

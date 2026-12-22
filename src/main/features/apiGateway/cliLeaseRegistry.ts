@@ -284,9 +284,19 @@ export class CliLeaseRegistry {
     const onExit = () => {
       this.revokeRecord(record, 'child-process-exited')
     }
+    const onClose = () => {
+      this.revokeRecord(record, 'child-process-closed')
+    }
+    const onError = () => {
+      this.revokeRecord(record, 'child-process-error')
+    }
     child.once('exit', onExit)
+    child.once('close', onClose)
+    child.once('error', onError)
     record.cleanupChildListener = () => {
       child.off('exit', onExit)
+      child.off('close', onClose)
+      child.off('error', onError)
     }
   }
 

@@ -173,7 +173,8 @@ export const customFetch: FetchFunction = (input: RequestInfo | URL, init?: Requ
     return cliBrokerFetch(url, baseInit, {
       providerId: cliBrokerScope.providerId,
       canonicalOrigin: cliBrokerScope.canonicalOrigin,
-      timeouts: {
+      grants: cliBrokerScope.grants,
+      timeouts: cliBrokerScope.timeouts ?? {
         connectMs: 15_000,
         firstByteMs: 120_000,
         idleMs: 120_000,

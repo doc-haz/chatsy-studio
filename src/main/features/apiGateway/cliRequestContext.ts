@@ -45,36 +45,55 @@ export function releaseCliRequestBudget(request: Request): void {
 
 /**
  * Wraps a streaming or buffered CLI broker Response to enforce `maxResponseBytes`
- * on actual bytes emitted through the gateway (R08).
+ * on actual bytes emitted through the gateway (R08) and guarantee single-shot
+ * slot release on every terminal path (normal end, byte-limit cutoff, upstream
+ * body error, reader cancel or abort).
  */
 export function enforceCliResponseByteLimit(
   response: Response,
   recordResponseBytes: ((bytes: number) => boolean) | undefined,
   release: (() => void) | undefined
 ): Response {
-  if (!recordResponseBytes || !response.body) return response
-  let failed = false
-  const limiter = new TransformStream<Uint8Array, Uint8Array>({
-    transform(chunk, controller) {
-      if (!recordResponseBytes(chunk.byteLength)) {
-        failed = true
-        controller.error(new Error('CLI lease maxResponseBytes quota exceeded'))
-        return
-      }
-      controller.enqueue(chunk)
-    },
-    flush() {
-      if (!failed) release?.()
-    }
-  })
-  const limitedBody = response.body.pipeThrough(limiter)
-  const originalCancel = limitedBody.cancel.bind(limitedBody)
-  Object.defineProperty(limitedBody, 'cancel', {
-    value: async (reason?: unknown) => {
+  let released = false
+  const releaseOnce = () => {
+    if (released) return
+    released = true
+    release?.()
+  }
+  if (!recordResponseBytes) {
+    return response
+  }
+  if (!response.body) {
+    releaseOnce()
+    return response
+  }
+  const reader = response.body.getReader()
+  const limitedBody = new ReadableStream<Uint8Array>({
+    async pull(controller) {
       try {
-        await originalCancel(reason)
+        const { done, value } = await reader.read()
+        if (done) {
+          releaseOnce()
+          controller.close()
+          return
+        }
+        if (value && !recordResponseBytes(value.byteLength)) {
+          await reader.cancel('CLI lease maxResponseBytes quota exceeded').catch(() => undefined)
+          releaseOnce()
+          controller.error(new Error('CLI lease maxResponseBytes quota exceeded'))
+          return
+        }
+        if (value) controller.enqueue(value)
+      } catch (error) {
+        releaseOnce()
+        controller.error(error)
+      }
+    },
+    async cancel(reason?: unknown) {
+      try {
+        await reader.cancel(reason)
       } finally {
-        release?.()
+        releaseOnce()
       }
     }
   })

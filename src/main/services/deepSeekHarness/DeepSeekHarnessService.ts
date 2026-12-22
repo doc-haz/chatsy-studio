@@ -10,8 +10,10 @@ import { providerService } from '@data/services/ProviderService'
 import { loggerService } from '@logger'
 import { BaseService, DependsOn, Injectable, Phase, ServicePhase } from '@main/core/lifecycle'
 import { isWin } from '@main/core/platform'
+import { CLI_BROKER_TOKEN_PREFIX } from '@main/features/apiGateway/cliLeaseRegistry'
 import { getGatewayModelCatalog } from '@main/features/apiGateway/utils/models'
 import { t } from '@main/i18n'
+import { assertCliCredentialMigrationNotInProgress } from '@main/services/cliHost'
 import { createOutputTail, executeCommand } from '@main/utils/processRunner'
 import { getRawShellEnv, refreshShellEnv } from '@main/utils/shellEnv'
 import { DataApiError, ErrorCode } from '@shared/data/api/errors'
@@ -30,20 +32,14 @@ import { AbsoluteFilePathSchema } from '@shared/types/file'
 import type { ManagedToolStatus, ManagedToolStatusState } from '@shared/types/managedTool'
 import { formatGatewayModelId } from '@shared/utils/apiGateway'
 import { isNonChatModel } from '@shared/utils/model'
-import { isLoginBasedProvider } from '@shared/utils/provider'
 import { redactLiteral, redactSecretText } from '@shared/utils/redaction'
 
 import {
-  createDeepSeekHarnessDirectIdentity,
-  type DeepSeekHarnessConfigReceipt,
   type DeepSeekHarnessMode,
-  type DeepSeekHarnessProjection,
   renderDeepSeekHarnessGatewayPatch,
   resolveDeepSeekHarnessEndpoint,
-  rollbackDeepSeekHarnessConfig,
   withDeepSeekHarnessConfigLock,
-  writeDeepSeekHarnessAgentPreset,
-  writeDeepSeekHarnessConfig
+  writeDeepSeekHarnessAgentPreset
 } from './config'
 
 const logger = loggerService.withContext('DeepSeekHarnessService')
@@ -51,7 +47,6 @@ const logger = loggerService.withContext('DeepSeekHarnessService')
 const START_TIMEOUT_MS = 30_000
 const OUTPUT_CAPTURE_LIMIT = 32 * 1024
 const DIAGNOSTIC_LIMIT = 2000
-const NO_KEY_PLACEHOLDER = 'no-key-required'
 const CONFIGS_KEY = 'feature.code_cli.configs'
 const LAUNCH_GATEWAY_CREDENTIAL_REF = 'CHERRY_DSH_GATEWAY_API_KEY'
 const GATEWAY_CREDENTIAL_REF = 'CHERRY_STUDIO_CODEMATE_GATEWAY_API_KEY'
@@ -71,6 +66,7 @@ interface GatewayLaunch {
   patchPath: string
   apiKey: string
   env: NodeJS.ProcessEnv
+  attachChildProcess?: (child: Pick<ChildProcess, 'pid' | 'once' | 'off' | 'exitCode' | 'signalCode'>) => void
   dispose: () => Promise<void>
   setModel: (modelId: string) => boolean
 }
@@ -136,10 +132,24 @@ export class DeepSeekHarnessService extends BaseService {
     }
   }
 
+  private async ensureLegacyMigrationComplete(): Promise<void> {
+    const codeCliService = application.getExisting?.('CodeCliService')
+    if (codeCliService && typeof codeCliService.ensureLegacyCredentialsRetired === 'function') {
+      await codeCliService.ensureLegacyCredentialsRetired()
+    }
+    assertCliCredentialMigrationNotInProgress()
+  }
+
   async applyModel(input: DeepSeekHarnessStartInput): Promise<void> {
     await this.operationMutex.runExclusive(async () => {
-      if (input.mode === 'gateway') await this.applyGatewaySelection(input)
-      else await this.syncConfig({ ...input, mode: 'direct' })
+      if (input.mode === 'gateway') {
+        await this.applyGatewaySelection(input)
+        return
+      }
+      // R07: direct raw API key persistence to DeepSeek Harness config is disabled (fail-closed).
+      throw new Error(
+        'Direct API key sync to DeepSeek Harness is disabled; use native login or the CHATSY Credential Broker'
+      )
     })
   }
 
@@ -171,6 +181,7 @@ export class DeepSeekHarnessService extends BaseService {
     overrideSelection?: DeepSeekHarnessModelOverride
   ): Promise<{ nativeModel: string; gateway?: PreparedAgentGateway } | undefined> {
     return this.operationMutex.runExclusive(async () => {
+      await this.ensureLegacyMigrationComplete()
       if (overrideSelection?.kind === 'native') return undefined
       const preferences = application.get('PreferenceService')
       const state = preferences.get(CONFIGS_KEY)[CodeCli.DEEPSEEK_HARNESS]
@@ -198,8 +209,8 @@ export class DeepSeekHarnessService extends BaseService {
       if (!uniqueModelId) return
       const settings = normalizeDeepSeekHarnessSettings(selected.config)
       if (!isApiGatewayProviderId(state.current)) {
-        const { projection } = await this.syncConfig({ uniqueModelId, mode: 'direct', ...settings })
-        return { nativeModel: JSON.stringify([projection.route, projection.modelId]) }
+        // R07: preserve native authentication without persisting raw Vault API keys to disk.
+        return undefined
       }
       // Only the shipped ACP profile has the `acp` entry the gateway patch selects the model through.
       if (!sessionId) throw new Error(t('deepseek_harness.gateway_requires_default_profile'))
@@ -259,11 +270,53 @@ export class DeepSeekHarnessService extends BaseService {
         logger.warn('Failed to remove DeepSeek Harness gateway patch', { error })
       })
     try {
-      const lease = await application.get('ApiGatewayService').createScopedCredential({
-        paths: ['/v1/chat/completions'],
-        model: target.modelId,
-        ...(sessionId && { agentSessionId: sessionId })
-      })
+      const { providerId, modelId } = parseUniqueModelId(UniqueModelIdSchema.parse(target.model.id))
+      const providerRecord = providerService.getByProviderId(providerId)
+      const { protocol, baseUrl } = resolveDeepSeekHarnessEndpoint(providerRecord, target.model)
+      const endpointType =
+        protocol === 'anthropic-messages'
+          ? 'anthropic-messages'
+          : protocol === 'openai-responses'
+            ? 'openai-responses'
+            : 'openai-chat-completions'
+      const canonicalOrigin = baseUrl ? new URL(baseUrl).origin : ''
+      const gateway = application.get('ApiGatewayService')
+      if (typeof gateway.issueCliLease !== 'function') {
+        throw new Error('CHATSY Credential Broker is unavailable for DeepSeek Harness launch (fail-closed)')
+      }
+      const lease = (await gateway.issueCliLease({
+        sessionId: sessionId ?? `dsh-${Date.now()}`,
+        cliTool: CodeCli.DEEPSEEK_HARNESS,
+        providerId,
+        uniqueModelId: target.model.id,
+        modelAddress: formatGatewayModelId(providerId, target.model.apiModelId ?? modelId),
+        endpointType,
+        allowedPaths: ['/v1/chat/completions'],
+        canonicalOrigin,
+        launchKind: 'managed-child',
+        limits: {
+          maxRequests: 256,
+          maxConcurrent: 4,
+          maxRequestBytes: 8 * 1024 * 1024,
+          maxResponseBytes: 32 * 1024 * 1024
+        }
+      })) as {
+        leaseId?: string
+        baseUrl: string
+        apiKey: string
+        revoke?: (reason: string) => void
+        dispose?: () => void
+        attachChildProcess?: (child: Pick<ChildProcess, 'pid' | 'once' | 'off' | 'exitCode' | 'signalCode'>) => void
+      }
+      if (!lease || typeof lease.apiKey !== 'string' || !lease.apiKey.startsWith(CLI_BROKER_TOKEN_PREFIX)) {
+        lease?.revoke?.('invalid-issued-token')
+        lease?.dispose?.()
+        throw new Error('CHATSY Credential Broker returned an invalid lease token for DeepSeek Harness (fail-closed)')
+      }
+      const releaseLease = () => {
+        if (typeof lease.revoke === 'function') lease.revoke('dsh-launch-disposed')
+        else lease.dispose?.()
+      }
       try {
         const patch = await renderDeepSeekHarnessGatewayPatch(
           AbsoluteFilePathSchema.parse(application.getPath('external.deepseek_harness.config')),
@@ -289,14 +342,22 @@ export class DeepSeekHarnessService extends BaseService {
           patchPath,
           apiKey: lease.apiKey,
           env: { [LAUNCH_GATEWAY_CREDENTIAL_REF]: lease.apiKey },
-          setModel: lease.setModel,
+          // Immutable lease claim (A-03): force relaunch to switch models instead of mutating an active lease.
+          setModel: () => false,
+          attachChildProcess(child) {
+            if (typeof lease.attachChildProcess === 'function') {
+              lease.attachChildProcess(child)
+            } else if (lease.leaseId && typeof gateway.attachChildProcessToCliLease === 'function') {
+              gateway.attachChildProcessToCliLease(lease.leaseId, child)
+            }
+          },
           dispose: () => {
-            lease.dispose()
+            releaseLease()
             return cleanup()
           }
         }
       } catch (error) {
-        lease.dispose()
+        releaseLease()
         throw error
       }
     } catch (error) {
@@ -323,8 +384,14 @@ export class DeepSeekHarnessService extends BaseService {
         if (startupAbortController.signal.aborted) {
           return { success: false, message: 'DeepSeek Harness startup was cancelled' }
         }
-        const selection =
-          input.mode === 'gateway' ? JSON.stringify([input.uniqueModelId, input.agentPreset]) : undefined
+        if (input.mode !== 'gateway') {
+          return {
+            success: false,
+            message:
+              'Direct API key sync to DeepSeek Harness is disabled; use native login or the CHATSY Credential Broker'
+          }
+        }
+        const selection = JSON.stringify([input.uniqueModelId, input.agentPreset])
         if (
           this.child &&
           this.status === 'running' &&
@@ -332,61 +399,27 @@ export class DeepSeekHarnessService extends BaseService {
           this.runningPermissionMode === input.permissionMode &&
           this.runningGateway?.selection === selection
         ) {
-          if (selection) {
-            this.setStatus('running', { force: true })
-            return { success: true, url: this.url }
-          }
-          const runningChild = this.child
-          const transitionBefore = this.statusTransitionId
-          try {
-            const { receipt } = await this.syncConfig({ ...input, mode: 'direct' })
-            if (
-              startupAbortController.signal.aborted ||
-              this.child !== runningChild ||
-              this.status !== 'running' ||
-              !this.url
-            ) {
-              await this.rollbackConfig(receipt)
-              throw new Error(
-                startupAbortController.signal.aborted
-                  ? 'DeepSeek Harness startup was cancelled'
-                  : 'DeepSeek Harness exited while updating its configuration'
-              )
-            }
-            // Idempotent success publishes nothing on its own — republish so a
-            // renderer that missed an earlier update is corrected by this request.
-            if (this.statusTransitionId === transitionBefore) this.setStatus('running', { force: true })
-            return { success: true, url: this.url }
-          } catch (error) {
-            const message = error instanceof Error ? error.message : 'Failed to update DeepSeek Harness configuration'
-            return { success: false, message: sanitizeDiagnostic(message) }
-          }
+          this.setStatus('running', { force: true })
+          return { success: true, url: this.url }
         }
         if (this.child) await this.stopOwnedProcessLocked()
         if (startupAbortController.signal.aborted) {
           return { success: false, message: 'DeepSeek Harness startup was cancelled' }
         }
 
-        let receipt: DeepSeekHarnessConfigReceipt | undefined
         let runtime: DeepSeekHarnessRuntime | undefined
         let gateway: GatewayLaunch | undefined
         try {
+          await this.ensureLegacyMigrationComplete()
           this.url = undefined
           this.setStatus('starting')
           runtime = await this.resolveRuntime()
           if (startupAbortController.signal.aborted) {
             throw new Error('DeepSeek Harness startup was cancelled')
           }
-          let secret: string
-          if (input.mode === 'gateway') {
-            const target = await this.applyGatewaySelection(input)
-            gateway = await this.prepareGatewayLaunch(target, input, 'agent-default-model')
-            secret = gateway.apiKey
-          } else {
-            const synced = await this.syncConfig({ ...input, mode: 'direct' })
-            receipt = synced.receipt
-            secret = synced.projection.credentialValue
-          }
+          const target = await this.applyGatewaySelection(input)
+          gateway = await this.prepareGatewayLaunch(target, input, 'agent-default-model')
+          const secret = gateway.apiKey
           if (startupAbortController.signal.aborted) {
             throw new Error('DeepSeek Harness startup was cancelled')
           }
@@ -418,7 +451,6 @@ export class DeepSeekHarnessService extends BaseService {
           await this.stopOwnedProcessLocked().catch((stopError) => {
             logger.warn('Failed to stop DeepSeek Harness after launch failure', stopError as Error)
           })
-          if (receipt) await this.rollbackConfig(receipt)
           await gateway?.dispose()
           const message = error instanceof Error ? error.message : 'Failed to start DeepSeek Harness'
           return { success: false, message: sanitizeDiagnostic(message) }
@@ -442,15 +474,6 @@ export class DeepSeekHarnessService extends BaseService {
     })
   }
 
-  private async rollbackConfig(receipt: DeepSeekHarnessConfigReceipt): Promise<void> {
-    try {
-      const rolledBack = await rollbackDeepSeekHarnessConfig(receipt)
-      if (!rolledBack) logger.warn('Skipped DeepSeek Harness config rollback because the files changed concurrently')
-    } catch (error) {
-      logger.warn('Failed to roll back DeepSeek Harness config', error as Error)
-    }
-  }
-
   private async findBinary(): Promise<Exclude<BinaryAvailability, { source: 'none' }> | null> {
     const snapshot = (await application.get('BinaryManager').getToolSnapshots(['dsh'])).dsh
     return snapshot.availability.source === 'none' ? null : snapshot.availability
@@ -461,18 +484,6 @@ export class DeepSeekHarnessService extends BaseService {
     if (!binary) throw new Error('DeepSeek Harness is not installed')
     const env = binary.source === 'system' ? await getRawShellEnv() : await refreshShellEnv()
     return { path: AbsoluteFilePathSchema.parse(binary.path), env }
-  }
-
-  private async syncConfig(input: DeepSeekHarnessStartInput & { mode: 'direct' }): Promise<{
-    projection: DeepSeekHarnessProjection
-    receipt: DeepSeekHarnessConfigReceipt
-  }> {
-    const projection = await this.resolveProjection(input)
-    const receipt = await writeDeepSeekHarnessConfig(
-      AbsoluteFilePathSchema.parse(application.getPath('external.deepseek_harness.config')),
-      projection
-    )
-    return { projection, receipt }
   }
 
   private resolveModel(uniqueModelId: UniqueModelId) {
@@ -495,30 +506,6 @@ export class DeepSeekHarnessService extends BaseService {
   private resolveGatewayTarget(uniqueModelId: UniqueModelId): GatewayTarget {
     const { providerId, modelId, model } = this.resolveModel(uniqueModelId)
     return { model, modelId: formatGatewayModelId(providerId, model.apiModelId ?? modelId) }
-  }
-
-  private async resolveProjection(input: DeepSeekHarnessStartInput): Promise<DeepSeekHarnessProjection> {
-    const { modelId, provider, model } = this.resolveModel(input.uniqueModelId)
-
-    if (isLoginBasedProvider(provider)) {
-      throw new Error('This provider must be used through the Unified Gateway')
-    }
-    const { protocol, baseUrl } = resolveDeepSeekHarnessEndpoint(provider, model)
-    const { route, credentialRef } = createDeepSeekHarnessDirectIdentity(provider.id, protocol)
-    const apiKey = providerService.getApiKeys(provider.id, { enabled: true })[0]?.key
-    if (!apiKey && !provider.authOptional) throw new Error(`Provider ${provider.id} has no enabled API key`)
-
-    return {
-      route,
-      credentialRef,
-      credentialValue: apiKey ?? NO_KEY_PLACEHOLDER,
-      displayName: `CHATSY STUDIO: ${provider.name}`,
-      protocol,
-      baseUrl,
-      model,
-      modelId: model.apiModelId ?? modelId,
-      agentPreset: input.agentPreset
-    }
   }
 
   private async spawnAndWaitForReady(
@@ -545,11 +532,15 @@ export class DeepSeekHarnessService extends BaseService {
         stdio: ['ignore', 'pipe', 'pipe']
       })
     this.child = child
+    if (gateway) {
+      gateway.attachChildProcess?.(child)
+    }
     const handleTermination = (code: number | null, signal: NodeJS.Signals | null) =>
       this.handleChildTermination(child, code, signal)
     child.once('exit', handleTermination)
     child.once('close', handleTermination)
     child.on('error', (error) => {
+      void gateway?.dispose()
       if (this.child === child && this.status === 'running') this.setStatus('error')
       logger.warn('Managed DeepSeek Harness process error', { message: sanitizeDiagnostic(error.message) })
     })

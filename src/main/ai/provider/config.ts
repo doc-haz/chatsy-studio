@@ -11,7 +11,10 @@ import { formatPrivateKey, hasProviderConfig, type StringKeys } from '@cherrystu
 import type { CherryInProviderSettings } from '@cherrystudio/ai-sdk-provider'
 import { providerService, type ResolvedProviderApiKey } from '@main/data/services/ProviderService'
 import { cliBrokerFetch } from '@main/features/apiGateway/cliBrokerFetch'
-import { getActiveCliBrokerTransport } from '@main/features/apiGateway/cliBrokerTransportContext'
+import {
+  getActiveCliBrokerTransport,
+  runWithCliBrokerTransport
+} from '@main/features/apiGateway/cliBrokerTransportContext'
 import { stripAuthLikeHeaders } from '@main/features/localAi/auth'
 import { resolveLocalAiProviderAuth } from '@main/features/localAi/providerAuth'
 import { createLocalAiFetch } from '@main/features/localAi/security/localAiFetch'
@@ -517,7 +520,9 @@ export async function resolveProviderAiSdkConfig(
       })
     }
   }
-  // R02/R03: enforce frozen claim identity & hardened cliBrokerFetch for every broker request.
+  // R02/R03: enforce frozen claim identity & hardened cliBrokerFetch for every broker request
+  // while composing cleanly with provider-specific fetch wrappers (Codex OAuth, Grok CLI,
+  // Doubao, DashScope, Azure, LM Studio Anthropic) and preserving LOCAL AI LAN grants/timeouts.
   const cliBrokerScope = getActiveCliBrokerTransport()
   if (cliBrokerScope) {
     if (provider.id !== cliBrokerScope.providerId) {
@@ -543,20 +548,44 @@ export async function resolveProviderAiSdkConfig(
         )
       }
     }
-    config.providerSettings.fetch = (input, init) => {
-      const url = typeof input === 'string' || input instanceof URL ? input : input.url
-      return cliBrokerFetch(url, init, {
-        providerId: cliBrokerScope.providerId,
-        canonicalOrigin: cliBrokerScope.canonicalOrigin,
-        timeouts: {
-          connectMs: 15_000,
-          firstByteMs: 120_000,
-          idleMs: 120_000,
-          totalMs: 10 * 60_000,
-          discoveryMs: 15_000
-        },
-        signal: cliBrokerScope.signal
-      })
+    const localAiConfig = provider.settings?.localAi
+    const effectiveBrokerScope = localAiConfig
+      ? {
+          ...cliBrokerScope,
+          grants: localAiConfig.networkGrants ?? [],
+          timeouts: resolveEffectiveLocalAiTimeouts(provider.settings)
+        }
+      : cliBrokerScope
+    const existingFetch = config.providerSettings.fetch
+    if (localAiConfig && !options?.routeOnly) {
+      // LOCAL AI creates a standalone `localAiFetch` that does not route through `customFetch`.
+      // Replace it with `cliBrokerFetch` carrying the provider's LAN grants and timeouts so
+      // origin lock, maxRedirects: 0, header allowlist, csb- scrub and abort stay enforced.
+      config.providerSettings.fetch = (input, init) => {
+        const url = typeof input === 'string' || input instanceof URL ? input : input.url
+        return cliBrokerFetch(url, init, {
+          providerId: effectiveBrokerScope.providerId,
+          canonicalOrigin: effectiveBrokerScope.canonicalOrigin,
+          grants: effectiveBrokerScope.grants,
+          timeouts: effectiveBrokerScope.timeouts ?? {
+            connectMs: 15_000,
+            firstByteMs: 120_000,
+            idleMs: 120_000,
+            totalMs: 10 * 60_000,
+            discoveryMs: 15_000
+          },
+          signal: effectiveBrokerScope.signal
+        })
+      }
+    } else if (existingFetch) {
+      // Preserve provider-specific wrappers (e.g., buildCodexFetch, buildGrokCliFetch,
+      // Doubao, DashScope, Azure, LM Studio Anthropic) and keep the AsyncLocalStorage
+      // broker scope bound down to `customFetch` → `cliBrokerFetch`.
+      config.providerSettings.fetch = (input, init) =>
+        runWithCliBrokerTransport(effectiveBrokerScope, () => existingFetch(input, init))
+    } else {
+      config.providerSettings.fetch = (input, init) =>
+        runWithCliBrokerTransport(effectiveBrokerScope, () => customFetch(input, init))
     }
   }
   // Preserve provider-specific wrappers and the one-shot reasoning fallback (#24593).

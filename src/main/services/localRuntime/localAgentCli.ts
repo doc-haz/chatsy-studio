@@ -66,6 +66,10 @@ export async function detectLocalAgents(): Promise<LocalAgentDetection[]> {
 }
 
 export async function resolveLocalAgentCli(config: LocalAgentConfiguration, signal?: AbortSignal, bindModel = false) {
+  const codeCliService = application.getExisting?.('CodeCliService')
+  if (codeCliService && typeof codeCliService.ensureLegacyCredentialsRetired === 'function') {
+    await codeCliService.ensureLegacyCredentialsRetired()
+  }
   assertCliCredentialMigrationNotInProgress()
   const policy = await resolveLocalRuntimeCliPolicy(config)
   const { executable, source, env, modelBinding } = await resolveCliProgram(config, 'cli', signal, policy, {

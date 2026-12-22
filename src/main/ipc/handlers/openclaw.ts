@@ -25,8 +25,17 @@ export const openclawHandlers: IpcHandlersFor<typeof openclawRequestSchemas> = {
   'openclaw.get_dashboard_url': async () => {
     return application.get('OpenClawService').getDashboardUrl()
   },
-  'openclaw.sync_config': (input) =>
-    asOperationResult(() =>
+  'openclaw.sync_config': async (input) => {
+    // R07: direct raw API key persistence to OpenClaw config is disabled at IPC boundary (fail-closed).
+    if (!input.viaGateway) {
+      return {
+        success: false,
+        message:
+          'Direct API key sync to OpenClaw is disabled; use native OpenClaw login or the CHATSY Credential Broker'
+      }
+    }
+    return asOperationResult(() =>
       application.get('OpenClawService').syncConfig(input.uniqueModelId, input.port, input.viaGateway)
     )
+  }
 }

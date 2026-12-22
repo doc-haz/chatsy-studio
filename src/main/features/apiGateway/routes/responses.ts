@@ -19,18 +19,24 @@ export const responsesRoutes = new Elysia({ prefix: '/responses' }).post(
   '/',
   async ({ body, request }) => {
     const cliCtx = takeCliRequestContext(request)
-    const response = await runWithCliBrokerTransport(cliCtx.transportScope, () =>
-      processMessage(
-        {
-          params: body,
-          inputFormat: 'openai-responses',
-          outputFormat: 'openai-responses',
-          signal: cliCtx.signal,
-          requestHeaders: request.headers
-        },
-        cliCtx.recordResponseBytes ? undefined : cliCtx.release
+    let response: Response
+    try {
+      response = await runWithCliBrokerTransport(cliCtx.transportScope, () =>
+        processMessage(
+          {
+            params: body,
+            inputFormat: 'openai-responses',
+            outputFormat: 'openai-responses',
+            signal: cliCtx.signal,
+            requestHeaders: request.headers
+          },
+          cliCtx.recordResponseBytes ? undefined : cliCtx.release
+        )
       )
-    )
+    } catch (error) {
+      if (cliCtx.recordResponseBytes) cliCtx.release?.()
+      throw error
+    }
     return enforceCliResponseByteLimit(response, cliCtx.recordResponseBytes, cliCtx.release)
   },
   {

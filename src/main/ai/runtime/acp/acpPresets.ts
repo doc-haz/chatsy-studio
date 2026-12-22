@@ -1,3 +1,4 @@
+import type { ChildProcess } from 'node:child_process'
 import { mkdtemp } from 'node:fs/promises'
 
 import { parse as parseYaml } from 'yaml'
@@ -121,6 +122,7 @@ export type RequestDecision = <T>(
 
 export interface AcpChatGateway {
   contextWindow?: number
+  attachChildProcess?(child: Pick<ChildProcess, 'pid' | 'once' | 'off' | 'exitCode' | 'signalCode'>): void
   dispose(): Promise<void>
   modelSwitch?: {
     contextWindow?: number

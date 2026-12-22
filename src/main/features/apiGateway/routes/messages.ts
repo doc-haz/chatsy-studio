@@ -38,19 +38,25 @@ export const messagesRoutes = new Elysia({ prefix: '/messages' })
         (gateway.getAgentSessionId(request.headers)
           ? await gateway.acquireInternalRequestBudget(request.headers, request.signal)
           : undefined)
-      const response = await runWithCliBrokerTransport(cliCtx.transportScope, () =>
-        processMessage(
-          {
-            params: body,
-            inputFormat: 'anthropic',
-            outputFormat: 'anthropic',
-            fastMode: isInternalRequest && headers[CHERRY_FAST_MODE_HEADER.toLowerCase()] === 'true',
-            signal: cliCtx.signal,
-            requestHeaders: request.headers
-          },
-          cliCtx.recordResponseBytes ? undefined : release
+      let response: Response
+      try {
+        response = await runWithCliBrokerTransport(cliCtx.transportScope, () =>
+          processMessage(
+            {
+              params: body,
+              inputFormat: 'anthropic',
+              outputFormat: 'anthropic',
+              fastMode: isInternalRequest && headers[CHERRY_FAST_MODE_HEADER.toLowerCase()] === 'true',
+              signal: cliCtx.signal,
+              requestHeaders: request.headers
+            },
+            cliCtx.recordResponseBytes ? undefined : release
+          )
         )
-      )
+      } catch (error) {
+        if (cliCtx.recordResponseBytes) release?.()
+        throw error
+      }
       return enforceCliResponseByteLimit(response, cliCtx.recordResponseBytes, release)
     },
     {

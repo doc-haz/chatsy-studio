@@ -150,20 +150,26 @@ export const createGeminiRoutes = (surface: GatewaySurface) =>
         }
 
         const cliCtx = takeCliRequestContext(request)
-        const response = await runWithCliBrokerTransport(cliCtx.transportScope, () =>
-          processMessage(
-            {
-              params: body,
-              modelString: model,
-              streaming: method === 'streamGenerateContent',
-              inputFormat: 'gemini',
-              outputFormat: 'gemini',
-              signal: cliCtx.signal,
-              requestHeaders: request.headers
-            },
-            cliCtx.recordResponseBytes ? undefined : cliCtx.release
+        let response: Response
+        try {
+          response = await runWithCliBrokerTransport(cliCtx.transportScope, () =>
+            processMessage(
+              {
+                params: body,
+                modelString: model,
+                streaming: method === 'streamGenerateContent',
+                inputFormat: 'gemini',
+                outputFormat: 'gemini',
+                signal: cliCtx.signal,
+                requestHeaders: request.headers
+              },
+              cliCtx.recordResponseBytes ? undefined : cliCtx.release
+            )
           )
-        )
+        } catch (error) {
+          if (cliCtx.recordResponseBytes) cliCtx.release?.()
+          throw error
+        }
         return enforceCliResponseByteLimit(response, cliCtx.recordResponseBytes, cliCtx.release)
       },
       {

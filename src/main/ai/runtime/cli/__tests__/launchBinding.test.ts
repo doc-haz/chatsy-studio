@@ -22,8 +22,16 @@ import { bindLaunchModel } from '../launchBinding'
 vi.mock('@main/utils/shellEnv', () => ({ getRawShellEnv: vi.fn(async () => ({})) }))
 
 const ADDRESS = 'port:wire-model'
-const credential = { baseUrl: 'http://127.0.0.1:4100', apiKey: 'scoped-key', dispose: vi.fn() }
-const createScopedCredential = vi.fn(async (): Promise<typeof credential> => credential)
+// Q13: updated from legacy `createScopedCredential` mock to Q0-approved `issueCliLease` `csb-` contract.
+const leaseHandle = {
+  leaseId: 'lease-test-1',
+  baseUrl: 'http://127.0.0.1:4100',
+  apiKey: 'csb-test-ephemeral-token-0123456789abcdef',
+  dispose: vi.fn(),
+  revoke: vi.fn(),
+  attachChildProcess: vi.fn()
+}
+const issueCliLease = vi.fn(async (): Promise<typeof leaseHandle> => leaseHandle)
 const openTerminal = vi.fn(async (): Promise<{ success: boolean }> => ({ success: true }))
 const installed = (name: string) => ({ [name]: { name, availability: { source: 'system', path: `/usr/bin/${name}` } } })
 
@@ -47,11 +55,13 @@ describe('launch model binding', () => {
     MockApplicationUtils.setService('BinaryManager', {
       getToolSnapshots: async () => ({ ...installed('claude'), ...installed('codex') })
     })
-    MockApplicationUtils.setService('ApiGatewayService', { createScopedCredential })
+    MockApplicationUtils.setService('ApiGatewayService', { issueCliLease })
     MockApplicationUtils.setService('LocalAgentOverlayService', overlayService)
-    credential.dispose.mockClear()
-    createScopedCredential.mockReset()
-    createScopedCredential.mockResolvedValue(credential)
+    leaseHandle.dispose.mockClear()
+    leaseHandle.revoke.mockClear()
+    leaseHandle.attachChildProcess.mockClear()
+    issueCliLease.mockReset()
+    issueCliLease.mockResolvedValue(leaseHandle)
     openTerminal.mockReset()
     openTerminal.mockResolvedValue({ success: true })
     dbh.db
@@ -98,60 +108,33 @@ describe('launch model binding', () => {
     ...extra
   })
 
-  it('serves Pi a launch home with the scoped credential while the user files stay untouched', async () => {
+  it('rejects uncertified Pi ACP launches fail-closed without issuing a lease or mutating user files', async () => {
     const real = path.join(root, 'pi')
     await mkdir(path.join(real, 'sessions'), { recursive: true })
     const settings = '{"theme":"dark","defaultProvider":"anthropic","defaultModel":"user"}'
     await writeFile(path.join(real, 'settings.json'), settings)
     const env = { PI_CODING_AGENT_DIR: real }
 
-    const binding = (await bindLaunchModel(config('pi-acp'), env, { sessionId: 'session', terminal: false }))!
-    const home = binding.env.PI_CODING_AGENT_DIR
-    expect(home).not.toBe(real)
-    const launched = JSON.parse(await readFile(path.join(home, 'settings.json'), 'utf8'))
-    expect(launched.theme).toBe('dark')
-    const models = await readFile(path.join(home, 'models.json'), 'utf8')
-    expect(models).toContain(credential.baseUrl)
-    expect(models).toContain(credential.apiKey)
-    expect(models).not.toContain('upstream-secret')
-    expect(createScopedCredential).toHaveBeenCalledWith(
-      expect.objectContaining({ model: ADDRESS, agentSessionId: 'session' })
+    await expect(bindLaunchModel(config('pi-acp'), env, { sessionId: 'session', terminal: false })).rejects.toThrow(
+      /not certified/i
     )
-    await writeFile(path.join(home, 'sessions', 'run.jsonl'), 'kept')
-
-    await binding.dispose()
+    expect(issueCliLease).not.toHaveBeenCalled()
     expect(await readFile(path.join(real, 'settings.json'), 'utf8')).toBe(settings)
     expect(await readdir(real)).toEqual(['sessions', 'settings.json'])
-    expect(await readFile(path.join(real, 'sessions', 'run.jsonl'), 'utf8')).toBe('kept')
-    expect(await readdir(overlays())).toEqual([])
-    expect(credential.dispose).toHaveBeenCalled()
   })
 
-  it('gives concurrent launches of one Agent their own credential and home', async () => {
+  it('rejects concurrent uncertified Pi ACP launches fail-closed without issuing credentials', async () => {
     const real = path.join(root, 'pi')
     await mkdir(path.join(real, 'sessions'), { recursive: true })
-    const lease = (apiKey: string) => ({ ...credential, apiKey, dispose: vi.fn() })
-    const first = lease('first-key')
-    const second = lease('second-key')
-    createScopedCredential.mockResolvedValueOnce(first).mockResolvedValueOnce(second)
     const env = { PI_CODING_AGENT_DIR: real }
 
-    const [a, b] = await Promise.all([
+    const results = await Promise.allSettled([
       bindLaunchModel(config('pi-acp'), env, { sessionId: 'a', terminal: false }),
       bindLaunchModel(config('pi-acp'), env, { sessionId: 'b', terminal: false })
     ])
-    const homes = [a!.env.PI_CODING_AGENT_DIR, b!.env.PI_CODING_AGENT_DIR]
-    expect(homes[0]).not.toBe(homes[1])
-    expect(await readFile(path.join(homes[0], 'models.json'), 'utf8')).toContain('first-key')
-    expect(await readFile(path.join(homes[1], 'models.json'), 'utf8')).toContain('second-key')
-    await writeFile(path.join(homes[0], 'sessions', 'a.jsonl'), 'a')
-
-    await a!.dispose()
-    expect(first.dispose).toHaveBeenCalled()
-    expect(second.dispose).not.toHaveBeenCalled()
-    expect(await readFile(path.join(homes[1], 'sessions', 'a.jsonl'), 'utf8')).toBe('a')
-    await b!.dispose()
-    expect(await readdir(path.join(real, 'sessions'))).toEqual(['a.jsonl'])
+    expect(results.every((entry) => entry.status === 'rejected')).toBe(true)
+    expect(issueCliLease).not.toHaveBeenCalled()
+    expect(await readdir(path.join(real, 'sessions'))).toEqual([])
   })
 
   it('routes a scheduled Claude task to the bound model, not the provider in the user settings', async () => {
@@ -177,24 +160,29 @@ describe('launch model binding', () => {
     )
     expect(JSON.stringify(launch.env)).not.toMatch(/user\.test|user-token|user-secret/)
     expect(launch.modelBinding?.settingsEnv).toMatchObject({
-      ANTHROPIC_BASE_URL: credential.baseUrl,
+      ANTHROPIC_BASE_URL: leaseHandle.baseUrl,
       ANTHROPIC_CUSTOM_HEADERS: '',
       CLAUDE_CODE_USE_BEDROCK: '',
       ANTHROPIC_MODEL: ADDRESS
     })
-    expect(createScopedCredential).toHaveBeenCalledWith(expect.objectContaining({ agentSessionId: 'task-session' }))
+    expect(issueCliLease).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sessionId: 'task-session',
+        allowedPaths: ['/v1/messages', '/v1/messages/count_tokens']
+      })
+    )
     await launch.modelBinding?.dispose()
   })
 
-  it('opens a Cherry-bound Codex terminal and keeps its credential until Cherry stops', async () => {
+  it('opens a Cherry-bound Codex terminal and keeps its lease until Cherry stops', async () => {
     await openLocalAgentTerminal(config('codex'))
     const [{ args, env }] = openTerminal.mock.calls[0] as unknown as [{ args: string[]; env: Record<string, string> }]
     expect(args).toContain(`model='${ADDRESS}'`)
-    expect(env.CHERRY_STUDIO_API_KEY).toBe(credential.apiKey)
-    expect(credential.dispose).not.toHaveBeenCalled()
+    expect(env.CHERRY_STUDIO_API_KEY).toBe(leaseHandle.apiKey)
+    expect(leaseHandle.revoke).not.toHaveBeenCalled()
 
     await (overlayService as unknown as { onStop(): Promise<void> }).onStop()
-    expect(credential.dispose).toHaveBeenCalled()
+    expect(leaseHandle.revoke).toHaveBeenCalled()
   })
 
   it.each([
@@ -205,55 +193,53 @@ describe('launch model binding', () => {
         throw new Error('no terminal')
       }
     ]
-  ] as const)('releases the terminal credential when opening the terminal %s', async (_, open) => {
+  ] as const)('releases the terminal lease when opening the terminal %s', async (_, open) => {
     openTerminal.mockImplementationOnce(open)
     await openLocalAgentTerminal(config('codex')).catch(() => undefined)
-    expect(credential.dispose).toHaveBeenCalled()
+    expect(leaseHandle.revoke).toHaveBeenCalled()
   })
 
   it('signs in through the terminal without binding a Cherry model', async () => {
     await openLocalAgentTerminal({ ...config('codex'), login: { kind: 'default' } })
-    expect(createScopedCredential).not.toHaveBeenCalled()
+    expect(issueCliLease).not.toHaveBeenCalled()
   })
 
-  it('refuses a launch whose config path the home variable cannot redirect, and releases the credential', async () => {
+  it('rejects uncertified Cline launches fail-closed without issuing a lease or writing files', async () => {
     const data = path.join(root, 'cline-data')
     await expect(bindLaunchModel(config('cline'), { CLINE_DATA_DIR: data }, { terminal: false })).rejects.toThrow(
-      t('code_cli.model.launch_home_unredirected')
+      /not certified/i
     )
-    expect(credential.dispose).toHaveBeenCalled()
+    expect(issueCliLease).not.toHaveBeenCalled()
     await expect(readdir(data)).rejects.toThrow()
   })
 
-  it('passes Codex its provider as quoted overrides and the key through the environment only', async () => {
+  it('passes Codex its provider as quoted overrides and the csb- lease key through the environment only', async () => {
     const binding = (await bindLaunchModel(config('codex'), {}, { terminal: false }))!
     const overrides = binding.args.filter((_, index) => binding.args[index - 1] === '-c')
     expect(overrides).toContain(`model='${ADDRESS}'`)
-    expect(overrides).toContain(`model_providers.cherry-studio.base_url='${credential.baseUrl}/v1'`)
+    expect(overrides).toContain(`model_providers.cherry-studio.base_url='${leaseHandle.baseUrl}/v1'`)
     expect(overrides).toContain("model_providers.cherry-studio.env_key='CHERRY_STUDIO_API_KEY'")
-    expect(binding.args.join(' ')).not.toContain(credential.apiKey)
-    expect(binding.env).toEqual({ CHERRY_STUDIO_API_KEY: credential.apiKey })
+    expect(binding.args.join(' ')).not.toContain(leaseHandle.apiKey)
+    expect(binding.env).toEqual({ CHERRY_STUDIO_API_KEY: leaseHandle.apiKey })
     expect(binding.contextWindow).toBe(32000)
   })
 
-  it('merges the OpenCode connection into config content the user already passes', async () => {
-    const binding = (await bindLaunchModel(
-      config('opencode'),
-      { OPENCODE_CONFIG_CONTENT: '{"theme":"user","provider":{"mine":{"name":"Mine"}}}' },
-      { terminal: false }
-    ))!
-    const content = JSON.parse(binding.env.OPENCODE_CONFIG_CONTENT)
-    expect(content.theme).toBe('user')
-    expect(content.provider.mine).toEqual({ name: 'Mine' })
-    expect(JSON.stringify(content)).toContain(credential.baseUrl)
-    expect(content.model).toContain(ADDRESS)
+  it('rejects uncertified OpenCode launches fail-closed without issuing a lease', async () => {
+    await expect(
+      bindLaunchModel(
+        config('opencode'),
+        { OPENCODE_CONFIG_CONTENT: '{"theme":"user","provider":{"mine":{"name":"Mine"}}}' },
+        { terminal: false }
+      )
+    ).rejects.toThrow(/not certified/i)
+    expect(issueCliLease).not.toHaveBeenCalled()
   })
 
   it('gives Claude Code flag settings in a session and a private settings file in a terminal', async () => {
     const session = (await bindLaunchModel(config('claude'), {}, { terminal: false }))!
     expect(session.settingsEnv).toMatchObject({
-      ANTHROPIC_BASE_URL: credential.baseUrl,
-      ANTHROPIC_AUTH_TOKEN: credential.apiKey,
+      ANTHROPIC_BASE_URL: leaseHandle.baseUrl,
+      ANTHROPIC_AUTH_TOKEN: leaseHandle.apiKey,
       ANTHROPIC_API_KEY: '',
       ANTHROPIC_MODEL: ADDRESS
     })
@@ -271,11 +257,11 @@ describe('launch model binding', () => {
     ['hermes', {}],
     ['minimax', {}],
     ['codex', { executableOverride: '/custom/codex' }]
-  ] as const)('refuses a Cherry model for %s before creating a credential', async (presetId, extra) => {
+  ] as const)('refuses a Cherry model for %s before creating a lease', async (presetId, extra) => {
     await expect(bindLaunchModel(config(presetId, extra), {}, { terminal: false })).rejects.toThrow(
       t('code_cli.model.cherry_model_unsupported')
     )
-    expect(createScopedCredential).not.toHaveBeenCalled()
+    expect(issueCliLease).not.toHaveBeenCalled()
   })
 
   it('leaves a launch alone when the Agent uses the CLI model', async () => {

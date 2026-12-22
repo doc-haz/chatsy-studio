@@ -277,9 +277,12 @@ export class LocalClaudeConnection extends ClaudeSdkConnection<LocalRuntimeConne
       if (this.modelBinding?.attachChildProcess && typeof attachable.once === 'function') {
         this.modelBinding.attachChildProcess(attachable)
       } else if (typeof attachable.once === 'function') {
-        attachable.once('exit', () => {
+        const onTerminate = () => {
           void this.releaseModelBinding()
-        })
+        }
+        attachable.once('exit', onTerminate)
+        attachable.once('close', onTerminate)
+        attachable.once('error', onTerminate)
       }
       return spawned
     }

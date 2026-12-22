@@ -79,19 +79,28 @@ export class CodeCliService extends BaseService {
   private loginQuery: { controller: AbortController; promise: Promise<boolean>; users: number } | null = null
   private legacyMigrationPromise: Promise<void> | null = null
 
-  /** R04: ensure legacy CLI credentials are retired before launching managed CLI processes. */
+  /**
+   * R04: ensure legacy CLI credentials are retired before launching managed CLI processes.
+   * Fail-closed: propagates any migration error so callers never launch with legacy
+   * credentials still on disk, and clears the memo on failure so a subsequent attempt retries.
+   */
   public async ensureLegacyCredentialsRetired(): Promise<void> {
-    this.legacyMigrationPromise ??= retireManagedCliCredentials()
-      .then(() => undefined)
-      .catch((error) => {
-        logger.warn('Legacy CLI credential retirement reported an error', { error })
-        this.legacyMigrationPromise = null
-      })
+    if (!this.legacyMigrationPromise) {
+      this.legacyMigrationPromise = retireManagedCliCredentials()
+        .then(() => undefined)
+        .catch((error) => {
+          this.legacyMigrationPromise = null
+          logger.error('Legacy CLI credential retirement failed; blocking launch (fail-closed)', { error })
+          throw error
+        })
+    }
     await this.legacyMigrationPromise
   }
 
   protected async onInit(): Promise<void> {
-    void this.ensureLegacyCredentialsRetired()
+    void this.ensureLegacyCredentialsRetired().catch(() => {
+      // Logged in ensureLegacyCredentialsRetired; subsequent launches fail closed.
+    })
     if (isMac || isWin) {
       void this.preloadTerminals()
     }

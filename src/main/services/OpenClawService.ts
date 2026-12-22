@@ -13,7 +13,9 @@ import { providerService } from '@data/services/ProviderService'
 import { loggerService } from '@logger'
 import { BaseService, DependsOn, Injectable, Phase, ServicePhase } from '@main/core/lifecycle'
 import { isWin } from '@main/core/platform'
+import { CLI_BROKER_TOKEN_PREFIX } from '@main/features/apiGateway/cliLeaseRegistry'
 import { t } from '@main/i18n'
+import { assertCliCredentialMigrationNotInProgress } from '@main/services/cliHost'
 import { atomicWriteFile, remove, removeDir } from '@main/utils/file'
 import {
   createOutputTail,
@@ -38,7 +40,7 @@ import type { OperationResult } from '@shared/types/codeTools'
 import { type AbsoluteFilePath, AbsoluteFilePathSchema } from '@shared/types/file'
 import { formatApiHost, hasApiVersion, withoutTrailingSlash } from '@shared/utils/api'
 import { formatGatewayModelId, INTERNAL_CREDENTIAL_PREFIX } from '@shared/utils/apiGateway'
-import { isGatewayRoutableModel, isNonChatModel } from '@shared/utils/model'
+import { isGatewayRoutableModel } from '@shared/utils/model'
 import { isAgentOnlyProvider } from '@shared/utils/provider'
 import { redactSecretText } from '@shared/utils/redaction'
 
@@ -406,8 +408,6 @@ const NO_KEY_PLACEHOLDERS: Record<string, string> = {
  */
 const ANTHROPIC_ONLY_PROVIDERS: ProviderType[] = ['anthropic', 'vertex-anthropic']
 
-const UNSUPPORTED_SYNC_PROVIDER_IDS = new Set(['azure-openai', 'aws-bedrock', 'vertexai', 'vertex-anthropic'])
-
 /**
  * Endpoint types that use Anthropic API format
  * These are values from model.endpoint_type field
@@ -425,6 +425,7 @@ function isAnthropicEndpointType(model: Model): boolean {
 interface GatewayLaunch {
   configPath: AbsoluteFilePath
   selection: UniqueModelId
+  attachChildProcess?: (child: Pick<ChildProcess, 'pid' | 'once' | 'off' | 'exitCode' | 'signalCode'>) => void
   dispose: () => Promise<void>
 }
 
@@ -466,7 +467,11 @@ async function pruneScopedGatewayModels(stateDirectory: string): Promise<void> {
     try {
       const document = JSON.parse(await fs.promises.readFile(file, 'utf8'))
       const apiKey = document?.providers?.[GATEWAY_PROVIDER_KEY]?.apiKey
-      if (typeof apiKey !== 'string' || !apiKey.startsWith(INTERNAL_CREDENTIAL_PREFIX)) continue
+      if (
+        typeof apiKey !== 'string' ||
+        (!apiKey.startsWith(INTERNAL_CREDENTIAL_PREFIX) && !apiKey.startsWith(CLI_BROKER_TOKEN_PREFIX))
+      )
+        continue
       delete document.providers[GATEWAY_PROVIDER_KEY]
       await atomicWriteFile(AbsoluteFilePathSchema.parse(file), JSON.stringify(document, null, 2), {
         mode: OPENCLAW_CONFIG_FILE_MODE
@@ -1170,6 +1175,12 @@ export class OpenClawService extends BaseService {
 
       this.setGatewayStatus('starting')
 
+      const codeCliService = application.getExisting?.('CodeCliService')
+      if (codeCliService && typeof codeCliService.ensureLegacyCredentialsRetired === 'function') {
+        await codeCliService.ensureLegacyCredentialsRetired()
+      }
+      assertCliCredentialMigrationNotInProgress()
+
       const launch = selection ? await this.prepareGatewayLaunch(runtime, selection) : undefined
       await this.startAndWaitForGateway(runtime.path, runtime.env, launch)
       if (retain && this.gatewayProcess?.port === this.gatewayPort) this.gatewayProcess.retained = true
@@ -1203,23 +1214,64 @@ export class OpenClawService extends BaseService {
     )
     const configPath = AbsoluteFilePathSchema.parse(path.join(directory, 'openclaw.json'))
     const stateDirectory = runtime.env.OPENCLAW_STATE_DIR || openclawConfigDir()
-    let lease: { dispose(): void } | undefined
+    let lease:
+      | {
+          leaseId?: string
+          baseUrl: string
+          apiKey: string
+          revoke?: (reason: string) => void
+          dispose?: () => void
+          attachChildProcess?: (child: Pick<ChildProcess, 'pid' | 'once' | 'off' | 'exitCode' | 'signalCode'>) => void
+        }
+      | undefined
     let launched: { userConfig: string | undefined; baseline: string } | undefined
     let disposal: Promise<void> | undefined
     const dispose = () =>
       (disposal ??= (async () => {
         if (launched) await this.keepNativeConfigEdits(configPath, launched.userConfig, launched.baseline)
-        lease?.dispose()
+        if (typeof lease?.revoke === 'function') lease.revoke('openclaw-gateway-disposed')
+        else lease?.dispose?.()
         await removeDir(directory).catch((error) =>
           logger.warn('Failed to remove OpenClaw gateway config', error as Error)
         )
         await pruneScopedGatewayModels(stateDirectory)
       })())
     try {
-      const credential = await application.get('ApiGatewayService').createScopedCredential({
-        paths: ['/v1/chat/completions'],
-        model: this.gatewayModelAddress(selection)
-      })
+      const { providerId, modelId, model } = this.resolveGatewayModel(selection)
+      const providerRecord = providerService.getByProviderId(providerId)
+      const endpointType = this.getModelEndpointType(model, providerRecord)
+      const rawEndpointUrl = providerRecord.endpointConfigs?.[endpointType]?.baseUrl
+      const canonicalOrigin = rawEndpointUrl ? new URL(rawEndpointUrl).origin : ''
+      const gateway = application.get('ApiGatewayService')
+      if (typeof gateway.issueCliLease !== 'function') {
+        throw new Error('CHATSY Credential Broker is unavailable for OpenClaw launch (fail-closed)')
+      }
+      const credential = (await gateway.issueCliLease({
+        sessionId: `openclaw-${Date.now()}`,
+        cliTool: CodeCli.OPENCLAW,
+        providerId,
+        uniqueModelId: selection,
+        modelAddress: formatGatewayModelId(providerId, model.apiModelId ?? modelId),
+        endpointType,
+        allowedPaths: ['/v1/chat/completions'],
+        canonicalOrigin,
+        launchKind: 'managed-child',
+        limits: {
+          maxRequests: 256,
+          maxConcurrent: 4,
+          maxRequestBytes: 8 * 1024 * 1024,
+          maxResponseBytes: 32 * 1024 * 1024
+        }
+      })) as NonNullable<typeof lease>
+      if (
+        !credential ||
+        typeof credential.apiKey !== 'string' ||
+        !credential.apiKey.startsWith(CLI_BROKER_TOKEN_PREFIX)
+      ) {
+        credential?.revoke?.('invalid-issued-token')
+        credential?.dispose?.()
+        throw new Error('CHATSY Credential Broker returned an invalid lease token for OpenClaw (fail-closed)')
+      }
       lease = credential
       const configSchema = await this.assertSchemaCapability(runtime)
       const userConfig = await readOptionalText(openclawConfigPath())
@@ -1230,7 +1282,18 @@ export class OpenClawService extends BaseService {
       await atomicWriteFile(configPath, serialized, { mode: OPENCLAW_CONFIG_FILE_MODE })
       await this.assertConfigValid(runtime, configPath)
       launched = { userConfig, baseline: withoutCherryProviders(serialized) }
-      return { configPath, selection, dispose }
+      return {
+        configPath,
+        selection,
+        attachChildProcess(child) {
+          if (typeof credential.attachChildProcess === 'function') {
+            credential.attachChildProcess(child)
+          } else if (credential.leaseId && typeof gateway.attachChildProcessToCliLease === 'function') {
+            gateway.attachChildProcessToCliLease(credential.leaseId, child)
+          }
+        },
+        dispose
+      }
     } catch (error) {
       await dispose()
       throw error
@@ -1255,11 +1318,6 @@ export class OpenClawService extends BaseService {
         await atomicWriteFile(openclawConfigPath(), serialized, { mode: OPENCLAW_CONFIG_FILE_MODE })
       })
       .catch((error) => logger.warn('Failed to keep config edits made through OpenClaw', error as Error))
-  }
-
-  private gatewayModelAddress(selection: UniqueModelId): string {
-    const { providerId, modelId, model } = this.resolveGatewayModel(selection)
-    return formatGatewayModelId(providerId, model.apiModelId ?? modelId)
   }
 
   /**
@@ -1305,8 +1363,14 @@ export class OpenClawService extends BaseService {
       await launch?.dispose()
       throw error
     }
-    // The scoped credential and private config live exactly as long as the process.
-    if (launch) proc.once('exit', () => void launch.dispose())
+    // The scoped broker lease and private config live exactly as long as the process.
+    if (launch) {
+      launch.attachChildProcess?.(proc)
+      const disposeOnTerminate = () => void launch.dispose()
+      proc.once('exit', disposeOnTerminate)
+      proc.once('close', disposeOnTerminate)
+      proc.once('error', disposeOnTerminate)
+    }
     const owned: OwnedGateway = { child: proc, port: this.gatewayPort, launch }
     this.gatewayProcess = owned
     application.get('CacheService').setShared('feature.openclaw.gateway_owned', true)
@@ -1606,10 +1670,12 @@ export class OpenClawService extends BaseService {
         this.gatewaySelection = selection
         return { success: true }
       }
-      const { provider, primaryModel } = await this.resolveSyncConfig(uniqueModelId)
-      const result = await this.syncProviderConfig(provider, primaryModel)
-      if (result.success) this.gatewaySelection = null
-      return result
+      // R07: direct raw API key persistence to OpenClaw config is permanently disabled (fail-closed).
+      return {
+        success: false,
+        message:
+          'Direct API key sync to OpenClaw is disabled; use native OpenClaw login or the CHATSY Credential Broker'
+      }
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : String(error)
       logger.error('Failed to resolve OpenClaw sync config:', error as Error)
@@ -1654,73 +1720,6 @@ export class OpenClawService extends BaseService {
     }
   }
 
-  private async resolveSyncConfig(
-    uniqueModelId: unknown
-  ): Promise<{ provider: OpenClawSyncProvider; primaryModel: OpenClawSyncModel }> {
-    const parsed = UniqueModelIdSchema.safeParse(uniqueModelId)
-    if (!parsed.success) {
-      throw new Error('Invalid OpenClaw model selection')
-    }
-
-    const { providerId, modelId } = parseUniqueModelId(parsed.data)
-    const provider = providerService.getByProviderId(providerId)
-    const primaryModel = modelService.getByKey(providerId, modelId)
-    const models = modelService.list({ providerId, enabled: true })
-    const apiKeys = providerService.getApiKeys(providerId, { enabled: true })
-
-    this.ensureSyncProviderSupported(provider)
-    if (isNonChatModel(primaryModel)) {
-      throw new Error('Selected OpenClaw model must support chat')
-    }
-
-    const endpointType = this.getModelEndpointType(primaryModel, provider)
-    const apiHost = provider.endpointConfigs?.[endpointType]?.baseUrl
-
-    if (!apiHost) {
-      throw new Error(`Provider ${provider.id} has no API host configured for ${endpointType}`)
-    }
-
-    const apiKey = this.resolveSyncApiKey(provider, apiKeys.map((entry) => entry.key).join(','))
-
-    return {
-      provider: {
-        id: provider.id,
-        type: this.toOpenClawProviderType(provider.presetProviderId ?? provider.id, endpointType),
-        name: provider.name,
-        apiKey,
-        apiHost,
-        anthropicApiHost:
-          endpointType === ENDPOINT_TYPE.ANTHROPIC_MESSAGES
-            ? provider.endpointConfigs?.[ENDPOINT_TYPE.ANTHROPIC_MESSAGES]?.baseUrl
-            : undefined,
-        models: models
-          .filter(
-            (model) =>
-              !model.isHidden && !isNonChatModel(model) && this.getModelEndpointType(model, provider) === endpointType
-          )
-          .map((model) => this.toOpenClawModel(model)),
-        presetProviderId: provider.presetProviderId,
-        headers: provider.settings?.extraHeaders
-      },
-      primaryModel: this.toOpenClawModel(primaryModel)
-    }
-  }
-
-  private resolveSyncApiKey(provider: DataProvider, apiKey: string): string {
-    if (apiKey) {
-      return apiKey
-    }
-
-    const noKeyPlaceholder = this.getNoKeyPlaceholder(provider)
-    if (provider.authType === 'api-key' && !noKeyPlaceholder && provider.authOptional !== true) {
-      throw new Error(`Provider ${provider.id} has no enabled API key configured`)
-    }
-
-    // Keyless providers honour authOptional even without a per-provider
-    // placeholder; OpenClaw itself still needs a non-empty value.
-    return noKeyPlaceholder ?? (provider.authOptional === true ? 'no-key-required' : '')
-  }
-
   private getModelEndpointType(model: DataModel, provider: DataProvider): EndpointType {
     return model.endpointTypes?.[0] ?? provider.defaultChatEndpoint ?? ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS
   }
@@ -1732,26 +1731,6 @@ export class OpenClawService extends BaseService {
       NO_KEY_PLACEHOLDERS[provider.id] ??
       (provider.type ? NO_KEY_PLACEHOLDERS[provider.type] : undefined)
     )
-  }
-
-  private toOpenClawProviderType(providerType: string, endpointType: EndpointType): Provider['type'] {
-    if (endpointType === ENDPOINT_TYPE.OPENAI_RESPONSES) {
-      return 'openai-response'
-    }
-    if (endpointType === ENDPOINT_TYPE.ANTHROPIC_MESSAGES) {
-      return 'anthropic'
-    }
-    if (endpointType === ENDPOINT_TYPE.GOOGLE_GENERATE_CONTENT) {
-      return 'gemini'
-    }
-    return providerType as Provider['type']
-  }
-
-  private ensureSyncProviderSupported(provider: DataProvider): void {
-    const providerKey = provider.presetProviderId ?? provider.id
-    if (UNSUPPORTED_SYNC_PROVIDER_IDS.has(providerKey)) {
-      throw new Error(`OpenClaw sync does not support ${provider.name} providers yet`)
-    }
   }
 
   private toOpenClawModel(model: DataModel): OpenClawSyncModel {

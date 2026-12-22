@@ -15,12 +15,18 @@ import type { LocalAgentConfiguration, LocalAgentModelCatalog } from '@shared/ai
 import {
   extractLocalAgentGatewayModelAddress,
   getLocalAgentLaunchBinding,
-  getLocalAgentModelStorage
+  getLocalAgentModelStorage,
+  LOCAL_AGENT_MODEL_CONFIG
 } from '@shared/ai/localAgentModel'
 import { isManagedCherryCloudModel } from '@shared/data/presets/cherryai'
 import type { AgentEntity } from '@shared/data/types/agent'
 import { isUniqueModelId, parseUniqueModelId } from '@shared/data/types/model'
-import { CLI_API_GATEWAY_PROVIDER_ID, CodeCli, DEEPSEEK_HARNESS_GATEWAY_ROUTE } from '@shared/types/codeCli'
+import {
+  CERTIFIED_CLI_BROKER_TOOLS,
+  CLI_API_GATEWAY_PROVIDER_ID,
+  CodeCli,
+  DEEPSEEK_HARNESS_GATEWAY_ROUTE
+} from '@shared/types/codeCli'
 import { formatGatewayModelId } from '@shared/utils/apiGateway'
 import { isPublicGatewayRoutableModel } from '@shared/utils/model'
 
@@ -47,7 +53,18 @@ export function useLocalAgentModelSelection(
   const gateway = useApiGatewayProvider()
   const storage = getLocalAgentModelStorage(config?.presetId)
   const native = storage?.type === 'cli' ? storage : undefined
+  const presetTool =
+    (config?.presetId ? LOCAL_AGENT_MODEL_CONFIG[config.presetId]?.tool : undefined) ??
+    (config?.presetId === 'claude'
+      ? CodeCli.CLAUDE_CODE
+      : config?.presetId === 'codex'
+        ? CodeCli.OPENAI_CODEX
+        : config?.presetId === CodeCli.DEEPSEEK_HARNESS
+          ? CodeCli.DEEPSEEK_HARNESS
+          : undefined)
+  const isBrokerCertified = presetTool ? CERTIFIED_CLI_BROKER_TOOLS.has(presetTool as CodeCli) : false
   const gatewayAtLaunch =
+    isBrokerCertified &&
     !config?.executableOverride &&
     ((storage?.type === 'agent' && !!storage.gatewayModelEndpoint) || !!getLocalAgentLaunchBinding(config?.presetId))
   const isCursor = config?.presetId === cursorPreset.id
@@ -55,7 +72,7 @@ export function useLocalAgentModelSelection(
   const followCliLabel = isCursor
     ? undefined
     : t(native?.nativeSelection === 'agent' ? 'local_agents.follow_native_model_config' : 'local_agents.follow_cli')
-  const managedDeepSeekHarness = isDeepSeekHarness && !config?.env.DSH_HOME
+  const managedDeepSeekHarness = isBrokerCertified && isDeepSeekHarness && !config?.env.DSH_HOME
   const supportsGateway = managedDeepSeekHarness || gatewayAtLaunch
   const [cliConfigs] = usePreference('feature.code_cli.configs')
   const dshState = managedDeepSeekHarness ? cliConfigs?.[CodeCli.DEEPSEEK_HARNESS] : undefined

@@ -12,16 +12,76 @@ interface CliConfigWriteEntry {
 const REDACTED_VALUE = '[REDACTED]'
 const REDACTED_UNPARSEABLE = '[REDACTED_UNPARSEABLE_CONFIG]'
 
-const SECRET_KEY_RE =
-  /^(?:api[-_]?key|auth[-_]?token|access[-_]?token|refresh[-_]?token|id[-_]?token|secret|password|authorization|proxy[-_]?authorization|x[-_]api[-_]key|x[-_]goog[-_]api[-_]key|anthropic[-_]auth[-_]token|anthropic[-_]api[-_]key|openai[-_]api[-_]key|cherry[-_]studio[-_]api[-_]key|z[-_]ai[-_]api[-_]key|.*(?:_api_key|_auth_token|_access_token|_refresh_token|_secret|_password|_token))$/i
+const BENIGN_TOKEN_KEYS = new Set([
+  'max_tokens',
+  'max_output_tokens',
+  'max_completion_tokens',
+  'context_tokens',
+  'input_tokens',
+  'output_tokens',
+  'total_tokens',
+  'prompt_tokens',
+  'completion_tokens',
+  'cached_tokens',
+  'reasoning_tokens',
+  'cache_read_input_tokens',
+  'cache_creation_input_tokens',
+  'token_count',
+  'token_limit',
+  'token_budget',
+  'tokens_per_second',
+  'tokenizer',
+  'tokenizer_config'
+])
+
+const SECRET_KEY_SEGMENTS = new Set([
+  'apikey',
+  'accesskey',
+  'secretkey',
+  'privatekey',
+  'encryptionkey',
+  'masterkey',
+  'signingkey',
+  'token',
+  'secret',
+  'password',
+  'passwd',
+  'pwd',
+  'credential',
+  'credentials',
+  'authorization',
+  'cookie',
+  'cookies',
+  'bearer',
+  'jwt',
+  'pat',
+  'sessionid',
+  'signature'
+])
+
+const SECRET_KEY_PATTERNS =
+  /(?:api_key|access_key|secret_key|private_key|encryption_key|master_key|signing_key|client_secret|webhook_secret|signing_secret|auth_token|access_token|refresh_token|id_token|api_token|bearer_token|session_token|bot_token|oauth_token|proxy_authorization|set_cookie|x_api_key|x_goog_api_key|x_auth_token|service_account_key)/
 
 const SECRET_VALUE_RE =
-  /(?:sk-[A-Za-z0-9_-]{8,}|cs-sk-[A-Za-z0-9_-]+|cs-internal-[A-Za-z0-9_-]+|cs-agent-[A-Za-z0-9_-]+|csb-[A-Za-z0-9_-]+|CV1:[A-Za-z0-9+/=_-]+|ghp_[A-Za-z0-9]{12,}|github_pat_[A-Za-z0-9_]{12,}|AIza[A-Za-z0-9_-]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|Bearer\s+[A-Za-z0-9._~+/=-]{8,})/gi
+  /(?:sk-[A-Za-z0-9_-]{6,}|pk_live_[A-Za-z0-9_-]{8,}|rk_live_[A-Za-z0-9_-]{8,}|cs-sk-[A-Za-z0-9_-]+|cs-internal-[A-Za-z0-9_-]+|cs-agent-[A-Za-z0-9_-]+|csb-[A-Za-z0-9_-]+|CV1:[A-Za-z0-9+/=_-]+|gh[pousr]_[A-Za-z0-9]{12,}|github_pat_[A-Za-z0-9_]{12,}|AKIA[0-9A-Z]{16}|AIza[A-Za-z0-9_-]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}|Bearer\s+[A-Za-z0-9._~+/=-]{8,}|Basic\s+[A-Za-z0-9+/=]{8,})/gi
 
 const AUTH_FILE_TARGET_RE = /(?:^|[-_])(?:auth|credentials|secrets?)(?:$|[-_])/i
 
+function normalizeKeyForClassification(key: string): string {
+  return key
+    .trim()
+    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+    .replace(/[^A-Za-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .toLowerCase()
+}
+
 function isSecretKey(key: string): boolean {
-  return SECRET_KEY_RE.test(key.trim())
+  const normalized = normalizeKeyForClassification(key)
+  if (!normalized || BENIGN_TOKEN_KEYS.has(normalized)) return false
+  if (SECRET_KEY_PATTERNS.test(normalized)) return true
+  const segments = normalized.split('_')
+  return segments.some((segment) => SECRET_KEY_SEGMENTS.has(segment))
 }
 
 function hasSecretValue(value: string): boolean {
@@ -30,7 +90,16 @@ function hasSecretValue(value: string): boolean {
 }
 
 function scrubRawString(text: string): string {
+  SECRET_VALUE_RE.lastIndex = 0
   return text.replace(SECRET_VALUE_RE, REDACTED_VALUE)
+}
+
+function decodeJsonStringLiteral(raw: string): string {
+  try {
+    return JSON.parse(`"${raw}"`) as string
+  } catch {
+    return raw
+  }
 }
 
 function hasDuplicateJsonKeys(text: string): boolean {
@@ -86,9 +155,10 @@ function hasDuplicateJsonKeys(text: string): boolean {
       let k = j + 1
       while (k < text.length && /\s/.test(text[k])) k += 1
       if (expectKey && stack.length > 0 && text[k] === ':') {
+        const decoded = decodeJsonStringLiteral(raw)
         const current = stack[stack.length - 1]
-        if (current.has(raw)) return true
-        current.add(raw)
+        if (current.has(decoded)) return true
+        current.add(decoded)
         expectKey = false
       }
       i = j + 1
@@ -100,8 +170,59 @@ function hasDuplicateJsonKeys(text: string): boolean {
   return false
 }
 
+/**
+ * String-aware JSONC comment stripper. Removes both `//` line comments and `/* *\/`
+ * block comments outside JSON string literals without altering URLs like `https://...`.
+ * Always fails closed if a block comment is unterminated.
+ */
 function stripJsoncComments(text: string): string {
-  return text.replace(/^\s*\/\/.*$/gm, '')
+  let out = ''
+  let i = 0
+  let inString = false
+  while (i < text.length) {
+    const ch = text[i]
+    if (inString) {
+      out += ch
+      if (ch === '\\' && i + 1 < text.length) {
+        out += text[i + 1]
+        i += 2
+        continue
+      }
+      if (ch === '"') inString = false
+      i += 1
+      continue
+    }
+    if (ch === '"') {
+      inString = true
+      out += ch
+      i += 1
+      continue
+    }
+    if (ch === '/' && text[i + 1] === '/') {
+      i += 2
+      while (i < text.length && text[i] !== '\n') i += 1
+      continue
+    }
+    if (ch === '/' && text[i + 1] === '*') {
+      i += 2
+      let closed = false
+      while (i < text.length) {
+        if (text[i] === '*' && text[i + 1] === '/') {
+          i += 2
+          closed = true
+          break
+        }
+        i += 1
+      }
+      if (!closed) {
+        throw new Error('Unterminated JSONC block comment')
+      }
+      continue
+    }
+    out += ch
+    i += 1
+  }
+  return out
 }
 
 function redactObject(value: unknown): unknown {
@@ -115,10 +236,26 @@ function redactObject(value: unknown): unknown {
   const out: Record<string, unknown> = {}
   for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
     if (isSecretKey(key) && entry !== null && entry !== undefined && entry !== '') {
-      out[key] = REDACTED_VALUE
+      out[key] =
+        typeof entry === 'object'
+          ? Array.isArray(entry)
+            ? [REDACTED_VALUE]
+            : redactSecretContainer(entry)
+          : REDACTED_VALUE
     } else {
       out[key] = redactObject(entry)
     }
+  }
+  return out
+}
+
+function redactSecretContainer(value: unknown): unknown {
+  if (typeof value === 'string') return value === '' ? value : REDACTED_VALUE
+  if (Array.isArray(value)) return value.map(redactSecretContainer)
+  if (!value || typeof value !== 'object') return value
+  const out: Record<string, unknown> = {}
+  for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+    out[key] = redactSecretContainer(entry)
   }
   return out
 }
@@ -132,6 +269,9 @@ function redactTomlText(text: string): string {
   return text
     .split(/\r?\n/)
     .map((line) => {
+      const trimmed = line.trimStart()
+      if (trimmed.startsWith('#'))
+        return hasSecretValue(line) ? `${line.slice(0, line.indexOf('#'))}# ${REDACTED_VALUE}` : line
       const m = /^(\s*([A-Za-z0-9_.-]+|"[^"]+"|'[^']+')\s*=\s*)(.+)$/.exec(line)
       if (!m) return hasSecretValue(line) ? scrubRawString(line) : line
       const key = m[2].replace(/^["']|["']$/g, '')
@@ -152,6 +292,9 @@ function redactYamlText(text: string): string {
   return text
     .split(/\r?\n/)
     .map((line) => {
+      const trimmed = line.trimStart()
+      if (trimmed.startsWith('#'))
+        return hasSecretValue(line) ? `${line.slice(0, line.indexOf('#'))}# ${REDACTED_VALUE}` : line
       const m = /^(\s*([A-Za-z0-9_.-]+|"[^"]+"|'[^']+')\s*:\s*)(.+)$/.exec(line)
       if (!m) return hasSecretValue(line) ? scrubRawString(line) : line
       const key = m[2].replace(/^["']|["']$/g, '')
@@ -168,6 +311,9 @@ function redactEnvText(text: string): string {
   return text
     .split(/\r?\n/)
     .map((line) => {
+      const trimmed = line.trimStart()
+      if (trimmed.startsWith('#'))
+        return hasSecretValue(line) ? `${line.slice(0, line.indexOf('#'))}# ${REDACTED_VALUE}` : line
       const m = /^(\s*(?:export\s+)?([A-Za-z0-9_]+)\s*=\s*)(.+)$/.exec(line)
       if (!m) return hasSecretValue(line) ? scrubRawString(line) : line
       if (isSecretKey(m[2]) && m[3].trim() !== '') {
@@ -182,15 +328,22 @@ function redactFileContent(file: CliConfigReadFile): string | null {
   if (file.content === null) return null
   const text = file.content
   const filePath = (file.path ?? '').toLowerCase()
+  const trimmed = text.trimStart()
 
-  if (filePath.endsWith('.json') || filePath.endsWith('.jsonc') || text.trimStart().startsWith('{')) {
+  if (
+    filePath.endsWith('.json') ||
+    filePath.endsWith('.jsonc') ||
+    trimmed.startsWith('{') ||
+    trimmed.startsWith('//') ||
+    trimmed.startsWith('/*')
+  ) {
     if (hasDuplicateJsonKeys(text)) return REDACTED_UNPARSEABLE
     try {
-      const parsed = JSON.parse(stripJsoncComments(text))
+      const stripped = stripJsoncComments(text)
+      const parsed = JSON.parse(stripped)
       const redacted = redactObject(parsed)
-      const comments = text.split(/\r?\n/).filter((line) => /^\s*\/\//.test(line))
-      const body = JSON.stringify(redacted, null, 2)
-      return comments.length > 0 ? `${comments.join('\n')}\n${body}` : body
+      // Always emit sanitized structured JSON without re-attaching raw comments (R01).
+      return JSON.stringify(redacted, null, 2)
     } catch {
       return REDACTED_UNPARSEABLE
     }

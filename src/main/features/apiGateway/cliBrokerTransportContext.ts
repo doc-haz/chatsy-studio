@@ -1,5 +1,8 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 
+import type { TransportTimeouts } from '@shared/data/types/localAiContract'
+import type { NetworkGrant } from '@shared/data/types/networkPolicy'
+
 /**
  * Request-scoped transport policy active exclusively while processing a
  * `surface: 'cli'` Credential Broker request. Ensures every outbound HTTP hop
@@ -14,6 +17,8 @@ export interface CliBrokerTransportScope {
   readonly endpointType: string
   readonly canonicalOrigin: string
   readonly signal: AbortSignal
+  readonly grants?: readonly NetworkGrant[]
+  readonly timeouts?: TransportTimeouts
   readonly onResponseBytes?: (bytes: number) => boolean
 }
 

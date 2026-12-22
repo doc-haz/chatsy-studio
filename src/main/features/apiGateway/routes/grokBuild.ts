@@ -14,19 +14,25 @@ export const grokBuildRoutes = new Elysia({ prefix: GROK_SESSION_SUMMARY_PATH })
   '/chat/completions',
   async ({ body, request }) => {
     const cliCtx = takeCliRequestContext(request)
-    const response = await runWithCliBrokerTransport(cliCtx.transportScope, () =>
-      processMessage(
-        {
-          params: body,
-          inputFormat: 'openai',
-          outputFormat: 'openai',
-          signal: cliCtx.signal,
-          requestHeaders: request.headers,
-          defaultReasoningEffort: titleChoice.safeParse(body.tool_choice).success ? 'none' : undefined
-        },
-        cliCtx.recordResponseBytes ? undefined : cliCtx.release
+    let response: Response
+    try {
+      response = await runWithCliBrokerTransport(cliCtx.transportScope, () =>
+        processMessage(
+          {
+            params: body,
+            inputFormat: 'openai',
+            outputFormat: 'openai',
+            signal: cliCtx.signal,
+            requestHeaders: request.headers,
+            defaultReasoningEffort: titleChoice.safeParse(body.tool_choice).success ? 'none' : undefined
+          },
+          cliCtx.recordResponseBytes ? undefined : cliCtx.release
+        )
       )
-    )
+    } catch (error) {
+      if (cliCtx.recordResponseBytes) cliCtx.release?.()
+      throw error
+    }
     return enforceCliResponseByteLimit(response, cliCtx.recordResponseBytes, cliCtx.release)
   },
   { body: ChatCompletionBodySchema, detail: { hide: true } }
