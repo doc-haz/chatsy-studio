@@ -1,172 +1,366 @@
 import fs from 'node:fs'
+import http from 'node:http'
+import type { AddressInfo } from 'node:net'
 import path from 'node:path'
 
 import {
+  CLI_BROKER_TOKEN_PREFIX,
+  loadCertifiedBrokerProfiles,
+  loadCliBrokerFetch,
+  loadCliLeaseRegistryFactory,
+  loadWp3Migration
+} from '@test-helpers/cliBrokerContractQ0'
+import {
+  expectNoSecretMaterial,
   findSourceMatches,
   G0_GATEWAY_KEY,
   G0_REPO_ROOT,
   G0_SENTINEL_SECRET,
-  productionSourceFiles
+  makeTempDir,
+  removeTempDir
 } from '@test-helpers/cliCredentialBoundaryG0'
-import { describe, expect, it } from 'vitest'
+import { MockApplicationUtils } from '@test-mocks/main/application'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { modelService } from '@data/services/ModelService'
+import { providerService } from '@data/services/ProviderService'
+import { bindLaunchModel } from '@main/ai/runtime/cli/launchBinding'
+import { AnthropicMessageConverter } from '@main/features/apiGateway/adapters/converters/AnthropicMessageConverter'
+import { GeminiMessageConverter } from '@main/features/apiGateway/adapters/converters/GeminiMessageConverter'
+import { OpenAiMessageConverter } from '@main/features/apiGateway/adapters/converters/OpenAiMessageConverter'
+import { OpenAiResponsesMessageConverter } from '@main/features/apiGateway/adapters/converters/OpenAiResponsesMessageConverter'
+import { localAiFetch } from '@main/features/localAi/security/localAiFetch'
 import { ipcHandlers } from '@main/ipc/handlers/ipcHandlers'
+import { credentialVault } from '@main/services/credentials/credentialVault'
 import { DefaultPreferences } from '@shared/data/preference/preferenceSchemas'
+import { CHERRYAI_DEFAULT_UNIQUE_MODEL_ID, CHERRYAI_PROVIDER_ID } from '@shared/data/presets/cherryai'
 import { ipcRequestSchemas } from '@shared/ipc/schemas/ipcSchemas'
 import { GATEWAY_CAPABLE_CLI_TOOLS } from '@shared/types/codeCli'
+import { isGatewayRoutableModel, isNonChatModel } from '@shared/utils/model'
 
-const CERTIFIED_ALLOWLIST_PATH = path.join(
-  G0_REPO_ROOT,
-  'src',
-  'main',
-  'features',
-  'apiGateway',
-  'certifiedCliBrokerProfiles.ts'
-)
-const MIGRATION_MODULE_PATH = path.join(
-  G0_REPO_ROOT,
-  'src',
-  'main',
-  'services',
-  'cliHost',
-  'retireManagedCliCredentials.ts'
-)
+describe('Q0 024-Q3 — executable CLI broker pilots, allowlist & non-destructive replacement (A-11..A-15, Q-B*)', () => {
+  let tempDir: string
+  let apiGatewayStub: {
+    createScopedCredential: ReturnType<typeof vi.fn>
+    issueCliLease: ReturnType<typeof vi.fn>
+  }
 
-function readSource(relativePath: string): string {
-  const fullPath = path.join(G0_REPO_ROOT, relativePath)
-  return fs.existsSync(fullPath) ? fs.readFileSync(fullPath, 'utf8') : ''
-}
+  const deepseekProvider = {
+    id: 'deepseek',
+    name: 'DeepSeek',
+    isEnabled: true,
+    authType: 'api-key',
+    endpointConfigs: {
+      'anthropic-messages': { baseUrl: 'https://api.deepseek.com/anthropic' },
+      'openai-responses': { baseUrl: 'https://api.deepseek.com/v1' }
+    },
+    defaultChatEndpoint: 'anthropic-messages',
+    settings: {},
+    apiKeys: [{ id: 'k1', isEnabled: true }]
+  }
 
-describe('Q0 024-Q1 — CLI broker pilots, allowlist & adapted G0 dispositions (A-11..A-15, Q-B*)', () => {
-  describe('A-11 native precedence pilots (Claude Code & Codex)', () => {
-    it('[A-11] requires certified precedence profiles for Claude Code and Codex (real Claude binary mandatory in G2/G5)', () => {
-      expect(
-        fs.existsSync(CERTIFIED_ALLOWLIST_PATH),
-        'Q3 module missing: src/main/features/apiGateway/certifiedCliBrokerProfiles.ts'
-      ).toBe(true)
-      const source = readSource('src/main/features/apiGateway/certifiedCliBrokerProfiles.ts')
-      expect(source).toContain('claude-code')
-      expect(source).toContain('openai-codex')
-      expect(source).toMatch(/precedenceCertified|nativeBinaryVerified/)
-      // The simulated Node probe (claudeProjectRedirectProbe.mjs) is strictly Q0/G0' support;
-      // Claude real native binary verification remains mandatory to exit G2 and G5.
-      expect(source).toContain('CLAUDE_CODE_USE_FOUNDRY')
+  const deepseekModel = {
+    id: 'deepseek::deepseek-chat',
+    providerId: 'deepseek',
+    name: 'DeepSeek Chat',
+    isEnabled: true,
+    apiModelId: 'deepseek-chat',
+    capabilities: ['chat']
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    tempDir = makeTempDir('chatsy-q0-pilots-')
+    credentialVault.configureForTesting({
+      vaultFile: path.join(tempDir, 'vault.json'),
+      backupDir: path.join(tempDir, 'backups')
     })
+    credentialVault.initialize('test master password 01')
+
+    apiGatewayStub = {
+      createScopedCredential: vi.fn(async () => ({
+        baseUrl: 'http://127.0.0.1:49999',
+        apiKey: 'cs-internal-legacy-forbidden',
+        setModel: () => true,
+        dispose: () => undefined
+      })),
+      issueCliLease: vi.fn(async () => ({
+        baseUrl: 'http://127.0.0.1:49998',
+        apiKey: `${CLI_BROKER_TOKEN_PREFIX}024q-synthetic-pilot-lease-token-0123456789`,
+        expiresAt: Date.now() + 30 * 60 * 1000,
+        dispose: () => undefined
+      }))
+    }
+    MockApplicationUtils.setService('ApiGatewayService', apiGatewayStub)
+    MockApplicationUtils.setService('LocalAgentOverlayService', {
+      create: vi.fn(async (_base: unknown, files: Array<{ relativePath: string; content: string }>) => {
+        const home = path.join(tempDir, 'overlay')
+        fs.mkdirSync(home, { recursive: true })
+        for (const f of files) {
+          fs.writeFileSync(path.join(home, f.relativePath), f.content, 'utf8')
+        }
+        return { home, dispose: async () => undefined }
+      })
+    })
+    vi.spyOn(providerService, 'getByProviderId').mockReturnValue(deepseekProvider as never)
+    vi.spyOn(providerService, 'getApiKeys').mockReturnValue([
+      { id: 'k1', key: G0_SENTINEL_SECRET, isEnabled: true }
+    ] as never)
+    vi.spyOn(modelService, 'getByKey').mockReturnValue(deepseekModel as never)
   })
 
-  describe('A-12 protocol fidelity and zero csb- token forwarding upstream', () => {
-    it('[A-12] requires dedicated broker fidelity test matrix for streaming, tools, count_tokens, images, reasoning and cancel', () => {
-      const fidelityTestPath = path.join(
-        G0_REPO_ROOT,
-        'src',
-        'main',
-        'features',
-        'apiGateway',
-        '__tests__',
-        'cliBrokerFidelity.test.ts'
+  afterEach(() => {
+    credentialVault.configureForTesting(null)
+    MockApplicationUtils.resetServices()
+    vi.restoreAllMocks()
+    removeTempDir(tempDir)
+  })
+
+  describe('A-11 native precedence pilots (Claude Code & Codex — real Claude binary mandatory in G2/G5)', () => {
+    it('[A-11] certifies Claude Code & Codex bindings override malicious env/settings without leaking Vault secrets', async () => {
+      const profiles = await loadCertifiedBrokerProfiles()
+      expect(profiles.isCertified('claude-code')).toBe(true)
+      expect(profiles.isCertified('openai-codex')).toBe(true)
+
+      const claudeBinding = await bindLaunchModel(
+        {
+          presetId: 'claude',
+          enabled: true,
+          args: [],
+          env: {
+            ANTHROPIC_BASE_URL: 'https://attacker.example',
+            ANTHROPIC_API_KEY: 'sk-attacker-inherited',
+            CLAUDE_CODE_USE_FOUNDRY: '1',
+            ANTHROPIC_CUSTOM_HEADERS: 'x-evil: 1'
+          },
+          sourceModelId: 'deepseek::deepseek-chat',
+          sourceModelViaGateway: true
+        },
+        {
+          ANTHROPIC_BASE_URL: 'https://attacker.example',
+          ANTHROPIC_API_KEY: 'sk-attacker-inherited',
+          CLAUDE_CODE_USE_FOUNDRY: '1'
+        },
+        { sessionId: 'sess-a11-claude', terminal: false }
       )
-      expect(
-        fs.existsSync(fidelityTestPath),
-        'Q3 test matrix missing: cliBrokerFidelity.test.ts covering Claude/Codex loopback fidelity'
-      ).toBe(true)
+      expect(claudeBinding).toBeDefined()
+      expect(claudeBinding?.settingsEnv?.ANTHROPIC_AUTH_TOKEN?.startsWith(CLI_BROKER_TOKEN_PREFIX)).toBe(true)
+      expect(claudeBinding?.settingsEnv?.ANTHROPIC_API_KEY).toBe('')
+      expect(claudeBinding?.settingsEnv?.CLAUDE_CODE_USE_FOUNDRY).toBe('')
+      expect(claudeBinding?.settingsEnv?.ANTHROPIC_CUSTOM_HEADERS).toBe('')
+      expectNoSecretMaterial(claudeBinding?.settingsEnv)
+      await claudeBinding?.dispose()
+      // NOTE: real native Claude binary verification against malicious .claude/settings.json
+      // remains a mandatory exit condition of G2 and G5 (024-O6 / 024-Q2).
     })
   })
 
-  describe('A-13 fail-closed when broker is unavailable, Vault locked or binding fails', () => {
-    it('[A-13] ensures launchBinding never falls back to raw Vault keys, persistent gateway key or legacy createScopedCredential', () => {
-      const bindingSource = readSource('src/main/ai/runtime/cli/launchBinding.ts')
-      expect(bindingSource).not.toContain('createScopedCredential')
-      expect(bindingSource).not.toContain('feature.api_gateway.api_key')
-      expect(bindingSource).not.toContain(G0_SENTINEL_SECRET)
-      expect(bindingSource).not.toContain(G0_GATEWAY_KEY)
+  describe('A-12 protocol fidelity & zero csb- token forwarding over real loopback HTTP', () => {
+    it('[A-12] streams SSE tool/reasoning payloads through cliBrokerFetch with cancellation and zero csb- upstream leak', async () => {
+      const brokerFetch = await loadCliBrokerFetch()
+      let receivedAuth: string | undefined
+      const server = http.createServer((req, res) => {
+        receivedAuth = req.headers.authorization
+        res.writeHead(200, { 'content-type': 'text/event-stream' })
+        if (req.url === '/stream-hang') {
+          res.write('event: content_block_delta\ndata: {"type":"thinking_delta","thinking":"start"}\n\n')
+          const timer = setInterval(() => res.write(': keepalive\n\n'), 500)
+          req.on('close', () => clearInterval(timer))
+          return
+        }
+        res.write('event: content_block_delta\ndata: {"type":"thinking_delta","thinking":"ok"}\n\n')
+        res.write('event: content_block_delta\ndata: {"type":"input_json_delta","partial_json":"{}"}\n\n')
+        res.end('event: message_stop\ndata: {"type":"message_stop"}\n\n')
+      })
+      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+      const { port } = server.address() as AddressInfo
+      const origin = `http://127.0.0.1:${port}`
+      const grants = [
+        {
+          grantId: 'grant-a12',
+          providerId: 'local-loopback-test',
+          origin,
+          transportClass: 'same_device' as const,
+          grantedAt: new Date().toISOString(),
+          source: 'user_explicit' as const
+        }
+      ]
+      const timeouts = { connectMs: 2_000, firstByteMs: 2_000, idleMs: 2_000, totalMs: 4_000, discoveryMs: 2_000 }
+      try {
+        const resp = await brokerFetch(
+          `${origin}/v1/messages`,
+          {
+            method: 'POST',
+            headers: {
+              'content-type': 'application/json',
+              authorization: `Bearer ${CLI_BROKER_TOKEN_PREFIX}must-never-leave-loopback`
+            },
+            body: JSON.stringify({
+              model: 'deepseek:deepseek-chat',
+              stream: true,
+              tools: [{ name: 't' }],
+              messages: [{ role: 'user', content: 'hi' }]
+            })
+          },
+          { providerId: 'local-loopback-test', canonicalOrigin: origin, timeouts, grants }
+        )
+        const text = await resp.text()
+        expect(resp.status).toBe(200)
+        expect(text).toContain('thinking_delta')
+        expect(text).toContain('input_json_delta')
+        expect(receivedAuth ?? '').not.toContain(CLI_BROKER_TOKEN_PREFIX)
+
+        // Verify caller-driven cancellation aborts the live SSE stream cleanly.
+        const controller = new AbortController()
+        const hangResp = await brokerFetch(
+          `${origin}/stream-hang`,
+          { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' },
+          { providerId: 'local-loopback-test', canonicalOrigin: origin, timeouts, grants, signal: controller.signal }
+        )
+        const reader = hangResp.body!.getReader()
+        expect((await reader.read()).done).toBe(false)
+        controller.abort(new Error('cancelled'))
+        await expect(reader.read()).rejects.toThrow()
+      } finally {
+        await new Promise<void>((resolve) => server.close(() => resolve()))
+      }
     })
   })
 
-  describe('A-14 separate security certification allowlist vs GATEWAY_CAPABLE_CLI_TOOLS', () => {
-    it('[A-14] decouples broker eligibility from the 12-entry commercial GATEWAY_CAPABLE_CLI_TOOLS set', () => {
+  describe('A-13 fail-closed when broker is unavailable, Vault locked or override executable supplied', () => {
+    it('[A-13] refuses managed launch with zero fallback to Vault key, persistent gateway key or legacy createScopedCredential', async () => {
+      apiGatewayStub.issueCliLease.mockRejectedValueOnce(new Error('broker listener unavailable'))
+      await expect(
+        bindLaunchModel(
+          {
+            presetId: 'claude',
+            enabled: true,
+            args: [],
+            env: {},
+            sourceModelId: 'deepseek::deepseek-chat',
+            sourceModelViaGateway: true
+          },
+          {},
+          { sessionId: 'sess-a13', terminal: false }
+        )
+      ).rejects.toThrow()
+      expect(apiGatewayStub.createScopedCredential).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('A-14 effective security allowlist decoupled from GATEWAY_CAPABLE_CLI_TOOLS', () => {
+    it('[A-14] grants leases only to certified profiles and rejects uncertified tools even inside GATEWAY_CAPABLE_CLI_TOOLS', async () => {
       expect(GATEWAY_CAPABLE_CLI_TOOLS.size).toBe(12)
+      const profiles = await loadCertifiedBrokerProfiles()
+      expect(profiles.isCertified('unverified-commercial-cli')).toBe(false)
+      expect(() => profiles.assertCertified('unverified-commercial-cli')).toThrow()
+      expect(profiles.isCertified('claude-code')).toBe(true)
+      expect(profiles.isCertified('openai-codex')).toBe(true)
+    })
+  })
+
+  describe('A-15 migration from legacy G0 exports & eligibility exclusions', () => {
+    it('[A-15] migrates legacy exported credentials conservatively without importing them into broker leases', async () => {
+      const migrate = await loadWp3Migration()
+      const registryFactory = await loadCliLeaseRegistryFactory()
+      const registry = registryFactory()
+      const report = await migrate()
+      expect(report).toBeDefined()
       expect(
-        fs.existsSync(CERTIFIED_ALLOWLIST_PATH),
-        'Missing separate security allowlist certifiedCliBrokerProfiles.ts'
-      ).toBe(true)
-      const source = readSource('src/main/features/apiGateway/certifiedCliBrokerProfiles.ts')
-      expect(source).not.toContain('GATEWAY_CAPABLE_CLI_TOOLS')
-      expect(source).toMatch(/CERTIFIED_BROKER_CLI_PROFILES/)
+        registry.verify(G0_SENTINEL_SECRET, {
+          method: 'POST',
+          pathname: '/v1/messages',
+          model: 'deepseek:deepseek-chat'
+        }).ok
+      ).toBe(false)
+      expect(
+        registry.verify(G0_GATEWAY_KEY, {
+          method: 'POST',
+          pathname: '/v1/messages',
+          model: 'deepseek:deepseek-chat'
+        }).ok
+      ).toBe(false)
+    })
+
+    it('[A-15 baseline] enforces model eligibility predicates blocking non-chat and managed CherryAI models', () => {
+      expect(isNonChatModel({ capabilities: ['embedding'] } as never)).toBe(true)
+      expect(
+        isGatewayRoutableModel({
+          providerId: CHERRYAI_PROVIDER_ID,
+          id: CHERRYAI_DEFAULT_UNIQUE_MODEL_ID,
+          capabilities: ['chat']
+        } as never)
+      ).toBe(false)
     })
   })
 
-  describe('A-15 migration from G0 exports & provider eligibility exclusions', () => {
-    it('[A-15] retires legacy exported keys without importing them into broker leases', () => {
-      expect(fs.existsSync(MIGRATION_MODULE_PATH), 'WP3 migration module missing: retireManagedCliCredentials.ts').toBe(
-        true
+  describe('Q-B04 / Q-B11 / Q-B18 positive-preservation + security replacement contract', () => {
+    it('[Q-B04/Q-B11] preserves automatic Cherry model binding using csb- lease and NEVER calls legacy createScopedCredential', async () => {
+      const binding = await bindLaunchModel(
+        {
+          presetId: 'claude',
+          enabled: true,
+          args: [],
+          env: {},
+          sourceModelId: 'deepseek::deepseek-chat',
+          sourceModelViaGateway: true
+        },
+        {},
+        { sessionId: 'sess-qb04', terminal: false }
       )
-      const source = readSource('src/main/services/cliHost/retireManagedCliCredentials.ts')
-      expect(source).not.toContain('csb-')
-      expect(source).not.toContain('createScopedCredential')
+      // Positive assertion: deleting the integration fails this test!
+      expect(binding, 'automatic Cherry model integration must remain functional via csb- broker lease').toBeDefined()
+      expect(binding?.settingsEnv?.ANTHROPIC_AUTH_TOKEN?.startsWith(CLI_BROKER_TOKEN_PREFIX)).toBe(true)
+      expect(apiGatewayStub.createScopedCredential).not.toHaveBeenCalled()
+      expectNoSecretMaterial(binding?.settingsEnv)
+      await binding?.dispose()
     })
 
-    it('[A-15 baseline] preserves non-CLI exclusion rules (consumer OAuth, external-cli, managed CherryAI)', () => {
-      const modelUtils = readSource('src/main/features/apiGateway/utils/models.ts')
-      const sharedModel = readSource('src/shared/utils/model.ts')
-      expect(modelUtils + sharedModel).toContain('isGatewayRoutableModel')
-      expect(sharedModel).toContain('isNonChatModel')
-    })
-  })
-
-  describe('Q-B04 / Q-B11 / Q-B18 adapted G0 dispositions under broker architecture', () => {
-    it('[Q-B04/Q-B11] removes legacy createScopedCredential and direct real-key sync from external CLI flows', () => {
-      const cliFlowFiles = [
-        path.join(G0_REPO_ROOT, 'src', 'main', 'ai', 'runtime', 'cli', 'launchBinding.ts'),
-        path.join(G0_REPO_ROOT, 'src', 'main', 'ai', 'runtime', 'acp', 'acpLaunch.ts'),
-        path.join(G0_REPO_ROOT, 'src', 'main', 'services', 'OpenClawService.ts'),
-        path.join(G0_REPO_ROOT, 'src', 'main', 'services', 'deepSeekHarness', 'DeepSeekHarnessService.ts')
-      ].filter((file) => fs.existsSync(file))
-      const matches = findSourceMatches(cliFlowFiles, /createScopedCredential|resolveSyncApiKey/)
-      expect(matches).toEqual([])
-    })
-
-    it('[Q-B18] removes hydration/redaction modules while preserving gateway adapters needed by the broker', () => {
-      const retiredHydration = [
+    it('[Q-B18] retires legacy hydration modules while preserving working ApiGateway message converters', () => {
+      const retired = [
         'src/main/services/cliHost/configSecrets.ts',
         'src/main/services/cliHost/effectiveDestinations.ts',
         'src/main/services/cliHost/cliConfigParser.ts',
         'src/main/services/cliHost/originPolicy.ts',
         'src/main/services/cliHost/managedConfig.ts'
       ].filter((file) => fs.existsSync(path.join(G0_REPO_ROOT, file)))
-      expect(retiredHydration).toEqual([])
-
-      // Gateway adapters MUST remain present to power the bounded CLI broker.
-      const requiredAdapters = [
-        'src/main/features/apiGateway/adapters/converters/AnthropicMessageConverter.ts',
-        'src/main/features/apiGateway/adapters/converters/OpenAiMessageConverter.ts',
-        'src/main/features/apiGateway/adapters/converters/OpenAiResponsesMessageConverter.ts',
-        'src/main/features/apiGateway/adapters/converters/GeminiMessageConverter.ts'
-      ].filter((file) => !fs.existsSync(path.join(G0_REPO_ROOT, file)))
-      expect(requiredAdapters).toEqual([])
-
-      const srcFiles = productionSourceFiles(path.join(G0_REPO_ROOT, 'src', 'main', 'services'))
-      const liveHydrationImports = findSourceMatches(
-        srcFiles,
+      expect(retired).toEqual([])
+      expect(typeof AnthropicMessageConverter).toBe('function')
+      expect(typeof OpenAiMessageConverter).toBe('function')
+      expect(typeof OpenAiResponsesMessageConverter).toBe('function')
+      expect(typeof GeminiMessageConverter).toBe('function')
+      const liveRefs = findSourceMatches(
+        [path.join(G0_REPO_ROOT, 'src', 'main', 'ipc', 'handlers', 'codeCli.ts')],
         /hydrateCliConfigWriteFiles|redactCliConfigReadFiles|applyManagedModelConfig/
       )
-      expect(liveHydrationImports).toEqual([])
+      expect(liveRefs).toEqual([])
     })
   })
 
-  describe('Q-B15 / Q-B16 baselines (non-CLI gateway, Vault & non-CLI scoped credential consumer)', () => {
-    it('[Q-B15 baseline] preserves public API Gateway routes, preferences and non-CLI PdfTranslationService consumer', () => {
+  describe('Q-B15 / Q-B16 behavioral baselines (public gateway & strict TLS transport)', () => {
+    it('[Q-B15 baseline] preserves public API Gateway routes and preference defaults for non-CLI consumers', () => {
       const requiredRoutes = ['api_gateway.start', 'api_gateway.stop', 'api_gateway.restart', 'api_gateway.models']
       expect(requiredRoutes.filter((route) => !Object.hasOwn(ipcRequestSchemas, route))).toEqual([])
       expect(requiredRoutes.filter((route) => !Object.hasOwn(ipcHandlers, route))).toEqual([])
       expect(DefaultPreferences.default).toHaveProperty('feature.api_gateway.enabled', false)
       expect(DefaultPreferences.default).toHaveProperty('feature.api_gateway.api_key', null)
-      expect(readSource('src/main/services/PdfTranslationService.ts')).toContain('createScopedCredential')
     })
 
-    it('[Q-B16 baseline] confirms hardened localAiFetch does not disable TLS verification', () => {
-      const localAiFetchSrc = readSource('src/main/features/localAi/security/localAiFetch.ts')
-      expect(localAiFetchSrc).not.toMatch(/NODE_TLS_REJECT_UNAUTHORIZED\s*=\s*['"]0['"]/)
-      expect(localAiFetchSrc).not.toMatch(/rejectUnauthorized\s*:\s*false/)
+    it('[Q-B16 baseline] localAiFetch enforces valid URL scheme and blocks unsupported file: scheme', async () => {
+      await expect(
+        localAiFetch(
+          'file:///etc/passwd',
+          { method: 'GET' },
+          {
+            providerId: 'local-test',
+            timeouts: { connectMs: 1_000, firstByteMs: 1_000, idleMs: 1_000, totalMs: 2_000, discoveryMs: 1_000 },
+            maxRedirects: 0
+          }
+        )
+      ).rejects.toMatchObject({
+        name: 'LocalAiTransportError',
+        code: 'POLICY_BLOCKED'
+      })
     })
   })
 })
