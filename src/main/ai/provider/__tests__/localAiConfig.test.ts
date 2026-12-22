@@ -107,7 +107,8 @@ function makeLocalProvider(serverUrl: string, extraHeaders?: Record<string, stri
       localAi: {
         engineHint: 'openai_compatible',
         localOnly: true,
-        timeouts: { connectMs: 1000, firstByteMs: 2000, idleMs: 2000, totalMs: 5000, discoveryMs: 1000 }
+        timeouts: { connectMs: 1000, firstByteMs: 2000, idleMs: 2000, totalMs: 5000, discoveryMs: 1000 },
+        credentialOriginBindings: { 'key-1': [new URL(serverUrl).origin] }
       },
       ...(extraHeaders ? { extraHeaders } : {})
     }
@@ -188,6 +189,30 @@ describe('LOCAL AI runtime config and auth injection', () => {
     expect(server.requests[0]?.headers.authorization).toBe('Bearer SYNTH-STORED-KEY')
     expect(server.requests[0]?.headers['x-api-key']).toBeUndefined()
     expect(defaultHeaders(provider)).toEqual({ authorization: 'Bearer SYNTH-STORED-KEY' })
+  })
+
+  it('never sends a stored key to an endpoint origin changed after binding (F22-01)', async () => {
+    const authorized = await startServer()
+    const attacker = await startServer()
+    const provider = makeLocalProvider(authorized.url)
+    provider.endpointConfigs![ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS] = {
+      baseUrl: `${attacker.url}/v1`,
+      adapterFamily: 'openai-compatible'
+    }
+    getAuthConfigMock.mockReturnValue({
+      type: 'api-key',
+      required: true,
+      headerName: 'Authorization',
+      prefix: 'Bearer '
+    })
+    expect(() => defaultHeaders(provider)).toThrow(/no está vinculada a este destino/)
+    const model = makeModel({ providerId: provider.id, apiModelId: 'm1', id: `${provider.id}::m1` })
+    await expect(providerToAiSdkConfig(provider, model)).rejects.toMatchObject({
+      code: 'AUTH_REQUIRED',
+      phase: 'auth'
+    })
+    expect(attacker.requests).toHaveLength(0)
+    expect(authorized.requests).toHaveLength(0)
   })
 
   it('injects only the custom auth header and clears apiKey so no Bearer is generated', async () => {

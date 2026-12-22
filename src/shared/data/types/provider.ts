@@ -195,7 +195,13 @@ export const LocalAiProviderSettingsSchema = z.strictObject({
     })
     .optional(),
   /** Main-owned advisory marker for legacy sensitive custom headers outside the Vault. */
-  needsSecretMigration: z.boolean().optional()
+  needsSecretMigration: z.boolean().optional(),
+  /**
+   * Main-owned per-key authorized origins. A stored key may only be used against
+   * an origin recorded here when the credential was explicitly provided. This
+   * map is never accepted from renderer create/patch payloads.
+   */
+  credentialOriginBindings: z.record(z.string().min(1), z.array(z.string().min(1))).optional()
 })
 
 export type LocalAiProviderSettings = z.infer<typeof LocalAiProviderSettingsSchema>
@@ -207,7 +213,8 @@ export const LocalAiProviderSettingsCreateSchema = LocalAiProviderSettingsSchema
   migrationClassification: true,
   networkGrants: true,
   lastProbe: true,
-  needsSecretMigration: true
+  needsSecretMigration: true,
+  credentialOriginBindings: true
 })
 
 /**

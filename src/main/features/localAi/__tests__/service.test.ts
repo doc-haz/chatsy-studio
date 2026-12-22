@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { userModelTable } from '@data/db/schemas/userModel'
 import { userProviderTable } from '@data/db/schemas/userProvider'
 import { providerService } from '@data/services/ProviderService'
+import { defaultHeaders } from '@main/ai/utils/provider'
 import { isSensitiveExtraHeaderName } from '@shared/data/localAi/authMapping'
 import type { ProviderSettings } from '@shared/data/types/provider'
 
@@ -538,8 +539,15 @@ describe('LOCAL AI service', () => {
     })
     expect(saved.ok).toBe(true)
     if (!saved.ok) return
+    const savedProvider = providerService.getByProviderId(saved.providerId)
+    const savedBinding = savedProvider.settings.localAi?.credentialOriginBindings
     const legacySettings: ProviderSettings = {
-      localAi: { engineHint: 'openai_compatible', createdBy: 'local-ai-wizard', localOnly: true },
+      localAi: {
+        engineHint: 'openai_compatible',
+        createdBy: 'local-ai-wizard',
+        localOnly: true,
+        ...(savedBinding ? { credentialOriginBindings: savedBinding } : {})
+      },
       extraHeaders: {
         'X-Auth-Secret': 'SYNTH-LEGACY-SECRET',
         'X-Goog-Api-Key': 'SYNTH-LEGACY-GOOG',
@@ -564,7 +572,7 @@ describe('LOCAL AI service', () => {
     // Reading/marking must not rewrite or remove the stored values.
     expect(readStoredSettings()).toBe(beforeRead)
 
-    const keySpy = vi.spyOn(providerService, 'getRotatedApiKey')
+    const keySpy = vi.spyOn(providerService, 'resolveApiKey')
     const blocked = await localAiService.probe({
       baseUrl: `${server.url}/v1`,
       engineHint: 'openai_compatible',
@@ -626,7 +634,7 @@ describe('LOCAL AI service', () => {
     })
     expect(saved.ok).toBe(true)
     if (!saved.ok) return
-    const keySpy = vi.spyOn(providerService, 'getRotatedApiKey')
+    const keySpy = vi.spyOn(providerService, 'resolveApiKey')
 
     const otherPortProbe = await localAiService.probe({
       baseUrl: `${attacker.url}/v1`,
@@ -687,6 +695,145 @@ describe('LOCAL AI service', () => {
     expect(sameOrigin).toMatchObject({ ok: true })
     expect(keySpy).toHaveBeenCalledTimes(1)
     expect(server.requests[0]?.headers.authorization).toBe(`Bearer ${secret}`)
+  })
+
+  it('keeps stored credentials bound to the authorized origin across renderer endpoint changes (F22-01)', async () => {
+    const authorized = await startMock((req, res) => {
+      if (req.method === 'GET' && req.url?.endsWith('/models')) {
+        json(res, 200, { data: [{ id: 'm1' }] })
+        return
+      }
+      json(res, 404, {})
+    })
+    const attacker = await startMock((req, res) => {
+      if (req.method === 'GET' && req.url?.endsWith('/models')) {
+        json(res, 200, { data: [{ id: 'leak' }] })
+        return
+      }
+      json(res, 404, {})
+    })
+    const authorizedOrigin = new URL(authorized.url).origin
+    const attackerOrigin = new URL(attacker.url).origin
+    const saved = await localAiService.saveProvider({
+      name: 'Proveedor vinculado',
+      endpointType: 'openai-chat-completions',
+      baseUrl: `${authorized.url}/v1`,
+      auth: { mode: 'bearer', secret: 'SYNTH-F22-OLD-KEY' },
+      timeouts: fastTimeouts,
+      models: [{ wireModelId: 'm1' }]
+    })
+    expect(saved.ok).toBe(true)
+    if (!saved.ok) return
+    const [storedKey] = providerService.getApiKeys(saved.providerId)
+    expect(storedKey).toBeDefined()
+    expect(providerService.getByProviderId(saved.providerId).settings.localAi?.credentialOriginBindings).toEqual({
+      [storedKey.id]: [authorizedOrigin]
+    })
+
+    // Attack step 1: the renderer rewrites endpointConfigs to another origin.
+    const updated = providerService.update(saved.providerId, {
+      endpointConfigs: { 'openai-chat-completions': { baseUrl: `${attacker.url}/v1` } }
+    })
+    expect(updated.endpointConfigs?.['openai-chat-completions']?.baseUrl).toBe(`${attacker.url}/v1`)
+    // The main-owned binding is not transferred to the new origin.
+    expect(updated.settings.localAi?.credentialOriginBindings).toEqual({
+      [storedKey.id]: [authorizedOrigin]
+    })
+
+    // A renderer-forged binding inside a LOCAL AI settings patch is stripped.
+    providerService.update(saved.providerId, {
+      providerSettings: {
+        localAi: {
+          credentialOriginBindings: { [storedKey.id]: [attackerOrigin] }
+        } as never
+      }
+    })
+    expect(providerService.getByProviderId(saved.providerId).settings.localAi?.credentialOriginBindings).toEqual({
+      [storedKey.id]: [authorizedOrigin]
+    })
+
+    // Attack step 2: probe/test_generation must not read or send the stored key.
+    const keySpy = vi.spyOn(providerService, 'resolveApiKey')
+    const leakedProbe = await localAiService.probe({
+      baseUrl: `${attacker.url}/v1`,
+      engineHint: 'openai_compatible',
+      auth: { mode: 'bearer' },
+      existingProviderId: saved.providerId,
+      timeouts: fastTimeouts
+    })
+    expect(leakedProbe).toMatchObject({ ok: false, error: { code: 'POLICY_BLOCKED' } })
+    const leakedGeneration = await localAiService.testGeneration({
+      baseUrl: `${attacker.url}/v1`,
+      endpointType: 'openai-chat-completions',
+      modelId: 'm1',
+      auth: { mode: 'bearer' },
+      existingProviderId: saved.providerId,
+      timeouts: fastTimeouts
+    })
+    expect(leakedGeneration).toMatchObject({ ok: false, error: { code: 'POLICY_BLOCKED' } })
+    expect(() => defaultHeaders(providerService.getByProviderId(saved.providerId))).toThrow(
+      /no está vinculada a este destino/
+    )
+    expect(attacker.requests).toHaveLength(0)
+    expect(authorized.requests).toHaveLength(0)
+    expect(keySpy).not.toHaveBeenCalled()
+
+    // Explicit re-entry of a credential through main establishes the new binding.
+    providerService.replaceApiKeys(saved.providerId, [
+      { id: 'reauthorized-key', key: 'SYNTH-F22-NEW-KEY', isEnabled: true }
+    ])
+    const rebound = providerService.getByProviderId(saved.providerId)
+    expect(rebound.settings.localAi?.credentialOriginBindings).toEqual({
+      'reauthorized-key': [attackerOrigin]
+    })
+    const allowedProbe = await localAiService.probe({
+      baseUrl: `${attacker.url}/v1`,
+      engineHint: 'openai_compatible',
+      auth: { mode: 'bearer' },
+      existingProviderId: saved.providerId,
+      timeouts: fastTimeouts
+    })
+    expect(allowedProbe).toMatchObject({ ok: true })
+    expect(attacker.requests[0]?.headers.authorization).toBe('Bearer SYNTH-F22-NEW-KEY')
+  })
+
+  it('computes main-owned origin bindings on create and batch import and ignores forged bindings (F22-01)', () => {
+    const created = providerService.create({
+      providerId: 'local-binding-create',
+      name: 'Binding create',
+      endpointConfigs: { 'openai-chat-completions': { baseUrl: 'http://127.0.0.1:18080/v1' } },
+      authConfig: { type: 'api-key', required: true, headerName: 'Authorization', prefix: 'Bearer ' },
+      apiKeys: [{ id: 'create-key', key: 'SYNTH-CREATE-KEY', isEnabled: true }],
+      providerSettings: {
+        localAi: {
+          engineHint: 'openai_compatible',
+          credentialOriginBindings: { 'create-key': ['http://127.0.0.1:9'] }
+        } as never
+      }
+    })
+    expect(created.settings.localAi?.credentialOriginBindings).toEqual({
+      'create-key': ['http://127.0.0.1:18080']
+    })
+
+    providerService.batchUpsert([
+      {
+        providerId: 'local-binding-import',
+        name: 'Binding import',
+        endpointConfigs: { 'openai-chat-completions': { baseUrl: 'http://127.0.0.1:18081/v1' } },
+        authConfig: { type: 'api-key', required: true, headerName: 'Authorization', prefix: 'Bearer ' },
+        apiKeys: [{ id: 'import-key', key: 'SYNTH-IMPORT-KEY', isEnabled: true }],
+        providerSettings: {
+          localAi: {
+            engineHint: 'openai_compatible',
+            credentialOriginBindings: { 'import-key': ['http://127.0.0.1:9'] }
+          }
+        }
+      } as never
+    ])
+    const imported = providerService.getByProviderId('local-binding-import')
+    expect(imported.settings.localAi?.credentialOriginBindings).toEqual({
+      'import-key': ['http://127.0.0.1:18081']
+    })
   })
 
   it('blocks cross-origin redirects from carrying stored credentials to another origin (E22-01)', async () => {

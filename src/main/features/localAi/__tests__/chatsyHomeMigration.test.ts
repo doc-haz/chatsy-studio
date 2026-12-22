@@ -201,6 +201,9 @@ describe('CHATSY HOME in-place migration (OD-05)', () => {
       migratedFrom: 'chatsy-home',
       migrationClassification: 'CUSTOM_OR_REFERENCED'
     })
+    // Migration never invents a credential-origin binding: a migrated stored
+    // key stays unusable until the user re-enters it through main.
+    expect(settings.localAi.credentialOriginBindings).toBeUndefined()
     expect(dbh.sqlite.prepare(`SELECT * FROM user_model ORDER BY id`).all()).toEqual(beforeModels)
     expect(
       JSON.parse(

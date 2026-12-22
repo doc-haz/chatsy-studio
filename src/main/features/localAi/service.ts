@@ -35,10 +35,11 @@ import {
 import { createLocalAiFetch } from './security/localAiFetch'
 import { authorizeLocalAiUrl, classifyLocalAiEndpointUrl, createNetworkGrant } from './security/networkPolicy'
 import {
-  collectProviderEndpointUrls,
   isLocalAiProvider,
+  localAiHasCredentialBindingForOrigin,
   localAiHasLegacySecretHeaders,
   LocalAiValidationError,
+  parseLocalAiOrigin,
   validateAuthConfigForLocalAi,
   validateLocalAiEndpointUrl,
   validateLocalAiTimeoutOverrides
@@ -257,16 +258,15 @@ function consumeGenerationReceipt(
 
 /**
  * Stored credentials may only be reused when the target is an existing LOCAL
- * AI provider and the requested origin exactly matches the persisted origin.
- * This check runs before any credential read or network call.
+ * AI provider and the requested origin is part of the main-owned per-key
+ * binding. Mutable renderer fields (endpointConfigs, lastProbe) never authorize
+ * an origin. This check runs before any credential read or network call.
  */
-function assertExistingLocalAiProviderOrigin(existingProviderId: string, baseUrl: string): void {
+function assertExistingLocalAiProviderOrigin(existingProviderId: string, baseUrl: string): string {
   const urlError = validateLocalAiEndpointUrl(baseUrl)
   if (urlError) throw new LocalAiValidationError('baseUrl', urlError)
-  let requestedOrigin: string
-  try {
-    requestedOrigin = new URL(baseUrl).origin
-  } catch {
+  const requestedOrigin = parseLocalAiOrigin(baseUrl)
+  if (!requestedOrigin) {
     throw new LocalAiValidationError('baseUrl', 'La dirección no es una URL válida')
   }
   let provider: ReturnType<typeof providerService.getByProviderId>
@@ -287,37 +287,19 @@ function assertExistingLocalAiProviderOrigin(existingProviderId: string, baseUrl
       'El proveedor guardado tiene cabeceras sensibles fuera del almacén de credenciales; migra la credencial antes de continuar'
     )
   }
-  const origins = new Set<string>()
-  for (const raw of collectProviderEndpointUrls(provider.endpointConfigs)) {
-    try {
-      origins.add(new URL(raw).origin)
-    } catch {
-      // Ignore malformed persisted entries; they never authorize an origin.
-    }
-  }
-  const lastProbeOrigin = provider.settings?.localAi?.lastProbe?.origin
-  if (typeof lastProbeOrigin === 'string') {
-    try {
-      origins.add(new URL(lastProbeOrigin).origin)
-    } catch {
-      // Ignore malformed persisted entries.
-    }
-  }
-  if (!origins.has(requestedOrigin)) {
+  if (!localAiHasCredentialBindingForOrigin(provider.settings, requestedOrigin)) {
     throw new LocalAiValidationError(
       'existingProviderId',
-      'El destino solicitado no coincide con el origen autorizado del proveedor guardado'
+      'La credencial guardada no está vinculada a este destino; vuelve a introducirla para autorizarlo'
     )
   }
+  return requestedOrigin
 }
 
 function resolveDraftAuthHeaders(
   auth: LocalAiAuthInputDto,
   target: { readonly baseUrl: string; readonly existingProviderId?: string }
 ): { readonly headers: Record<string, string>; readonly authConfig: AuthConfig; readonly secret?: string } {
-  if (target.existingProviderId) {
-    assertExistingLocalAiProviderOrigin(target.existingProviderId, target.baseUrl)
-  }
   if (auth.mode === 'none') {
     if (auth.headerName !== undefined || auth.prefix !== undefined) {
       throw new LocalAiValidationError('auth', 'El modo sin autenticación no admite cabecera ni prefijo')
@@ -351,6 +333,7 @@ function resolveDraftAuthHeaders(
 
   if (target.existingProviderId) {
     const existingProviderId = target.existingProviderId
+    const requestedOrigin = assertExistingLocalAiProviderOrigin(existingProviderId, target.baseUrl)
     const storedAuthConfig = providerService.getAuthConfig(existingProviderId)
     const mode = auth.mode as LocalAiAuthMode
     const storedIsNone = storedAuthConfig?.type === 'api-key' && storedAuthConfig.required === false
@@ -367,7 +350,9 @@ function resolveDraftAuthHeaders(
     if (storedHeaderName && !isValidLocalAiHeaderName(storedHeaderName)) {
       throw new LocalAiTransportError('POLICY_BLOCKED', 'auth', 'La cabecera de autenticación guardada no es válida')
     }
-    const apiKey = providerService.getRotatedApiKey(existingProviderId)
+    const apiKey = providerService.resolveApiKey(existingProviderId, undefined, {
+      requiredOrigin: requestedOrigin
+    }).value
     if (!apiKey) {
       throw new LocalAiTransportError('AUTH_REQUIRED', 'auth', 'No hay una credencial guardada para este proveedor', {
         retriable: false
@@ -917,19 +902,6 @@ export const localAiService = {
               ? 'openai-compatible'
               : undefined
       const endpointConfigs = { [input.endpointType]: { baseUrl: input.baseUrl.trim() } }
-      const localAiSettings: NonNullable<ProviderSettings['localAi']> = {
-        ...(input.engineHint ? { engineHint: input.engineHint } : {}),
-        createdBy: 'local-ai-wizard',
-        ...(Object.keys(validatedTimeouts).length > 0 ? { timeouts: validatedTimeouts } : {}),
-        localOnly: input.localOnly ?? true,
-        ...(grant ? { networkGrants: [grant] } : {}),
-        lastProbe: {
-          at: new Date().toISOString(),
-          origin: authorized.origin,
-          transportClass: authorized.transportClass,
-          ok: true
-        }
-      }
       const apiKeys =
         input.auth.mode !== 'none' && auth.secret
           ? [
@@ -941,6 +913,24 @@ export const localAiService = {
               }
             ]
           : []
+      const localAiSettings: NonNullable<ProviderSettings['localAi']> = {
+        ...(input.engineHint ? { engineHint: input.engineHint } : {}),
+        createdBy: 'local-ai-wizard',
+        ...(Object.keys(validatedTimeouts).length > 0 ? { timeouts: validatedTimeouts } : {}),
+        localOnly: input.localOnly ?? true,
+        ...(grant ? { networkGrants: [grant] } : {}),
+        ...(apiKeys.length > 0
+          ? {
+              credentialOriginBindings: Object.fromEntries(apiKeys.map((entry) => [entry.id, [authorized.origin]]))
+            }
+          : {}),
+        lastProbe: {
+          at: new Date().toISOString(),
+          origin: authorized.origin,
+          transportClass: authorized.transportClass,
+          ok: true
+        }
+      }
 
       const created = providerService.create({
         providerId,

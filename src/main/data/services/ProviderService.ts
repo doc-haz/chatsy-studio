@@ -34,12 +34,16 @@ import {
 } from '@data/services/utils/singleFileRef'
 import { loggerService } from '@logger'
 import {
+  collectLocalAiAuthorizedOrigins,
   inspectLocalAiSecretHeaders,
   LocalAiValidationError,
+  localAiIsCredentialKeyBoundToOrigin,
   sanitizeProviderSettingsForRenderer,
   validateAuthConfigForLocalAi,
   validateEndpointConfigs,
-  validateLocalAiProviderSettings
+  validateLocalAiProviderSettings,
+  withLocalAiCredentialBinding,
+  withLocalAiCredentialBindings
 } from '@main/features/localAi/settings'
 import {
   decodeProviderApiKeys,
@@ -546,7 +550,11 @@ class ProviderService {
       }
     })
 
-    const sanitizedProviderSettings = sanitizeProviderSettingsForRenderer(dto.providerSettings)
+    const sanitizedProviderSettings = withLocalAiCredentialBindings(
+      sanitizeProviderSettingsForRenderer(dto.providerSettings),
+      dto.apiKeys,
+      dto.endpointConfigs
+    )
     const endpointConfigs = projectEndpointConfigOverrides(
       dto.endpointConfigs,
       dto.providerId,
@@ -749,7 +757,12 @@ class ProviderService {
       authConfig:
         provider.authConfig !== undefined
           ? encodeProviderAuthConfig(provider.providerId, provider.authConfig)
-          : provider.authConfig
+          : provider.authConfig,
+      providerSettings: withLocalAiCredentialBindings(
+        provider.providerSettings,
+        provider.apiKeys,
+        provider.endpointConfigs
+      )
     }))
     insertManyWithOrderKey(tx, userProviderTable, preparedProviders, {
       pkColumn: userProviderTable.providerId
@@ -763,19 +776,29 @@ class ProviderService {
    * actually serves the request. An explicit override is never rotated, but is
    * matched back to a stored key when possible.
    */
-  resolveApiKey(providerId: string, override?: string): ResolvedProviderApiKey {
+  resolveApiKey(
+    providerId: string,
+    override?: string,
+    options: { readonly requiredOrigin?: string } = {}
+  ): ResolvedProviderApiKey {
     const db = application.get('DbService').getDb()
     const [row] = db.select().from(userProviderTable).where(eq(userProviderTable.providerId, providerId)).limit(1).all()
 
     assertProviderAvailable(row, providerId)
 
     const allKeys = decodeProviderApiKeys(providerId, row.apiKeys)
+    const isBoundToOrigin = (entry: ApiKeyEntry): boolean =>
+      !options.requiredOrigin ||
+      localAiIsCredentialKeyBoundToOrigin(row.providerSettings, entry.id, options.requiredOrigin)
     if (override !== undefined) {
       const matched = allKeys.find((entry) => entry.key === override)
-      return matched ? toResolvedProviderApiKey(override, 'matched', matched) : unknownCredential(override)
+      if (matched) {
+        return isBoundToOrigin(matched) ? toResolvedProviderApiKey(override, 'matched', matched) : unknownCredential('')
+      }
+      return unknownCredential(override)
     }
 
-    const enabledKeys = allKeys.filter((k) => k.isEnabled)
+    const enabledKeys = allKeys.filter((k) => k.isEnabled && isBoundToOrigin(k))
 
     if (enabledKeys.length === 0) {
       return unknownCredential('')
@@ -873,10 +896,20 @@ class ProviderService {
       }
 
       const updatedKeys = [...existingKeys, newEntry]
+      const nextProviderSettings = row.providerSettings?.localAi
+        ? withLocalAiCredentialBinding(
+            row.providerSettings,
+            newEntry.id,
+            collectLocalAiAuthorizedOrigins(row.endpointConfigs)
+          )
+        : row.providerSettings
 
       const [updated] = tx
         .update(userProviderTable)
-        .set({ apiKeys: encodeProviderApiKeys(providerId, updatedKeys) })
+        .set({
+          apiKeys: encodeProviderApiKeys(providerId, updatedKeys),
+          ...(row.providerSettings?.localAi ? { providerSettings: nextProviderSettings } : {})
+        })
         .where(eq(userProviderTable.providerId, providerId))
         .returning()
         .all()
@@ -902,7 +935,7 @@ class ProviderService {
     const db = application.get('DbService').getDb()
     const provider = db.transaction((tx) => {
       const [current] = tx
-        .select(providerAvailabilityColumns)
+        .select()
         .from(userProviderTable)
         .where(eq(userProviderTable.providerId, providerId))
         .limit(1)
@@ -911,9 +944,15 @@ class ProviderService {
       assertProviderAvailable(current, providerId)
 
       const normalizedApiKeys = normalizeApiKeyEntries(apiKeys)
+      const nextProviderSettings = current.providerSettings?.localAi
+        ? withLocalAiCredentialBindings(current.providerSettings, normalizedApiKeys, current.endpointConfigs)
+        : current.providerSettings
       const [row] = tx
         .update(userProviderTable)
-        .set({ apiKeys: encodeProviderApiKeys(providerId, normalizedApiKeys) })
+        .set({
+          apiKeys: encodeProviderApiKeys(providerId, normalizedApiKeys),
+          ...(current.providerSettings?.localAi ? { providerSettings: nextProviderSettings } : {})
+        })
         .where(eq(userProviderTable.providerId, providerId))
         .returning()
         .all()
@@ -993,9 +1032,22 @@ class ProviderService {
         return updatedEntry
       })
 
+      const nextProviderSettings =
+        updates.key !== undefined && row.providerSettings?.localAi
+          ? withLocalAiCredentialBinding(
+              row.providerSettings,
+              keyId,
+              collectLocalAiAuthorizedOrigins(row.endpointConfigs)
+            )
+          : row.providerSettings
       const [updated] = tx
         .update(userProviderTable)
-        .set({ apiKeys: encodeProviderApiKeys(providerId, updatedKeys) })
+        .set({
+          apiKeys: encodeProviderApiKeys(providerId, updatedKeys),
+          ...(updates.key !== undefined && row.providerSettings?.localAi
+            ? { providerSettings: nextProviderSettings }
+            : {})
+        })
         .where(eq(userProviderTable.providerId, providerId))
         .returning()
         .all()
@@ -1034,7 +1086,12 @@ class ProviderService {
 
       const [updated] = tx
         .update(userProviderTable)
-        .set({ apiKeys: encodeProviderApiKeys(providerId, updatedKeys) })
+        .set({
+          apiKeys: encodeProviderApiKeys(providerId, updatedKeys),
+          ...(row.providerSettings?.localAi
+            ? { providerSettings: withLocalAiCredentialBinding(row.providerSettings, keyId, undefined) }
+            : {})
+        })
         .where(eq(userProviderTable.providerId, providerId))
         .returning()
         .all()

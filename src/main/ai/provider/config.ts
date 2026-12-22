@@ -13,7 +13,7 @@ import { providerService, type ResolvedProviderApiKey } from '@main/data/service
 import { stripAuthLikeHeaders } from '@main/features/localAi/auth'
 import { resolveLocalAiProviderAuth } from '@main/features/localAi/providerAuth'
 import { createLocalAiFetch } from '@main/features/localAi/security/localAiFetch'
-import { resolveEffectiveLocalAiTimeouts } from '@main/features/localAi/settings'
+import { parseLocalAiOrigin, resolveEffectiveLocalAiTimeouts } from '@main/features/localAi/settings'
 import { copilotService } from '@main/services/CopilotService'
 import { mergeHeaders } from '@main/utils/http'
 import { CHERRYAI_PROVIDER_ID, isManagedCherryCloudModel } from '@shared/data/presets/cherryai'
@@ -190,6 +190,11 @@ type ConfigBuilderEntry = {
 
 function selectApiKey(ctx: BuilderContext): ApiKeyBuilderContext {
   if (ctx.routeOnly) return { ...ctx, apiKeySelection: { attribution: 'unknown' } }
+  // LOCAL AI resolves its credential after the destination origin is known and
+  // only through the main-owned per-key origin binding; never rotate here.
+  if (ctx.actualProvider.settings?.localAi) {
+    return { ...ctx, baseConfig: { ...ctx.baseConfig, apiKey: '' }, apiKeySelection: { attribution: 'unknown' } }
+  }
   const resolved = providerService.resolveApiKey(ctx.actualProvider.id, ctx.apiKeyOverride)
   return {
     ...ctx,
@@ -486,10 +491,10 @@ export async function resolveProviderAiSdkConfig(
       headers?: Record<string, string | undefined>
       fetch?: typeof globalThis.fetch
     } & Record<string, unknown>
-    const existingKey = typeof settings.apiKey === 'string' ? settings.apiKey : ''
     const { authConfig, resolution } = resolveLocalAiProviderAuth(provider, {
-      resolvedApiKey: options?.routeOnly ? undefined : existingKey,
-      routeOnly: options?.routeOnly
+      routeOnly: options?.routeOnly,
+      apiKeyOverride: options?.apiKeyOverride,
+      targetOrigin: parseLocalAiOrigin(baseUrl) ?? undefined
     })
     const authHeaderName = authConfig?.type === 'api-key' ? authConfig.headerName : undefined
     const cleanHeaders = stripAuthLikeHeaders(

@@ -26,7 +26,7 @@ import { discoverLocalAiModels } from '@main/features/localAi/discovery'
 import { LocalAiTransportError } from '@main/features/localAi/errors'
 import { resolveLocalAiProviderAuth } from '@main/features/localAi/providerAuth'
 import { createLocalAiFetch } from '@main/features/localAi/security/localAiFetch'
-import { resolveEffectiveLocalAiTimeouts } from '@main/features/localAi/settings'
+import { parseLocalAiOrigin, resolveEffectiveLocalAiTimeouts } from '@main/features/localAi/settings'
 import { copilotService } from '@main/services/CopilotService'
 import { mergeHeaders } from '@main/utils/http'
 import { OPENAI_CODEX_PROVIDER_ID } from '@shared/data/presets/codex'
@@ -1621,11 +1621,21 @@ export async function probeOllamaModel(
 ): Promise<{ latency: number }> {
   const start = performance.now()
   const baseUrl = formatOllamaApiHost(getBaseUrl(provider))
-  const resolved = providerService.resolveApiKey(provider.id, apiKeyOverride)
-  const headers = mergeHeaders(getProviderAppHeaders(provider), getExtraHeaders(provider), {
-    'Content-Type': 'application/json',
-    ...(resolved.value ? { Authorization: `Bearer ${resolved.value}`, 'X-Api-Key': resolved.value } : {})
-  })
+  const headers = provider.settings?.localAi
+    ? mergeHeaders(getProviderAppHeaders(provider), getExtraHeaders(provider), {
+        'Content-Type': 'application/json',
+        ...resolveLocalAiProviderAuth(provider, {
+          apiKeyOverride,
+          targetOrigin: parseLocalAiOrigin(getBaseUrl(provider)) ?? undefined
+        }).resolution.headers
+      })
+    : mergeHeaders(getProviderAppHeaders(provider), getExtraHeaders(provider), {
+        'Content-Type': 'application/json',
+        ...(() => {
+          const resolved = providerService.resolveApiKey(provider.id, apiKeyOverride)
+          return resolved.value ? { Authorization: `Bearer ${resolved.value}`, 'X-Api-Key': resolved.value } : {}
+        })()
+      })
   const response = await fetch(`${baseUrl}/show`, {
     method: 'POST',
     headers,
@@ -1672,7 +1682,9 @@ const fetchers: ModelFetcher[] = [
 
 async function listLocalAiModels(provider: Provider, signal?: AbortSignal): Promise<ProviderModelListing> {
   const baseUrl = getBaseUrl(provider)
-  const { resolution } = resolveLocalAiProviderAuth(provider)
+  const { resolution } = resolveLocalAiProviderAuth(provider, {
+    targetOrigin: parseLocalAiOrigin(baseUrl) ?? undefined
+  })
   const timeouts = resolveEffectiveLocalAiTimeouts(provider.settings)
   const fetchImpl = createLocalAiFetch({
     providerId: provider.id,

@@ -13,6 +13,7 @@ import {
 import { TRANSPORT_TIMEOUT_FIELDS, type TransportTimeouts } from '@shared/data/types/localAiContract'
 import type { EndpointType } from '@shared/data/types/model'
 import type {
+  ApiKeyEntry,
   AuthConfig,
   EndpointConfigOverride,
   LocalAiProviderSettings,
@@ -185,6 +186,24 @@ export function validateLocalAiProviderSettings(settings: ProviderSettings | nul
   const localAi: LocalAiProviderSettings = settings.localAi
   validateLocalAiTimeoutOverrides(localAi.timeouts)
   validateLocalAiExtraHeaders(settings.extraHeaders)
+  const bindings = localAi.credentialOriginBindings
+  if (!bindings) return
+  for (const [keyId, origins] of Object.entries(bindings)) {
+    if (!keyId || !Array.isArray(origins) || origins.length === 0) {
+      throw new LocalAiValidationError(
+        'localAi.credentialOriginBindings',
+        'El enlace de credenciales con el origen autorizado no es válido'
+      )
+    }
+    for (const origin of origins) {
+      if (parseLocalAiOrigin(origin) !== origin) {
+        throw new LocalAiValidationError(
+          'localAi.credentialOriginBindings',
+          'El enlace de credenciales con el origen autorizado no es válido'
+        )
+      }
+    }
+  }
 }
 
 /**
@@ -230,6 +249,106 @@ export function collectProviderEndpointUrls(
   return Object.values(endpointConfigs)
     .map((config) => config?.baseUrl)
     .filter((value): value is string => typeof value === 'string' && value.length > 0)
+}
+
+/** Parse an exact HTTP(S) origin from a LOCAL AI endpoint URL. */
+export function parseLocalAiOrigin(baseUrl: string | null | undefined): string | null {
+  if (!baseUrl || validateLocalAiEndpointUrl(baseUrl) !== undefined) return null
+  try {
+    const parsed = new URL(baseUrl)
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.origin : null
+  } catch {
+    return null
+  }
+}
+
+/** Main-owned origin set authorized for a LOCAL AI provider endpoint configuration. */
+export function collectLocalAiAuthorizedOrigins(
+  endpointConfigs: Partial<Record<EndpointType, EndpointConfigOverride>> | null | undefined
+): string[] {
+  const origins = new Set<string>()
+  for (const raw of collectProviderEndpointUrls(endpointConfigs)) {
+    const origin = parseLocalAiOrigin(raw)
+    if (origin) origins.add(origin)
+  }
+  return [...origins].sort()
+}
+
+/**
+ * Build the main-owned per-key origin binding. A key is bound only when the
+ * credential was explicitly provided for the currently configured origins.
+ */
+export function buildLocalAiCredentialBindingsForOrigins(
+  apiKeys: readonly Pick<ApiKeyEntry, 'id'>[] | null | undefined,
+  origins: readonly string[]
+): Record<string, string[]> | undefined {
+  if (!apiKeys || apiKeys.length === 0) return undefined
+  const uniqueOrigins = [...new Set(origins)].sort()
+  if (uniqueOrigins.length === 0) return undefined
+  return Object.fromEntries(apiKeys.map((entry) => [entry.id, uniqueOrigins]))
+}
+
+export function buildLocalAiCredentialBindings(
+  apiKeys: readonly Pick<ApiKeyEntry, 'id'>[] | null | undefined,
+  endpointConfigs: Partial<Record<EndpointType, EndpointConfigOverride>> | null | undefined
+): Record<string, string[]> | undefined {
+  return buildLocalAiCredentialBindingsForOrigins(apiKeys, collectLocalAiAuthorizedOrigins(endpointConfigs))
+}
+
+export function localAiHasCredentialBindingForOrigin(
+  settings: ProviderSettings | null | undefined,
+  origin: string | null | undefined
+): boolean {
+  if (!settings?.localAi || !origin) return false
+  const bindings = settings.localAi.credentialOriginBindings
+  if (!bindings) return false
+  return Object.values(bindings).some((origins) => Array.isArray(origins) && origins.includes(origin))
+}
+
+export function localAiIsCredentialKeyBoundToOrigin(
+  settings: ProviderSettings | null | undefined,
+  keyId: string,
+  origin: string | null | undefined
+): boolean {
+  if (!settings?.localAi || !keyId || !origin) return false
+  const origins = settings.localAi.credentialOriginBindings?.[keyId]
+  return Array.isArray(origins) && origins.includes(origin)
+}
+
+/** Set or clear the authorized origins of one key without touching other keys. */
+export function withLocalAiCredentialBinding(
+  settings: ProviderSettings | null | undefined,
+  keyId: string,
+  origins: readonly string[] | undefined
+): ProviderSettings | null | undefined {
+  if (!settings?.localAi) return settings
+  const localAi: LocalAiProviderSettings = { ...settings.localAi }
+  const bindings = { ...localAi.credentialOriginBindings }
+  if (origins && origins.length > 0) {
+    bindings[keyId] = [...origins]
+  } else {
+    delete bindings[keyId]
+  }
+  if (Object.keys(bindings).length > 0) {
+    localAi.credentialOriginBindings = bindings
+  } else {
+    delete localAi.credentialOriginBindings
+  }
+  return { ...settings, localAi }
+}
+
+/** Replace the complete per-key origin binding map for a LOCAL AI provider. */
+export function withLocalAiCredentialBindings(
+  settings: ProviderSettings | null | undefined,
+  apiKeys: readonly Pick<ApiKeyEntry, 'id'>[] | null | undefined,
+  endpointConfigs: Partial<Record<EndpointType, EndpointConfigOverride>> | null | undefined
+): ProviderSettings | null | undefined {
+  if (!settings?.localAi) return settings
+  const localAi: LocalAiProviderSettings = { ...settings.localAi }
+  delete localAi.credentialOriginBindings
+  const bindings = buildLocalAiCredentialBindings(apiKeys, endpointConfigs)
+  if (bindings) localAi.credentialOriginBindings = bindings
+  return { ...settings, localAi }
 }
 
 export const LOCAL_AI_DEFAULTS = LOCAL_AI_DEFAULT_TIMEOUTS
