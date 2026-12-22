@@ -1,10 +1,32 @@
-import { createCipheriv, createDecipheriv, hkdfSync, randomBytes, timingSafeEqual } from 'node:crypto'
+import { createCipheriv, createDecipheriv, hkdfSync, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
 
 export const TASTE_CRYPTO_VERSION = 1 as const
+
+export const TASTE_TRANSFER_KDF_VERSION = 1 as const
+export const TASTE_TRANSFER_SCRYPT_N = 32768
+export const TASTE_TRANSFER_SCRYPT_R = 8
+export const TASTE_TRANSFER_SCRYPT_P = 1
+export const TASTE_TRANSFER_KEYLEN = 32
+export const TASTE_TRANSFER_SALT_BYTES = 16
+export const TASTE_TRANSFER_PASSWORD_MIN_LENGTH = 12
+export const TASTE_TRANSFER_PASSWORD_MAX_LENGTH = 1024
+const TASTE_TRANSFER_MAXMEM = 64 * 1024 * 1024
+const SCRYPT_MIN_N = 16384
+const SCRYPT_MAX_N = 131072
 
 const KEY_BYTES = 32
 const IV_BYTES = 12
 const TAG_BYTES = 16
+
+export interface TasteTransferKdf {
+  readonly algorithm: 'scrypt'
+  readonly version: typeof TASTE_TRANSFER_KDF_VERSION
+  readonly n: number
+  readonly r: number
+  readonly p: number
+  readonly keylen: number
+  readonly salt: string
+}
 
 export function deriveTasteKey(secret: Buffer, salt: Buffer | string, info: string): Buffer {
   const derived = hkdfSync('sha256', secret, salt, info, KEY_BYTES)
@@ -19,13 +41,77 @@ export interface TasteSealedPayload {
 }
 
 export class TasteCryptoError extends Error {
-  public readonly code: 'TASTE_KEY_INVALID' | 'TASTE_PAYLOAD_CORRUPT'
+  public readonly code: 'TASTE_KEY_INVALID' | 'TASTE_PAYLOAD_CORRUPT' | 'TASTE_KDF_UNSUPPORTED' | 'TASTE_PASSWORD_WEAK'
 
   constructor(code: TasteCryptoError['code'], message?: string) {
     super(message ?? code)
     this.name = 'TasteCryptoError'
     this.code = code
   }
+}
+
+function characterClasses(value: string): number {
+  let classes = 0
+  if (/[a-z]/.test(value)) classes += 1
+  if (/[A-Z]/.test(value)) classes += 1
+  if (/[0-9]/.test(value)) classes += 1
+  if (/[^A-Za-z0-9]/.test(value)) classes += 1
+  return classes
+}
+
+export function assertTransferPasswordPolicy(password: string): void {
+  if (password.length < TASTE_TRANSFER_PASSWORD_MIN_LENGTH) {
+    throw new TasteCryptoError('TASTE_PASSWORD_WEAK', 'transfer password is too short')
+  }
+  if (password.length > TASTE_TRANSFER_PASSWORD_MAX_LENGTH) {
+    throw new TasteCryptoError('TASTE_PASSWORD_WEAK', 'transfer password is too long')
+  }
+  if (characterClasses(password) < 3 || /^(.)\1+$/.test(password)) {
+    throw new TasteCryptoError('TASTE_PASSWORD_WEAK', 'transfer password does not meet the entropy policy')
+  }
+}
+
+export function createTransferKdf(): TasteTransferKdf {
+  return {
+    algorithm: 'scrypt',
+    version: TASTE_TRANSFER_KDF_VERSION,
+    n: TASTE_TRANSFER_SCRYPT_N,
+    r: TASTE_TRANSFER_SCRYPT_R,
+    p: TASTE_TRANSFER_SCRYPT_P,
+    keylen: TASTE_TRANSFER_KEYLEN,
+    salt: randomBytes(TASTE_TRANSFER_SALT_BYTES).toString('base64')
+  }
+}
+
+export function validateTransferKdf(kdf: TasteTransferKdf): void {
+  const isPowerOfTwo = kdf.n > 0 && (kdf.n & (kdf.n - 1)) === 0
+  const salt = Buffer.from(kdf.salt, 'base64')
+  if (
+    kdf.algorithm !== 'scrypt' ||
+    kdf.version !== TASTE_TRANSFER_KDF_VERSION ||
+    kdf.keylen !== TASTE_TRANSFER_KEYLEN ||
+    !isPowerOfTwo ||
+    kdf.n < SCRYPT_MIN_N ||
+    kdf.n > SCRYPT_MAX_N ||
+    kdf.r < 1 ||
+    kdf.r > 16 ||
+    kdf.p < 1 ||
+    kdf.p > 4 ||
+    salt.length < 16 ||
+    salt.length > 64
+  ) {
+    throw new TasteCryptoError('TASTE_KDF_UNSUPPORTED', 'unsupported or downgraded transfer KDF parameters')
+  }
+}
+
+export function deriveTransferKey(password: string, kdf: TasteTransferKdf): Buffer {
+  validateTransferKdf(kdf)
+  return scryptSync(password, Buffer.from(kdf.salt, 'base64'), kdf.keylen, {
+    N: kdf.n,
+    r: kdf.r,
+    p: kdf.p,
+    maxmem: TASTE_TRANSFER_MAXMEM
+  })
 }
 
 function assertKey(key: Buffer): void {

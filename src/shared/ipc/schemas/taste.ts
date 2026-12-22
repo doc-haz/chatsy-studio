@@ -76,13 +76,13 @@ export const tasteRequestSchemas = {
     output: TasteConflictV1Schema
   }),
   'taste.export': defineRoute({
-    input: z.strictObject({ transferPassword: z.string().min(8) }),
+    input: z.strictObject({ transferPassword: z.string().min(12) }),
     output: TastePortableEnvelopeV1Schema
   }),
   'taste.import': defineRoute({
     input: z.strictObject({
       envelope: TastePortableEnvelopeV1Schema,
-      transferPassword: z.string().min(8),
+      transferPassword: z.string().min(12),
       mode: z.literal('merge')
     }),
     output: TasteImportSummarySchema

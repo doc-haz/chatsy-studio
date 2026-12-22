@@ -19,7 +19,16 @@ import {
   type TasteRevocationV1
 } from '@shared/data/types/taste'
 
-import { deriveTasteKey, openTastePayload, sealTastePayload } from '../crypto/tasteCrypto'
+import {
+  assertTransferPasswordPolicy,
+  createTransferKdf,
+  deriveTasteKey,
+  deriveTransferKey,
+  openTastePayload,
+  sealTastePayload,
+  validateTransferKdf,
+  type TasteTransferKdf
+} from '../crypto/tasteCrypto'
 
 export const TASTE_STORE_FORMAT = 'chatsy-taste-store' as const
 export const TASTE_STORE_VERSION = 2 as const
@@ -29,7 +38,9 @@ export type TasteKeyProvider = () => Buffer
 
 export type TasteStoreErrorCode =
   | 'TASTE_DISABLED'
+  | 'TASTE_KDF_UNSUPPORTED'
   | 'TASTE_LOCKED'
+  | 'TASTE_PASSWORD_WEAK'
   | 'TASTE_STORE_CORRUPT'
   | 'TASTE_STORE_VERSION_UNSUPPORTED'
   | 'TASTE_VALIDATION_FAILED'
@@ -41,6 +52,14 @@ export class TasteStoreError extends Error {
     super(message ?? code)
     this.name = 'TasteStoreError'
     this.code = code
+  }
+}
+
+function assertStoreTransferPassword(password: string): void {
+  try {
+    assertTransferPasswordPolicy(password)
+  } catch (error) {
+    throw new TasteStoreError('TASTE_PASSWORD_WEAK', error instanceof Error ? error.message : undefined)
   }
 }
 
@@ -85,7 +104,6 @@ type TasteStoreFileV2 = z.infer<typeof TasteStoreFileV2Schema>
 const KEK_INFO = 'chatsy-taste/v1/local-wrap'
 const CONTENT_INFO = 'chatsy-taste/v1/content'
 const SYNC_INFO = 'chatsy-taste/v1/sync'
-const TRANSFER_INFO = 'chatsy-taste/v1/transfer-wrap'
 const FINGERPRINT_INFO = 'chatsy-taste/v1/fingerprint'
 
 function keyboxAad(spaceId: string, keyEpoch: number): string {
@@ -100,12 +118,8 @@ function objectAad(spaceId: string, objectId: string, keyEpoch: number): string 
   return `chatsy-taste/v1/object|${spaceId}|${objectId}|${keyEpoch}`
 }
 
-function transferAad(spaceId: string, keyEpoch: number, kdfSalt: string, objectId: string): string {
-  return `chatsy-taste/v1/transfer|${spaceId}|${keyEpoch}|${kdfSalt}|${objectId}`
-}
-
-function deriveKTransfer(transferPassword: string, kdfSalt: Buffer): Buffer {
-  return deriveTasteKey(Buffer.from(transferPassword, 'utf8'), kdfSalt, TRANSFER_INFO)
+function transferAad(spaceId: string, keyEpoch: number, kdf: TasteTransferKdf, objectId: string): string {
+  return `chatsy-taste/v1/transfer|${spaceId}|${keyEpoch}|${kdf.algorithm}|${kdf.version}|${kdf.n}|${kdf.r}|${kdf.p}|${kdf.salt}|${objectId}`
 }
 
 function fingerprintTsk(tsk: Buffer): string {
@@ -283,9 +297,7 @@ export class TasteStore {
   }
 
   public exportEnvelope(transferPassword: string): TastePortableEnvelopeV1 {
-    if (transferPassword.length < 8) {
-      throw new TasteStoreError('TASTE_VALIDATION_FAILED', 'transfer password is too short')
-    }
+    assertStoreTransferPassword(transferPassword)
     const payload = this.requirePayload()
     const tsk = this.requireTsk()
     const objectId = `obj_${randomUUID()}`
@@ -300,11 +312,11 @@ export class TasteStore {
     if (!parsedPayload.success) {
       throw new TasteStoreError('TASTE_VALIDATION_FAILED', 'export payload rejected by allowlist')
     }
-    const kdfSalt = randomBytes(16)
+    const kdf = createTransferKdf()
     const keybox = sealTastePayload(
-      deriveKTransfer(transferPassword, kdfSalt),
+      deriveTransferKey(transferPassword, kdf),
       tsk.toString('base64'),
-      transferAad(payload.spaceId, this.keyEpoch, kdfSalt.toString('base64'), objectId)
+      transferAad(payload.spaceId, this.keyEpoch, kdf, objectId)
     )
     const sealed = sealTastePayload(
       deriveKSync(tsk, payload.spaceId),
@@ -313,12 +325,12 @@ export class TasteStore {
     )
     const parsed = TastePortableEnvelopeV1Schema.safeParse({
       format: 'chatsy-taste-portable',
-      version: 1,
+      version: 2,
       spaceId: payload.spaceId,
       keyEpoch: this.keyEpoch,
       objectId,
       tskFingerprint: fingerprintTsk(tsk),
-      kdfSalt: kdfSalt.toString('base64'),
+      kdf,
       keybox,
       sealed
     })
@@ -331,20 +343,26 @@ export class TasteStore {
     transferPassword: string,
     mode: 'merge' | 'replace' = 'merge'
   ): TasteImportResult {
-    if (transferPassword.length < 8) {
-      throw new TasteStoreError('TASTE_VALIDATION_FAILED', 'transfer password is too short')
+    assertStoreTransferPassword(transferPassword)
+    const raw = envelope as unknown as { version?: unknown; kdf?: unknown }
+    if (!raw || raw.version !== 2 || typeof raw.kdf !== 'object' || raw.kdf === null) {
+      throw new TasteStoreError('TASTE_KDF_UNSUPPORTED', 'unsupported or downgraded transfer format')
     }
     const parsed = TastePortableEnvelopeV1Schema.safeParse(envelope)
     if (!parsed.success) throw new TasteStoreError('TASTE_VALIDATION_FAILED', 'import envelope invalid')
     const incoming = parsed.data
-    const kdfSalt = Buffer.from(incoming.kdfSalt, 'base64')
+    try {
+      validateTransferKdf(incoming.kdf)
+    } catch {
+      throw new TasteStoreError('TASTE_KDF_UNSUPPORTED', 'unsupported or downgraded transfer KDF parameters')
+    }
     let tsk: Buffer
     try {
       tsk = Buffer.from(
         openTastePayload(
-          deriveKTransfer(transferPassword, kdfSalt),
+          deriveTransferKey(transferPassword, incoming.kdf),
           incoming.keybox,
-          transferAad(incoming.spaceId, incoming.keyEpoch, incoming.kdfSalt, incoming.objectId)
+          transferAad(incoming.spaceId, incoming.keyEpoch, incoming.kdf, incoming.objectId)
         ),
         'base64'
       )

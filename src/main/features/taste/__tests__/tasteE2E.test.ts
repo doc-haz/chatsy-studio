@@ -146,7 +146,7 @@ describe('TASTE engine end-to-end with synthetic data', () => {
 
       unlocked = false
       expect(() => service.listPreferences()).toThrow(TasteStoreError)
-      expect(() => service.exportEnvelope('transfer-password')).toThrow(TasteStoreError)
+      expect(() => service.exportEnvelope('Transfer-Password-024F!')).toThrow(TasteStoreError)
       expect(() => service.getStore()).toThrow(TasteStoreError)
 
       unlocked = true

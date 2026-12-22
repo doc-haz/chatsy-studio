@@ -10,7 +10,7 @@ import { TasteStore, TasteStoreError } from '../store/tasteStore'
 
 const KEY = Buffer.alloc(32, 7)
 const OTHER_KEY = Buffer.alloc(32, 9)
-const TRANSFER_PASSWORD = 'transfer-password'
+const TRANSFER_PASSWORD = 'Transfer-Password-024F!'
 
 function preference(overrides: Partial<TastePreferenceRecordV1> = {}): TastePreferenceRecordV1 {
   const now = new Date().toISOString()
@@ -99,7 +99,7 @@ describe('TasteStore', () => {
     expect(() =>
       target.importEnvelope({ ...envelope, sealed: { ...envelope.sealed, data: 'AAAA' } }, TRANSFER_PASSWORD)
     ).toThrow(TasteStoreError)
-    expect(() => target.importEnvelope(envelope, 'wrong-transfer-password')).toThrow(TasteStoreError)
+    expect(() => target.importEnvelope(envelope, 'Wrong-Transfer-Password-024F!')).toThrow(TasteStoreError)
   })
 
   it('rejects a portable import into a different non-empty Taste Space', () => {
@@ -199,5 +199,34 @@ describe('TasteStore', () => {
     fs.writeFileSync(filePath, 'corrupted', 'utf8')
     expect(store.recoverFromBackup()).toBe(true)
     expect(store.listPreferences()).toHaveLength(1)
+  })
+
+  it('rejects weak transfer passwords and exposes versioned scrypt parameters', () => {
+    const { store } = createStore()
+    store.savePreference(preference())
+    expect(() => store.exportEnvelope('short')).toThrow(TasteStoreError)
+    expect(() => store.exportEnvelope('aaaaaaaaaaaaaaaa')).toThrow(TasteStoreError)
+
+    const envelope = store.exportEnvelope(TRANSFER_PASSWORD)
+    expect(envelope.version).toBe(2)
+    expect(envelope.kdf.algorithm).toBe('scrypt')
+    expect(envelope.kdf.version).toBe(1)
+    expect(envelope.kdf.n).toBe(32768)
+    expect(envelope.kdf.keylen).toBe(32)
+  })
+
+  it('rejects legacy HKDF envelopes and downgraded KDF parameters without silent fallback', () => {
+    const { store, filePath, dir } = createStore()
+    store.savePreference(preference())
+    const target = sameSpaceStore(filePath, dir)
+
+    const legacy = { ...store.exportEnvelope(TRANSFER_PASSWORD), version: 1, kdf: undefined, kdfSalt: 'c2FsdA==' }
+    expect(() => target.importEnvelope(legacy as never, TRANSFER_PASSWORD)).toThrow(TasteStoreError)
+
+    const downgraded = {
+      ...store.exportEnvelope(TRANSFER_PASSWORD),
+      kdf: { algorithm: 'scrypt', version: 1, n: 1024, r: 1, p: 1, keylen: 32, salt: 'c2FsdA==' }
+    }
+    expect(() => target.importEnvelope(downgraded as never, TRANSFER_PASSWORD)).toThrow(TasteStoreError)
   })
 })

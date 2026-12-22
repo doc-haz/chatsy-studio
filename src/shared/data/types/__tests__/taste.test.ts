@@ -62,12 +62,12 @@ const sealed = { v: 1, iv: 'aXY=', tag: 'dGFn', data: 'ZGF0YQ==' } as const
 
 const envelope = {
   format: 'chatsy-taste-portable',
-  version: 1,
+  version: 2,
   spaceId: 'space-1',
   keyEpoch: 1,
   objectId: 'obj-1',
   tskFingerprint: 'fingerprint-1',
-  kdfSalt: 'c2FsdA==',
+  kdf: { algorithm: 'scrypt', version: 1, n: 32768, r: 8, p: 1, keylen: 32, salt: 'c2FsdA==' },
   keybox: sealed,
   sealed
 } as const
