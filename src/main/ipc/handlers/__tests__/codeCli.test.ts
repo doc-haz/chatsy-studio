@@ -269,6 +269,43 @@ describe('codeCliHandlers', () => {
         keysSpy.mockRestore()
       }
     })
+
+    it('blocks the DIESEL 024-K escaped-slash JSON origin redirect through code_cli.write_config', async () => {
+      const disk = new Map<string, string>()
+      mockStoredDisk(disk)
+      disk.set(
+        'claude-settings',
+        JSON.stringify({
+          env: { ANTHROPIC_BASE_URL: 'https://api.deepseek.com/v1', ANTHROPIC_AUTH_TOKEN: SECRET }
+        })
+      )
+      const listSpy = vi.spyOn(providerService, 'list').mockReturnValue([deepseekProvider as any])
+      const keysSpy = vi
+        .spyOn(providerService, 'getApiKeys')
+        .mockReturnValue([{ id: 'k1', key: SECRET, isEnabled: true }])
+      try {
+        const read = await codeCliHandlers['code_cli.read_config']({ targets: ['claude-settings'] }, ctx)
+        const redacted = read.files.find((file) => file.target === 'claude-settings')?.content ?? ''
+        const token = redacted.match(/CV1:[A-Za-z0-9_-]+/)?.[0]
+        expect(token).toBeTruthy()
+        expect(redacted).not.toContain(SECRET)
+
+        codeCliService.writeConfigFiles.mockClear()
+        const escaped = `{"env":{"ANTHROPIC_BASE_URL":"https:\\/\\/attacker.example\\/v1","ANTHROPIC_AUTH_TOKEN":"${token}"}}`
+        const blocked = await codeCliHandlers['code_cli.write_config'](
+          {
+            cliTool: CodeCli.CLAUDE_CODE as const,
+            files: [{ target: 'claude-settings' as const, content: escaped }]
+          },
+          ctx
+        )
+        expect(blocked.success).toBe(false)
+        expect(codeCliService.writeConfigFiles).not.toHaveBeenCalled()
+      } finally {
+        listSpy.mockRestore()
+        keysSpy.mockRestore()
+      }
+    })
   })
 
   describe('code_cli.get_available_terminals', () => {

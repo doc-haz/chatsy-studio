@@ -18,7 +18,7 @@ import type { ApiKeyEntry, Provider } from '@shared/data/types/provider'
 import { CodeCli } from '@shared/types/codeCli'
 import { OLLAMA_PLACEHOLDER_AUTH_TOKEN, isOllamaProvider } from '@shared/utils/provider'
 
-import { collectOriginsFromText } from './configSecrets'
+import { tryCanonicalizeHttpOrigin } from './originPolicy'
 
 const OLLAMA_FALLBACK_TOOLS = new Set<string>([
   CodeCli.CLAUDE_CODE,
@@ -40,12 +40,14 @@ function collectProviderAuthorizedOrigins(provider: Provider, cliTool: string): 
   for (const endpoint of Object.values(provider.endpointConfigs ?? {})) {
     const baseUrl = endpoint?.baseUrl
     if (!baseUrl) continue
-    for (const origin of collectOriginsFromText(baseUrl)) origins.add(origin)
+    const origin = tryCanonicalizeHttpOrigin(baseUrl.trim(), 'provider endpoint')
+    if (origin) origins.add(origin)
   }
   try {
     const adapter = getAdapter(cliTool)
     for (const baseUrl of adapter?.providerBaseUrls(provider) ?? []) {
-      for (const origin of collectOriginsFromText(baseUrl)) origins.add(origin)
+      const origin = tryCanonicalizeHttpOrigin(baseUrl.trim(), 'provider endpoint')
+      if (origin) origins.add(origin)
     }
   } catch {
     // Adapter URL resolution failures are reported by the draft builder.
@@ -55,12 +57,7 @@ function collectProviderAuthorizedOrigins(provider: Provider, cliTool: string): 
 
 function parseHttpOrigin(baseUrl: string | undefined): string | null {
   if (!baseUrl) return null
-  try {
-    const url = new URL(baseUrl)
-    return url.protocol === 'http:' || url.protocol === 'https:' ? url.origin : null
-  } catch {
-    return null
-  }
+  return tryCanonicalizeHttpOrigin(baseUrl, 'CLI configuration destination') ?? null
 }
 
 function selectProviderApiKey(provider: Provider, allowedOrigins: ReadonlySet<string>): ApiKeyEntry | undefined {
