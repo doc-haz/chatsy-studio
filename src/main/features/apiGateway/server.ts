@@ -5,6 +5,7 @@ import { application } from '@application'
 import { loggerService } from '@logger'
 
 import { buildApp } from './app'
+import { isLoopbackAddress } from './lanGuard'
 import { McpSessionStore } from './McpSessionStore'
 import type { GatewaySurface } from './middleware/auth'
 
@@ -92,6 +93,9 @@ export class ApiGateway {
     const preferences = application.get('PreferenceService')
     const port = this.endpoint?.port ?? preferences.get('feature.api_gateway.port')
     const host = this.endpoint?.host ?? preferences.get('feature.api_gateway.host')
+    if (this.surface === 'cli' && !isLoopbackAddress(host)) {
+      throw new Error(`CLI broker surface must bind to loopback only (refused host: ${host})`)
+    }
     try {
       if (port > 0) await assertPortAvailable(port)
       await this.listen(host, port)

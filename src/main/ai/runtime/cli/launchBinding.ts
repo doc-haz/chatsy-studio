@@ -5,6 +5,8 @@ import { parse as parseJsonc } from 'jsonc-parser'
 import { application } from '@application'
 import { modelService } from '@data/services/ModelService'
 import { providerService } from '@data/services/ProviderService'
+import { assertCertifiedBrokerCliProfile } from '@main/features/apiGateway/certifiedCliBrokerProfiles'
+import { CLI_BROKER_TOKEN_PREFIX } from '@main/features/apiGateway/cliLeaseRegistry'
 import { t } from '@main/i18n'
 import type { LocalAgentConfiguration } from '@shared/ai/localAgent'
 import {
@@ -23,6 +25,7 @@ import {
   validateCliConfigDraftForWrite
 } from '@shared/cliConfig'
 import { parseUniqueModelId, type UniqueModelId } from '@shared/data/types/model'
+import { CodeCli } from '@shared/types/codeCli'
 import { formatGatewayModelId, GROK_SESSION_SUMMARY_PATH } from '@shared/utils/apiGateway'
 import { isGatewayRoutableModel } from '@shared/utils/model'
 import { isAgentOnlyProvider } from '@shared/utils/provider'
@@ -275,11 +278,58 @@ export async function bindLaunchModel(
   const binding = getLocalAgentLaunchBinding(config.presetId)
   if (!binding || config.executableOverride) throw new Error(t('code_cli.model.cherry_model_unsupported'))
   const { model, address } = resolveGatewayModel(sourceModelId)
-  const lease = await application.get('ApiGatewayService').createScopedCredential({
-    paths: config.presetId === 'grok-build' ? [...GATEWAY_PATHS, GROK_SUMMARY_PATH] : GATEWAY_PATHS,
-    model: address,
-    agentSessionId: options.sessionId
-  })
+  const { providerId } = parseUniqueModelId(sourceModelId)
+  const provider = providerService.getByProviderId(providerId)
+  const endpointType = provider.defaultChatEndpoint ?? 'anthropic-messages'
+  const rawEndpointUrl = provider.endpointConfigs?.[endpointType]?.baseUrl
+  let canonicalOrigin = ''
+  if (rawEndpointUrl) {
+    try {
+      canonicalOrigin = new URL(rawEndpointUrl).origin
+    } catch {
+      throw new Error(t('code_cli.model.cherry_model_unsupported'))
+    }
+  }
+  const presetTool = LOCAL_AGENT_MODEL_CONFIG[config.presetId ?? '']?.tool
+  const cliTool =
+    presetTool ??
+    (config.presetId === 'claude'
+      ? CodeCli.CLAUDE_CODE
+      : config.presetId === 'codex'
+        ? CodeCli.OPENAI_CODEX
+        : (config.presetId ?? ''))
+  assertCertifiedBrokerCliProfile(cliTool)
+  const allowedPaths = config.presetId === 'grok-build' ? [...GATEWAY_PATHS, GROK_SUMMARY_PATH] : GATEWAY_PATHS
+  const gateway = application.get('ApiGatewayService')
+  if (typeof gateway.issueCliLease !== 'function') {
+    throw new Error('CHATSY Credential Broker is unavailable (fail-closed)')
+  }
+  const lease = (await gateway.issueCliLease({
+    sessionId: options.sessionId ?? `cli-${Date.now()}`,
+    cliTool,
+    providerId,
+    uniqueModelId: sourceModelId,
+    modelAddress: address,
+    endpointType,
+    allowedPaths,
+    canonicalOrigin,
+    launchKind: options.terminal ? 'terminal-detached' : 'managed-child',
+    limits: {
+      maxRequests: 256,
+      maxConcurrent: 4,
+      maxRequestBytes: 8 * 1024 * 1024,
+      maxResponseBytes: 32 * 1024 * 1024
+    }
+  })) as { baseUrl: string; apiKey: string; dispose?: () => void; revoke?: (reason: string) => void }
+  if (!lease || typeof lease.apiKey !== 'string' || !lease.apiKey.startsWith(CLI_BROKER_TOKEN_PREFIX)) {
+    lease?.revoke?.('invalid-issued-token')
+    lease?.dispose?.()
+    throw new Error('CHATSY Credential Broker returned an invalid lease token (fail-closed)')
+  }
+  const releaseLease = () => {
+    if (typeof lease.revoke === 'function') lease.revoke('launch-disposed')
+    else lease.dispose?.()
+  }
   try {
     const applied = await applyBinding(binding, {
       config,
@@ -296,12 +346,12 @@ export async function bindLaunchModel(
       model: address,
       ...(model.contextWindow && { contextWindow: model.contextWindow }),
       async dispose() {
-        lease.dispose()
+        releaseLease()
         await applied.dispose()
       }
     }
   } catch (error) {
-    lease.dispose()
+    releaseLease()
     throw error
   }
 }

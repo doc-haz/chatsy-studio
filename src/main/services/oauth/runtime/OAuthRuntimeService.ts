@@ -70,6 +70,13 @@ function isTerminalRefreshError(error: unknown): boolean {
 @ServicePhase(Phase.WhenReady)
 export class OAuthRuntimeService extends BaseService {
   private readonly logger = loggerService.withContext('OAuthRuntimeService')
+  private readonly sessionClearedListeners = new Set<(providerId: string) => void>()
+  public readonly onSessionCleared = (listener: (providerId: string) => void): (() => void) => {
+    this.sessionClearedListeners.add(listener)
+    return () => {
+      this.sessionClearedListeners.delete(listener)
+    }
+  }
   private readonly tokenStore: OAuthTokenStore = new ProviderAuthConfigOAuthTokenStore()
   private readonly definitions = oauthProviderDefinitions
   private readonly transports = new Map<string, LoopbackCallbackTransport>()
@@ -88,6 +95,7 @@ export class OAuthRuntimeService extends BaseService {
   }
 
   protected onDestroy(): Promise<void> {
+    this.sessionClearedListeners.clear()
     return this.teardown()
   }
 
@@ -451,11 +459,12 @@ export class OAuthRuntimeService extends BaseService {
     return response
   }
 
-  private clearSession(definition: OAuthRuntimeProviderDefinition, expectedRefreshToken?: string): Promise<void> {
-    return this.tokenStore.clear(definition.providerId, {
+  private async clearSession(definition: OAuthRuntimeProviderDefinition, expectedRefreshToken?: string): Promise<void> {
+    await this.tokenStore.clear(definition.providerId, {
       disableProvider: definition.clearDisablesProvider,
       ...(expectedRefreshToken !== undefined ? { expectedRefreshToken } : {})
     })
+    this.sessionClearedListeners.forEach((listener) => listener(definition.providerId))
   }
 
   private refreshAccessToken(

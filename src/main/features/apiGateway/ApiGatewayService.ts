@@ -13,6 +13,7 @@ import type { RecoverableModelTransportFailure } from '@main/ai/runtime/aiSdk'
 import type { InProcessUsageContext } from '@main/ai/types'
 import { createLatestReconciler, type LatestReconciler } from '@main/core/concurrency/latestReconciler'
 import { type Activatable, BaseService, DependsOn, Injectable, Phase, ServicePhase } from '@main/core/lifecycle'
+import { credentialVault } from '@main/services/credentials/credentialVault'
 import type { ServiceTierSelection } from '@shared/data/types/model'
 import type { RetryPartData } from '@shared/data/types/uiParts'
 import type { OutputFor } from '@shared/ipc/types'
@@ -22,6 +23,12 @@ import { gatewayClientOrigin, INTERNAL_CREDENTIAL_PREFIX } from '@shared/utils/a
 import { REDACTED } from '@shared/utils/redaction'
 
 import { isGatewayBindPermissionError, mapGatewayBindError } from './bindError'
+import {
+  type CliLeaseHandle,
+  type CliLeaseIssueInput,
+  type CliLeaseRequestMeta,
+  createCliLeaseRegistry
+} from './cliLeaseRegistry'
 import { isValidToken } from './middleware/auth'
 import { createGatewayObjectTransports } from './objectStream'
 import { getInterfaceMetadata, getRemoteAddressOptions } from './remoteAddresses'
@@ -73,6 +80,10 @@ export class ApiGatewayService extends BaseService implements Activatable {
   /** Loopback listener for internal consumers, started on first use and independent of `enabled`. */
   private internalGateway: Promise<ApiGateway> | null = null
   private internalOrigin: string | undefined
+  /** Dedicated loopback listener + hashed lease registry for the CHATSY CLI Credential Broker. */
+  private readonly cliLeaseRegistry = createCliLeaseRegistry()
+  private cliGateway: Promise<ApiGateway> | null = null
+  private cliOrigin: string | undefined
   /** Latest persistent desired state. Its only source is the `enabled` preference. */
   private desiredEnabled = false
   /**
@@ -125,6 +136,21 @@ export class ApiGatewayService extends BaseService implements Activatable {
         this.reconciler.request()
       })
     )
+    this.registerDisposable(
+      credentialVault.onChange((snapshot) => {
+        if (snapshot.status !== 'unlocked') {
+          this.revokeAllCliLeases('vault-locked')
+        }
+      })
+    )
+    const oauthRuntime = application.getExisting('OAuthRuntimeService')
+    if (oauthRuntime && typeof oauthRuntime.onSessionCleared === 'function') {
+      this.registerDisposable(
+        oauthRuntime.onSessionCleared((providerId) => {
+          this.cliLeaseRegistry.revokeByProvider(providerId, 'provider-logout')
+        })
+      )
+    }
   }
 
   protected async onReady(): Promise<void> {
@@ -176,6 +202,11 @@ export class ApiGatewayService extends BaseService implements Activatable {
   protected async onStop(): Promise<void> {
     for (const request of this.pendingInternalRequests) request.cancel(E_CANCELED)
     this.pendingInternalRequests.clear()
+    this.cliLeaseRegistry.revokeAll('gateway-stopped')
+    const cliGateway = this.cliGateway
+    this.cliGateway = null
+    this.cliOrigin = undefined
+    await cliGateway?.then((gateway) => gateway.stop()).catch(() => undefined)
     const internalGateway = this.internalGateway
     this.internalGateway = null
     this.internalOrigin = undefined
@@ -572,10 +603,97 @@ export class ApiGatewayService extends BaseService implements Activatable {
     }
   }
 
-  /** The scope of a live scoped credential; undefined for every other request. */
+  /** The scope of a live scoped or CLI broker credential; undefined for every other request. */
   getCredentialScope(headers: Headers): InternalCredentialScope | undefined {
     const token = presentedToken(headers)
-    return token ? this.scopedCredentials.get(token) : undefined
+    if (!token) return undefined
+    const scoped = this.scopedCredentials.get(token)
+    if (scoped) return scoped
+    const claim = this.cliLeaseRegistry.verifyTokenActive(token)
+    if (!claim) return undefined
+    return { paths: claim.allowedPaths, model: claim.modelAddress, agentSessionId: claim.sessionId }
+  }
+
+  /** Issue an ephemeral `csb-` lease backed by the dedicated loopback `cli` listener. */
+  async issueCliLease(
+    input: CliLeaseIssueInput
+  ): Promise<CliLeaseHandle & { readonly baseUrl: string; readonly apiKey: string }> {
+    if (!credentialVault.isUnlocked()) {
+      throw new Error('Credential Vault must be unlocked to issue a CLI broker lease')
+    }
+    const baseUrl = await this.ensureCliListener()
+    const handle = this.cliLeaseRegistry.issue(input)
+    return Object.freeze({
+      ...handle,
+      baseUrl,
+      apiKey: handle.token
+    })
+  }
+
+  isCliBrokerRequest(headers: Headers): boolean {
+    const token = presentedToken(headers)
+    if (!token) return false
+    return this.cliLeaseRegistry.verifyTokenActive(token) !== undefined
+  }
+
+  getCliLeaseSignal(headers: Headers): AbortSignal | undefined {
+    const token = presentedToken(headers)
+    if (!token) return undefined
+    return this.cliLeaseRegistry.getActiveRecordByToken(token)?.signal
+  }
+
+  async acquireCliLeaseBudget(
+    headers: Headers,
+    requestMeta: CliLeaseRequestMeta,
+    signal: AbortSignal
+  ): Promise<() => void> {
+    signal.throwIfAborted()
+    const token = presentedToken(headers)
+    if (!token) {
+      throw Object.assign(new Error('Missing CLI broker lease token'), { status: 401 })
+    }
+    const result = this.cliLeaseRegistry.acquireSlot(token, requestMeta)
+    if (!result.ok) {
+      throw Object.assign(new Error(result.reason), { status: result.status })
+    }
+    return () => result.slot.release()
+  }
+
+  revokeCliLease(leaseId: string, reason: string): boolean {
+    return this.cliLeaseRegistry.revoke(leaseId, reason)
+  }
+
+  revokeAllCliLeases(reason: string): number {
+    return this.cliLeaseRegistry.revokeAll(reason)
+  }
+
+  private async ensureCliListener(): Promise<string> {
+    this.cliGateway ??= this.startCliGateway().catch((error: unknown) => {
+      this.cliGateway = null
+      throw error
+    })
+    await this.cliGateway
+    return this.cliOrigin!
+  }
+
+  private async startCliGateway(): Promise<ApiGateway> {
+    const { ApiGateway } = await import('./server')
+    const endpoint = { host: INTERNAL_GATEWAY_HOST, port: 0 }
+    const gateway = await retry(
+      async () => {
+        const candidate = new ApiGateway(endpoint, 'cli')
+        await candidate.start()
+        return candidate
+      },
+      { retries: 2, shouldRetry: isGatewayBindPermissionError }
+    ).catch((error: unknown) => {
+      const mapped = mapGatewayBindError(error, endpoint, 'cli')
+      if (mapped !== error) logger.error('CLI broker gateway listen failed', error as Error)
+      throw mapped
+    })
+    this.cliOrigin = gatewayClientOrigin(INTERNAL_GATEWAY_HOST, gateway.getPort())
+    logger.info('CLI broker gateway started', { origin: this.cliOrigin })
+    return gateway
   }
 
   getCurrentConfig(): ApiGatewayConfig {

@@ -4,6 +4,7 @@ import { Elysia } from 'elysia'
 import { application } from '@application'
 import { CHERRY_FAST_MODE_HEADER } from '@main/ai/constants'
 
+import { takeCliRequestContext } from '../cliRequestContext'
 import { DOC_DESCRIPTIONS, DOC_TAGS } from '../openapiDocs'
 import { processMessage } from '../proxyStream'
 import { estimateAnthropicRequestTokens } from '../tokens/estimateAnthropicRequestTokens'
@@ -30,16 +31,19 @@ export const messagesRoutes = new Elysia({ prefix: '/messages' })
     async ({ body, request, headers }) => {
       const gateway = application.get('ApiGatewayService')
       const isInternalRequest = gateway.isInternalRequest(request.headers)
-      const release = gateway.getAgentSessionId(request.headers)
-        ? await gateway.acquireInternalRequestBudget(request.headers, request.signal)
-        : undefined
+      const cliCtx = takeCliRequestContext(request)
+      const release =
+        cliCtx.release ??
+        (gateway.getAgentSessionId(request.headers)
+          ? await gateway.acquireInternalRequestBudget(request.headers, request.signal)
+          : undefined)
       return processMessage(
         {
           params: body,
           inputFormat: 'anthropic',
           outputFormat: 'anthropic',
           fastMode: isInternalRequest && headers[CHERRY_FAST_MODE_HEADER.toLowerCase()] === 'true',
-          signal: request.signal,
+          signal: cliCtx.signal,
           requestHeaders: request.headers
         },
         release
@@ -56,14 +60,17 @@ export const messagesRoutes = new Elysia({ prefix: '/messages' })
       if (!body.model) return status(400, invalidRequest('model parameter is required'))
       const gateway = application.get('ApiGatewayService')
       const isInternalRequest = gateway.isInternalRequest(request.headers)
-      const release = gateway.getAgentSessionId(request.headers)
-        ? await gateway.acquireInternalRequestBudget(request.headers, request.signal)
-        : undefined
+      const cliCtx = takeCliRequestContext(request)
+      const release =
+        cliCtx.release ??
+        (gateway.getAgentSessionId(request.headers)
+          ? await gateway.acquireInternalRequestBudget(request.headers, request.signal)
+          : undefined)
       try {
         return {
           input_tokens: await estimateAnthropicRequestTokens(
             body as unknown as MessageCreateParams,
-            request.signal,
+            cliCtx.signal,
             isInternalRequest
           )
         }

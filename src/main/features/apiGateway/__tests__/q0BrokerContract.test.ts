@@ -17,6 +17,8 @@ import { MockApplicationUtils } from '@test-mocks/main/application'
 import { mockMainLoggerService } from '@test-mocks/MainLoggerService'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { modelService } from '@data/services/ModelService'
+import { providerService } from '@data/services/ProviderService'
 import { BaseService } from '@main/core/lifecycle'
 import { ApiGatewayService } from '@main/features/apiGateway/ApiGatewayService'
 import { buildApp } from '@main/features/apiGateway/app'
@@ -673,9 +675,37 @@ describe('Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Bro
       const upstream = await createControlledSseUpstream()
       const streamManager = createFakeUpstreamStreamManager(upstream.origin)
       MockApplicationUtils.setService('AiStreamManager', streamManager)
+      const providerSpy = vi.spyOn(providerService, 'getByProviderId').mockImplementation(
+        (id: string) =>
+          ({
+            id,
+            name: id,
+            isEnabled: true,
+            authType: 'api-key',
+            endpointConfigs: { 'anthropic-messages': { baseUrl: upstream.origin } },
+            defaultChatEndpoint: 'anthropic-messages',
+            settings: {},
+            apiKeys: [{ id: 'k1', isEnabled: true }]
+          }) as never
+      )
+      const modelSpy = vi
+        .spyOn(modelService, 'list')
+        .mockImplementation(({ providerId }: { providerId?: string } = {}) => [
+          {
+            id: `${providerId ?? 'deepseek'}::deepseek-chat`,
+            providerId: providerId ?? 'deepseek',
+            apiModelId: 'deepseek-chat',
+            name: 'DeepSeek Chat',
+            isEnabled: true,
+            capabilities: ['chat'],
+            endpointTypes: ['anthropic-messages']
+          } as never
+        ])
       try {
         return await fn({ broker, upstream })
       } finally {
+        providerSpy.mockRestore()
+        modelSpy.mockRestore()
         streamManager.dispose()
         await upstream.close()
       }

@@ -4,12 +4,14 @@ import { node } from '@elysia/node'
 import { Elysia } from 'elysia'
 import { v4 as uuidv4 } from 'uuid'
 
+import { application } from '@application'
 import { loggerService } from '@logger'
 import { DataApiError } from '@shared/data/api/errors'
 import { gatewayClientOrigin } from '@shared/utils/apiGateway'
 
+import { attachCliRequestContext, releaseCliRequestBudget } from './cliRequestContext'
 import { gatewayErrorHandler } from './errors'
-import { allowsKeylessModelRequest, screenLanRequest } from './lanGuard'
+import { allowsKeylessModelRequest, isLoopbackAddress, screenLanRequest } from './lanGuard'
 import { McpSessionStore } from './McpSessionStore'
 import { authorizeApiRequest, authorizeCredentialScope, type GatewaySurface } from './middleware/auth'
 import {
@@ -62,6 +64,53 @@ const buildV1Routes = (mcpSessions: McpSessionStore, surface: GatewaySurface) =>
     .use(knowledgeRoutes)
     .use(createMcpRoutes(mcpSessions))
 
+/**
+ * Isolated CLI Credential Broker `/v1` routes: inference endpoints ONLY.
+ * No `/models`, `/knowledge-bases`, `/mcps`, `/health`, `/`, `/docs` or CORS.
+ */
+const buildCliV1Routes = () =>
+  new Elysia({ prefix: '/v1' })
+    .use(bearer())
+    .guard({
+      as: 'scoped',
+      beforeHandle: async ({ bearer, headers, set, request, body }) => {
+        const failure =
+          authorizeApiRequest(headers['x-api-key'], bearer, undefined, request.headers, 'cli') ??
+          authorizeCredentialScope(request, body, 'cli')
+        if (failure) {
+          set.status = failure.status
+          return { error: failure.error }
+        }
+        try {
+          const gateway = application.get('ApiGatewayService')
+          const pathname = new URL(request.url).pathname
+          const contentLength = Number(headers['content-length'])
+          const requestBytes =
+            Number.isFinite(contentLength) && contentLength > 0
+              ? contentLength
+              : body !== undefined
+                ? Buffer.byteLength(JSON.stringify(body), 'utf8')
+                : 0
+          const release = await gateway.acquireCliLeaseBudget(
+            request.headers,
+            { method: request.method, pathname, body, requestBytes },
+            request.signal
+          )
+          const leaseSignal = gateway.getCliLeaseSignal?.(request.headers)
+          attachCliRequestContext(request, { release, signal: leaseSignal ?? request.signal })
+          return undefined
+        } catch (error) {
+          const status = (error as { status?: number })?.status
+          set.status = status === 429 || status === 401 ? status : 403
+          return { error: error instanceof Error ? error.message : 'Forbidden' }
+        }
+      }
+    })
+    .use(messagesRoutes)
+    .use(chatRoutes)
+    .use(grokBuildRoutes)
+    .use(responsesRoutes)
+
 /** Where the gateway listens; used to render an absolute OpenAPI server URL. */
 interface BuildAppOptions {
   host?: string
@@ -94,6 +143,38 @@ export function buildApp({
   mcpSessions = new McpSessionStore(),
   surface = 'public'
 }: BuildAppOptions = {}) {
+  if (surface === 'cli') {
+    return new Elysia({ adapter: node() })
+      .onRequest(({ request, set }) => {
+        const carrier = request as {
+          ip?: string
+          runtime?: { node?: { req?: { socket?: { remoteAddress?: string } } } }
+        }
+        const peer = carrier.ip ?? carrier.runtime?.node?.req?.socket?.remoteAddress
+        if (!isLoopbackAddress(peer)) {
+          set.status = 403
+          return { error: 'Forbidden: CLI broker accepts loopback peers only' }
+        }
+        set.headers['x-request-id'] = uuidv4()
+        return undefined
+      })
+      .derive(() => ({ requestStartedAt: Date.now() }))
+      .onAfterResponse(({ request, path, set, requestStartedAt }) => {
+        releaseCliRequestBudget(request)
+        const durationMs = typeof requestStartedAt === 'number' ? Date.now() - requestStartedAt : undefined
+        logger.info('CLI broker request completed', {
+          method: request.method,
+          path,
+          statusCode: set.status,
+          durationMs
+        })
+      })
+      .error({ DATA_API: DataApiError })
+      .onError(gatewayErrorHandler)
+      .use(createGeminiRoutes('cli'))
+      .use(buildCliV1Routes())
+  }
+
   const app = new Elysia({ adapter: node() })
     // Screen the peer and route before applying protocol-specific authentication.
     .onRequest(({ request, set }) => {

@@ -1,5 +1,6 @@
 import { Elysia } from 'elysia'
 
+import { takeCliRequestContext } from '../cliRequestContext'
 import { DOC_DESCRIPTIONS, DOC_TAGS } from '../openapiDocs'
 import { processMessage } from '../proxyStream'
 import { ResponsesBodySchema } from './schemas'
@@ -15,14 +16,19 @@ import { ResponsesBodySchema } from './schemas'
  */
 export const responsesRoutes = new Elysia({ prefix: '/responses' }).post(
   '/',
-  ({ body, request }) =>
-    processMessage({
-      params: body,
-      inputFormat: 'openai-responses',
-      outputFormat: 'openai-responses',
-      signal: request.signal,
-      requestHeaders: request.headers
-    }),
+  ({ body, request }) => {
+    const cliCtx = takeCliRequestContext(request)
+    return processMessage(
+      {
+        params: body,
+        inputFormat: 'openai-responses',
+        outputFormat: 'openai-responses',
+        signal: cliCtx.signal,
+        requestHeaders: request.headers
+      },
+      cliCtx.release
+    )
+  },
   {
     body: ResponsesBodySchema,
     detail: { tags: [DOC_TAGS.openai], summary: 'Responses', description: DOC_DESCRIPTIONS.responses }

@@ -1,5 +1,6 @@
 import { Elysia } from 'elysia'
 
+import { takeCliRequestContext } from '../cliRequestContext'
 import { DOC_DESCRIPTIONS, DOC_TAGS } from '../openapiDocs'
 import { processMessage } from '../proxyStream'
 import { ChatCompletionBodySchema } from './schemas'
@@ -18,14 +19,19 @@ import { ChatCompletionBodySchema } from './schemas'
  */
 export const chatRoutes = new Elysia({ prefix: '/chat' }).post(
   '/completions',
-  ({ body, request }) =>
-    processMessage({
-      params: body,
-      inputFormat: 'openai',
-      outputFormat: 'openai',
-      signal: request.signal,
-      requestHeaders: request.headers
-    }),
+  ({ body, request }) => {
+    const cliCtx = takeCliRequestContext(request)
+    return processMessage(
+      {
+        params: body,
+        inputFormat: 'openai',
+        outputFormat: 'openai',
+        signal: cliCtx.signal,
+        requestHeaders: request.headers
+      },
+      cliCtx.release
+    )
+  },
   {
     body: ChatCompletionBodySchema,
     detail: {

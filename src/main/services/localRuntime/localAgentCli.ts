@@ -7,6 +7,7 @@ import {
 } from '@main/ai/runtime/cli/installedCli'
 import { readInstalledPackageVersion } from '@main/ai/runtime/cli/installedVersion'
 import { resolveLocalRuntimeCliPolicy, resolveLocalRuntimeTerminalAuth } from '@main/ai/runtime/LocalRuntimeDriver'
+import { assertCliCredentialMigrationNotInProgress } from '@main/services/cliHost'
 import { getEnvironmentValue, mergeEnvironment } from '@main/utils/env'
 import {
   LOCAL_CLI_AGENT_PRESETS,
@@ -65,6 +66,7 @@ export async function detectLocalAgents(): Promise<LocalAgentDetection[]> {
 }
 
 export async function resolveLocalAgentCli(config: LocalAgentConfiguration, signal?: AbortSignal, bindModel = false) {
+  assertCliCredentialMigrationNotInProgress()
   const policy = await resolveLocalRuntimeCliPolicy(config)
   const { executable, source, env, modelBinding } = await resolveCliProgram(config, 'cli', signal, policy, {
     bindModel

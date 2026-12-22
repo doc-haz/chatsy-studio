@@ -5,6 +5,7 @@ import { application } from '@application'
 import { normalizeAntigravityModelPath } from '@cherrystudio/agent-runtime-antigravity-acp/terminal'
 import { isReservedGeminiGatewayModelId, stripGeminiGatewayModelSuffix } from '@shared/utils/apiGateway'
 
+import { attachCliRequestContext, takeCliRequestContext } from '../cliRequestContext'
 import { googleEnvelope } from '../errors'
 import { allowsKeylessModelRequest } from '../lanGuard'
 import { authorizeApiRequest, authorizeCredentialScope, type GatewaySurface } from '../middleware/auth'
@@ -57,18 +58,45 @@ export const createGeminiRoutes = (surface: GatewaySurface) =>
     .use(bearer())
     .guard({
       as: 'local',
-      beforeHandle: ({ bearer, headers, query, set, request, body }) => {
+      beforeHandle: async ({ bearer, headers, query, set, request, body }) => {
         if (surface === 'public' && allowsKeylessModelRequest(request)) return undefined
         const googleApiKey = headers['x-goog-api-key'] ?? (typeof query?.key === 'string' ? query.key : undefined)
         const failure =
           authorizeApiRequest(headers['x-api-key'], bearer, googleApiKey, request.headers, surface) ??
           authorizeCredentialScope(request, body, surface)
-        if (!failure) return undefined
-        // Short-circuit responses bypass the root `onError`, so shape the Google
-        // envelope here directly (401 → UNAUTHENTICATED, 403 → PERMISSION_DENIED)
-        // to honour the `/v1beta` dialect's error contract.
-        set.status = failure.status
-        return googleEnvelope(failure.status, failure.error)
+        if (failure) {
+          // Short-circuit responses bypass the root `onError`, so shape the Google
+          // envelope here directly (401 → UNAUTHENTICATED, 403 → PERMISSION_DENIED)
+          // to honour the `/v1beta` dialect's error contract.
+          set.status = failure.status
+          return googleEnvelope(failure.status, failure.error)
+        }
+        if (surface === 'cli') {
+          try {
+            const gateway = application.get('ApiGatewayService')
+            const pathname = new URL(request.url).pathname
+            const contentLength = Number(headers['content-length'])
+            const requestBytes =
+              Number.isFinite(contentLength) && contentLength > 0
+                ? contentLength
+                : body !== undefined
+                  ? Buffer.byteLength(JSON.stringify(body), 'utf8')
+                  : 0
+            const release = await gateway.acquireCliLeaseBudget(
+              request.headers,
+              { method: request.method, pathname, body, requestBytes },
+              request.signal
+            )
+            const leaseSignal = gateway.getCliLeaseSignal?.(request.headers)
+            attachCliRequestContext(request, { release, signal: leaseSignal ?? request.signal })
+          } catch (error) {
+            const status = (error as { status?: number })?.status
+            const httpStatus = status === 429 || status === 401 ? status : 403
+            set.status = httpStatus
+            return googleEnvelope(httpStatus, error instanceof Error ? error.message : 'Forbidden')
+          }
+        }
+        return undefined
       }
     })
     .post(
@@ -89,24 +117,33 @@ export const createGeminiRoutes = (surface: GatewaySurface) =>
         }
 
         if (method === 'countTokens') {
-          const isInternalRequest = application.get('ApiGatewayService').isInternalRequest(request.headers)
-          return {
-            totalTokens: await estimateGeminiRequestTokens(body, model, request.signal, isInternalRequest)
+          const cliCtx = takeCliRequestContext(request)
+          try {
+            const isInternalRequest = application.get('ApiGatewayService').isInternalRequest(request.headers)
+            return {
+              totalTokens: await estimateGeminiRequestTokens(body, model, cliCtx.signal, isInternalRequest)
+            }
+          } finally {
+            cliCtx.release?.()
           }
         }
         if (!GENERATE_METHODS.has(method)) {
           return status(400, invalidArgument(`Unsupported method: "${method}".`))
         }
 
-        return processMessage({
-          params: body,
-          modelString: model,
-          streaming: method === 'streamGenerateContent',
-          inputFormat: 'gemini',
-          outputFormat: 'gemini',
-          signal: request.signal,
-          requestHeaders: request.headers
-        })
+        const cliCtx = takeCliRequestContext(request)
+        return processMessage(
+          {
+            params: body,
+            modelString: model,
+            streaming: method === 'streamGenerateContent',
+            inputFormat: 'gemini',
+            outputFormat: 'gemini',
+            signal: cliCtx.signal,
+            requestHeaders: request.headers
+          },
+          cliCtx.release
+        )
       },
       {
         body: GeminiGenerateContentBodySchema,

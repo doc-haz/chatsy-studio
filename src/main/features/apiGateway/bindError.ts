@@ -43,7 +43,7 @@ function failedEndpoint(
 export function mapGatewayBindError(
   error: unknown,
   endpoint: { host: string; port: number },
-  listener: 'public' | 'internal'
+  listener: 'public' | 'internal' | 'cli'
 ): unknown {
   if (isGatewayBindPermissionError(error)) {
     const { address, port } = failedEndpoint(error, endpoint)
