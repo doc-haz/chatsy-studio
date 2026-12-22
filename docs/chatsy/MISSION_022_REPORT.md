@@ -9,7 +9,7 @@
 sin release, sin claves productivas. `G0`, `G1`, `G2`, `G3` y `G7` no se declaran aprobados;
 `SEC-01`, `SEC-02` y `SEC-03` siguen abiertos HIGH hasta reauditoría independiente. La remediación
 024-E de E22-01, E22-02 y E22-03 está en la rama `mission022-024e-remediation` (commit `119861cc77`);
-la remediación 024-F de F22-01 está en la rama `mission022-024f-remediation` (commit `d4b402016f`); la remediación 024-H1 de G22-01 está en la misma rama (commit `be54d96d80`); la remediación 024-J1 de las rutas residuales de G22-01 (CLI y web search) está en la misma rama (commit `3f71ed5d2a`).
+la remediación 024-F de F22-01 está en la rama `mission022-024f-remediation` (commit `d4b402016f`); la remediación 024-H1 de G22-01 está en la misma rama (commit `be54d96d80`); la remediación 024-J1 de las rutas residuales de G22-01 (CLI y web search) está en la misma rama (commit `3f71ed5d2a`); la remediación 024-L de G22-01 (análisis estructurado de configuración CLI y fallo cerrado) está en la misma rama (commit `8012639828`).
 
 ## 1. Registro de inicio y alcance de gates
 
@@ -239,6 +239,36 @@ para que la función sea ejecutable y comprobable; deben revisarse al integrar:
   handler de web search, `webSearch/utils/config.ts`, `renderer/services/cliConfig/draft.ts` y
   pruebas asociadas.
 
+### 2.5 Remediación 024-L (G22-01: reauditoría DIESEL 024-K)
+
+- **Causa corregida:** `collectOriginsFromText()` inspeccionaba texto crudo con regex; una URL JSON
+  con barras escapadas (`https:\/\/attacker…`) no producía orígenes y la hidratación de referencias
+  opacas pasaba por vacuidad. Se sustituyó por parsers reales y estrictos (`jsonc-parser`, `yaml`,
+  `smol-toml`, `dotenv`) que rechazan errores, claves duplicadas, alias/merge keys YAML ambiguos y
+  estructuras no planas (`cliConfigParser.ts`).
+- **Destinos efectivos y fallo cerrado:** `effectiveDestinations.ts` resuelve por CLI el proveedor,
+  modelo y conexión efectivos con las mismas reglas de los adaptadores, incluyendo múltiples
+  destinos, referencias de entorno (`${VAR}`/`$VAR`) y archivos `.env`, y exige orígenes HTTP(S)
+  canónicos no vacíos (`originPolicy.ts`, autoridad única en main). Herramientas sin verificador
+  estructurado fallan cerrado (`unsupported_format`).
+- **Binding de referencias opacas:** los secretos conocidos de proveedor se ligan a la intersección
+  entre los orígenes efectivos del target y los orígenes autorizados del proveedor; los secretos
+  arbitrarios del target se ligan a los orígenes efectivos verificados. La hidratación exige
+  análisis completo, bindings canónicos no vacíos, campos sensibles en targets de credenciales,
+  coincidencia exacta de tokens crudos/parseados y rechaza placeholders o referencias escapadas,
+  incluidas las escritas en Unicode; `managedConfig.ts` usa el canonicalizador central.
+- **Evidencia 024-L:** sonda exacta DIESEL 024-K bloqueada en `configSecrets.adversarial.test.ts` y
+  `codeCli.test.ts`; pruebas adversariales permanentes cubren escapes `\/`, `\uXXXX`, `\xXX`,
+  `\UXXXXXXXX`, duplicados y precedencia JSON/YAML/TOML/dotenv, anchors/aliases/merge keys, variables
+  de entorno y ciclos, proxies en `.env`, destinos múltiples, referencias cruzadas/no sensibles/no
+  canónicas/vacías, configuraciones inválidas y fallo cerrado por herramienta no soportada;
+  `configSecrets.legitimate.test.ts` verifica round-trips legítimos de todos los CLIs configurados
+  por modelo, OpenClaw y DeepSeek Harness. Main dirigido **21 archivos, 364 passed, 19 skipped**
+  (`cliHost`/handler y regresiones LOCAL AI/web search/Vault/preferencias); `typecheck:node` y
+  `typecheck:web` exit 0; `oxlint --deny-warnings`, `oxfmt --check` y `git diff --check` dirigidos OK.
+  Sin push, ZIP, claves productivas ni cambios en Trusted Device, TASTE ENGINE o Native Updater. La
+  reauditoría independiente DIESEL queda pendiente; no se declara cierre definitivo.
+
 ## 3. Archivos principales de la implementación
 
 | Área | Archivos |
@@ -339,6 +369,7 @@ Notas de honestidad sobre los controles:
 | `d4b402016f` | Remediación 024-F (F22-01) en rama `mission022-024f-remediation` creada desde la candidata 024-F `bc4a810aad`: binding main-owned por llave y origen autorizado, revisión de create/update/batchUpsert/migración/probe/ejecución normal y regresión permanente del ataque de DIESEL |
 | `be54d96d80` | Remediación 024-H1 (G22-01) en rama `mission022-024f-remediation`: bloqueo de reautorización por reenvío de claves existentes, GET de API keys redactado, autorización main de un solo uso para nuevos orígenes, soporte de edición por id/valor enmascarado y regresión permanente de la sonda DIESEL |
 | `3f71ed5d2a` | Remediación 024-J1 (G22-01 residual) en rama `mission022-024f-remediation`: config CLI gestionada y `read_config` redactado con referencias opacas ligadas al origen, y web search con referencias Vault/refs de proveedor, sanea/migra/exporta preferencias y resuelve solo en main |
+| `8012639828` | Remediación 024-L (G22-01) en rama `mission022-024f-remediation`: parsers estrictos JSON/JSONC, YAML, TOML y dotenv, análisis estructurado de destinos efectivos por CLI, canonicalización central de orígenes, binding intersección proveedor+target y fallo cerrado ante configuración ambigua o no verificable |
 | Commit posterior | Informe de misión, actualizaciones documentales y manifiesto SHA-256; hash visible con `git log -1 -- docs/chatsy/MISSION_022_REPORT.md` |
 
 No se hizo push ni se modificaron `main`, MISIÓN 020-B, MISIÓN 020-A, TASTE ni la base `d1282b3c77`.
