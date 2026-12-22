@@ -50,15 +50,17 @@ Fuera de alcance: malware con la misma cuenta de usuario y privilegios equivalen
 - Registro de autorización: archivo JSON `<vaultBinding>.json`, límite de 16 KiB, validación estricta de estructura, fechas ISO, modalidad y longitudes; se rechazan symlinks y archivos no regulares; escritura atómica `tmp` + `rename` con `0600`.
 - Se comprueba que `expiresAt` corresponda exactamente a `authorizedAt + 24h/7d` o `null` para `until_revoked`.
 - Un registro vencido nunca descifra la DEK y se considera fallo cerrado; la UI muestra el estado vencido y ofrece revocarlo.
-- **Ancla temporal (MISIÓN 020-B; remediación 024-E/TDA-02):** archivo `<vaultFingerprint>.clock` con
+- **Ancla temporal (MISIÓN 020-B; remediación 024-E/024-F):** archivo `<vaultFingerprint>.clock` con
   `highWaterMs`, `uptimeSeconds` y `bootId` opcional, protegido con el mismo protector del SO y validado
   antes de conceder la DEK. Un ancla ausente, corrupta o no descifrable deja el estado
   `unverified` y falla cerrado; un reloj anterior al high-water mark más allá de la
   tolerancia de 60 s o inconsistente con el uptime se rechaza (`clock_rollback` /
-  `clock_future`). Para `24h`/`7d`, una caída de uptime, un cambio de `bootId`, un `bootId`
-  ausente cuando el SO lo provee o una lectura inválida se rechazan como `clock_restart`
-  y exigen contraseña maestra; `until_revoked` no tiene TTL y puede sobrevivir al reinicio
-  si el reloj no retrocede. El high-water mark se actualiza al crear la autorización, al
+  `clock_future`). Para `24h`/`7d`, una caída de uptime, un cambio de `bootId` o un
+  `bootId` ausente, inválido o ilegible en el ancla o en la observación actual se
+  rechazan como `clock_restart` y exigen contraseña maestra; no existe excepción basada
+  solo en uptime y las lecturas fallidas no se cachean como continuidad.
+  `until_revoked` no tiene TTL y puede sobrevivir al reinicio si el reloj no retrocede.
+  El high-water mark se actualiza al crear la autorización, al
   auto-desbloquear, al detectar expiración y al cerrar ordenadamente.
 - **Verificación de estado (MISIÓN 020-B):** `verifyCurrent` valida estructura,
   protector disponible, descifrado autenticado del AAD y ancla temporal. El estado
@@ -132,7 +134,7 @@ La rotación de `trust.token` cambia `vaultBinding`, que forma parte del AAD de 
 4. **Mismo usuario y mismo equipo:** la autorización local es válida para ese entorno de seguridad. Cualquier proceso o persona que use la misma cuenta del sistema operativo y pueda acceder al almacén protegido del SO o a la sesión de la app puede aprovecharla. Por eso la UI advierte sobre equipos compartidos.
 5. **Respaldos cifrados de credenciales:** no contienen autorizaciones de dispositivo; restaurar un respaldo no crea ni restaura una autorización local. El respaldo del vault en sí (copia de `vault.json` + respaldos) tampoco incluye la autorización del anfitrión.
 6. **Modo estricto:** es una bandera persistida que bloquea modalidades persistentes y limpia el almacén local. Al bloquear, cerrar o restaurar modo estricto se pide la contraseña maestra en cualquier equipo compatible; solo una acción explícita lo desactiva.
-7. **Reloj local y reinicios (límite honesto de MISIÓN 020-B; remediación 024-E/TDA-02):** el ancla temporal detecta retrocesos de reloj dentro del mismo arranque mediante `highWaterMs` + `uptimeSeconds`, y exige contraseña para `24h`/`7d` ante reinicio o discontinuidad no verificable (caída de uptime, cambio de `bootId`, `bootId` ausente cuando el SO puede proveerlo o uptime inválido), cerrando el bypass de la sonda 024-E. No existe una fuente de tiempo confiable externa (TSA/TPM): la tolerancia de 60 s puede extender el TTL como máximo 60 s, y si la consulta best-effort de `bootId` no está disponible en el SO, un reinicio seguido de una espera hasta superar el uptime base podría enmascararse. `until_revoked` no expira por definición. Esta limitación se documenta y no se presenta como expiración criptográficamente exacta ante un atacante con control del reloj y del arranque.
+7. **Reloj local y reinicios (límite honesto de MISIÓN 020-B; remediación 024-E/024-F):** el ancla temporal detecta retrocesos de reloj dentro del mismo arranque mediante `highWaterMs` + `uptimeSeconds`, y desde 024-F exige contraseña para `24h`/`7d` siempre que `bootId` falte, sea inválido o no pueda leerse en el ancla o en la observación actual, sin excepción basada solo en uptime y sin cachear lecturas fallidas. No existe una fuente de tiempo confiable externa (TSA/TPM): la tolerancia de 60 s puede extender el TTL como máximo 60 s y `until_revoked` no expira por definición. Si el SO no puede proveer `bootId`, las modalidades temporales quedan deliberadamente indisponibles hasta autenticarse con la contraseña maestra. Esta limitación se documenta y no se presenta como expiración criptográficamente exacta ante un atacante con control del reloj y del arranque.
 8. **Marcador de revocación pendiente:** si el vault no se puede escribir al revocar, el marcador `vault.trust-revocation.json` junto al vault impide el auto-desbloqueo hasta una autenticación explícita; si tampoco puede escribirse el marcador, la operación se propaga como error y el vault queda bloqueado en memoria. Un atacante con control total del perfil puede borrar el marcador, pero en ese escenario también puede manipular el vault y se encuentra fuera del modelo de amenaza.
 
 ## 5. Aislamiento entre procesos y registro

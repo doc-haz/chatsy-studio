@@ -103,26 +103,28 @@ Derivaciones y protección:
 
 El token de confianza del vault (`trust.token`, 32 bytes aleatorios en base64) se guarda en `vault.json`. No es una clave criptográfica del vault: actúa como binding de revocación. Los vaults anteriores sin `trust` siguen siendo válidos y se actualizan de forma perezosa cuando se crea una autorización o se rota el estado de confianza.
 
-**Ancla temporal `chatsy-trusted-device-clock` v1 (MISIÓN 020-B; remediación 024-E/TDA-02).** Junto a las
+**Ancla temporal `chatsy-trusted-device-clock` v1 (MISIÓN 020-B; remediación 024-E/024-F).** Junto a las
 autorizaciones se guarda un archivo `<vaultFingerprint>.clock` con
 `format`, `version`, `vaultFingerprint` y un campo `protected` que contiene, protegido
 por el mismo protector del SO, `{ version, vaultFingerprint, highWaterMs,
 uptimeSeconds, bootId? }`. El high-water mark es monótono durante la vida del registro; el
 uptime del SO permite detectar retrocesos de reloj dentro del mismo arranque y `bootId`
-(best-effort del SO: `BootId` de Windows, `boot_id` de Linux, `kern.boottime` de macOS)
+(`BootId` de Windows, `boot_id` de Linux, `kern.boottime` de macOS)
 detecta un reinicio aunque la nueva sesión supere el uptime anterior. Se actualiza al
 crear la autorización, al auto-desbloquear, al detectar un registro vencido y al cerrar
 ordenadamente mientras el vault está desbloqueado. Si el ancla falta, está corrupta, el
 protector no está disponible o el reloj/uptime son inconsistentes (tolerancia de 60 s
 para correcciones menores), el auto-desbloqueo falla cerrado con estado `unverified`.
-Para las modalidades temporales `24h`/`7d`, una caída de uptime, un cambio de `bootId`,
-un `bootId` ausente cuando el SO puede proveerlo o una lectura inválida se rechazan
-`clock_restart` y exigen contraseña maestra; solo `until_revoked` (sin TTL) sobrevive al
-reinicio manteniendo la comprobación de reloj. Solo una autenticación explícita con
-contraseña reestablece una base temporal nueva. Límite honesto: el ancla no es un TTL
-criptográficamente exacto; tolera 60 s de deriva y, si el SO no expone `bootId`, un
-reinicio enmascarado esperando a que el uptime supere la base no es detectable sin una
-fuente de arranque confiable externa; ver `TRUSTED_DEVICE_SECURITY.md`.
+Para las modalidades temporales `24h`/`7d`, una caída de uptime, un cambio de `bootId`
+o un `bootId` ausente, inválido o ilegible en el ancla o en la observación actual se
+rechazan `clock_restart` y exigen contraseña maestra; no hay excepción basada solo en
+uptime y una lectura fallida no se cachea como continuidad. Solo `until_revoked`
+(sin TTL) sobrevive al reinicio manteniendo la comprobación de reloj. Solo una
+autenticación explícita con contraseña reestablece una base temporal nueva. Límite
+honesto: el ancla no es un TTL criptográficamente exacto y tolera 60 s de deriva;
+cuando el SO no puede proveer `bootId`, las modalidades temporales quedan
+deliberadamente indisponibles hasta autenticarse con la contraseña maestra; ver
+`TRUSTED_DEVICE_SECURITY.md`.
 
 ### 4.3 Vinculación al sistema operativo
 
