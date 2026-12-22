@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process'
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import path from 'node:path'
@@ -28,6 +29,8 @@ import { ApiGateway } from '@main/features/apiGateway/server'
 import type { LocalAiTransportError } from '@main/features/localAi/errors'
 import { localAiFetch } from '@main/features/localAi/security/localAiFetch'
 import { credentialVault } from '@main/services/credentials/credentialVault'
+import { OAuthRuntimeService } from '@main/services/oauth/runtime/OAuthRuntimeService'
+import { OPENAI_CODEX_PROVIDER_ID } from '@shared/data/presets/codex'
 import type { TransportTimeouts } from '@shared/data/types/localAiContract'
 import type { NetworkGrant } from '@shared/data/types/networkPolicy'
 
@@ -88,9 +91,137 @@ async function listenLoopback(handler: http.RequestListener) {
   }
 }
 
+const A05_TIMEOUT_MS = 3_000
+
+async function withTimeout<T>(promise: Promise<T>, label: string, ms = A05_TIMEOUT_MS): Promise<T> {
+  let timer: NodeJS.Timeout | undefined
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => reject(new Error(`Timed out after ${ms}ms waiting for ${label}`)), ms)
+        timer.unref?.()
+      })
+    ])
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
+}
+
+async function createControlledSseUpstream() {
+  const activeTimers = new Set<NodeJS.Timeout>()
+  let isOpen = false
+  let resolveFirstWrite!: () => void
+  const firstWrite = new Promise<void>((resolve) => {
+    resolveFirstWrite = resolve
+  })
+  let resolveClosed!: () => void
+  const closed = new Promise<void>((resolve) => {
+    resolveClosed = resolve
+  })
+  const server = await listenLoopback((req, res) => {
+    isOpen = true
+    res.writeHead(200, {
+      'content-type': 'text/event-stream',
+      'cache-control': 'no-cache',
+      connection: 'keep-alive'
+    })
+    res.write('event: content_block_delta\ndata: {"type":"text_delta","text":"chunk-1"}\n\n')
+    resolveFirstWrite()
+    const timer = setInterval(() => {
+      if (!res.destroyed && !res.writableEnded) res.write(': keepalive\n\n')
+    }, 250)
+    timer.unref?.()
+    activeTimers.add(timer)
+    const markClosed = () => {
+      clearInterval(timer)
+      activeTimers.delete(timer)
+      isOpen = false
+      resolveClosed()
+    }
+    res.once('close', markClosed)
+    req.once('close', markClosed)
+  })
+  return {
+    origin: server.origin,
+    firstWrite,
+    closed,
+    isOpen: () => isOpen,
+    close: async () => {
+      for (const timer of activeTimers) clearInterval(timer)
+      activeTimers.clear()
+      await server.close()
+    }
+  }
+}
+
+function createFakeUpstreamStreamManager(upstreamOrigin: string) {
+  const active = new Map<string, AbortController>()
+  return {
+    abort: vi.fn((streamId: string) => {
+      const controller = active.get(streamId)
+      if (!controller) return
+      active.delete(streamId)
+      controller.abort(new Error('stream aborted by gateway'))
+    }),
+    streamPrompt: vi.fn(
+      ({
+        streamId,
+        listener
+      }: {
+        streamId: string
+        listener: {
+          onChunk(chunk: unknown): void
+          onDone(): void
+          onError(error: unknown): void
+        }
+      }) => {
+        const controller = new AbortController()
+        active.set(streamId, controller)
+        void (async () => {
+          try {
+            const resp = await fetch(`${upstreamOrigin}/sse`, { signal: controller.signal })
+            const reader = resp.body!.getReader()
+            const decoder = new TextDecoder()
+            while (true) {
+              const { value, done } = await reader.read()
+              if (done) break
+              const text = decoder.decode(value, { stream: true })
+              if (text.includes('chunk-1')) {
+                listener.onChunk({ type: 'text-delta', id: 'txt-1', delta: 'chunk-1' })
+              }
+            }
+            listener.onDone()
+          } catch (error) {
+            listener.onError(error)
+          } finally {
+            active.delete(streamId)
+          }
+        })()
+      }
+    ),
+    dispose: () => {
+      for (const controller of active.values()) controller.abort(new Error('test cleanup'))
+      active.clear()
+    }
+  }
+}
+
+async function waitForStreamTermination(reader: ReadableStreamDefaultReader<Uint8Array>): Promise<void> {
+  try {
+    while (true) {
+      const chunk = await reader.read()
+      if (chunk.done) return
+    }
+  } catch {
+    // Aborted/reset stream counts as terminated.
+  }
+}
+
 describe('Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Broker (A-01..A-10)', () => {
   let tempDir: string
   let gatewayService: ApiGatewayService
+  let oauthRuntime: OAuthRuntimeService
   const prefStore = new Map<string, unknown>()
   const prefListeners = new Map<string, Set<(value: unknown) => void>>()
 
@@ -147,6 +278,10 @@ describe('Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Bro
       getActiveUsageContext: vi.fn(() => undefined)
     })
 
+    // Cherry-Cloud-independent active OAuth runtime for legitimate external providers (e.g. Codex).
+    oauthRuntime = new OAuthRuntimeService()
+    MockApplicationUtils.setService('OAuthRuntimeService', oauthRuntime)
+
     gatewayService = new ApiGatewayService()
     MockApplicationUtils.setService('ApiGatewayService', gatewayService)
   })
@@ -154,6 +289,7 @@ describe('Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Bro
   afterEach(async () => {
     vi.useRealTimers()
     await gatewayService._doStop().catch(() => undefined)
+    await oauthRuntime._doStop().catch(() => undefined)
     credentialVault.configureForTesting(null)
     MockApplicationUtils.resetServices()
     vi.restoreAllMocks()
@@ -459,55 +595,165 @@ describe('Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Bro
     })
   })
 
-  describe('A-05 real ApiGatewayService–Vault lifecycle revocation (zero test-side callback wiring)', () => {
-    it('[A-05] revokes active leases on Vault lock, gateway stop and logout without test-registered Vault listeners or resurrection', async () => {
-      await gatewayService._doInit()
-      const broker = requireRealCliBrokerService(gatewayService)
+  describe('A-05 real ApiGatewayService–Vault–logout–child active SSE revocation (zero test-side callback wiring)', () => {
+    async function openVerifiedActiveSse(
+      broker: ReturnType<typeof requireRealCliBrokerService>,
+      upstreamOrigin: string,
+      leaseOverrides: Partial<CliLeaseIssueInput> = {}
+    ) {
+      const issued = await broker.issueCliLease(makeLeaseInput(leaseOverrides))
+      const response = await withTimeout(
+        fetch(`${issued.baseUrl}/v1/messages`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', authorization: `Bearer ${issued.apiKey}` },
+          body: JSON.stringify({
+            model: 'deepseek:deepseek-chat',
+            stream: true,
+            max_tokens: 32,
+            messages: [{ role: 'user', content: 'hi' }]
+          })
+        }),
+        'initial SSE HTTP response from gateway'
+      )
+      expect(response.status, 'active SSE stream must pass auth and return 200').toBe(200)
+      expect(response.body, 'gateway must return a readable SSE body').not.toBeNull()
+      const reader = response.body!.getReader()
+      const decoder = new TextDecoder()
+      let seen = ''
+      await withTimeout(
+        (async () => {
+          while (!seen.includes('chunk-1')) {
+            const { value, done } = await reader.read()
+            if (done) throw new Error(`SSE stream closed before first chunk from ${upstreamOrigin}`)
+            seen += decoder.decode(value, { stream: true })
+          }
+        })(),
+        'first SSE chunk through gateway'
+      )
+      return { issued, reader }
+    }
 
-      // 1. Vault lock: zero credentialVault.onChange listener registered by the test.
-      const lockLease = await broker.issueCliLease(makeLeaseInput())
-      const lockCall = fetch(`${lockLease.baseUrl}/v1/messages`, {
+    async function assertRevokedAndClosed(
+      broker: ReturnType<typeof requireRealCliBrokerService>,
+      issued: Awaited<ReturnType<ReturnType<typeof requireRealCliBrokerService>['issueCliLease']>>,
+      reader: ReadableStreamDefaultReader<Uint8Array>,
+      upstream: Awaited<ReturnType<typeof createControlledSseUpstream>>,
+      label: string
+    ) {
+      expect(issued.signal.aborted, `${label}: lease signal must be aborted`).toBe(true)
+      await withTimeout(waitForStreamTermination(reader), `${label}: SSE reader termination`)
+      await withTimeout(upstream.closed, `${label}: upstream SSE connection close`)
+      expect(upstream.isOpen(), `${label}: upstream must not remain open`).toBe(false)
+      expect(
+        broker.isCliBrokerRequest(new Headers({ authorization: `Bearer ${issued.apiKey}` })),
+        `${label}: revoked lease must be rejected by isCliBrokerRequest`
+      ).toBe(false)
+      const reuse = await fetch(`${issued.baseUrl}/v1/messages`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${lockLease.apiKey}` },
-        body: JSON.stringify({
-          model: 'deepseek:deepseek-chat',
-          stream: true,
-          max_tokens: 32,
-          messages: [{ role: 'user', content: 'hi' }]
-        })
-      })
-
-      credentialVault.lock()
-      expect(lockLease.signal.aborted, 'real ApiGatewayService must abort lease signal on Vault lock').toBe(true)
-      await lockCall.catch(() => undefined)
-
-      // Unlock must NEVER resurrect the revoked lease.
-      credentialVault.unlock('test master password 01')
-      const afterUnlock = await fetch(`${lockLease.baseUrl}/v1/messages`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${lockLease.apiKey}` },
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${issued.apiKey}` },
         body: JSON.stringify({
           model: 'deepseek:deepseek-chat',
           max_tokens: 1,
           messages: [{ role: 'user', content: 'hi' }]
         })
       }).catch(() => undefined)
-      if (afterUnlock) {
-        expect([401, 403]).toContain(afterUnlock.status)
+      if (reuse) {
+        expect([401, 403], `${label}: reuse of revoked lease must fail`).toContain(reuse.status)
       }
-      expect(broker.isCliBrokerRequest(new Headers({ authorization: `Bearer ${lockLease.apiKey}` }))).toBe(false)
+    }
 
-      // 2. Logout revocation through the real service hook.
-      const logoutLease = await broker.issueCliLease(makeLeaseInput())
-      broker.revokeAllCliLeases('logout')
-      expect(logoutLease.signal.aborted, 'logout must abort lease signal').toBe(true)
-      expect(broker.isCliBrokerRequest(new Headers({ authorization: `Bearer ${logoutLease.apiKey}` }))).toBe(false)
+    async function runWithControlledSse<T>(
+      fn: (ctx: {
+        broker: ReturnType<typeof requireRealCliBrokerService>
+        upstream: Awaited<ReturnType<typeof createControlledSseUpstream>>
+      }) => Promise<T>
+    ): Promise<T> {
+      await gatewayService._doInit()
+      const broker = requireRealCliBrokerService(gatewayService)
+      const upstream = await createControlledSseUpstream()
+      const streamManager = createFakeUpstreamStreamManager(upstream.origin)
+      MockApplicationUtils.setService('AiStreamManager', streamManager)
+      try {
+        return await fn({ broker, upstream })
+      } finally {
+        streamManager.dispose()
+        await upstream.close()
+      }
+    }
 
-      // 3. Gateway stop (_doStop) must revoke active leases permanently.
-      const stopLease = await broker.issueCliLease(makeLeaseInput())
-      await gatewayService._doStop()
-      expect(stopLease.signal.aborted, 'gateway stop must abort lease signal').toBe(true)
-      expect(broker.isCliBrokerRequest(new Headers({ authorization: `Bearer ${stopLease.apiKey}` }))).toBe(false)
+    it('[A-05.1] revokes active SSE stream on Credential Vault lock and never resurrects after unlock', async () => {
+      await runWithControlledSse(async ({ broker, upstream }) => {
+        const { issued, reader } = await openVerifiedActiveSse(broker, upstream.origin)
+        expect(upstream.isOpen(), 'upstream must remain open before Vault lock').toBe(true)
+
+        // Zero credentialVault.onChange listener registered by the test!
+        credentialVault.lock()
+        await assertRevokedAndClosed(broker, issued, reader, upstream, 'Vault lock')
+
+        credentialVault.unlock('test master password 01')
+        expect(broker.isCliBrokerRequest(new Headers({ authorization: `Bearer ${issued.apiKey}` }))).toBe(false)
+      })
+    })
+
+    it('[A-05.2] revokes active SSE stream on real ApiGatewayService stop (_doStop) and never resurrects after restart', async () => {
+      await runWithControlledSse(async ({ broker, upstream }) => {
+        const { issued, reader } = await openVerifiedActiveSse(broker, upstream.origin)
+        expect(upstream.isOpen(), 'upstream must remain open before gateway stop').toBe(true)
+
+        await gatewayService._doStop()
+        await assertRevokedAndClosed(broker, issued, reader, upstream, 'ApiGatewayService stop')
+
+        await gatewayService._doInit()
+        expect(broker.isCliBrokerRequest(new Headers({ authorization: `Bearer ${issued.apiKey}` }))).toBe(false)
+      })
+    })
+
+    it('[A-05.3] revokes active SSE stream on provider-agnostic OAuthRuntimeService logout without calling revokeAllCliLeases directly', async () => {
+      await runWithControlledSse(async ({ broker, upstream }) => {
+        await oauthRuntime._doInit()
+        // Stub only the external tokenStore persistence boundary; OAuthRuntimeService.logout() itself is 100% real.
+        const tokenStore = (oauthRuntime as unknown as { tokenStore: { clear: (...args: unknown[]) => Promise<void> } })
+          .tokenStore
+        vi.spyOn(tokenStore, 'clear').mockResolvedValueOnce(undefined)
+
+        const { issued, reader } = await openVerifiedActiveSse(broker, upstream.origin, {
+          providerId: OPENAI_CODEX_PROVIDER_ID
+        })
+        expect(upstream.isOpen(), 'upstream must remain open before provider logout').toBe(true)
+
+        // Zero dependency on CherryCloudService and zero direct revokeAllCliLeases call.
+        await oauthRuntime.logout(OPENAI_CODEX_PROVIDER_ID)
+        await assertRevokedAndClosed(broker, issued, reader, upstream, 'OAuthRuntimeService provider logout')
+        expect(broker.isCliBrokerRequest(new Headers({ authorization: `Bearer ${issued.apiKey}` }))).toBe(false)
+      })
+    })
+
+    it('[A-05.4] revokes active SSE stream when the real bound child process exits', async () => {
+      await runWithControlledSse(async ({ broker, upstream }) => {
+        const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' })
+        const replacementCandidates: Array<ReturnType<typeof spawn>> = []
+        try {
+          expect(child.pid, 'real child process must have a PID').toBeTypeOf('number')
+          const { issued, reader } = await openVerifiedActiveSse(broker, upstream.origin, {
+            launchKind: 'managed-child',
+            childProcess: child
+          })
+          expect(upstream.isOpen(), 'upstream must remain open before child exit').toBe(true)
+
+          const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()))
+          child.kill('SIGTERM')
+          await withTimeout(exited, 'bound child process exit')
+          await assertRevokedAndClosed(broker, issued, reader, upstream, 'child process exit')
+
+          const replacement = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' })
+          replacementCandidates.push(replacement)
+          expect(broker.isCliBrokerRequest(new Headers({ authorization: `Bearer ${issued.apiKey}` }))).toBe(false)
+        } finally {
+          for (const proc of [child, ...replacementCandidates]) {
+            if (proc.exitCode === null && proc.signalCode === null) proc.kill('SIGKILL')
+          }
+        }
+      })
     })
 
     it('[A-05 baseline] credentialVault.onChange fires immediately when Vault locks', () => {

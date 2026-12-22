@@ -1,3 +1,4 @@
+import type { ChildProcess } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -89,6 +90,7 @@ export interface CliLeaseIssueInput {
   readonly canonicalOrigin: string
   readonly launchKind: CliLeaseLaunchKind
   readonly ttlMs?: number
+  readonly childProcess?: Pick<ChildProcess, 'pid' | 'once' | 'off' | 'exitCode' | 'signalCode'>
   readonly limits: CliLeaseLimits
 }
 
