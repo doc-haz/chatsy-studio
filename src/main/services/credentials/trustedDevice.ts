@@ -31,16 +31,24 @@ export const TEMPORAL_CLOCK_TOLERANCE_MS = 60_000
 const MAX_RECORD_FILE_BYTES = 16 * 1024
 const MAX_CLOCK_FILE_BYTES = 16 * 1024
 const MAX_BOOT_ID_LENGTH = 128
+const BOOT_ID_PATTERN = /^[\x21-\x7e]{1,128}$/
 const HEX_64 = /^[a-f0-9]{64}$/
 const BASE64_PATTERN = /^[A-Za-z0-9+/]+={0,2}$/
 
-let cachedSystemBootId: string | null | undefined
+let cachedSystemBootId: string | undefined
+
+function isValidBootId(value: unknown): value is string {
+  return (
+    typeof value === 'string' && value.length > 0 && value.length <= MAX_BOOT_ID_LENGTH && BOOT_ID_PATTERN.test(value)
+  )
+}
 
 /**
- * Best-effort per-boot identifier provided by the OS. It is only used as a
- * discontinuity signal (a different value means the machine rebooted) and is
- * cached for the lifetime of the process. Returning null degrades gracefully
- * to the monotonic-uptime checks.
+ * Per-boot identifier provided by the OS. It is only used as a discontinuity
+ * signal (a different value means the machine rebooted). Successful reads are
+ * cached per process; failures return null without caching so a transient
+ * failure can never be reused as proof of continuity. Time-limited unlock
+ * modalities fail closed when the identity is unavailable.
  */
 export function readSystemBootId(platform: NodeJS.Platform = process.platform): string | null {
   if (platform === process.platform && cachedSystemBootId !== undefined) return cachedSystemBootId
@@ -81,6 +89,7 @@ export function readSystemBootId(platform: NodeJS.Platform = process.platform): 
   } catch {
     value = null
   }
+  if (!isValidBootId(value)) return null
   if (platform === process.platform) cachedSystemBootId = value
   return value
 }
@@ -193,6 +202,7 @@ interface TemporalBaseline {
 
 interface TemporalBaselineOptions {
   readonly allowUptimeRestart?: boolean
+  readonly requireBootId?: boolean
   readonly currentBootId?: string | null
 }
 
@@ -332,15 +342,7 @@ function isValidTemporalPayload(value: unknown, expectedFingerprint: string): va
   if (payload.highWaterMs < 0 || payload.highWaterMs > 8.64e15) return false
   if (typeof payload.uptimeSeconds !== 'number' || !Number.isFinite(payload.uptimeSeconds)) return false
   if (payload.uptimeSeconds < 0) return false
-  if (payload.bootId !== undefined) {
-    if (
-      typeof payload.bootId !== 'string' ||
-      payload.bootId.length === 0 ||
-      payload.bootId.length > MAX_BOOT_ID_LENGTH
-    ) {
-      return false
-    }
-  }
+  if (payload.bootId !== undefined && !isValidBootId(payload.bootId)) return false
   return true
 }
 
@@ -589,7 +591,7 @@ export class TrustedDeviceStore {
       const value = this.bootId()
       if (typeof value !== 'string') return null
       const trimmed = value.trim()
-      return trimmed.length > 0 && trimmed.length <= MAX_BOOT_ID_LENGTH ? trimmed : null
+      return isValidBootId(trimmed) ? trimmed : null
     } catch {
       return null
     }
@@ -628,10 +630,15 @@ export class TrustedDeviceStore {
       return { ok: false, reason: 'clock_rollback' }
     }
     const currentBootId = options.currentBootId ?? null
-    if (currentBootId !== null && (baseline.bootId ?? null) !== currentBootId) {
-      // A different (or missing) per-boot identifier means the temporal anchor
-      // cannot prove continuity across a system restart or an upgrade gap.
-      if (!options.allowUptimeRestart) {
+    const baselineBootId = baseline.bootId ?? null
+    if (options.requireBootId) {
+      // Time-limited modalities cannot prove continuity unless both the
+      // protected anchor and the current observation carry a valid, identical
+      // per-boot identifier. There is deliberately no uptime-only fallback.
+      if (!isValidBootId(baselineBootId) || !isValidBootId(currentBootId)) {
+        return { ok: false, reason: 'clock_restart' }
+      }
+      if (baselineBootId !== currentBootId) {
         return { ok: false, reason: 'clock_restart' }
       }
     }
@@ -666,9 +673,12 @@ export class TrustedDeviceStore {
     }
     // `until_revoked` has no wall-clock TTL to protect, so it may survive a
     // restart as long as the clock high-water mark and consistency checks pass.
-    // The time-limited modalities require explicit password authentication.
+    // The time-limited modalities require a verifiable boot identity and
+    // explicit password authentication whenever continuity cannot be proven.
+    const isUntilRevoked = record.modality === 'until_revoked'
     return this.evaluateTemporalBaseline(temporal, observation, {
-      allowUptimeRestart: record.modality === 'until_revoked',
+      allowUptimeRestart: isUntilRevoked,
+      requireBootId: !isUntilRevoked,
       currentBootId: this.safeBootId()
     })
   }

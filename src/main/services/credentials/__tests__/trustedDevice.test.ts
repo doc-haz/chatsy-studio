@@ -837,6 +837,157 @@ describe('020-B trusted device hardening regressions', () => {
     expect(unverifiable.getPublicStatus().trustedDeviceError).toBeDefined()
   })
 
+  it('rejects 24h and 7d auto-unlock when boot identity is missing, invalid or unreadable (F20-01)', async () => {
+    const hour = 60 * 60 * 1000
+    const day = 24 * hour
+
+    // Both the anchor and the current observation lack a boot identifier.
+    env = createEnv()
+    env.uptime.current = 100
+    const bothNullFirst = env.createManager({ bootId: () => null })
+    bothNullFirst.initialize(PASSWORD)
+    bothNullFirst.lock()
+    const bothNullT0 = env.clock.current.getTime()
+    bothNullFirst.unlock(PASSWORD, '24h')
+    await bothNullFirst.shutdown()
+    env.clock.current = new Date(bothNullT0 + day - 1000)
+    env.uptime.current = 101
+    const bothNull = env.createManager({ bootId: () => null })
+    expect(bothNull.tryAutoUnlock()).toBe(false)
+    expect(bothNull.getStatus()).toBe('locked')
+    expect(bothNull.getPublicStatus().currentAuthorization).toMatchObject({
+      status: 'unverified',
+      reason: 'clock_restart',
+      modality: '24h'
+    })
+    expect(bothNull.getPublicStatus().unlockMode).toBe('always_ask')
+    expect(bothNull.getPublicStatus().trustedDeviceError).toBeDefined()
+    bothNull.unlock(PASSWORD, '24h')
+    expect(bothNull.getStatus()).toBe('unlocked')
+
+    // The anchor has an identifier but the current observation cannot read one.
+    env = createEnv()
+    const anchorFirst = env.createManager()
+    anchorFirst.initialize(PASSWORD)
+    anchorFirst.lock()
+    const anchorT0 = env.clock.current.getTime()
+    anchorFirst.unlock(PASSWORD, '24h')
+    await anchorFirst.shutdown()
+    env.clock.current = new Date(anchorT0 + 100_000)
+    env.uptime.current += 100
+    const currentNull = env.createManager({ bootId: () => null })
+    expect(currentNull.tryAutoUnlock()).toBe(false)
+    expect(currentNull.getStatus()).toBe('locked')
+    expect(currentNull.getPublicStatus().currentAuthorization).toMatchObject({
+      status: 'unverified',
+      reason: 'clock_restart'
+    })
+    expect(currentNull.getPublicStatus().unlockMode).toBe('always_ask')
+
+    // A throwing provider is an unverifiable discontinuity and fails closed.
+    const providerFailure = env.createManager({
+      bootId: () => {
+        throw new Error('injected boot identity failure')
+      }
+    })
+    expect(providerFailure.tryAutoUnlock()).toBe(false)
+    expect(providerFailure.getStatus()).toBe('locked')
+    expect(providerFailure.getPublicStatus().currentAuthorization).toMatchObject({
+      status: 'unverified',
+      reason: 'clock_restart'
+    })
+
+    // The same rule applies to 7-day authorizations when the current boot id is unavailable.
+    env = createEnv()
+    const weekFirst = env.createManager()
+    weekFirst.initialize(PASSWORD)
+    weekFirst.lock()
+    const weekT0 = env.clock.current.getTime()
+    weekFirst.unlock(PASSWORD, '7d')
+    await weekFirst.shutdown()
+    env.clock.current = new Date(weekT0 + hour)
+    env.uptime.current += 60 * 60
+    const weekCurrentNull = env.createManager({ bootId: () => null })
+    expect(weekCurrentNull.tryAutoUnlock()).toBe(false)
+    expect(weekCurrentNull.getPublicStatus().currentAuthorization).toMatchObject({
+      status: 'unverified',
+      reason: 'clock_restart',
+      modality: '7d'
+    })
+
+    // Transient null is not cached: a later successful read is evaluated again.
+    env = createEnv()
+    const transientFirst = env.createManager()
+    transientFirst.initialize(PASSWORD)
+    transientFirst.lock()
+    const transientT0 = env.clock.current.getTime()
+    transientFirst.unlock(PASSWORD, '24h')
+    await transientFirst.shutdown()
+    env.clock.current = new Date(transientT0 + 100_000)
+    env.uptime.current += 100
+    let bootReads = 0
+    const transient = env.createManager({
+      bootId: () => {
+        bootReads += 1
+        return bootReads === 1 ? null : 'test-boot-a'
+      }
+    })
+    expect(transient.tryAutoUnlock()).toBe(false)
+    expect(transient.getStatus()).toBe('locked')
+    expect(transient.getPublicStatus().currentAuthorization?.status).toBe('unverified')
+    expect(transient.tryAutoUnlock()).toBe(true)
+    expect(transient.getStatus()).toBe('unlocked')
+    expect(transient.getPublicStatus().currentAuthorization).toMatchObject({
+      status: 'active',
+      modality: '24h'
+    })
+
+    // until_revoked keeps its own policy when no boot identifier is available.
+    env = createEnv()
+    const revokedFirst = env.createManager({ bootId: () => null })
+    revokedFirst.initialize(PASSWORD)
+    revokedFirst.lock()
+    const revokedT0 = env.clock.current.getTime()
+    revokedFirst.unlock(PASSWORD, 'until_revoked')
+    await revokedFirst.shutdown()
+    env.clock.current = new Date(revokedT0 + hour)
+    env.uptime.current = 5
+    const revokedAfterRestart = env.createManager({ bootId: () => null })
+    expect(revokedAfterRestart.tryAutoUnlock()).toBe(true)
+    expect(revokedAfterRestart.getStatus()).toBe('unlocked')
+    expect(revokedAfterRestart.getPublicStatus().unlockMode).toBe('until_revoked')
+
+    // An invalid protected boot identifier is an unverifiable anchor and fails
+    // closed even when the current identity is readable.
+    env = createEnv()
+    const invalidFirst = env.createManager()
+    invalidFirst.initialize(PASSWORD)
+    invalidFirst.lock()
+    invalidFirst.unlock(PASSWORD, '24h')
+    await invalidFirst.shutdown()
+    const [invalidClockPath] = clockFiles(env)
+    expect(invalidClockPath).toBeDefined()
+    const invalidOuter = JSON.parse(fs.readFileSync(invalidClockPath, 'utf8')) as { protected: string }
+    const invalidPayload = JSON.parse(
+      env.protector.unprotect(Buffer.from(invalidOuter.protected, 'base64')).toString('utf8')
+    ) as {
+      bootId?: string
+    }
+    invalidPayload.bootId = 'invalid boot id'
+    invalidOuter.protected = env.protector
+      .protect(Buffer.from(JSON.stringify(invalidPayload), 'utf8'))
+      .toString('base64')
+    fs.writeFileSync(invalidClockPath, JSON.stringify(invalidOuter, null, 2), 'utf8')
+    const invalidAnchor = env.createManager()
+    expect(invalidAnchor.tryAutoUnlock()).toBe(false)
+    expect(invalidAnchor.getStatus()).toBe('locked')
+    expect(invalidAnchor.getPublicStatus().currentAuthorization).toMatchObject({
+      status: 'unverified',
+      modality: '24h'
+    })
+    expect(invalidAnchor.getPublicStatus().unlockMode).toBe('always_ask')
+  })
+
   it('keeps until_revoked auto-unlock across a restart while rejecting clock rollback', async () => {
     const first = env.createManager()
     first.initialize(PASSWORD)
