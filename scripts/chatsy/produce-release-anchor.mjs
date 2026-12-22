@@ -3,6 +3,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { ZipArchive } from 'archiver'
+
 import { assertValidReleaseVersion, channelForReleaseVersion } from './release-version.mjs'
 
 export const NORMATIVE_CRITICAL_FILES = [
@@ -295,6 +297,94 @@ export function produceSignedReleaseAnchor({
   return { anchor, anchorBytes, anchorSigBytes, manifestSha256, artifactSha256 }
 }
 
+/**
+ * Write the non-circular `updater-bootstrap/` directory placed alongside the
+ * extracted portable application tree in the outer distribution bundle
+ * (G24-01). Excluded from the inner ZIP and `SHA256SUMS.txt` so
+ * `installed-release.json` can bind `artifactSha256` without a hash cycle.
+ */
+export function materializeUpdaterBootstrapBundle({
+  bootstrapDir,
+  version: releaseVersion,
+  rootPolicyBytes,
+  rootPolicySignatureBytes,
+  manifestBytes,
+  manifestSignatureBytes,
+  anchorBytes,
+  anchorSignatureBytes,
+  checksumsSignatureBytes,
+  artifactZipPath,
+  artifactSignatureBytes
+}) {
+  const validVersion = assertValidReleaseVersion(releaseVersion, 'bootstrap release version')
+  const manifestFile = `chatsy-update-manifest-${validVersion}.json`
+  const zipName = `CHATSY-STUDIO-${validVersion}-win-x64-portable.zip`
+  fs.rmSync(bootstrapDir, { recursive: true, force: true })
+  fs.mkdirSync(bootstrapDir, { recursive: true })
+  atomicWriteFile(path.join(bootstrapDir, 'root-policy.json'), rootPolicyBytes)
+  atomicWriteFile(path.join(bootstrapDir, 'root-policy.json.sig.json'), rootPolicySignatureBytes)
+  atomicWriteFile(path.join(bootstrapDir, 'installed-release.json'), anchorBytes)
+  atomicWriteFile(path.join(bootstrapDir, 'installed-release.json.sig.json'), anchorSignatureBytes)
+  if (manifestBytes && manifestSignatureBytes) {
+    atomicWriteFile(path.join(bootstrapDir, manifestFile), manifestBytes)
+    atomicWriteFile(path.join(bootstrapDir, `${manifestFile}.sig.json`), manifestSignatureBytes)
+  }
+  if (checksumsSignatureBytes) {
+    atomicWriteFile(path.join(bootstrapDir, 'SHA256SUMS.txt.sig.json'), checksumsSignatureBytes)
+  }
+  if (artifactZipPath && artifactSignatureBytes) {
+    fs.copyFileSync(artifactZipPath, path.join(bootstrapDir, zipName))
+    atomicWriteFile(path.join(bootstrapDir, `${zipName}.sig.json`), artifactSignatureBytes)
+  }
+  return bootstrapDir
+}
+
+/**
+ * Build the single self-contained user distribution archive (Layer 3):
+ * combines the immutable portable app tree (`unpackedDir`, byte-identical to
+ * Layer 1) with the signed sibling `updater-bootstrap/` directory without
+ * introducing any circular hash dependency.
+ */
+export function createDistributionArchive({ unpackedDir, bootstrapDir, destinationZip }) {
+  if (fs.existsSync(path.join(unpackedDir, 'updater-bootstrap'))) {
+    throw new Error('Inner unpackedDir must not contain updater-bootstrap (would create a circular hash dependency)')
+  }
+  if (!fs.existsSync(bootstrapDir) || !fs.statSync(bootstrapDir).isDirectory()) {
+    throw new Error(`Missing updater-bootstrap directory: ${bootstrapDir}`)
+  }
+  fs.mkdirSync(path.dirname(destinationZip), { recursive: true })
+  fs.rmSync(destinationZip, { force: true })
+  return new Promise((resolve, reject) => {
+    const output = fs.createWriteStream(destinationZip)
+    const archive = new ZipArchive({ zlib: { level: 6 }, statConcurrency: 4 })
+    output.on('close', resolve)
+    output.on('error', reject)
+    archive.on('warning', (error) => {
+      if (error.code === 'ENOENT') console.warn(`[distribution-zip] warning: ${error.message}`)
+      else reject(error)
+    })
+    archive.on('error', reject)
+    archive.pipe(output)
+    archive.directory(unpackedDir, false)
+    archive.directory(bootstrapDir, 'updater-bootstrap')
+    void archive.finalize()
+  })
+}
+
+export function writeArchiveExternalChecksums({ zipPath, zipName, outDir, prefix = 'SHA', suffix = '' }) {
+  const sha256Path = path.join(outDir, `${prefix}256SUMS${suffix}.txt`)
+  const sha512Path = path.join(outDir, `${prefix}512SUMS${suffix}.txt`)
+  const sha256 = hashFile(zipPath, 'sha256')
+  const sha512 = hashFile(zipPath, 'sha512')
+  fs.writeFileSync(sha256Path, `${sha256}  ${zipName}\n`, 'utf8')
+  fs.writeFileSync(sha512Path, `${sha512}  ${zipName}\n`, 'utf8')
+  return { sha256, sha512, size: fs.statSync(zipPath).size, sha256Path, sha512Path }
+}
+
+export function signDetachedEd25519File(fileBytes, fileName, privateKeyPem, keyId) {
+  return signDetachedEd25519(fileBytes, fileName, privateKeyPem, keyId)
+}
+
 function parseCliArgs(argv) {
   const args = {}
   for (let i = 0; i < argv.length; i += 1) {
@@ -307,7 +397,7 @@ function parseCliArgs(argv) {
   return args
 }
 
-function runCli() {
+async function runCli() {
   const args = parseCliArgs(process.argv.slice(2))
   const required = [
     'version',
@@ -330,14 +420,17 @@ function runCli() {
       : ''
   if (!privateKeyPem) throw new Error('Missing --private-key-file or CHATSY_MANIFEST_SIGNING_KEY_PEM_BASE64')
 
+  const rootPolicyBytes = fs.readFileSync(path.resolve(args['root-policy']))
+  const rootPolicySignatureBytes = fs.readFileSync(path.resolve(args['root-policy-sig']))
+  const manifestBytes = fs.readFileSync(path.resolve(args.manifest))
   const result = produceSignedReleaseAnchor({
     version: args.version,
     channel: args.channel,
     zipPath: path.resolve(args.zip),
-    manifestBytes: fs.readFileSync(path.resolve(args.manifest)),
+    manifestBytes,
     ...(args.unpacked ? { unpackedDir: path.resolve(args.unpacked) } : {}),
-    rootPolicyBytes: fs.readFileSync(path.resolve(args['root-policy'])),
-    rootPolicySignatureBytes: fs.readFileSync(path.resolve(args['root-policy-sig'])),
+    rootPolicyBytes,
+    rootPolicySignatureBytes,
     rootKeys: JSON.parse(fs.readFileSync(path.resolve(args['root-keys']), 'utf8')),
     rootThreshold: args['root-threshold'] ? Number(args['root-threshold']) : 2,
     privateKeyPem,
@@ -348,13 +441,52 @@ function runCli() {
   console.log(
     `[anchor-producer] Produced verified installed-release.json for ${result.anchor.version} (${result.anchor.channel}) manifestSha256=${result.manifestSha256}`
   )
+  if (args['bootstrap-dir']) {
+    const manifestSigBytes = args['manifest-sig'] ? fs.readFileSync(path.resolve(args['manifest-sig'])) : undefined
+    const checksumsSigBytes = args['checksums-sig'] ? fs.readFileSync(path.resolve(args['checksums-sig'])) : undefined
+    const bootstrapDir = materializeUpdaterBootstrapBundle({
+      bootstrapDir: path.resolve(args['bootstrap-dir']),
+      version: args.version,
+      rootPolicyBytes,
+      rootPolicySignatureBytes,
+      manifestBytes,
+      manifestSignatureBytes: manifestSigBytes,
+      anchorBytes: result.anchorBytes,
+      anchorSignatureBytes: result.anchorSigBytes,
+      checksumsSignatureBytes: checksumsSigBytes
+    })
+    console.log(`[anchor-producer] Materialized non-circular updater-bootstrap at ${bootstrapDir}`)
+    if (args['distribution-zip']) {
+      if (!args.unpacked) {
+        throw new Error('--distribution-zip requires --unpacked pointing to the extracted Layer 1 portable tree')
+      }
+      const distZipPath = path.resolve(args['distribution-zip'])
+      const distZipName = path.basename(distZipPath)
+      await createDistributionArchive({
+        unpackedDir: path.resolve(args.unpacked),
+        bootstrapDir,
+        destinationZip: distZipPath
+      })
+      const distDigest = writeArchiveExternalChecksums({
+        zipPath: distZipPath,
+        zipName: distZipName,
+        outDir: path.dirname(distZipPath),
+        suffix: `-distribution-${args.version}`
+      })
+      console.log(
+        `[anchor-producer] Built self-contained distribution ZIP ${distZipName} (${distDigest.size} bytes, sha256=${distDigest.sha256})`
+      )
+    }
+  }
+}
+
+async function runCliAsync() {
+  await runCli()
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
-  try {
-    runCli()
-  } catch (error) {
+  runCliAsync().catch((error) => {
     console.error(`[anchor-producer] FAILED: ${error instanceof Error ? error.message : String(error)}`)
     process.exit(1)
-  }
+  })
 }

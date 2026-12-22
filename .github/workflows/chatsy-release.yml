@@ -546,19 +546,30 @@ jobs:
           })
           NODE
 
-          # Produce and self-verify installed-release.json + .sig.json using the
-          # real anchor producer script (F24-01). Requires owner-provisioned
-          # 2-of-3 root policy and pinned root keys before workflow activation.
+          # Produce and self-verify installed-release.json + .sig.json, materialize
+          # non-circular updater-bootstrap/, and build the single self-contained
+          # CHATSY-STUDIO-${VERSION}-win-x64-distribution.zip (G24-01 / F24-01).
+          # Requires owner-provisioned 2-of-3 root policy and pinned root keys
+          # before workflow activation.
+          rm -rf extracted-layer1
+          mkdir -p extracted-layer1
+          unzip -q "release-assets/CHATSY-STUDIO-${VERSION}-win-x64-portable.zip" -d extracted-layer1
           node scripts/chatsy/produce-release-anchor.mjs \
             --version "$VERSION" \
             --channel "$CHANNEL" \
             --zip "release-assets/CHATSY-STUDIO-${VERSION}-win-x64-portable.zip" \
             --manifest "release-assets/chatsy-update-manifest-${VERSION}.json" \
+            --manifest-sig "release-assets/chatsy-update-manifest-${VERSION}.json.sig.json" \
+            --checksums-sig "release-assets/SHA256SUMS.txt.sig.json" \
+            --unpacked "extracted-layer1" \
             --root-policy "docs/release/root-policy.json" \
             --root-policy-sig "docs/release/root-policy.json.sig.json" \
             --root-keys "docs/release/chatsy-root-keys.json" \
             --key-id "$MANIFEST_KEY_ID" \
-            --out-dir "release-assets"
+            --out-dir "release-assets" \
+            --bootstrap-dir "release-assets/updater-bootstrap" \
+            --distribution-zip "release-assets/CHATSY-STUDIO-${VERSION}-win-x64-distribution.zip"
+          rm -rf extracted-layer1
 
       - name: Verify manifest, signature metadata and checksum consistency
         shell: bash
@@ -604,7 +615,58 @@ jobs:
           if (sig.sha256 !== crypto.createHash('sha256').update(manifestBytes).digest('hex')) {
             throw new Error('Detached signature sha256 does not match manifest bytes')
           }
-          console.log('Manifest, checksums and signature metadata are consistent')
+          const anchorPath = 'release-assets/installed-release.json'
+          const anchorSigPath = 'release-assets/installed-release.json.sig.json'
+          if (!fs.existsSync(anchorPath) || !fs.existsSync(anchorSigPath)) {
+            throw new Error('Missing installed-release.json or installed-release.json.sig.json')
+          }
+          const anchor = JSON.parse(fs.readFileSync(anchorPath, 'utf8'))
+          if (anchor.version !== version || anchor.channel !== process.env.CHANNEL || anchor.artifactSha256 !== sha256) {
+            throw new Error('installed-release.json does not bind to the verified Layer 1 release ZIP')
+          }
+          if (anchor.manifestSha256 !== crypto.createHash('sha256').update(manifestBytes).digest('hex')) {
+            throw new Error('installed-release.json manifestSha256 does not match manifest bytes')
+          }
+          for (const entry of [
+            'root-policy.json',
+            'root-policy.json.sig.json',
+            'installed-release.json',
+            'installed-release.json.sig.json',
+            `chatsy-update-manifest-${version}.json`,
+            `chatsy-update-manifest-${version}.json.sig.json`,
+            'SHA256SUMS.txt.sig.json'
+          ]) {
+            if (!fs.existsSync(`release-assets/updater-bootstrap/${entry}`)) {
+              throw new Error(`Missing updater-bootstrap artifact: ${entry}`)
+            }
+          }
+          const distZip = `release-assets/CHATSY-STUDIO-${version}-win-x64-distribution.zip`
+          const distSha256File = `release-assets/SHA256SUMS-distribution-${version}.txt`
+          const distSha512File = `release-assets/SHA512SUMS-distribution-${version}.txt`
+          if (!fs.existsSync(distZip) || !fs.existsSync(distSha256File) || !fs.existsSync(distSha512File)) {
+            throw new Error('Missing self-contained Layer 3 distribution ZIP or its external checksum files')
+          }
+          const distExpected256 = fs.readFileSync(distSha256File, 'utf8').trim().split(/\s+/)[0]
+          const distExpected512 = fs.readFileSync(distSha512File, 'utf8').trim().split(/\s+/)[0]
+          const hashStream = (filePath, algorithm) =>
+            new Promise((resolve, reject) => {
+              const hash = crypto.createHash(algorithm)
+              const stream = fs.createReadStream(filePath)
+              stream.on('data', (chunk) => hash.update(chunk))
+              stream.on('end', () => resolve(hash.digest('hex')))
+              stream.on('error', reject)
+            })
+          Promise.all([hashStream(distZip, 'sha256'), hashStream(distZip, 'sha512')])
+            .then(([actual256, actual512]) => {
+              if (actual256 !== distExpected256 || actual512 !== distExpected512) {
+                throw new Error('Layer 3 distribution ZIP hashes do not match external checksum files')
+              }
+              console.log('Manifest, anchor, updater-bootstrap, Layer 1/3 ZIPs, checksums and signature metadata are consistent')
+            })
+            .catch((error) => {
+              console.error(error)
+              process.exit(1)
+            })
           NODE
 
       - name: Prepare release notes
@@ -637,8 +699,11 @@ jobs:
             '',
             '## Release assets',
             '',
-            `- \`CHATSY-STUDIO-${version}-win-x64-portable.zip\``,
+            `- \`CHATSY-STUDIO-${version}-win-x64-distribution.zip\` (self-contained portable distribution including \`updater-bootstrap/\`)`,
+            `- \`SHA256SUMS-distribution-${version}.txt\` / \`SHA512SUMS-distribution-${version}.txt\``,
+            `- \`CHATSY-STUDIO-${version}-win-x64-portable.zip\` (Layer 1 app payload verified by \`installed-release.json\`)`,
             `- \`SHA256SUMS-${version}.txt\` / \`SHA512SUMS-${version}.txt\``,
+            `- \`installed-release.json\` + \`installed-release.json.sig.json\``,
             `- \`chatsy-update-manifest-${version}.json\` + \`chatsy-update-manifest-${version}.json.sig.json\` (Ed25519, keyId \`${keyId}\`; draft contract for the future Native Updater — **not consumed by the app today**)`,
             '',
             '## Integrity / Nota de integridad',
@@ -672,7 +737,12 @@ jobs:
           if [[ "$CHANNEL" != "stable" ]]; then
             args+=(--prerelease)
           fi
-          gh release create "$RELEASE_TAG" release-assets/* "${args[@]}"
+          mapfile -t release_files < <(find release-assets -maxdepth 1 -type f | sort)
+          if [[ "${#release_files[@]}" -eq 0 ]]; then
+            echo "::error::No release files found in release-assets"
+            exit 1
+          fi
+          gh release create "$RELEASE_TAG" "${release_files[@]}" "${args[@]}"
           echo "Draft release created; final publication is manual by the owner."
 
       - name: Write workflow summary
