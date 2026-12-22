@@ -150,9 +150,9 @@ const PopupContainer = ({ id, apiKey: newApiKey, baseUrl, type, name, open, reso
   const finalName = (editedName ?? baseProvider.name).trim()
   const nameChanged = canEditName && finalName !== (foundProvider?.name ?? baseProvider.name)
   const displayName = nameChanged ? finalName : foundProvider ? getFancyProviderName(foundProvider) : baseProvider.name
-  const existingKeys = apiKeysData?.keys?.map((k) => k.key.trim()).filter(Boolean) ?? []
+  const existingKeys = apiKeysData?.keys?.map((k) => maskApiKey(k.key.trim())).filter(Boolean) ?? []
   const trimmedNewKey = newApiKey.trim()
-  const keyAlreadyExists = existingKeys.includes(trimmedNewKey)
+  const keyAlreadyExists = trimmedNewKey.length > 0 && existingKeys.includes(maskApiKey(trimmedNewKey))
   const baseUrlChanged = replace && Boolean(baseUrl) && baseUrl !== existingApiHost
   const finalApiHost = baseUrlChanged ? baseUrl : baseProvider.apiHost
   const { destinationHosts, hiddenDestinationCount } = useMemo(() => {

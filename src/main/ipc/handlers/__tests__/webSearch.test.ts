@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { application } from '@application'
 import { WebSearchError, type WebSearchErrorInfo } from '@cherrystudio/web-search'
+import { providerService } from '@data/services/ProviderService'
 import { IpcError } from '@shared/ipc/errors/IpcError'
 
 const webSearchService = vi.hoisted(() => ({
@@ -21,6 +23,29 @@ beforeEach(() => {
 const ctx = { senderId: 'w1' }
 
 describe('webSearchHandlers', () => {
+  it('syncs model provider keys into web-search overrides inside main without returning secrets', async () => {
+    const preferences = {
+      get: vi.fn().mockReturnValue({ tavily: { apiKeys: ['tavily-key'] } }),
+      set: vi.fn().mockResolvedValue(undefined)
+    }
+    const appGetSpy = vi.spyOn(application, 'get').mockReturnValue(preferences as never)
+    const keysSpy = vi
+      .spyOn(providerService, 'getApiKeys')
+      .mockReturnValue([{ id: 'k1', key: ' sk-model-key ', isEnabled: true }])
+    try {
+      const result = await webSearchHandlers['web_search.sync_provider_api_keys']({ providerId: 'deepseek' }, ctx)
+      expect(result).toBeUndefined()
+      expect(keysSpy).toHaveBeenCalledWith('deepseek', { enabled: true })
+      expect(preferences.set).toHaveBeenCalledWith('chat.web_search.provider_overrides', {
+        tavily: { apiKeys: ['tavily-key'] },
+        deepseek: { apiKeys: ['sk-model-key'] }
+      })
+    } finally {
+      appGetSpy.mockRestore()
+      keysSpy.mockRestore()
+    }
+  })
+
   it('search_keywords forwards the request and resolves void (the response is not surfaced over IPC)', async () => {
     const request = { providerId: 'tavily' as const, keywords: ['hello'] }
     webSearchService.searchKeywords.mockResolvedValue({

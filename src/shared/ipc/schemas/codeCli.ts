@@ -91,7 +91,9 @@ export const codeCliRequestSchemas = {
             })
           ])
         )
-        .min(1)
+        .min(1),
+      /** Renderer drafts carry a placeholder; main injects the selected stored key on write. */
+      apiKeyRef: z.object({ providerId: z.string().min(1), keyId: z.string().min(1) }).optional()
     }),
     output: operationResultSchema
   }),

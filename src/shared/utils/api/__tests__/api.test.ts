@@ -6,8 +6,11 @@ import {
   getTrailingApiVersion,
   hasApiVersion,
   isBareVertexApiHost,
+  isRedactedApiKeyDisplay,
   isWithTrailingSharp,
   joinApiKeyString,
+  maskApiKeyForDisplay,
+  REDACTED_API_KEY,
   splitApiKeyString,
   withoutTrailingApiVersion,
   withoutTrailingSharp
@@ -81,6 +84,21 @@ describe('api', () => {
 
     it('return false when starting with v- word', () => {
       expect(hasApiVersion('https://api.example.com/vendor')).toBe(false)
+    })
+  })
+
+  describe('maskApiKeyForDisplay', () => {
+    it('masks long keys and never returns short keys verbatim', () => {
+      expect(maskApiKeyForDisplay('sk-synthetic-secret')).toBe('sk****cret')
+      expect(maskApiKeyForDisplay('short')).toBe(REDACTED_API_KEY)
+      expect(maskApiKeyForDisplay('12345678')).toBe(REDACTED_API_KEY)
+      expect(maskApiKeyForDisplay('')).toBe('')
+    })
+
+    it('recognizes only redacted display forms', () => {
+      expect(isRedactedApiKeyDisplay('sk****cret')).toBe(true)
+      expect(isRedactedApiKeyDisplay(REDACTED_API_KEY)).toBe(true)
+      expect(isRedactedApiKeyDisplay('sk-synthetic-secret')).toBe(false)
     })
   })
 

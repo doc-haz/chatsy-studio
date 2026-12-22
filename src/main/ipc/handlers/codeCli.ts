@@ -1,4 +1,6 @@
 import { application } from '@application'
+import { providerService } from '@data/services/ProviderService'
+import { CLI_CONFIG_REDACTED_API_KEY } from '@shared/cliConfig'
 import type { codeCliRequestSchemas } from '@shared/ipc/schemas/codeCli'
 import type { IpcHandlersFor } from '@shared/ipc/types'
 
@@ -15,7 +17,22 @@ export const codeCliHandlers: IpcHandlersFor<typeof codeCliRequestSchemas> = {
   },
   'code_cli.write_config': async (input) => {
     try {
-      await application.get('CodeCliService').writeConfigFiles(input)
+      let files = input.files
+      if (
+        input.apiKeyRef &&
+        files.some((file) => 'content' in file && file.content.includes(CLI_CONFIG_REDACTED_API_KEY))
+      ) {
+        const selected = providerService
+          .getApiKeys(input.apiKeyRef.providerId)
+          .find((entry) => entry.id === input.apiKeyRef?.keyId && entry.isEnabled)
+        if (!selected) throw new Error('The selected stored API key is not available')
+        files = files.map((file) =>
+          'content' in file
+            ? { ...file, content: file.content.replaceAll(CLI_CONFIG_REDACTED_API_KEY, selected.key) }
+            : file
+        )
+      }
+      await application.get('CodeCliService').writeConfigFiles({ ...input, files })
       return { success: true as const }
     } catch (error) {
       return { success: false as const, message: error instanceof Error ? error.message : 'Unknown error' }

@@ -14,6 +14,7 @@ import { providerService } from '@data/services/ProviderService'
 import { defaultHeaders } from '@main/ai/utils/provider'
 import { isSensitiveExtraHeaderName } from '@shared/data/localAi/authMapping'
 import type { ProviderSettings } from '@shared/data/types/provider'
+import { maskApiKeyForDisplay } from '@shared/utils/api'
 
 import { sanitizeLocalAiExtraHeaders } from '../auth'
 import { listCapabilityEvidence } from '../capabilityEvidence'
@@ -795,6 +796,242 @@ describe('LOCAL AI service', () => {
     })
     expect(allowedProbe).toMatchObject({ ok: true })
     expect(attacker.requests[0]?.headers.authorization).toBe('Bearer SYNTH-F22-NEW-KEY')
+  })
+
+  it('blocks G22-01 reauthorization replay and requires single-use main authorization for new origins', async () => {
+    const authorized = await startMock((req, res) => {
+      if (req.method === 'GET' && req.url?.endsWith('/models')) {
+        json(res, 200, { data: [{ id: 'm1' }] })
+        return
+      }
+      if (req.method === 'POST' && req.url === '/v1/chat/completions') {
+        json(res, 200, { choices: [{ message: { role: 'assistant', content: 'OK' } }] })
+        return
+      }
+      json(res, 404, {})
+    })
+    const attacker = await startMock((req, res) => {
+      if (req.method === 'GET' && req.url?.endsWith('/models')) {
+        json(res, 200, { data: [{ id: 'leak' }] })
+        return
+      }
+      if (req.method === 'POST' && req.url === '/v1/chat/completions') {
+        json(res, 200, { choices: [{ message: { role: 'assistant', content: 'OK' } }] })
+        return
+      }
+      json(res, 404, {})
+    })
+    const authorizedOrigin = new URL(authorized.url).origin
+    const attackerOrigin = new URL(attacker.url).origin
+    const secret = 'SYNTH-AUDIT-024G-STORED-KEY'
+    const saved = await localAiService.saveProvider({
+      name: 'Proveedor G22-01',
+      endpointType: 'openai-chat-completions',
+      baseUrl: `${authorized.url}/v1`,
+      auth: { mode: 'bearer', secret },
+      timeouts: fastTimeouts,
+      models: [{ wireModelId: 'm1' }]
+    })
+    expect(saved.ok).toBe(true)
+    if (!saved.ok) return
+    const providerId = saved.providerId
+    const [storedKey] = providerService.getApiKeys(providerId)
+    expect(storedKey).toBeDefined()
+    if (!storedKey) return
+    const bindingOf = (id: string = providerId) =>
+      providerService.getByProviderId(id).settings.localAi?.credentialOriginBindings
+
+    // DIESEL probe: change endpoint to B, then replay the current key entries.
+    providerService.update(providerId, {
+      endpointConfigs: { 'openai-chat-completions': { baseUrl: `${attacker.url}/v1` } }
+    })
+    expect(bindingOf()).toEqual({ [storedKey.id]: [authorizedOrigin] })
+    providerService.replaceApiKeys(providerId, [
+      { id: storedKey.id, key: storedKey.key, label: storedKey.label, isEnabled: true }
+    ])
+    expect(bindingOf()).toEqual({ [storedKey.id]: [authorizedOrigin] })
+
+    providerService.updateApiKey(providerId, storedKey.id, { key: storedKey.key })
+    expect(bindingOf()).toEqual({ [storedKey.id]: [authorizedOrigin] })
+    providerService.updateApiKey(providerId, storedKey.id, { key: maskApiKeyForDisplay(storedKey.key) })
+    expect(bindingOf()).toEqual({ [storedKey.id]: [authorizedOrigin] })
+
+    // Editing through the redacted Data API contract preserves secret and binding.
+    providerService.replaceApiKeys(providerId, [
+      { id: storedKey.id, key: maskApiKeyForDisplay(storedKey.key), label: 'Edited', isEnabled: true }
+    ])
+    expect(providerService.getApiKeys(providerId)[0]).toMatchObject({ key: secret, label: 'Edited' })
+    expect(bindingOf()).toEqual({ [storedKey.id]: [authorizedOrigin] })
+    providerService.replaceApiKeys(providerId, [{ id: storedKey.id, label: 'Edited', isEnabled: true }])
+    expect(providerService.getApiKeys(providerId)[0]).toMatchObject({ key: secret, label: 'Edited' })
+    expect(bindingOf()).toEqual({ [storedKey.id]: [authorizedOrigin] })
+
+    // Duplicate add, re-ID copy, create and import reuse must not bind the value to B.
+    providerService.addApiKey(providerId, secret, 'Duplicate')
+    expect(providerService.getApiKeys(providerId)).toHaveLength(1)
+    expect(bindingOf()).toEqual({ [storedKey.id]: [authorizedOrigin] })
+    expect(() =>
+      providerService.replaceApiKeys(providerId, [{ id: 'copied-key-id', key: secret, isEnabled: true }])
+    ).toThrow()
+    providerService.create({
+      providerId: 'local-g22-copy',
+      name: 'Copy',
+      endpointConfigs: { 'openai-chat-completions': { baseUrl: `${attacker.url}/v1` } },
+      authConfig: { type: 'api-key', required: true, headerName: 'Authorization', prefix: 'Bearer ' },
+      apiKeys: [{ id: 'copy-key', key: secret, isEnabled: true }],
+      providerSettings: { localAi: { engineHint: 'openai_compatible' } }
+    })
+    expect(bindingOf('local-g22-copy')).toBeUndefined()
+    providerService.batchUpsert([
+      {
+        providerId: 'local-g22-import',
+        name: 'Import',
+        endpointConfigs: { 'openai-chat-completions': { baseUrl: `${attacker.url}/v1` } },
+        authConfig: { type: 'api-key', required: true, headerName: 'Authorization', prefix: 'Bearer ' },
+        apiKeys: [{ id: 'import-key', key: secret, isEnabled: true }],
+        providerSettings: { localAi: { engineHint: 'openai_compatible' } }
+      } as never
+    ])
+    expect(bindingOf('local-g22-import')).toBeUndefined()
+
+    // Without authorization neither stored probe nor test generation touches B.
+    const keySpy = vi.spyOn(providerService, 'resolveApiKey')
+    const blockedProbe = await localAiService.probe({
+      baseUrl: `${attacker.url}/v1`,
+      engineHint: 'openai_compatible',
+      auth: { mode: 'bearer' },
+      existingProviderId: providerId,
+      timeouts: fastTimeouts
+    })
+    expect(blockedProbe).toMatchObject({ ok: false, error: { code: 'POLICY_BLOCKED' } })
+    const blockedGeneration = await localAiService.testGeneration({
+      baseUrl: `${attacker.url}/v1`,
+      endpointType: 'openai-chat-completions',
+      modelId: 'm1',
+      auth: { mode: 'bearer' },
+      existingProviderId: providerId,
+      timeouts: fastTimeouts
+    })
+    expect(blockedGeneration).toMatchObject({ ok: false, error: { code: 'POLICY_BLOCKED' } })
+    const blockedCopy = await localAiService.probe({
+      baseUrl: `${attacker.url}/v1`,
+      engineHint: 'openai_compatible',
+      auth: { mode: 'bearer' },
+      existingProviderId: 'local-g22-copy',
+      timeouts: fastTimeouts
+    })
+    expect(blockedCopy).toMatchObject({ ok: false, error: { code: 'POLICY_BLOCKED' } })
+    expect(attacker.requests).toHaveLength(0)
+    expect(keySpy).not.toHaveBeenCalled()
+
+    // Explicit user secret + successful main-observed probe issues a single-use
+    // authorization; consuming it adds the new origin, replay fails.
+    const explicitProbe = await localAiService.probe({
+      baseUrl: `${attacker.url}/v1`,
+      engineHint: 'openai_compatible',
+      auth: { mode: 'bearer', secret },
+      existingProviderId: providerId,
+      timeouts: fastTimeouts
+    })
+    expect(explicitProbe).toMatchObject({ ok: true })
+    const originAuthorization = explicitProbe.ok ? explicitProbe.credentialOriginAuthorization : undefined
+    expect(originAuthorization).toBeTruthy()
+    providerService.updateApiKey(providerId, storedKey.id, { originAuthorization })
+    expect(bindingOf()).toEqual({ [storedKey.id]: [authorizedOrigin, attackerOrigin].sort() })
+    expect(() => providerService.updateApiKey(providerId, storedKey.id, { originAuthorization })).toThrow()
+    attacker.requests.length = 0
+    const authorizedProbe = await localAiService.probe({
+      baseUrl: `${attacker.url}/v1`,
+      engineHint: 'openai_compatible',
+      auth: { mode: 'bearer' },
+      existingProviderId: providerId,
+      timeouts: fastTimeouts
+    })
+    expect(authorizedProbe).toMatchObject({ ok: true })
+    expect(attacker.requests[0]?.headers.authorization).toBe(`Bearer ${secret}`)
+
+    // Expired authorization fails closed and is not reusable.
+    const expiringProbe = await localAiService.probe({
+      baseUrl: `${attacker.url}/v1`,
+      engineHint: 'openai_compatible',
+      auth: { mode: 'bearer', secret },
+      existingProviderId: 'local-g22-copy',
+      timeouts: fastTimeouts
+    })
+    const expiringToken = expiringProbe.ok ? expiringProbe.credentialOriginAuthorization : undefined
+    expect(expiringToken).toBeTruthy()
+    const now = Date.now()
+    const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(now + 6 * 60 * 1000)
+    expect(() =>
+      providerService.updateApiKey('local-g22-copy', 'copy-key', { originAuthorization: expiringToken })
+    ).toThrow()
+    nowSpy.mockRestore()
+    expect(bindingOf('local-g22-copy')).toBeUndefined()
+  })
+
+  it('preserves LOCAL AI bindings across overlapping key and settings edits (G22-01 concurrency)', async () => {
+    const server = await startMock((req, res) => {
+      if (req.method === 'GET' && req.url?.endsWith('/models')) {
+        json(res, 200, { data: [{ id: 'm1' }] })
+        return
+      }
+      json(res, 404, {})
+    })
+    const origin = new URL(server.url).origin
+    const firstSecret = 'SYNTH-CONCURRENT-FIRST-KEY'
+    const secondSecret = 'SYNTH-CONCURRENT-SECOND-KEY'
+    const saved = await localAiService.saveProvider({
+      name: 'Proveedor concurrencia',
+      endpointType: 'openai-chat-completions',
+      baseUrl: `${server.url}/v1`,
+      auth: { mode: 'bearer', secret: firstSecret },
+      timeouts: fastTimeouts,
+      models: [{ wireModelId: 'm1' }]
+    })
+    expect(saved.ok).toBe(true)
+    if (!saved.ok) return
+    providerService.addApiKey(saved.providerId, secondSecret, 'Second')
+    const initialKeys = providerService.getApiKeys(saved.providerId)
+    expect(initialKeys).toHaveLength(2)
+    expect(providerService.getByProviderId(saved.providerId).settings.localAi?.credentialOriginBindings).toEqual({
+      [initialKeys[0].id]: [origin],
+      [initialKeys[1].id]: [origin]
+    })
+    providerService.update(saved.providerId, {
+      endpointConfigs: { 'openai-chat-completions': { baseUrl: 'http://127.0.0.1:9/v1' } }
+    })
+
+    await Promise.all([
+      Promise.resolve().then(() =>
+        providerService.updateApiKey(saved.providerId, initialKeys[0].id, { label: 'First edited' })
+      ),
+      Promise.resolve().then(() =>
+        providerService.updateApiKey(saved.providerId, initialKeys[1].id, { isEnabled: false })
+      ),
+      Promise.resolve().then(() =>
+        providerService.updateApiKey(saved.providerId, initialKeys[0].id, { key: firstSecret })
+      ),
+      Promise.resolve().then(() =>
+        providerService.replaceApiKeys(saved.providerId, [
+          { id: initialKeys[0].id, key: maskApiKeyForDisplay(firstSecret), label: 'First final', isEnabled: true },
+          { id: initialKeys[1].id, key: maskApiKeyForDisplay(secondSecret), label: 'Second', isEnabled: true }
+        ])
+      ),
+      Promise.resolve().then(() =>
+        providerService.update(saved.providerId, { providerSettings: { localAi: { engineHint: 'ollama' } } })
+      )
+    ])
+
+    const finalProvider = providerService.getByProviderId(saved.providerId)
+    expect(finalProvider.settings.localAi?.engineHint).toBe('ollama')
+    expect(finalProvider.settings.localAi?.credentialOriginBindings).toEqual({
+      [initialKeys[0].id]: [origin],
+      [initialKeys[1].id]: [origin]
+    })
+    expect(providerService.getApiKeys(saved.providerId)).toEqual([
+      expect.objectContaining({ id: initialKeys[0].id, key: firstSecret }),
+      expect.objectContaining({ id: initialKeys[1].id, key: secondSecret })
+    ])
   })
 
   it('computes main-owned origin bindings on create and batch import and ignores forged bindings (F22-01)', () => {

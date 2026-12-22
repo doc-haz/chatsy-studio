@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { generateImage as aiCoreGenerateImage } from '@cherrystudio/ai-core'
 import { AgentSessionForkSourceError } from '@data/services/AgentSessionForkService'
+import { providerService } from '@data/services/ProviderService'
 import { temporaryChatService } from '@data/services/TemporaryChatService'
 import { AgentSessionArchiveBusyError } from '@main/ai/agents/AgentLifecycleService'
 import { AgentSessionForkError } from '@main/ai/runtime/fork/checkpoint'
@@ -548,6 +549,24 @@ describe('aiHandlers', () => {
     expect(JSON.stringify(error)).not.toMatch(
       /url-secret|private user prompt|header-secret|response-secret|data-secret|cause-secret/
     )
+  })
+
+  it('resolves a selected stored API key by id in main for model checks', async () => {
+    aiService.checkModel.mockResolvedValue({ latency: 12 })
+    const keysSpy = vi
+      .spyOn(providerService, 'getApiKeys')
+      .mockReturnValue([{ id: 'key-2', key: 'sk-stored-check-key', isEnabled: true }])
+    try {
+      await expect(
+        aiHandlers['ai.provider.model.check']({ uniqueModelId: 'openai::gpt-4o', apiKeyId: 'key-2' }, ctx)
+      ).resolves.toEqual({ latency: 12 })
+      expect(keysSpy).toHaveBeenCalledWith('openai')
+      expect(aiService.checkModel).toHaveBeenCalledWith(
+        expect.objectContaining({ uniqueModelId: 'openai::gpt-4o', apiKeyOverride: 'sk-stored-check-key' })
+      )
+    } finally {
+      keysSpy.mockRestore()
+    }
   })
 
   it('normalizes a non-Error throw into an AI_REQUEST_FAILED IpcError', async () => {

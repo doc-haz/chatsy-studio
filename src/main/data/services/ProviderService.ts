@@ -33,6 +33,7 @@ import {
   reconcileLogoSlotTx
 } from '@data/services/utils/singleFileRef'
 import { loggerService } from '@logger'
+import { consumeLocalAiCredentialOriginAuthorization } from '@main/features/localAi/credentialOriginAuthorization'
 import {
   collectLocalAiAuthorizedOrigins,
   inspectLocalAiSecretHeaders,
@@ -43,6 +44,7 @@ import {
   validateEndpointConfigs,
   validateLocalAiProviderSettings,
   withLocalAiCredentialBinding,
+  withLocalAiCredentialBindingMap,
   withLocalAiCredentialBindings
 } from '@main/features/localAi/settings'
 import {
@@ -67,7 +69,7 @@ import type {
 } from '@shared/data/types/provider'
 import { DEFAULT_PROVIDER_SETTINGS } from '@shared/data/types/provider'
 import { ProviderBillingSchema } from '@shared/data/types/providerBilling'
-import { maskApiKey } from '@shared/utils/api'
+import { isRedactedApiKeyDisplay, maskApiKey, maskApiKeyForDisplay } from '@shared/utils/api'
 import { resolveEndpointDialect } from '@shared/utils/provider'
 
 import { isRetiredProvider } from '../retiredProviders'
@@ -201,35 +203,84 @@ function assertProviderAvailable<T extends ProviderIdentity>(
   }
 }
 
-function normalizeApiKeyEntry(entry: ApiKeyEntry): ApiKeyEntry {
-  const key = entry.key.trim()
-  if (!key) {
-    throw DataApiErrorFactory.validation({ key: ['API key cannot be empty'] })
-  }
-
-  return {
-    id: entry.id,
-    key,
-    ...(entry.label ? { label: entry.label } : {}),
-    isEnabled: entry.isEnabled
-  }
+export type ApiKeyMutationEntry = Omit<ApiKeyEntry, 'key'> & {
+  key?: string
+  originAuthorization?: string
 }
 
-function normalizeApiKeyEntries(apiKeys: ApiKeyEntry[]): ApiKeyEntry[] {
-  const seenKeys = new Set<string>()
-  const seenIds = new Set<string>()
-  return apiKeys.map((entry) => {
-    const normalized = normalizeApiKeyEntry(entry)
-    if (seenKeys.has(normalized.key)) {
-      throw DataApiErrorFactory.conflict('API key already exists', 'API key')
+function collectVaultApiKeyValues(
+  tx: Pick<DbType, 'select'>,
+  options: { readonly excludeProviderId?: string } = {}
+): Set<string> {
+  const rows = tx
+    .select({ providerId: userProviderTable.providerId, apiKeys: userProviderTable.apiKeys })
+    .from(userProviderTable)
+    .all()
+  const values = new Set<string>()
+  for (const row of rows) {
+    if (options.excludeProviderId && row.providerId === options.excludeProviderId) continue
+    try {
+      for (const entry of decodeProviderApiKeys(row.providerId, row.apiKeys)) {
+        if (entry.key) values.add(entry.key)
+      }
+    } catch {
+      // Unreadable rows cannot authorize a new origin; fail closed for this scan.
     }
-    if (seenIds.has(normalized.id)) {
-      throw DataApiErrorFactory.conflict('API key id already exists', 'API key')
+  }
+  return values
+}
+
+function buildNextLocalAiProviderSettings(input: {
+  readonly settings: ProviderSettings | null | undefined
+  readonly existingKeys: readonly ApiKeyEntry[]
+  readonly nextKeys: readonly ApiKeyEntry[]
+  readonly preservedKeyIds: ReadonlySet<string>
+  readonly endpointConfigs: Parameters<typeof collectLocalAiAuthorizedOrigins>[0]
+  readonly otherVaultKeyValues: ReadonlySet<string>
+  readonly authorizedOriginsByKeyId?: ReadonlyMap<string, readonly string[]>
+}): ProviderSettings | null | undefined {
+  const { settings } = input
+  if (!settings?.localAi) return settings
+  const existingById = new Map(input.existingKeys.map((entry) => [entry.id, entry]))
+  const existingValues = new Set(input.existingKeys.map((entry) => entry.key))
+  const previousBindings = settings.localAi.credentialOriginBindings ?? {}
+  const currentOrigins = collectLocalAiAuthorizedOrigins(input.endpointConfigs)
+  const nextBindings: Record<string, string[]> = {}
+  for (const entry of input.nextKeys) {
+    const existing = existingById.get(entry.id)
+    const preserved = input.preservedKeyIds.has(entry.id) && existing?.key === entry.key
+    if (preserved) {
+      const origins = new Set(previousBindings[entry.id] ?? [])
+      for (const origin of input.authorizedOriginsByKeyId?.get(entry.id) ?? []) origins.add(origin)
+      if (origins.size > 0) nextBindings[entry.id] = [...origins].sort()
+      continue
     }
-    seenKeys.add(normalized.key)
-    seenIds.add(normalized.id)
-    return normalized
+    const valueAlreadyInVault = existingValues.has(entry.key) || input.otherVaultKeyValues.has(entry.key)
+    if (!valueAlreadyInVault && currentOrigins.length > 0) {
+      nextBindings[entry.id] = currentOrigins
+    }
+  }
+  return withLocalAiCredentialBindingMap(settings, nextBindings)
+}
+
+function consumeOriginAuthorizationForExistingKey(input: {
+  readonly token: string | undefined
+  readonly providerId: string
+  readonly keyId: string
+  readonly secret: string
+}): string[] | undefined {
+  if (input.token === undefined) return undefined
+  const origins = consumeLocalAiCredentialOriginAuthorization(input.token, {
+    providerId: input.providerId,
+    keyId: input.keyId,
+    secret: input.secret
   })
+  if (!origins) {
+    throw DataApiErrorFactory.validation({
+      originAuthorization: ['La autorización de origen no es válida, expiró o ya fue utilizada']
+    })
+  }
+  return origins
 }
 
 function toResolvedProviderApiKey(
@@ -550,11 +601,7 @@ class ProviderService {
       }
     })
 
-    const sanitizedProviderSettings = withLocalAiCredentialBindings(
-      sanitizeProviderSettingsForRenderer(dto.providerSettings),
-      dto.apiKeys,
-      dto.endpointConfigs
-    )
+    const sanitizedProviderSettings = sanitizeProviderSettingsForRenderer(dto.providerSettings)
     const endpointConfigs = projectEndpointConfigOverrides(
       dto.endpointConfigs,
       dto.providerId,
@@ -573,6 +620,17 @@ class ProviderService {
           const logoCols = reconcileLogoSlotTx(tx, providerLogoFileRefTable, dto.providerId, dto.logo) ?? {
             logoKey: null
           }
+          const vaultKeyValues =
+            sanitizedProviderSettings?.localAi && dto.apiKeys && dto.apiKeys.length > 0
+              ? collectVaultApiKeyValues(tx)
+              : new Set<string>()
+          const seenValues = new Set<string>()
+          const bindableKeys = dto.apiKeys?.filter((entry) => {
+            const key = entry.key.trim()
+            if (!key || vaultKeyValues.has(key) || seenValues.has(key)) return false
+            seenValues.add(key)
+            return true
+          })
           const values: NewUserProviderInput = {
             providerId: dto.providerId,
             presetProviderId: dto.presetProviderId ?? null,
@@ -582,7 +640,8 @@ class ProviderService {
             defaultChatEndpoint,
             apiKeys: encodeProviderApiKeys(dto.providerId, dto.apiKeys ?? []),
             authConfig: encodeProviderAuthConfig(dto.providerId, dto.authConfig ?? null),
-            providerSettings: sanitizedProviderSettings ?? null,
+            providerSettings:
+              withLocalAiCredentialBindings(sanitizedProviderSettings, bindableKeys, dto.endpointConfigs) ?? null,
             isEnabled: false
           }
           return insertWithOrderKey(tx, userProviderTable, values, {
@@ -733,7 +792,10 @@ class ProviderService {
   }
 
   batchUpsertTx(tx: Pick<DbType, 'select' | 'insert'>, providers: NewUserProviderInput[]): number {
-    const existing = tx.select({ providerId: userProviderTable.providerId }).from(userProviderTable).all()
+    const existing = tx
+      .select({ providerId: userProviderTable.providerId, apiKeys: userProviderTable.apiKeys })
+      .from(userProviderTable)
+      .all()
     const existingIds = new Set(existing.map((row) => row.providerId))
     const newProviders = providers.filter((provider) => !existingIds.has(provider.providerId))
 
@@ -751,19 +813,46 @@ class ProviderService {
       })
     }
 
-    const preparedProviders = newProviders.map((provider) => ({
-      ...provider,
-      apiKeys: provider.apiKeys ? encodeProviderApiKeys(provider.providerId, provider.apiKeys) : provider.apiKeys,
-      authConfig:
-        provider.authConfig !== undefined
-          ? encodeProviderAuthConfig(provider.providerId, provider.authConfig)
-          : provider.authConfig,
-      providerSettings: withLocalAiCredentialBindings(
-        provider.providerSettings,
-        provider.apiKeys,
-        provider.endpointConfigs
-      )
-    }))
+    const needsVaultScan = newProviders.some(
+      (provider) => provider.providerSettings?.localAi && (provider.apiKeys?.length ?? 0) > 0
+    )
+    const vaultKeyValues = new Set<string>()
+    if (needsVaultScan) {
+      for (const row of existing) {
+        try {
+          for (const entry of decodeProviderApiKeys(row.providerId, row.apiKeys)) {
+            if (entry.key) vaultKeyValues.add(entry.key)
+          }
+        } catch {
+          // Unreadable rows cannot authorize a new origin; fail closed for this scan.
+        }
+      }
+    }
+
+    const preparedProviders = newProviders.map((provider) => {
+      let bindableKeys = provider.apiKeys
+      if (provider.providerSettings?.localAi && provider.apiKeys) {
+        bindableKeys = provider.apiKeys.filter((entry) => {
+          const key = entry.key.trim()
+          if (!key || vaultKeyValues.has(key)) return false
+          vaultKeyValues.add(key)
+          return true
+        })
+      }
+      return {
+        ...provider,
+        apiKeys: provider.apiKeys ? encodeProviderApiKeys(provider.providerId, provider.apiKeys) : provider.apiKeys,
+        authConfig:
+          provider.authConfig !== undefined
+            ? encodeProviderAuthConfig(provider.providerId, provider.authConfig)
+            : provider.authConfig,
+        providerSettings: withLocalAiCredentialBindings(
+          provider.providerSettings,
+          bindableKeys,
+          provider.endpointConfigs
+        )
+      }
+    })
     insertManyWithOrderKey(tx, userProviderTable, preparedProviders, {
       pkColumn: userProviderTable.providerId
     })
@@ -870,8 +959,11 @@ class ProviderService {
   addApiKey(providerId: string, key: string, label?: string): Provider {
     assertManagedCherryProviderMutationAllowed(providerId, `add API key to provider ${providerId}`)
 
-    const db = application.get('DbService').getDb()
-    const { provider, added } = db.transaction((tx) => {
+    const keyValue = key.trim()
+    if (!keyValue) {
+      throw DataApiErrorFactory.validation({ key: ['API key cannot be empty'] })
+    }
+    const { provider, added } = application.get('DbService').withWriteTx((tx) => {
       const [row] = tx
         .select()
         .from(userProviderTable)
@@ -883,25 +975,32 @@ class ProviderService {
 
       const existingKeys = decodeProviderApiKeys(providerId, row.apiKeys)
 
-      // Skip if key value already exists
-      if (existingKeys.some((k) => k.key === key)) {
+      // Resending an existing value (including its redacted display form) must
+      // never refresh or widen its main-owned origin binding.
+      if (existingKeys.some((k) => k.key === keyValue || maskApiKeyForDisplay(k.key) === keyValue)) {
         return { provider: rowToRuntimeProvider(row), added: false }
+      }
+      if (isRedactedApiKeyDisplay(keyValue)) {
+        throw DataApiErrorFactory.validation({ key: ['API key cannot be empty'] })
       }
 
       const newEntry = {
         id: uuidv4(),
-        key,
+        key: keyValue,
         ...(label ? { label } : {}),
         isEnabled: true
       }
 
       const updatedKeys = [...existingKeys, newEntry]
       const nextProviderSettings = row.providerSettings?.localAi
-        ? withLocalAiCredentialBinding(
-            row.providerSettings,
-            newEntry.id,
-            collectLocalAiAuthorizedOrigins(row.endpointConfigs)
-          )
+        ? buildNextLocalAiProviderSettings({
+            settings: row.providerSettings,
+            existingKeys,
+            nextKeys: updatedKeys,
+            preservedKeyIds: new Set(existingKeys.map((entry) => entry.id)),
+            endpointConfigs: row.endpointConfigs,
+            otherVaultKeyValues: collectVaultApiKeyValues(tx, { excludeProviderId: providerId })
+          })
         : row.providerSettings
 
       const [updated] = tx
@@ -929,11 +1028,10 @@ class ProviderService {
   /**
    * Replace the full API key list via the dedicated API-key resource.
    */
-  replaceApiKeys(providerId: string, apiKeys: ApiKeyEntry[]): Provider {
+  replaceApiKeys(providerId: string, apiKeys: ApiKeyMutationEntry[]): Provider {
     assertManagedCherryProviderMutationAllowed(providerId, `replace API keys for provider ${providerId}`)
 
-    const db = application.get('DbService').getDb()
-    const provider = db.transaction((tx) => {
+    const provider = application.get('DbService').withWriteTx((tx) => {
       const [current] = tx
         .select()
         .from(userProviderTable)
@@ -943,15 +1041,100 @@ class ProviderService {
 
       assertProviderAvailable(current, providerId)
 
-      const normalizedApiKeys = normalizeApiKeyEntries(apiKeys)
-      const nextProviderSettings = current.providerSettings?.localAi
-        ? withLocalAiCredentialBindings(current.providerSettings, normalizedApiKeys, current.endpointConfigs)
+      const existingKeys = decodeProviderApiKeys(providerId, current.apiKeys)
+      const existingById = new Map(existingKeys.map((entry) => [entry.id, entry]))
+      const hasLocalAiSettings = Boolean(current.providerSettings?.localAi)
+      const otherVaultKeyValues = hasLocalAiSettings
+        ? collectVaultApiKeyValues(tx, { excludeProviderId: providerId })
+        : new Set<string>()
+      const seenKeys = new Set<string>()
+      const seenIds = new Set<string>()
+      const preservedKeyIds = new Set<string>()
+      const authorizedOriginsByKeyId = new Map<string, string[]>()
+      const normalizedApiKeys: ApiKeyEntry[] = []
+
+      for (const input of apiKeys) {
+        if (seenIds.has(input.id)) {
+          throw DataApiErrorFactory.conflict('API key id already exists', 'API key')
+        }
+        seenIds.add(input.id)
+
+        const existing = existingById.get(input.id)
+        const trimmedKey = input.key !== undefined ? input.key.trim() : undefined
+        if (input.key !== undefined && !trimmedKey) {
+          throw DataApiErrorFactory.validation({ key: ['API key cannot be empty'] })
+        }
+
+        let keyValue: string
+        let preserved = false
+        if (
+          existing &&
+          (trimmedKey === undefined || trimmedKey === existing.key || trimmedKey === maskApiKeyForDisplay(existing.key))
+        ) {
+          keyValue = existing.key
+          preserved = true
+        } else {
+          if (trimmedKey === undefined) {
+            throw DataApiErrorFactory.validation({ key: ['API key cannot be empty'] })
+          }
+          if (isRedactedApiKeyDisplay(trimmedKey)) {
+            throw DataApiErrorFactory.validation({ key: ['API key cannot be empty'] })
+          }
+          for (const other of existingKeys) {
+            if (other.id === input.id) continue
+            if (trimmedKey === other.key || trimmedKey === maskApiKeyForDisplay(other.key)) {
+              throw DataApiErrorFactory.conflict('API key already exists', 'API key')
+            }
+          }
+          keyValue = trimmedKey
+        }
+
+        if (seenKeys.has(keyValue)) {
+          throw DataApiErrorFactory.conflict('API key already exists', 'API key')
+        }
+        seenKeys.add(keyValue)
+
+        if (preserved) {
+          preservedKeyIds.add(input.id)
+          if (input.originAuthorization !== undefined && hasLocalAiSettings) {
+            const origins = consumeOriginAuthorizationForExistingKey({
+              token: input.originAuthorization,
+              providerId,
+              keyId: input.id,
+              secret: keyValue
+            })
+            if (origins) authorizedOriginsByKeyId.set(input.id, origins)
+          }
+        } else if (input.originAuthorization !== undefined && hasLocalAiSettings) {
+          throw DataApiErrorFactory.validation({
+            originAuthorization: ['La autorización de origen no es válida, expiró o ya fue utilizada']
+          })
+        }
+
+        normalizedApiKeys.push({
+          id: input.id,
+          key: keyValue,
+          ...(input.label ? { label: input.label } : {}),
+          isEnabled: input.isEnabled
+        })
+      }
+
+      const nextProviderSettings = hasLocalAiSettings
+        ? buildNextLocalAiProviderSettings({
+            settings: current.providerSettings,
+            existingKeys,
+            nextKeys: normalizedApiKeys,
+            preservedKeyIds,
+            endpointConfigs: current.endpointConfigs,
+            otherVaultKeyValues,
+            authorizedOriginsByKeyId
+          })
         : current.providerSettings
       const [row] = tx
         .update(userProviderTable)
         .set({
           apiKeys: encodeProviderApiKeys(providerId, normalizedApiKeys),
-          ...(current.providerSettings?.localAi ? { providerSettings: nextProviderSettings } : {})
+          ...(hasLocalAiSettings ? { providerSettings: nextProviderSettings } : {})
         })
         .where(eq(userProviderTable.providerId, providerId))
         .returning()
@@ -979,12 +1162,12 @@ class ProviderService {
       key?: string
       label?: string
       isEnabled?: boolean
+      originAuthorization?: string
     }
   ): Provider {
     assertManagedCherryProviderMutationAllowed(providerId, `update API key for provider ${providerId}`)
 
-    const db = application.get('DbService').getDb()
-    const provider = db.transaction((tx) => {
+    const provider = application.get('DbService').withWriteTx((tx) => {
       const [row] = tx
         .select()
         .from(userProviderTable)
@@ -1001,13 +1184,44 @@ class ProviderService {
         throw DataApiErrorFactory.notFound('API key', keyId)
       }
 
-      const nextKeyValue = updates.key?.trim()
-      if (updates.key !== undefined && !nextKeyValue) {
+      const existingEntry = existingKeys[keyIndex]
+      const providedKey = updates.key !== undefined ? updates.key.trim() : undefined
+      if (updates.key !== undefined && !providedKey) {
         throw DataApiErrorFactory.validation({ key: ['API key cannot be empty'] })
       }
 
-      if (nextKeyValue && existingKeys.some((entry, index) => index !== keyIndex && entry.key === nextKeyValue)) {
+      const isResubmittedExisting =
+        providedKey !== undefined &&
+        (providedKey === existingEntry.key || providedKey === maskApiKeyForDisplay(existingEntry.key))
+      const rotatesKey = providedKey !== undefined && !isResubmittedExisting
+      if (rotatesKey && isRedactedApiKeyDisplay(providedKey)) {
+        throw DataApiErrorFactory.validation({ key: ['API key cannot be empty'] })
+      }
+      if (
+        rotatesKey &&
+        existingKeys.some(
+          (entry, index) =>
+            index !== keyIndex && (entry.key === providedKey || maskApiKeyForDisplay(entry.key) === providedKey)
+        )
+      ) {
         throw DataApiErrorFactory.conflict('API key already exists', 'API key')
+      }
+
+      const hasLocalAiSettings = Boolean(row.providerSettings?.localAi)
+      const authorizedOriginsByKeyId = new Map<string, string[]>()
+      if (updates.originAuthorization !== undefined && hasLocalAiSettings) {
+        if (rotatesKey) {
+          throw DataApiErrorFactory.validation({
+            originAuthorization: ['La autorización de origen no es válida, expiró o ya fue utilizada']
+          })
+        }
+        const origins = consumeOriginAuthorizationForExistingKey({
+          token: updates.originAuthorization,
+          providerId,
+          keyId,
+          secret: existingEntry.key
+        })
+        if (origins) authorizedOriginsByKeyId.set(keyId, origins)
       }
 
       const updatedKeys = existingKeys.map((entry, index) => {
@@ -1018,7 +1232,7 @@ class ProviderService {
         const updatedEntry = {
           ...entry,
           ...(updates.isEnabled !== undefined ? { isEnabled: updates.isEnabled } : {}),
-          ...(nextKeyValue ? { key: nextKeyValue } : {})
+          ...(rotatesKey ? { key: providedKey } : {})
         }
 
         if (updates.label !== undefined) {
@@ -1032,21 +1246,26 @@ class ProviderService {
         return updatedEntry
       })
 
-      const nextProviderSettings =
-        updates.key !== undefined && row.providerSettings?.localAi
-          ? withLocalAiCredentialBinding(
-              row.providerSettings,
-              keyId,
-              collectLocalAiAuthorizedOrigins(row.endpointConfigs)
-            )
-          : row.providerSettings
+      const preservedKeyIds = new Set(existingKeys.filter((entry) => entry.id !== keyId).map((entry) => entry.id))
+      if (!rotatesKey) preservedKeyIds.add(keyId)
+      const nextProviderSettings = hasLocalAiSettings
+        ? buildNextLocalAiProviderSettings({
+            settings: row.providerSettings,
+            existingKeys,
+            nextKeys: updatedKeys,
+            preservedKeyIds,
+            endpointConfigs: row.endpointConfigs,
+            otherVaultKeyValues: rotatesKey
+              ? collectVaultApiKeyValues(tx, { excludeProviderId: providerId })
+              : new Set<string>(),
+            authorizedOriginsByKeyId
+          })
+        : row.providerSettings
       const [updated] = tx
         .update(userProviderTable)
         .set({
           apiKeys: encodeProviderApiKeys(providerId, updatedKeys),
-          ...(updates.key !== undefined && row.providerSettings?.localAi
-            ? { providerSettings: nextProviderSettings }
-            : {})
+          ...(hasLocalAiSettings ? { providerSettings: nextProviderSettings } : {})
         })
         .where(eq(userProviderTable.providerId, providerId))
         .returning()
@@ -1066,8 +1285,7 @@ class ProviderService {
   deleteApiKey(providerId: string, keyId: string): Provider {
     assertManagedCherryProviderMutationAllowed(providerId, `delete API key from provider ${providerId}`)
 
-    const db = application.get('DbService').getDb()
-    const provider = db.transaction((tx) => {
+    const provider = application.get('DbService').withWriteTx((tx) => {
       const [row] = tx
         .select()
         .from(userProviderTable)

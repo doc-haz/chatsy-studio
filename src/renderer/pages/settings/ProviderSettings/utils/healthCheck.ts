@@ -90,8 +90,10 @@ export async function checkModelWithMultipleKeys(
     credentials.map(async (credential) => {
       signal?.throwIfAborted()
       try {
-        const apiKey = credential.kind === 'api-key' ? credential.entry.key : credential.key
-        const { latency } = await checkApi(model.id, { apiKey, timeout, signal })
+        const { latency } =
+          credential.kind === 'api-key'
+            ? await checkApi(model.id, { apiKeyId: credential.entry.id, timeout, signal })
+            : await checkApi(model.id, { apiKey: credential.key, timeout, signal })
         return {
           kind: 'ok',
           credential,
@@ -232,11 +234,12 @@ export function summarizeHealthResults(results: ModelWithStatus[], providerName?
  */
 export async function checkApi(
   uniqueModelId: UniqueModelId,
-  options?: { apiKey?: string; timeout?: number; signal?: AbortSignal }
+  options?: { apiKey?: string; apiKeyId?: string; timeout?: number; signal?: AbortSignal }
 ): Promise<{ latency: number }> {
   options?.signal?.throwIfAborted()
   return await ipcApi.request('ai.provider.model.check', {
-    apiKeyOverride: options?.apiKey,
+    ...(options?.apiKey !== undefined ? { apiKeyOverride: options.apiKey } : {}),
+    ...(options?.apiKeyId !== undefined ? { apiKeyId: options.apiKeyId } : {}),
     uniqueModelId,
     timeout: options?.timeout ?? 15000
   })

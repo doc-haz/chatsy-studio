@@ -1,7 +1,8 @@
 import { getAdapter } from '@shared/cliConfig'
 import type { CliConfigConnection } from '@shared/cliConfig'
-import { normalizeUrl } from '@shared/cliConfig'
+import { CLI_CONFIG_REDACTED_API_KEY, normalizeUrl } from '@shared/cliConfig'
 import type { ApiKeyEntry, Provider } from '@shared/data/types/provider'
+import { maskApiKey } from '@shared/utils/api'
 
 function providerBaseUrls(provider: Provider, cliTool: string): string[] {
   const adapter = getAdapter(cliTool)
@@ -43,7 +44,9 @@ export function cliConfigConnectionMatchesProvider(
 
   const validKeys = new Set<string>()
   for (const entry of apiKeys) {
-    if (entry.isEnabled) validKeys.add(entry.key)
+    if (entry.isEnabled) validKeys.add(maskApiKey(entry.key))
   }
-  return validKeys.size === 0 ? true : validKeys.has(connection.apiKey)
+  if (validKeys.size === 0) return true
+  if (connection.apiKey === CLI_CONFIG_REDACTED_API_KEY) return true
+  return validKeys.has(maskApiKey(connection.apiKey))
 }

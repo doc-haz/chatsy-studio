@@ -452,6 +452,8 @@ export const aiRequestSchemas = {
     input: z.strictObject({
       ...aiRequestShape,
       apiKeyOverride: z.string().optional(),
+      /** Stored key selected by the health check; main resolves it without exposing the secret. */
+      apiKeyId: z.string().min(1).optional(),
       timeout: z.number().optional()
     }),
     output: z.object({ latency: z.number() })

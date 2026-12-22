@@ -24,6 +24,7 @@ import type {
 
 import { buildLocalAiAttemptFact, emitLocalAiAttemptFact } from './attemptFacts'
 import { computeEndpointFingerprint, listCapabilityEvidence, recordCapabilityEvidence } from './capabilityEvidence'
+import { issueLocalAiCredentialOriginAuthorization } from './credentialOriginAuthorization'
 import { discoverLocalAiModels, type LocalAiModelDescriptor } from './discovery'
 import { LocalAiTransportError, toLocalAiError } from './errors'
 import {
@@ -179,6 +180,26 @@ function fingerprintAuthHeaders(headers: Record<string, string>): string {
 function purgeExpiredGenerationReceipts(nowMs: number): void {
   for (const [token, receipt] of generationReceipts) {
     if (receipt.expiresAtMs <= nowMs) generationReceipts.delete(token)
+  }
+}
+
+function issueOriginAuthorizationForExplicitSecret(input: {
+  readonly providerId?: string
+  readonly origin: string
+  readonly secret?: string
+}): string | undefined {
+  if (!input.providerId || !input.secret) return undefined
+  try {
+    const storedEntry = providerService.getApiKeys(input.providerId).find((entry) => entry.key === input.secret)
+    if (!storedEntry) return undefined
+    return issueLocalAiCredentialOriginAuthorization({
+      providerId: input.providerId,
+      keyId: storedEntry.id,
+      origins: [input.origin],
+      secret: input.secret
+    })
+  } catch {
+    return undefined
   }
 }
 
@@ -557,6 +578,11 @@ export const localAiService = {
         }),
         input.observer ?? noopProviderAttemptObserver
       )
+      const credentialOriginAuthorization = issueOriginAuthorizationForExplicitSecret({
+        providerId: input.existingProviderId,
+        origin: classification.origin,
+        secret: auth.secret
+      })
       return {
         ok: true as const,
         origin: classification.origin,
@@ -565,6 +591,7 @@ export const localAiService = {
           classification.transportClass === 'lan' ? ('allowed_granted_origin' as const) : classification.decision,
         latencyMs,
         models: descriptors.map(toPublicDescriptor),
+        ...(credentialOriginAuthorization ? { credentialOriginAuthorization } : {}),
         protocolCandidates: [
           {
             protocol: suggestedProtocol,
@@ -749,6 +776,13 @@ export const localAiService = {
             streamingObserved
           })
         : undefined
+      const credentialOriginAuthorization = completed
+        ? issueOriginAuthorizationForExplicitSecret({
+            providerId: input.existingProviderId,
+            origin: classification.origin,
+            secret: auth.secret
+          })
+        : undefined
       emitLocalAiAttemptFact(
         buildLocalAiAttemptFact({
           providerInstanceAlias: input.existingProviderId ?? 'local-ai-draft',
@@ -774,7 +808,8 @@ export const localAiService = {
           classification.transportClass === 'same_device'
             ? ('allowed_loopback' as const)
             : ('allowed_granted_origin' as const),
-        ...(generationReceipt ? { generationReceipt } : {})
+        ...(generationReceipt ? { generationReceipt } : {}),
+        ...(credentialOriginAuthorization ? { credentialOriginAuthorization } : {})
       }
     } catch (error) {
       const failure = errorResult(error, 'No fue posible completar la prueba de generación')

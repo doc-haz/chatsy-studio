@@ -40,7 +40,12 @@ const fetchUrlsRequestSchema: z.ZodType<WebSearchFetchUrlsRequest> = z.object({
 // ── Request: renderer→main calls (zod values, always parsed) ──
 export const webSearchRequestSchemas = {
   'web_search.search_keywords': defineRoute({ input: searchKeywordsRequestSchema, output: z.void() }),
-  'web_search.fetch_urls': defineRoute({ input: fetchUrlsRequestSchema, output: z.void() })
+  'web_search.fetch_urls': defineRoute({ input: fetchUrlsRequestSchema, output: z.void() }),
+  /** Copy enabled model-provider keys into web-search overrides inside main. */
+  'web_search.sync_provider_api_keys': defineRoute({
+    input: z.object({ providerId: WebSearchProviderIdSchema }),
+    output: z.void()
+  })
 }
 
 export type WebSearchEventSchemas = {

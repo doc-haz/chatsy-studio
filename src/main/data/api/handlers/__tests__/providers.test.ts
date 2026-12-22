@@ -145,10 +145,10 @@ describe('providerHandlers', () => {
   })
 
   describe('/providers/:providerId/api-keys', () => {
-    it('returns all api keys so settings edits preserve disabled entries', async () => {
+    it('returns all redacted api keys so settings edits preserve disabled entries', async () => {
       const keys = [
-        { id: 'enabled-key', key: 'sk-enabled', isEnabled: true },
-        { id: 'disabled-key', key: 'sk-disabled', isEnabled: false, label: 'Backup' }
+        { id: 'enabled-key', key: 'sk-enabled-secret', isEnabled: true },
+        { id: 'disabled-key', key: 'short', isEnabled: false, label: 'Backup' }
       ]
       getApiKeysMock.mockReturnValueOnce(keys)
 
@@ -157,11 +157,18 @@ describe('providerHandlers', () => {
       } as never)
 
       expect(getApiKeysMock).toHaveBeenCalledWith('openai', {})
-      expect(result).toEqual({ keys })
+      expect(result).toEqual({
+        keys: [
+          { id: 'enabled-key', key: 'sk****cret', isEnabled: true },
+          { id: 'disabled-key', key: '••••••••', isEnabled: false, label: 'Backup' }
+        ]
+      })
+      expect(JSON.stringify(result)).not.toContain('sk-enabled-secret')
+      expect(JSON.stringify(result)).not.toContain('short')
     })
 
     it('forwards ?enabled=true to the service so callers can request enabled keys only', async () => {
-      const enabledKeys = [{ id: 'enabled-key', key: 'sk-enabled', isEnabled: true }]
+      const enabledKeys = [{ id: 'enabled-key', key: 'sk-enabled-secret', isEnabled: true }]
       getApiKeysMock.mockReturnValueOnce(enabledKeys)
 
       const result = await providerHandlers['/providers/:providerId/api-keys'].GET({
@@ -170,7 +177,7 @@ describe('providerHandlers', () => {
       })
 
       expect(getApiKeysMock).toHaveBeenCalledWith('openai', { enabled: true })
-      expect(result).toEqual({ keys: enabledKeys })
+      expect(result).toEqual({ keys: [{ id: 'enabled-key', key: 'sk****cret', isEnabled: true }] })
     })
 
     it('replaces API keys through the dedicated api-keys resource', async () => {
@@ -306,7 +313,7 @@ describe('providerHandlers', () => {
 
   describe('/providers/:providerId/api-keys/:keyId', () => {
     it('updates one API key by ID', async () => {
-      const updated = { id: 'openai', apiKeys: [{ id: 'key-a', key: 'sk-new', isEnabled: false }] }
+      const updated = { id: 'openai', apiKeys: [{ id: 'key-a', isEnabled: false }] }
       updateApiKeyMock.mockResolvedValueOnce(updated)
 
       const result = await providerHandlers['/providers/:providerId/api-keys/:keyId'].PATCH({
@@ -316,6 +323,18 @@ describe('providerHandlers', () => {
 
       expect(updateApiKeyMock).toHaveBeenCalledWith('openai', 'key-a', { key: 'sk-new', isEnabled: false })
       expect(result).toBe(updated)
+    })
+
+    it('forwards optional origin authorization without exposing secrets', async () => {
+      const updated = { id: 'local', apiKeys: [{ id: 'key-a', isEnabled: true }] }
+      updateApiKeyMock.mockResolvedValueOnce(updated)
+
+      await providerHandlers['/providers/:providerId/api-keys/:keyId'].PATCH({
+        params: { providerId: 'local', keyId: 'key-a' },
+        body: { originAuthorization: 'single-use-token' }
+      })
+
+      expect(updateApiKeyMock).toHaveBeenCalledWith('local', 'key-a', { originAuthorization: 'single-use-token' })
     })
 
     it('rejects invalid API key updates before calling the service', async () => {

@@ -46,6 +46,21 @@ export function maskApiKey(key: string): string {
   return key.length > 8 ? `${key.slice(0, 2)}****${key.slice(-4)}` : key
 }
 
+/** Redacted marker safe to send to the renderer; never contains the full secret. */
+export const REDACTED_API_KEY = '••••••••'
+
+/** Mask a credential for renderer display without ever returning short keys verbatim. */
+export function maskApiKeyForDisplay(key: string): string {
+  if (!key) return ''
+  const masked = maskApiKey(key)
+  return masked === key ? REDACTED_API_KEY : masked
+}
+
+/** Whether a renderer-provided value is one of the redacted display forms. */
+export function isRedactedApiKeyDisplay(value: string): boolean {
+  return value === REDACTED_API_KEY || (value.length > 8 && value.slice(2, 6) === '****')
+}
+
 /**
  * Joins API keys into the comma-separated input format accepted by splitApiKeyString.
  */

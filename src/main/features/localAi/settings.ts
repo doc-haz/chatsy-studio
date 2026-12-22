@@ -351,4 +351,24 @@ export function withLocalAiCredentialBindings(
   return { ...settings, localAi }
 }
 
+/** Replace the complete per-key origin binding map with main-computed bindings. */
+export function withLocalAiCredentialBindingMap(
+  settings: ProviderSettings | null | undefined,
+  bindings: Record<string, readonly string[]> | undefined
+): ProviderSettings | null | undefined {
+  if (!settings?.localAi) return settings
+  const localAi: LocalAiProviderSettings = { ...settings.localAi }
+  const normalized = Object.fromEntries(
+    Object.entries(bindings ?? {})
+      .filter(([keyId, origins]) => keyId.length > 0 && origins.length > 0)
+      .map(([keyId, origins]) => [keyId, [...new Set(origins)].sort()])
+  )
+  if (Object.keys(normalized).length > 0) {
+    localAi.credentialOriginBindings = normalized
+  } else {
+    delete localAi.credentialOriginBindings
+  }
+  return { ...settings, localAi }
+}
+
 export const LOCAL_AI_DEFAULTS = LOCAL_AI_DEFAULT_TIMEOUTS

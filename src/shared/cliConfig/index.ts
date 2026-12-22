@@ -18,6 +18,7 @@ export {
   OPEN_CODE_PERMISSION_MODES,
   QWEN_APPROVAL_MODES
 } from './permissionModes'
+export { CLI_CONFIG_REDACTED_API_KEY } from './constants'
 export {
   CHERRY_PROVIDER_PREFIX,
   CLAUDE_SETTINGS_PATH,

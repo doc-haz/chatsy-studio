@@ -21,6 +21,7 @@ import {
   UpdateProviderSchema
 } from '@shared/data/api/schemas/providers'
 import type { HandlersFor } from '@shared/data/api/types'
+import { maskApiKeyForDisplay } from '@shared/utils/api'
 
 export const providerHandlers: HandlersFor<ProviderSchemas> = {
   '/providers': {
@@ -54,7 +55,9 @@ export const providerHandlers: HandlersFor<ProviderSchemas> = {
   '/providers/:providerId/api-keys': {
     GET: async ({ params, query }) => {
       const parsed = ListProviderApiKeysQuerySchema.parse(query ?? {})
-      const keys = providerService.getApiKeys(params.providerId, parsed)
+      const keys = providerService
+        .getApiKeys(params.providerId, parsed)
+        .map((entry) => ({ ...entry, key: maskApiKeyForDisplay(entry.key) }))
       return { keys }
     },
 

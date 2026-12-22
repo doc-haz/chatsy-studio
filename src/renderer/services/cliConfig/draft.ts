@@ -2,7 +2,12 @@ import { dataApiService } from '@data/DataApiService'
 import { loggerService } from '@logger'
 import { ipcApi } from '@renderer/ipc'
 import { getCliConfigTargets, isFileConfiguredCli } from '@shared/cliConfig'
-import { getAdapter, resolveCliConfigOptionChanges, sanitizeCliConfigBlob } from '@shared/cliConfig'
+import {
+  CLI_CONFIG_REDACTED_API_KEY,
+  getAdapter,
+  resolveCliConfigOptionChanges,
+  sanitizeCliConfigBlob
+} from '@shared/cliConfig'
 import { makeDraftFile, readDraftFileText, validateCliConfigDraftForWrite } from '@shared/cliConfig'
 import type {
   CliConfigDraftBuildArgs,
@@ -11,10 +16,10 @@ import type {
   CliConfigWriteArgs,
   ResolvedCliConfigContext
 } from '@shared/cliConfig'
-import { firstApiKey } from '@shared/cliConfig'
 import { isUniqueModelId, type Model, parseUniqueModelId, type UniqueModelId } from '@shared/data/types/model'
 import type { ApiKeyEntry, Provider } from '@shared/data/types/provider'
 import { CodeCli, normalizeDeepSeekHarnessSettings } from '@shared/types/codeCli'
+import { isRedactedApiKeyDisplay } from '@shared/utils/api'
 import { formatGatewayModelId } from '@shared/utils/apiGateway'
 import { isOllamaProvider, OLLAMA_PLACEHOLDER_AUTH_TOKEN } from '@shared/utils/provider'
 
@@ -47,7 +52,11 @@ const OLLAMA_FALLBACK_TOOLS: string[] = [
   CodeCli.MINIMAX_CODE
 ]
 
-async function resolveContext(args: CliConfigWriteArgs): Promise<ResolvedCliConfigContext | null> {
+interface RendererCliConfigContext extends ResolvedCliConfigContext {
+  readonly apiKeyRef?: { readonly providerId: string; readonly keyId: string }
+}
+
+async function resolveContext(args: CliConfigWriteArgs): Promise<RendererCliConfigContext | null> {
   if (!isModelConfiguredCli(args.cliTool)) return null
   if (!isUniqueModelId(args.modelId)) {
     throw new Error(`Invalid model id: ${args.modelId}`)
@@ -93,7 +102,11 @@ async function resolveContext(args: CliConfigWriteArgs): Promise<ResolvedCliConf
     throw new Error(`Provider not found: ${providerId}`)
   }
 
-  const apiKey = firstApiKey(apiKeysRes?.keys)
+  const selectedEntry = apiKeysRes?.keys?.find((entry) => entry.isEnabled)
+  const storedApiKey = selectedEntry?.key ?? ''
+  const redacted = storedApiKey.length > 0 && isRedactedApiKeyDisplay(storedApiKey)
+  const apiKey = redacted ? CLI_CONFIG_REDACTED_API_KEY : storedApiKey
+  const apiKeyRef = redacted && selectedEntry ? { providerId, keyId: selectedEntry.id } : undefined
   // Keyless local servers (authOptional, e.g. Ollama, oMLX) need no real credential,
   // but the CLI SDKs still require a non-empty auth token — same per-provider
   // stand-in OpenClaw injects. Ollama-endpoint custom providers keep the
@@ -109,6 +122,7 @@ async function resolveContext(args: CliConfigWriteArgs): Promise<ResolvedCliConf
   return {
     provider,
     apiKey: effectiveApiKey,
+    ...(apiKeyRef ? { apiKeyRef } : {}),
     model: modelRecord?.apiModelId ?? model,
     modelLabel: modelRecord?.name ?? model,
     modelRecord,
@@ -180,6 +194,7 @@ export async function writeCliConfigDraft(args: {
     return
   }
   let files = args.files
+  let apiKeyRef: { readonly providerId: string; readonly keyId: string } | undefined
   if (args.modelId) {
     const writeArgs: CliConfigDraftBuildArgs = {
       cliTool: args.cliTool,
@@ -191,6 +206,7 @@ export async function writeCliConfigDraft(args: {
     }
     const context = await resolveContext(writeArgs)
     if (!context) return
+    apiKeyRef = context.apiKeyRef
     assertCliConfigCredentials(args.cliTool, context)
     // Gateway: always rebuild so the freshly-resolved gateway key/model is (re)injected — the preview
     // draft may carry a stale/empty key built before the gateway started. Passing `args.files` as the
@@ -209,7 +225,8 @@ export async function writeCliConfigDraft(args: {
   }
   const result = await ipcApi.request('code_cli.write_config', {
     cliTool: args.cliTool,
-    files: files.map(({ target, content }) => ({ target, content }))
+    files: files.map(({ target, content }) => ({ target, content })),
+    ...(apiKeyRef ? { apiKeyRef } : {})
   })
   if (!result.success) {
     throw new Error(result.message)

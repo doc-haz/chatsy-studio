@@ -1,4 +1,6 @@
+import { application } from '@application'
 import { isWebSearchError } from '@cherrystudio/web-search'
+import { providerService } from '@data/services/ProviderService'
 import { webSearchService } from '@main/services/webSearch'
 import { IpcError } from '@shared/ipc/errors/IpcError'
 import { webSearchErrorCodes } from '@shared/ipc/errors/webSearch'
@@ -34,5 +36,17 @@ export const webSearchHandlers: IpcHandlersFor<typeof webSearchRequestSchemas> =
       }
       throw error
     }
+  },
+  'web_search.sync_provider_api_keys': async ({ providerId }) => {
+    const preferences = application.get('PreferenceService')
+    const overrides = preferences.get('chat.web_search.provider_overrides') ?? {}
+    const apiKeys = providerService
+      .getApiKeys(providerId, { enabled: true })
+      .map((entry) => entry.key.trim())
+      .filter(Boolean)
+    await preferences.set('chat.web_search.provider_overrides', {
+      ...overrides,
+      [providerId]: { ...overrides[providerId], apiKeys }
+    })
   }
 }

@@ -126,6 +126,8 @@ export const localAiRequestSchemas = {
         decision: NetworkPolicyDecisionSchema,
         latencyMs: z.number().nonnegative(),
         models: z.array(modelDescriptorSchema),
+        /** Single-use, short-lived authorization to bind a matching stored key to this origin. */
+        credentialOriginAuthorization: z.string().min(1).max(512).optional(),
         protocolCandidates: z.array(
           z.object({
             protocol: localAiEndpointTypeSchema,
@@ -160,7 +162,9 @@ export const localAiRequestSchemas = {
         transportClass: NetworkTransportClassSchema,
         decision: NetworkPolicyDecisionSchema,
         /** Single-use, short-lived receipt issued by main only when completed. */
-        generationReceipt: z.string().min(1).max(256).optional()
+        generationReceipt: z.string().min(1).max(256).optional(),
+        /** Single-use, short-lived authorization to bind a matching stored key to this origin. */
+        credentialOriginAuthorization: z.string().min(1).max(512).optional()
       }),
       negativeResultSchema
     ])

@@ -26,6 +26,7 @@ import {
   SettingSubtitle
 } from '@renderer/components/SettingsPrimitives'
 import type { WebSearchBasicAuthPatch } from '@renderer/hooks/useWebSearch'
+import { ipcApi } from '@renderer/ipc'
 import {
   settingsControlClasses,
   settingsFlatDividerClassName,
@@ -47,6 +48,7 @@ import type {
   WebSearchProviderOverride,
   WebSearchProviderOverrides
 } from '@shared/data/preference/preferenceTypes'
+import { isRedactedApiKeyDisplay } from '@shared/utils/api'
 
 import { useWebSearchPersist } from '../hooks/useWebSearchPersist'
 import { useWebSearchProviderCheck } from '../hooks/useWebSearchProviderCheck'
@@ -176,6 +178,10 @@ export const WebSearchProviderSetting: FC<Props> = ({
     () => llmProviderApiKeyEntries?.keys.map(({ key }) => key) ?? [],
     [llmProviderApiKeyEntries]
   )
+  const llmProviderKeysAreRedacted = useMemo(
+    () => llmProviderApiKeys.some((key) => isRedactedApiKeyDisplay(key)),
+    [llmProviderApiKeys]
+  )
   const showApiKeySettings =
     provider.type === 'api' && provider.id !== 'fetch' && provider.id !== 'searxng' && provider.id !== 'duckduckgo'
   const showInlineApiKeySettings = showApiKeySettings && !usesLlmProviderApiKey
@@ -298,6 +304,20 @@ export const WebSearchProviderSetting: FC<Props> = ({
   }
 
   const syncApiKeysFromLlmProvider = async () => {
+    if (llmProviderKeysAreRedacted) {
+      const saved = await persist(
+        () => ipcApi.request('web_search.sync_provider_api_keys', { providerId: provider.id }),
+        'Failed to sync web search API keys from model provider'
+      )
+      if (!saved.ok) {
+        return
+      }
+      setApiKeysInput(apiKeysToInput(llmProviderApiKeys))
+      setApiKeysBaseline(apiKeysToSignature(llmProviderApiKeys))
+      toast.success(t('settings.tool.websearch.sync_provider_api_keys_success'))
+      return
+    }
+
     const saved = await persist(
       () => onSetApiKeys(provider.id, llmProviderApiKeys),
       'Failed to sync web search API keys from model provider'

@@ -4,7 +4,7 @@ import { parse as parseYaml } from 'yaml'
 
 import { dataApiService } from '@data/DataApiService'
 import type { CliConfigTarget, CliConfigWriteFile } from '@shared/cliConfig'
-import { CLI_CONFIG_FILE_SPECS } from '@shared/cliConfig'
+import { CLI_CONFIG_FILE_SPECS, CLI_CONFIG_REDACTED_API_KEY } from '@shared/cliConfig'
 import type { ApiKeyEntry, Provider } from '@shared/data/types/provider'
 import { CLI_API_GATEWAY_PROVIDER_ID, CodeCli } from '@shared/types/codeCli'
 
@@ -151,6 +151,30 @@ describe('writeCliConfigDraft', () => {
     await expect(writeCliConfigDraft({ cliTool: CodeCli.CLAUDE_CODE, modelId: 'ghost::claude-4' })).rejects.toThrow(
       /Provider not found/
     )
+  })
+
+  it('writes redacted API-key drafts through a placeholder resolved by main', async () => {
+    mockGet({
+      '/providers/deepseek': () => openaiCompatProvider,
+      '/providers/deepseek/api-keys': () => ({ keys: [{ id: 'k1', key: 'sk****cret', isEnabled: true }] }),
+      '/models/': () => null
+    })
+
+    await writeCliConfigDraft({ cliTool: CodeCli.HERMES, modelId: 'deepseek::hermes-3' })
+
+    expect(mocks.request).toHaveBeenCalledWith('code_cli.write_config', {
+      cliTool: CodeCli.HERMES,
+      apiKeyRef: { providerId: 'deepseek', keyId: 'k1' },
+      files: [
+        { target: 'hermes-config', content: expect.any(String) },
+        { target: 'hermes-env', content: expect.any(String) }
+      ]
+    })
+    const files = vi.mocked(mocks.request).mock.calls.at(-1)?.[1].files as CliConfigWriteFile[]
+    expect(files.map((file) => ('content' in file ? file.content : '')).join('\n')).toContain(
+      CLI_CONFIG_REDACTED_API_KEY
+    )
+    expect(files.map((file) => ('content' in file ? file.content : '')).join('\n')).not.toContain('sk****cret')
   })
 
   it('writes Hermes custom-runtime metadata separately from the API key', async () => {

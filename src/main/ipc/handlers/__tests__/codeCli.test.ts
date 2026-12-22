@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { application } from '@application'
+import { providerService } from '@data/services/ProviderService'
+import { CLI_CONFIG_REDACTED_API_KEY } from '@shared/cliConfig'
 import { codeCliRequestSchemas } from '@shared/ipc/schemas/codeCli'
 import { CodeCli } from '@shared/types/codeCli'
 
@@ -57,6 +59,51 @@ describe('codeCliHandlers', () => {
         success: false,
         message: 'disk full'
       })
+    })
+
+    it('substitutes the redacted CLI placeholder from the selected stored key in main', async () => {
+      const getApiKeysSpy = vi
+        .spyOn(providerService, 'getApiKeys')
+        .mockReturnValue([{ id: 'k1', key: 'sk-stored-cli-key', isEnabled: true }])
+      codeCliService.writeConfigFiles.mockResolvedValue(undefined)
+      try {
+        await expect(
+          codeCliHandlers['code_cli.write_config'](
+            {
+              cliTool: CodeCli.OPENAI_CODEX as const,
+              files: [{ target: 'codex-auth' as const, content: `{"key":"${CLI_CONFIG_REDACTED_API_KEY}"}` }],
+              apiKeyRef: { providerId: 'deepseek', keyId: 'k1' }
+            },
+            ctx
+          )
+        ).resolves.toEqual({ success: true })
+        expect(getApiKeysSpy).toHaveBeenCalledWith('deepseek')
+        expect(codeCliService.writeConfigFiles).toHaveBeenCalledWith(
+          expect.objectContaining({
+            files: [{ target: 'codex-auth', content: '{"key":"sk-stored-cli-key"}' }]
+          })
+        )
+      } finally {
+        getApiKeysSpy.mockRestore()
+      }
+    })
+
+    it('fails closed when the CLI placeholder references a missing key', async () => {
+      const getApiKeysSpy = vi.spyOn(providerService, 'getApiKeys').mockReturnValue([])
+      try {
+        const result = await codeCliHandlers['code_cli.write_config'](
+          {
+            cliTool: CodeCli.OPENAI_CODEX as const,
+            files: [{ target: 'codex-auth' as const, content: CLI_CONFIG_REDACTED_API_KEY }],
+            apiKeyRef: { providerId: 'deepseek', keyId: 'missing' }
+          },
+          ctx
+        )
+        expect(result.success).toBe(false)
+        expect(codeCliService.writeConfigFiles).not.toHaveBeenCalled()
+      } finally {
+        getApiKeysSpy.mockRestore()
+      }
     })
   })
 

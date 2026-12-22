@@ -102,6 +102,7 @@ export default function ProviderApiSetupDialog({ providerId, initialStep, onClos
   const [dialogOpen, setDialogOpen] = useState(true)
   const initializedRef = useRef(false)
   const apiKeyInputInitializedRef = useRef(false)
+  const apiKeyEditedRef = useRef(false)
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const persistedModelsRef = useRef(new Map<UniqueModelId, Model>())
   const modelsPersistedRef = useRef(false)
@@ -141,7 +142,7 @@ export default function ProviderApiSetupDialog({ providerId, initialStep, onClos
   const storedApiKey = storedApiKeyEntries.find((entry) => entry.isEnabled)
   const hasStoredApiKey = storedApiKey !== undefined
   const hasOnlyDisabledApiKeys = storedApiKeyEntries.length > 0 && !hasStoredApiKey
-  const verificationApiKey = parseProviderApiKeys(apiKey)[0] || storedApiKey?.key || ''
+  const verificationApiKey = apiKeyEditedRef.current ? parseProviderApiKeys(apiKey)[0] : undefined
   const hasBlockingModelError = error?.kind === 'models' && availableModels.length === 0
   const activeVerificationStep: VerificationStep | null =
     busyState === 'checking' ? 'check' : busyState === 'enabling' ? 'enable' : null
@@ -355,7 +356,7 @@ export default function ProviderApiSetupDialog({ providerId, initialStep, onClos
       setBusyState('checking')
       try {
         await checkApi(probeModel.id, {
-          ...(verificationApiKey ? { apiKey: verificationApiKey } : {}),
+          ...(verificationApiKey !== undefined ? { apiKey: verificationApiKey } : {}),
           timeout: 15000
         })
         probeSucceededModelIdRef.current = probeModel.id
@@ -468,6 +469,7 @@ export default function ProviderApiSetupDialog({ providerId, initialStep, onClos
     modelsPersistedRef.current = false
     probeSucceededModelIdRef.current = null
     setShowApiKey(false)
+    apiKeyEditedRef.current = false
     setApiKey(
       (current) =>
         current || joinApiKeyString(storedApiKeyEntries.filter((entry) => entry.isEnabled).map((entry) => entry.key))
@@ -561,6 +563,7 @@ export default function ProviderApiSetupDialog({ providerId, initialStep, onClos
                     aria-label={t('settings.provider.api_key.label')}
                     onChange={(event) => {
                       apiKeyInputInitializedRef.current = true
+                      apiKeyEditedRef.current = true
                       setApiKey(event.target.value)
                     }}
                     onKeyDown={(event) => {

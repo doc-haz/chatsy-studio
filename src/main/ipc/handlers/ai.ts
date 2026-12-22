@@ -8,6 +8,7 @@ import { agentService } from '@data/services/AgentService'
 import { AgentSessionEditError } from '@data/services/AgentSessionEditError'
 import { AgentSessionForkSourceError } from '@data/services/AgentSessionForkService'
 import { agentSessionService } from '@data/services/AgentSessionService'
+import { providerService } from '@data/services/ProviderService'
 import { temporaryChatService } from '@data/services/TemporaryChatService'
 import { loggerService } from '@logger'
 import { previewAgentConfigChange } from '@main/ai/agents/agentConfigTool'
@@ -32,6 +33,7 @@ import type { ProjectionNotification } from '@shared/ai/messageProjection'
 import { ErrorCode, isDataApiError, isDataApiResourceNotFoundError } from '@shared/data/api/errors'
 import { getSessionWorkingDirectory } from '@shared/data/api/schemas/agentSessions'
 import { JOB_ERROR_CODES } from '@shared/data/api/schemas/jobs'
+import { isUniqueModelId, parseUniqueModelId } from '@shared/data/types/model'
 import { aiErrorCodes } from '@shared/ipc/errors/ai'
 import { IpcError } from '@shared/ipc/errors/IpcError'
 import type { aiRequestSchemas } from '@shared/ipc/schemas/ai'
@@ -256,7 +258,21 @@ export const aiHandlers: IpcHandlersFor<typeof aiRequestSchemas> = {
   'ai.provider.model.list': (request) =>
     exposeAiError('ai.provider.model.list', () => application.get('AiService').listModels(request)),
   'ai.provider.model.check': (request) =>
-    exposeAiError('ai.provider.model.check', () => application.get('AiService').checkModel(request)),
+    exposeAiError('ai.provider.model.check', () => {
+      let resolvedRequest = request
+      if (request.apiKeyId !== undefined) {
+        if (!request.uniqueModelId || !isUniqueModelId(request.uniqueModelId)) {
+          throw new Error('A unique model id is required to resolve a stored API key')
+        }
+        const { providerId } = parseUniqueModelId(request.uniqueModelId)
+        const selected = providerService
+          .getApiKeys(providerId)
+          .find((entry) => entry.id === request.apiKeyId && entry.isEnabled)
+        if (!selected) throw new Error('The selected stored API key is not available')
+        resolvedRequest = { ...request, apiKeyOverride: selected.key }
+      }
+      return application.get('AiService').checkModel(resolvedRequest)
+    }),
 
   // ── Streaming chat — delegate to AiStreamManager, which owns the stream registry. ──
   'ai.stream.open': async (request, { senderId }) => {

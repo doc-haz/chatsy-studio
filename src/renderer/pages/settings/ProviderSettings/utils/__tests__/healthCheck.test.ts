@@ -65,6 +65,23 @@ describe('checkModelWithMultipleKeys', () => {
     })
     expect(results).toEqual([expect.objectContaining({ kind: 'ok', credential, latency: 12 })])
   })
+
+  it('selects stored API keys by id instead of sending redacted values as overrides', async () => {
+    ipcRequestMock.mockResolvedValueOnce({ latency: 5 })
+    const credential = {
+      kind: 'api-key',
+      entry: { id: 'key-1', key: 'sk****mary', label: 'Primary', isEnabled: true }
+    } as const
+
+    const results = await checkModelWithMultipleKeys(createModel('chat', []), [credential], 9000)
+
+    expect(ipcRequestMock).toHaveBeenCalledWith('ai.provider.model.check', {
+      apiKeyId: 'key-1',
+      uniqueModelId: 'openai::chat',
+      timeout: 9000
+    })
+    expect(results[0]).toMatchObject({ kind: 'ok', status: 'success', latency: 5 })
+  })
 })
 
 describe('getModelCheckCredentialPolicy', () => {

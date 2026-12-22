@@ -193,9 +193,18 @@ export const AddProviderApiKeySchema = z.strictObject({
 })
 export type AddProviderApiKeyDto = z.infer<typeof AddProviderApiKeySchema>
 
+/**
+ * PUT /providers/:providerId/api-keys entry. Existing entries may commute with
+ * the redacted display value or omit `key` to preserve the stored credential.
+ */
+export const ReplaceProviderApiKeySchema = ApiKeyEntrySchema.extend({
+  key: z.string().trim().min(1).optional(),
+  originAuthorization: z.string().min(1).max(512).optional()
+})
+
 /** PUT /providers/:providerId/api-keys body */
 export const ReplaceProviderApiKeysSchema = z.strictObject({
-  keys: z.array(ApiKeyEntrySchema)
+  keys: z.array(ReplaceProviderApiKeySchema)
 })
 export type ReplaceProviderApiKeysDto = z.infer<typeof ReplaceProviderApiKeysSchema>
 
@@ -203,7 +212,8 @@ export type ReplaceProviderApiKeysDto = z.infer<typeof ReplaceProviderApiKeysSch
 export const UpdateApiKeySchema = z.strictObject({
   key: z.string().trim().min(1).optional(),
   label: z.string().optional(),
-  isEnabled: z.boolean().optional()
+  isEnabled: z.boolean().optional(),
+  originAuthorization: z.string().min(1).max(512).optional()
 })
 export type UpdateApiKeyDto = z.infer<typeof UpdateApiKeySchema>
 
@@ -258,10 +268,10 @@ export type ProviderSchemas = {
   }
 
   /**
-   * Get API key values for a provider settings editor.
-   * Pass `?enabled=true` to get only enabled keys (e.g. for runtime / rotation
-   * consumers); omit it to get all keys (for the management UI that needs to
-   * preserve disabled entries).
+   * Get redacted API key entries for a provider settings editor. Values are
+   * masked; full secrets never cross the renderer Data API.
+   * Pass `?enabled=true` to get only enabled keys; omit it to get all keys
+   * (for the management UI that needs to preserve disabled entries).
    * @example GET /providers/openai-main/api-keys
    * @example GET /providers/openai-main/api-keys?enabled=true
    * @example POST /providers/openai-main/api-keys { "key": "sk-xxx", "label": "From URL import" }
