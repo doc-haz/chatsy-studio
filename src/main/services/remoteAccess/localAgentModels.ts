@@ -15,7 +15,7 @@ import {
 import { getLocalAgentLaunchBinding } from '@shared/ai/localAgentModel'
 import { type Model, parseUniqueModelId } from '@shared/data/types/model'
 import type { Provider } from '@shared/data/types/provider'
-import { CodeCli, DEEPSEEK_HARNESS_GATEWAY_ROUTE } from '@shared/types/codeCli'
+import { CodeCli } from '@shared/types/codeCli'
 import { formatGatewayModelId } from '@shared/utils/apiGateway'
 import type { createCherryCloudModelAccess } from '@shared/utils/cherryCloudModelAvailability'
 import { isGatewayRoutableModel } from '@shared/utils/model'
@@ -47,16 +47,13 @@ export function clearLocalAgentModelCache(): void {
   inFlightNativeProbes.clear()
 }
 
+const LEGACY_DSH_GATEWAY_ROUTE = 'cherry-studio-codemate-gateway'
+
 export function supportsLocalAgentGatewayModels(
-  config: Pick<LocalAgentRuntime, 'presetId' | 'executableOverride' | 'args' | 'env'>
+  _config: Pick<LocalAgentRuntime, 'presetId' | 'executableOverride' | 'args' | 'env'>
 ): boolean {
-  if (config.executableOverride) return false
-  const preset = getLocalAgentPreset(config.presetId)
-  if (!preset || preset.retired) return false
-  if (getLocalAgentLaunchBinding(preset.id)) return true
-  const acp = acpPreset(preset.id)
-  if (preset.gatewayModelEndpoint && acp?.applyGatewayModel) return true
-  return acp?.supportsManagedGateway?.(config) ?? false
+  // Gateway-backed Cherry models for external CLIs are retired (024-N).
+  return false
 }
 
 export function isLocalAgentGatewayModelEligible(
@@ -90,7 +87,7 @@ export function filterSelectableLocalNativeModels(
   const isManagedDsh = binding.presetId === CodeCli.DEEPSEEK_HARNESS && !binding.env.DSH_HOME
   const deduped = catalog.models.filter((model) => {
     if (!model.id.trim() || seen.has(model.id)) return false
-    if (isManagedDsh && dshModelAddress(model.id, DEEPSEEK_HARNESS_GATEWAY_ROUTE)) return false
+    if (isManagedDsh && dshModelAddress(model.id, LEGACY_DSH_GATEWAY_ROUTE)) return false
     seen.add(model.id)
     return true
   })

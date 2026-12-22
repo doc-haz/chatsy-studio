@@ -740,7 +740,7 @@ export const aiRequestSchemas = {
       agentId: z.string().min(1),
       nativeModel: z.string().min(1).optional(),
       sourceModelId: LocalAgentConfigurationSchema.shape.sourceModelId,
-      sourceModelViaGateway: LocalAgentConfigurationSchema.shape.sourceModelViaGateway
+      sourceModelViaGateway: z.literal(false).optional()
     }),
     output: AgentEntitySchema
   }),

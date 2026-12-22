@@ -33,7 +33,7 @@ import {
 } from '@shared/data/types/model'
 import type { Provider as DataProvider } from '@shared/data/types/provider'
 import type { BinaryAvailability } from '@shared/types/binary'
-import { CLI_API_GATEWAY_PROVIDER_ID, CodeCli } from '@shared/types/codeCli'
+import { CodeCli } from '@shared/types/codeCli'
 import type { OperationResult } from '@shared/types/codeTools'
 import { type AbsoluteFilePath, AbsoluteFilePathSchema } from '@shared/types/file'
 import { formatApiHost, hasApiVersion, withoutTrailingSlash } from '@shared/utils/api'
@@ -1075,16 +1075,6 @@ export class OpenClawService extends BaseService {
     return this.gatewayLifecycleMutex.runExclusive(async () => {
       signal.throwIfAborted()
       if (this.gatewayLeases.size === 0 && !this.gatewayProcess?.retained) {
-        const state = application.get('PreferenceService').get('feature.code_cli.configs')?.[CodeCli.OPENCLAW]
-        const modelId = state?.current ? state.providers[state.current]?.modelId : undefined
-        if (modelId) {
-          const synced = await this.syncSelectedConfig(
-            modelId,
-            undefined,
-            state?.current === CLI_API_GATEWAY_PROVIDER_ID
-          )
-          if (!synced.success) throw new Error(synced.message)
-        }
         const started = await this.startGateway(undefined, { retain: false })
         if (!started.success) throw new Error(started.message)
         try {
@@ -1127,17 +1117,14 @@ export class OpenClawService extends BaseService {
 
     try {
       const running = this.getLiveOwnedGateway()
-      const runningSelection = running?.launch?.selection ?? null
       // Opening WebUI can retain a healthy gateway without rerunning launch preflight.
       if (
         running?.port === this.gatewayPort &&
         !running.stopping &&
-        runningSelection === this.desiredGatewaySelection() &&
         (await this.checkGatewayHealth()).status === 'healthy' &&
         this.gatewayProcess === running &&
         this.gatewayPort === running.port &&
-        !running.stopping &&
-        runningSelection === this.desiredGatewaySelection()
+        !running.stopping
       ) {
         if (retain) running.retained = true
         this.setGatewayStatus('running')
@@ -1146,13 +1133,6 @@ export class OpenClawService extends BaseService {
 
       const runtime = await this.resolveOpenClawRuntime()
       await this.ensureFormalConfigValid(runtime)
-
-      const selection = this.desiredGatewaySelection()
-      const owned = this.getLiveOwnedGateway()
-      if (owned && (owned.launch?.selection ?? null) !== selection) {
-        const stopped = await this.stopGateway()
-        if (!stopped.success) return stopped
-      }
 
       const isPortOpen = await this.checkPortOpen(this.gatewayPort)
       if (isPortOpen) {
@@ -1170,8 +1150,8 @@ export class OpenClawService extends BaseService {
 
       this.setGatewayStatus('starting')
 
-      const launch = selection ? await this.prepareGatewayLaunch(runtime, selection) : undefined
-      await this.startAndWaitForGateway(runtime.path, runtime.env, launch)
+      // Managed provider/gateway injection into OpenClaw is retired (024-N): start native only.
+      await this.startAndWaitForGateway(runtime.path, runtime.env, undefined)
       if (retain && this.gatewayProcess?.port === this.gatewayPort) this.gatewayProcess.retained = true
       this.setGatewayStatus('running')
       logger.info(`Gateway started on port ${this.gatewayPort}`)
@@ -1187,79 +1167,8 @@ export class OpenClawService extends BaseService {
     }
   }
 
-  private desiredGatewaySelection(): UniqueModelId | null {
-    if (this.gatewaySelection !== undefined) return this.gatewaySelection
-    const state = application.get('PreferenceService').get('feature.code_cli.configs')?.[CodeCli.OPENCLAW]
-    return (state?.current === CLI_API_GATEWAY_PROVIDER_ID && state.providers[state.current]?.modelId) || null
-  }
-
-  /**
-   * A private config for one gateway process: the user's current config plus the Cherry provider, with a
-   * credential scoped to that process. The user's openclaw.json never holds the provider or the key.
-   */
-  private async prepareGatewayLaunch(runtime: OpenClawRuntime, selection: UniqueModelId): Promise<GatewayLaunch> {
-    const directory = AbsoluteFilePathSchema.parse(
-      await fs.promises.mkdtemp(application.getPath('app.temp', 'openclaw-gateway-'))
-    )
-    const configPath = AbsoluteFilePathSchema.parse(path.join(directory, 'openclaw.json'))
-    const stateDirectory = runtime.env.OPENCLAW_STATE_DIR || openclawConfigDir()
-    let lease: { dispose(): void } | undefined
-    let launched: { userConfig: string | undefined; baseline: string } | undefined
-    let disposal: Promise<void> | undefined
-    const dispose = () =>
-      (disposal ??= (async () => {
-        if (launched) await this.keepNativeConfigEdits(configPath, launched.userConfig, launched.baseline)
-        lease?.dispose()
-        await removeDir(directory).catch((error) =>
-          logger.warn('Failed to remove OpenClaw gateway config', error as Error)
-        )
-        await pruneScopedGatewayModels(stateDirectory)
-      })())
-    try {
-      const credential = await application.get('ApiGatewayService').createScopedCredential({
-        paths: ['/v1/chat/completions'],
-        model: this.gatewayModelAddress(selection)
-      })
-      lease = credential
-      const configSchema = await this.assertSchemaCapability(runtime)
-      const userConfig = await readOptionalText(openclawConfigPath())
-      const config = this.readFormalConfig()
-      const { provider, primaryModel } = this.gatewaySyncConfig(selection, credential)
-      await this.applyCherryProvider(config, configSchema, provider, primaryModel)
-      const serialized = JSON.stringify(config, null, 2)
-      await atomicWriteFile(configPath, serialized, { mode: OPENCLAW_CONFIG_FILE_MODE })
-      await this.assertConfigValid(runtime, configPath)
-      launched = { userConfig, baseline: withoutCherryProviders(serialized) }
-      return { configPath, selection, dispose }
-    } catch (error) {
-      await dispose()
-      throw error
-    }
-  }
-
-  /**
-   * OpenClaw writes its own config edits (Dashboard, `config.patch`) to the private copy. Carries them back to the
-   * user's file without the Cherry provider, unless that file changed while the gateway ran.
-   */
-  private async keepNativeConfigEdits(privatePath: string, userConfig: string | undefined, baseline: string) {
-    await this.configMutex
-      .runExclusive(async () => {
-        const edited = await readOptionalText(privatePath)
-        if (edited === undefined) return
-        const serialized = withoutCherryProviders(edited)
-        if (serialized === baseline) return
-        if ((await readOptionalText(openclawConfigPath())) !== userConfig) {
-          logger.warn('OpenClaw config changed while the gateway ran; dropping the edits made through OpenClaw')
-          return
-        }
-        await atomicWriteFile(openclawConfigPath(), serialized, { mode: OPENCLAW_CONFIG_FILE_MODE })
-      })
-      .catch((error) => logger.warn('Failed to keep config edits made through OpenClaw', error as Error))
-  }
-
-  private gatewayModelAddress(selection: UniqueModelId): string {
-    const { providerId, modelId, model } = this.resolveGatewayModel(selection)
-    return formatGatewayModelId(providerId, model.apiModelId ?? modelId)
+  private gatewayModelAddress(_selection: UniqueModelId): string {
+    throw new Error(t('code_cli.model.cherry_model_unsupported'))
   }
 
   /**
@@ -1571,154 +1480,6 @@ export class OpenClawService extends BaseService {
    */
   private generateAuthToken(): string {
     return crypto.randomBytes(24).toString('base64url')
-  }
-
-  /**
-   * Sync CHATSY STUDIO Provider configuration to OpenClaw
-   */
-  public async syncConfig(uniqueModelId: UniqueModelId, port?: number, viaGateway = false): Promise<OperationResult> {
-    return this.gatewayLifecycleMutex.runExclusive(async () => {
-      if (this.gatewayLeases.size) return { success: false, message: t('code_cli.model.config_changed') }
-      return this.syncSelectedConfig(uniqueModelId, port, viaGateway)
-    })
-  }
-
-  private async syncSelectedConfig(
-    uniqueModelId: UniqueModelId,
-    port: number | undefined,
-    viaGateway: boolean
-  ): Promise<OperationResult> {
-    try {
-      // Sync runs before startGateway, so the config must already contain the requested port.
-      if (port !== undefined) {
-        const conflict = this.gatewayPortConflict(port)
-        if (conflict) return conflict
-        this.gatewayPort = port
-      }
-      if (viaGateway) {
-        const selection = this.resolveGatewayModel(uniqueModelId).uniqueModelId
-        const runtime = await this.resolveOpenClawRuntime()
-        this.ensureConfigDirectoryAndMigrateLegacy()
-        const config = this.readFormalConfig()
-        removeCherryProviders(config)
-        const token = this.applyGatewaySettings(config)
-        await this.writeValidatedConfig(runtime, JSON.stringify(config, null, 2), token)
-        this.gatewaySelection = selection
-        return { success: true }
-      }
-      const { provider, primaryModel } = await this.resolveSyncConfig(uniqueModelId)
-      const result = await this.syncProviderConfig(provider, primaryModel)
-      if (result.success) this.gatewaySelection = null
-      return result
-    } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : String(error)
-      logger.error('Failed to resolve OpenClaw sync config:', error as Error)
-      return { success: false, message: errorMessage }
-    }
-  }
-
-  private resolveGatewayModel(uniqueModelId: unknown) {
-    const parsed = UniqueModelIdSchema.safeParse(uniqueModelId)
-    if (!parsed.success) throw new Error('Invalid OpenClaw model selection')
-    const { providerId, modelId } = parseUniqueModelId(parsed.data)
-    const provider = providerService.getByProviderId(providerId)
-    const model = modelService.getByKey(providerId, modelId)
-    if (!provider.isEnabled || !model.isEnabled || isAgentOnlyProvider(provider) || !isGatewayRoutableModel(model)) {
-      throw new Error(t('code_cli.model.model_config_missing'))
-    }
-    return { uniqueModelId: parsed.data, providerId, modelId, model }
-  }
-
-  /** The Cherry provider of a gateway selection, pointing at a credential scoped to one gateway process. */
-  private gatewaySyncConfig(
-    uniqueModelId: UniqueModelId,
-    credential: { baseUrl: string; apiKey: string }
-  ): { provider: OpenClawSyncProvider; primaryModel: OpenClawSyncModel } {
-    const { providerId, modelId, model: primaryModel } = this.resolveGatewayModel(uniqueModelId)
-    const model = {
-      ...this.toOpenClawModel(primaryModel),
-      id: formatGatewayModelId(providerId, primaryModel.apiModelId ?? modelId),
-      provider: openClawCli.gatewayProviderId,
-      endpoint_type: 'openai' as const
-    }
-    return {
-      provider: {
-        id: openClawCli.gatewayProviderId,
-        type: 'openai',
-        name: 'CHATSY STUDIO',
-        apiHost: credential.baseUrl,
-        apiKey: credential.apiKey,
-        models: [model]
-      },
-      primaryModel: model
-    }
-  }
-
-  private async resolveSyncConfig(
-    uniqueModelId: unknown
-  ): Promise<{ provider: OpenClawSyncProvider; primaryModel: OpenClawSyncModel }> {
-    const parsed = UniqueModelIdSchema.safeParse(uniqueModelId)
-    if (!parsed.success) {
-      throw new Error('Invalid OpenClaw model selection')
-    }
-
-    const { providerId, modelId } = parseUniqueModelId(parsed.data)
-    const provider = providerService.getByProviderId(providerId)
-    const primaryModel = modelService.getByKey(providerId, modelId)
-    const models = modelService.list({ providerId, enabled: true })
-    const apiKeys = providerService.getApiKeys(providerId, { enabled: true })
-
-    this.ensureSyncProviderSupported(provider)
-    if (isNonChatModel(primaryModel)) {
-      throw new Error('Selected OpenClaw model must support chat')
-    }
-
-    const endpointType = this.getModelEndpointType(primaryModel, provider)
-    const apiHost = provider.endpointConfigs?.[endpointType]?.baseUrl
-
-    if (!apiHost) {
-      throw new Error(`Provider ${provider.id} has no API host configured for ${endpointType}`)
-    }
-
-    const apiKey = this.resolveSyncApiKey(provider, apiKeys.map((entry) => entry.key).join(','))
-
-    return {
-      provider: {
-        id: provider.id,
-        type: this.toOpenClawProviderType(provider.presetProviderId ?? provider.id, endpointType),
-        name: provider.name,
-        apiKey,
-        apiHost,
-        anthropicApiHost:
-          endpointType === ENDPOINT_TYPE.ANTHROPIC_MESSAGES
-            ? provider.endpointConfigs?.[ENDPOINT_TYPE.ANTHROPIC_MESSAGES]?.baseUrl
-            : undefined,
-        models: models
-          .filter(
-            (model) =>
-              !model.isHidden && !isNonChatModel(model) && this.getModelEndpointType(model, provider) === endpointType
-          )
-          .map((model) => this.toOpenClawModel(model)),
-        presetProviderId: provider.presetProviderId,
-        headers: provider.settings?.extraHeaders
-      },
-      primaryModel: this.toOpenClawModel(primaryModel)
-    }
-  }
-
-  private resolveSyncApiKey(provider: DataProvider, apiKey: string): string {
-    if (apiKey) {
-      return apiKey
-    }
-
-    const noKeyPlaceholder = this.getNoKeyPlaceholder(provider)
-    if (provider.authType === 'api-key' && !noKeyPlaceholder && provider.authOptional !== true) {
-      throw new Error(`Provider ${provider.id} has no enabled API key configured`)
-    }
-
-    // Keyless providers honour authOptional even without a per-provider
-    // placeholder; OpenClaw itself still needs a non-empty value.
-    return noKeyPlaceholder ?? (provider.authOptional === true ? 'no-key-required' : '')
   }
 
   private getModelEndpointType(model: DataModel, provider: DataProvider): EndpointType {

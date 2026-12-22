@@ -2,10 +2,8 @@ import { CodeCli } from '@shared/types/codeCli'
 
 /**
  * The on-disk config-file surface of the file-configured Code CLIs.
- * Cross-process single source of truth: the renderer builds drafts and labels
- * from it; main validates and resolves `code_cli.write_config` targets against
- * it — the target-id enum below is the write allow-list, so the renderer never
- * sends a path over IPC.
+ * Cross-process single source of truth for legacy CLI config file targets (kept
+ * for WP3 conservative migration/cleanup; IPC write RPCs are retired in 024-N).
  */
 
 export const CLI_CONFIG_TARGET_IDS = [
@@ -70,7 +68,7 @@ export type CliConfigTarget = (typeof CLI_CONFIG_TARGET_IDS)[number]
 
 export type CliConfigLanguage = 'json' | 'toml' | 'dotenv' | 'yaml'
 
-/** One transactional file mutation sent over `code_cli.write_config`. */
+/** One transactional file mutation descriptor (main-only migration surface). */
 export type CliConfigWriteFile =
   | { target: CliConfigTarget; content: string; delete?: never }
   | { target: 'codex-auth'; delete: true; content?: never }

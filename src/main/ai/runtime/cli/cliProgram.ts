@@ -21,7 +21,7 @@ import type { CliConfigTarget } from '@shared/cliConfig'
 
 import { readModelProfile, type CliModelBinding, type CliModelProfile } from './cliModelProfile'
 import { getClaudeSdkFallback, type InstalledBinary, selectAvailableInstallation } from './installedCli'
-import { bindLaunchModel } from './launchBinding'
+import type { LaunchModelBinding } from './launchBinding'
 import { resolveRequiredRuntime } from './runtimeDependency'
 
 type LaunchPurpose = 'session' | 'chat' | 'models' | 'account' | 'terminal-account' | 'cli'
@@ -236,17 +236,10 @@ export async function resolveCliProgram(
   }
   if (profile?.format === 'yaml' && profile.launch) targets.add(profile.target)
   if (scheduled) targets.add(scheduled.target)
-  const modelBinding = options.bindModel
-    ? await bindLaunchModel(config, mergeEnvironment(env, preset?.env, config.env), {
-        sessionId: options.sessionId,
-        terminal,
-        launchHook: (files, hookEnv) => injectPresetConfigEnv(policy?.profile, files, hookEnv, 'chat', lookupEnv)
-      })
-    : undefined
+  const modelBinding: LaunchModelBinding | undefined = undefined
   try {
     return await finishCliProgram()
   } catch (error) {
-    await modelBinding?.dispose()
     throw error
   }
 

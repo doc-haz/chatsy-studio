@@ -17,15 +17,7 @@ import { getRawShellEnv, refreshShellEnv } from '@main/utils/shellEnv'
 import { DataApiError, ErrorCode } from '@shared/data/api/errors'
 import { parseUniqueModelId, type Model, type UniqueModelId, UniqueModelIdSchema } from '@shared/data/types/model'
 import type { BinaryAvailability } from '@shared/types/binary'
-import {
-  CLI_API_GATEWAY_PROVIDER_ID,
-  CodeCli,
-  DEEPSEEK_HARNESS_GATEWAY_ROUTE,
-  isApiGatewayProviderId,
-  normalizeDeepSeekHarnessSettings,
-  type DeepSeekHarnessPermissionMode,
-  type DeepSeekHarnessSettings
-} from '@shared/types/codeCli'
+import { type DeepSeekHarnessPermissionMode, type DeepSeekHarnessSettings } from '@shared/types/codeCli'
 import { AbsoluteFilePathSchema } from '@shared/types/file'
 import type { ManagedToolStatus, ManagedToolStatusState } from '@shared/types/managedTool'
 import { formatGatewayModelId } from '@shared/utils/apiGateway'
@@ -136,173 +128,15 @@ export class DeepSeekHarnessService extends BaseService {
     }
   }
 
-  async applyModel(input: DeepSeekHarnessStartInput): Promise<void> {
-    await this.operationMutex.runExclusive(async () => {
-      if (input.mode === 'gateway') await this.applyGatewaySelection(input)
-      else await this.syncConfig({ ...input, mode: 'direct' })
-    })
-  }
-
-  async selectGatewayModel(uniqueModelId: UniqueModelId): Promise<void> {
-    const preferences = application.get('PreferenceService')
-    const providerId = CLI_API_GATEWAY_PROVIDER_ID
-    await this.operationMutex.runExclusive(async () => {
-      this.assertConfigEditable()
-      const previous = preferences.get(CONFIGS_KEY)[CodeCli.DEEPSEEK_HARNESS]?.providers[providerId]
-      await this.applyGatewaySelection({ uniqueModelId, ...normalizeDeepSeekHarnessSettings(previous?.config) })
-      const configs = preferences.get(CONFIGS_KEY)
-      const state = configs[CodeCli.DEEPSEEK_HARNESS]
-      await preferences.set(CONFIGS_KEY, {
-        ...configs,
-        [CodeCli.DEEPSEEK_HARNESS]: {
-          ...state,
-          current: providerId,
-          providers: {
-            ...state?.providers,
-            [providerId]: { ...state?.providers[providerId], modelId: uniqueModelId }
-          }
-        }
-      })
-    })
-  }
-
   async prepareAgent(
-    sessionId?: string,
+    _sessionId?: string,
     overrideSelection?: DeepSeekHarnessModelOverride
   ): Promise<{ nativeModel: string; gateway?: PreparedAgentGateway } | undefined> {
-    return this.operationMutex.runExclusive(async () => {
-      if (overrideSelection?.kind === 'native') return undefined
-      const preferences = application.get('PreferenceService')
-      const state = preferences.get(CONFIGS_KEY)[CodeCli.DEEPSEEK_HARNESS]
-      if (overrideSelection?.kind === 'cherry') {
-        // Only the shipped ACP profile has the `acp` entry the gateway patch selects the model through.
-        if (!sessionId) throw new Error(t('deepseek_harness.gateway_requires_default_profile'))
-        const settings = normalizeDeepSeekHarnessSettings(state?.providers[CLI_API_GATEWAY_PROVIDER_ID]?.config)
-        const target = this.resolveGatewayTarget(overrideSelection.modelId)
-        const { patchPath, env, dispose } = await this.prepareGatewayLaunch(target, settings, 'acp', sessionId, {
-          includeCatalog: false
-        })
-        return {
-          nativeModel: JSON.stringify([DEEPSEEK_HARNESS_GATEWAY_ROUTE, target.modelId]),
-          gateway: {
-            patchPath,
-            env,
-            dispose,
-            contextWindow: target.model.contextWindow
-          }
-        }
-      }
-      if (!state?.current) return
-      const selected = state.providers[state.current]
-      const uniqueModelId = selected?.modelId
-      if (!uniqueModelId) return
-      const settings = normalizeDeepSeekHarnessSettings(selected.config)
-      if (!isApiGatewayProviderId(state.current)) {
-        const { projection } = await this.syncConfig({ uniqueModelId, mode: 'direct', ...settings })
-        return { nativeModel: JSON.stringify([projection.route, projection.modelId]) }
-      }
-      // Only the shipped ACP profile has the `acp` entry the gateway patch selects the model through.
-      if (!sessionId) throw new Error(t('deepseek_harness.gateway_requires_default_profile'))
-      const target = await this.applyGatewaySelection({ uniqueModelId, ...settings })
-      const { patchPath, env, dispose, setModel } = await this.prepareGatewayLaunch(target, settings, 'acp', sessionId)
-      let authorizedModel = uniqueModelId
-      return {
-        nativeModel: JSON.stringify([DEEPSEEK_HARNESS_GATEWAY_ROUTE, target.modelId]),
-        gateway: {
-          patchPath,
-          env,
-          dispose,
-          modelSwitch: {
-            contextWindow: target.model.contextWindow,
-            pending: () => {
-              const selection = preferences.get(CONFIGS_KEY)[CodeCli.DEEPSEEK_HARNESS]
-              const modelId = selection?.providers[CLI_API_GATEWAY_PROVIDER_ID]?.modelId
-              if (selection?.current !== CLI_API_GATEWAY_PROVIDER_ID || !modelId || modelId === authorizedModel) return
-              const next = this.resolveGatewayTarget(modelId)
-              return {
-                id: JSON.stringify([DEEPSEEK_HARNESS_GATEWAY_ROUTE, next.modelId]),
-                contextWindow: next.model.contextWindow,
-                authorize: () => {
-                  if (!setModel(next.modelId)) return false
-                  authorizedModel = modelId
-                  return true
-                }
-              }
-            }
-          }
-        }
-      }
-    })
-  }
-
-  /** Validates a gateway selection and records only the user's chosen agent preset in the DSH home. */
-  private async applyGatewaySelection(input: Pick<DeepSeekHarnessStartInput, 'uniqueModelId' | 'agentPreset'>) {
-    const target = this.resolveGatewayTarget(input.uniqueModelId)
-    await writeDeepSeekHarnessAgentPreset(
-      AbsoluteFilePathSchema.parse(application.getPath('external.deepseek_harness.config')),
-      input.agentPreset
-    )
-    return target
-  }
-
-  /** A credential scoped to one DSH process and a `--patch` overlay routing it to the gateway. */
-  private async prepareGatewayLaunch(
-    target: GatewayTarget,
-    settings: DeepSeekHarnessSettings,
-    plugin: 'acp' | 'agent-default-model',
-    sessionId?: string,
-    options?: { includeCatalog?: boolean }
-  ): Promise<GatewayLaunch> {
-    const dir = await mkdtemp(application.getPath('app.temp', 'dsh-gateway-'))
-    const cleanup = () =>
-      rm(dir, { recursive: true, force: true }).catch((error) => {
-        logger.warn('Failed to remove DeepSeek Harness gateway patch', { error })
-      })
-    try {
-      const lease = await application.get('ApiGatewayService').createScopedCredential({
-        paths: ['/v1/chat/completions'],
-        model: target.modelId,
-        ...(sessionId && { agentSessionId: sessionId })
-      })
-      try {
-        const patch = await renderDeepSeekHarnessGatewayPatch(
-          AbsoluteFilePathSchema.parse(application.getPath('external.deepseek_harness.config')),
-          {
-            route: DEEPSEEK_HARNESS_GATEWAY_ROUTE,
-            credentialRef: GATEWAY_CREDENTIAL_REF,
-            credentialValue: lease.apiKey,
-            displayName: 'CHATSY STUDIO Unified Gateway',
-            protocol: 'openai-completions',
-            baseUrl: `${lease.baseUrl}/v1`,
-            model: target.model,
-            modelId: target.modelId,
-            agentPreset: settings.agentPreset
-          },
-          plugin,
-          LAUNCH_GATEWAY_CREDENTIAL_REF,
-          (options?.includeCatalog ?? plugin === 'acp') ? await getGatewayModelCatalog() : undefined,
-          { replaceRouteModels: options?.includeCatalog === false }
-        )
-        const patchPath = path.join(dir, 'gateway.patch.yml')
-        await writeFile(patchPath, patch, { mode: 0o600 })
-        return {
-          patchPath,
-          apiKey: lease.apiKey,
-          env: { [LAUNCH_GATEWAY_CREDENTIAL_REF]: lease.apiKey },
-          setModel: lease.setModel,
-          dispose: () => {
-            lease.dispose()
-            return cleanup()
-          }
-        }
-      } catch (error) {
-        lease.dispose()
-        throw error
-      }
-    } catch (error) {
-      await cleanup()
-      throw error
+    if (overrideSelection?.kind === 'cherry') {
+      throw new Error(t('code_cli.model.cherry_model_unsupported'))
     }
+    // Managed provider/gateway injection into DeepSeek Harness is retired (024-N): native only.
+    return undefined
   }
 
   /** Single status-transition point for the main-owned shared snapshot. */
@@ -377,34 +211,8 @@ export class DeepSeekHarnessService extends BaseService {
           if (startupAbortController.signal.aborted) {
             throw new Error('DeepSeek Harness startup was cancelled')
           }
-          let secret: string
-          if (input.mode === 'gateway') {
-            const target = await this.applyGatewaySelection(input)
-            gateway = await this.prepareGatewayLaunch(target, input, 'agent-default-model')
-            secret = gateway.apiKey
-          } else {
-            const synced = await this.syncConfig({ ...input, mode: 'direct' })
-            receipt = synced.receipt
-            secret = synced.projection.credentialValue
-          }
-          if (startupAbortController.signal.aborted) {
-            throw new Error('DeepSeek Harness startup was cancelled')
-          }
-          const url = await this.spawnAndWaitForReady(
-            runtime,
-            secret,
-            input.permissionMode,
-            startupAbortController.signal,
-            gateway
-          )
-          if (!this.child || this.child.exitCode !== null || this.child.signalCode !== null) {
-            throw new Error('DeepSeek Harness exited immediately after becoming ready')
-          }
-          this.url = url
-          this.setStatus('running')
-          this.runningPermissionMode = input.permissionMode
-          if (gateway && selection) this.runningGateway = { selection, dispose: gateway.dispose }
-          return { success: true, url }
+          // Managed credential injection (both gateway and direct API-key sync) is retired (024-N).
+          throw new Error(t('code_cli.model.cherry_model_unsupported'))
         } catch (error) {
           // Terminal state first: the cleanup-driven termination handler must not
           // publish 'stopped' for a failed launch on its way to 'error'.
@@ -463,18 +271,6 @@ export class DeepSeekHarnessService extends BaseService {
     return { path: AbsoluteFilePathSchema.parse(binary.path), env }
   }
 
-  private async syncConfig(input: DeepSeekHarnessStartInput & { mode: 'direct' }): Promise<{
-    projection: DeepSeekHarnessProjection
-    receipt: DeepSeekHarnessConfigReceipt
-  }> {
-    const projection = await this.resolveProjection(input)
-    const receipt = await writeDeepSeekHarnessConfig(
-      AbsoluteFilePathSchema.parse(application.getPath('external.deepseek_harness.config')),
-      projection
-    )
-    return { projection, receipt }
-  }
-
   private resolveModel(uniqueModelId: UniqueModelId) {
     const { providerId, modelId } = parseUniqueModelId(UniqueModelIdSchema.parse(uniqueModelId))
     const provider = providerService.getByProviderId(providerId)
@@ -490,35 +286,6 @@ export class DeepSeekHarnessService extends BaseService {
     if (!provider.isEnabled || !model.isEnabled) throw new Error('The selected DeepSeek Harness model is disabled')
     if (isNonChatModel(model)) throw new Error('The selected DeepSeek Harness model must support chat')
     return { providerId, modelId, provider, model }
-  }
-
-  private resolveGatewayTarget(uniqueModelId: UniqueModelId): GatewayTarget {
-    const { providerId, modelId, model } = this.resolveModel(uniqueModelId)
-    return { model, modelId: formatGatewayModelId(providerId, model.apiModelId ?? modelId) }
-  }
-
-  private async resolveProjection(input: DeepSeekHarnessStartInput): Promise<DeepSeekHarnessProjection> {
-    const { modelId, provider, model } = this.resolveModel(input.uniqueModelId)
-
-    if (isLoginBasedProvider(provider)) {
-      throw new Error('This provider must be used through the Unified Gateway')
-    }
-    const { protocol, baseUrl } = resolveDeepSeekHarnessEndpoint(provider, model)
-    const { route, credentialRef } = createDeepSeekHarnessDirectIdentity(provider.id, protocol)
-    const apiKey = providerService.getApiKeys(provider.id, { enabled: true })[0]?.key
-    if (!apiKey && !provider.authOptional) throw new Error(`Provider ${provider.id} has no enabled API key`)
-
-    return {
-      route,
-      credentialRef,
-      credentialValue: apiKey ?? NO_KEY_PLACEHOLDER,
-      displayName: `CHATSY STUDIO: ${provider.name}`,
-      protocol,
-      baseUrl,
-      model,
-      modelId: model.apiModelId ?? modelId,
-      agentPreset: input.agentPreset
-    }
   }
 
   private async spawnAndWaitForReady(

@@ -103,7 +103,7 @@ import {
 } from '@shared/ai/localAgent'
 import { NativeQuestionReplySchema } from '@shared/ai/nativeInteraction'
 import type { CliConfigTarget } from '@shared/cliConfig'
-import { CLI_API_GATEWAY_PROVIDER_ID, CodeCli } from '@shared/types/codeCli'
+import { CodeCli } from '@shared/types/codeCli'
 
 import { readAntigravityCheckpoint } from './antigravityCheckpoint'
 import { createAntigravityTranscriptWatcher } from './antigravitySubagent'
@@ -377,7 +377,7 @@ const presets: ReadonlyMap<string, DesktopAcpPreset> = new Map<string, DesktopAc
               .prepareAgent(defaultProfile ? sessionId : undefined, overrideSelection)
         )
       },
-      chatConfigSignature: (config, liveGatewayModel, sessionModelOverride) => {
+      chatConfigSignature: (config, _liveGatewayModel, sessionModelOverride) => {
         if (config.sourceModelViaGateway && config.sourceModelId) {
           return JSON.stringify({ sessionGatewayModel: config.sourceModelId })
         }
@@ -387,14 +387,7 @@ const presets: ReadonlyMap<string, DesktopAcpPreset> = new Map<string, DesktopAc
         const state = application.getExisting?.('PreferenceService')?.get?.('feature.code_cli.configs')?.[
           CodeCli.DEEPSEEK_HARNESS
         ]
-        const gateway = state?.providers?.[CLI_API_GATEWAY_PROVIDER_ID]
-        if (!liveGatewayModel || state?.current !== CLI_API_GATEWAY_PROVIDER_ID || !gateway?.modelId) {
-          return JSON.stringify(state ?? null)
-        }
-        return JSON.stringify({
-          ...state,
-          providers: { ...state.providers, [CLI_API_GATEWAY_PROVIDER_ID]: { ...gateway, modelId: null } }
-        })
+        return JSON.stringify(state ?? null)
       }
     }
   ],

@@ -7,7 +7,6 @@ export {
   validateCliConfigDraftForWrite
 } from './draftFiles'
 export { CliConfigError, parseJsonOrThrow } from './file'
-export { createCliGatewayProvider } from './gatewayProvider'
 export type { CliConfigFileReader, CliConfigReadFile, CliConfigReadFiles } from './file'
 export {
   CLAUDE_PERMISSION_MODES,
@@ -18,7 +17,6 @@ export {
   OPEN_CODE_PERMISSION_MODES,
   QWEN_APPROVAL_MODES
 } from './permissionModes'
-export { CLI_CONFIG_REDACTED_API_KEY } from './constants'
 export {
   CHERRY_PROVIDER_PREFIX,
   CLAUDE_SETTINGS_PATH,

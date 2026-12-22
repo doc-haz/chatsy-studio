@@ -1,6 +1,5 @@
 import { createUniqueModelId, type UniqueModelId } from '@shared/data/types/model'
 import type { ApiKeyEntry } from '@shared/data/types/provider'
-import { CLI_API_GATEWAY_PROVIDER_NAME, isApiGatewayProviderId } from '@shared/types/codeCli'
 import { sanitizeProviderName } from '@shared/utils/provider'
 
 import { CHERRY_PROVIDER_PREFIX } from './constants'
@@ -9,14 +8,10 @@ export { sanitizeProviderName }
 
 /**
  * The provider-name segment Cherry writes into CLI provider keys (`cherry-<name>`) and
- * per-tool provider display fields. Real providers derive it from their sanitized display
- * name; the synthetic API gateway uses the fixed {@link CLI_API_GATEWAY_PROVIDER_NAME} so
- * the key is a clean `cherry-gateway` instead of the `Cherry-` its localized title sanitizes to.
+ * per-tool provider display fields. Derived from the sanitized display name.
  */
 export function cliProviderKeyName(provider: { id: string; name: string }): string {
-  return isApiGatewayProviderId(provider.id)
-    ? CLI_API_GATEWAY_PROVIDER_NAME
-    : sanitizeProviderName(provider.name, provider.id)
+  return sanitizeProviderName(provider.name, provider.id)
 }
 
 /**

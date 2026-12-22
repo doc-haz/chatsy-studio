@@ -1,7 +1,5 @@
 import * as z from 'zod'
 
-import { UniqueModelIdSchema } from '@shared/data/types/model'
-
 import { defineRoute } from '../define'
 import { operationResultSchema } from './common'
 
@@ -9,6 +7,7 @@ import { operationResultSchema } from './common'
  * OpenClaw gateway runtime schemas.
  * Install/update goes renderer → binary.install_tool (name-only) → BinaryManager,
  * which resolves the fixed recipe itself.
+ * Direct provider/API-key sync (`openclaw.sync_config`) is retired (024-N).
  */
 
 // ── Request schemas ──
@@ -30,13 +29,5 @@ export const openclawRequestSchemas = {
   'openclaw.get_dashboard_url': defineRoute({
     input: z.void(),
     output: z.string()
-  }),
-  'openclaw.sync_config': defineRoute({
-    input: z.object({
-      uniqueModelId: UniqueModelIdSchema,
-      port: z.number().optional(),
-      viaGateway: z.boolean().optional()
-    }),
-    output: operationResultSchema
   })
 }

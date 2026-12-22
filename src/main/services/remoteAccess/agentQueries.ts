@@ -811,22 +811,8 @@ export function listPersistedInteractions(sessionId: string, includeForm = true)
   return interactions
 }
 
-function effectiveLocalAgentGatewayModelId(runtime: LocalAgentRuntime): UniqueModelId | undefined {
-  if (runtime.sourceModelViaGateway && runtime.sourceModelId) {
-    return UniqueModelIdSchema.safeParse(runtime.sourceModelId).data
-  }
-  if (
-    !runtime.nativeModel &&
-    runtime.presetId === CodeCli.DEEPSEEK_HARNESS &&
-    supportsLocalAgentGatewayModels(runtime)
-  ) {
-    const dshState = application.getExisting?.('PreferenceService')?.get?.('feature.code_cli.configs')?.[
-      CodeCli.DEEPSEEK_HARNESS
-    ]
-    if (dshState?.current === CLI_API_GATEWAY_PROVIDER_ID) {
-      return UniqueModelIdSchema.safeParse(dshState.providers?.[CLI_API_GATEWAY_PROVIDER_ID]?.modelId).data
-    }
-  }
+function effectiveLocalAgentGatewayModelId(_runtime: LocalAgentRuntime): UniqueModelId | undefined {
+  // Gateway-backed Cherry models for external CLIs are retired (024-N).
   return undefined
 }
 

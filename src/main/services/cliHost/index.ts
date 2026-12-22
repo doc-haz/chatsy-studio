@@ -1,6 +1,4 @@
 export { CodeCliService } from './CodeCliService'
-export { hydrateCliConfigWriteFiles, redactCliConfigReadFiles } from './configSecrets'
 export { readCliConfigFiles, writeCliConfigFiles } from './configWriter'
 export { LocalAgentInstallService } from './LocalAgentInstallService'
-export { applyManagedModelConfig } from './managedConfig'
 export { isShellSafeModelId } from './shellQuote'

@@ -6,9 +6,6 @@ export const CODEX_CHAT_ENDPOINT = 'openai-chat-completions'
 export const OPENCODE_SCHEMA = 'https://opencode.ai/config.json'
 export { CHERRY_PROVIDER_PREFIX } from './targets'
 
-/** Placeholder kept in renderer drafts; main substitutes the stored key on write. */
-export const CLI_CONFIG_REDACTED_API_KEY = '__CHATSY_MANAGED_PROVIDER_KEY__'
-
 export const OPEN_CODE_ENDPOINTS: readonly EndpointType[] = [
   'google-generate-content',
   'anthropic-messages',

@@ -88,8 +88,9 @@ import {
   type AgentTaskEventPartData,
   type CherrySubagentMessageMeta
 } from '@shared/data/types/uiParts'
-import { DEEPSEEK_HARNESS_GATEWAY_ROUTE } from '@shared/types/codeCli'
 import { MB } from '@shared/utils/constants'
+
+const LEGACY_DSH_GATEWAY_ROUTE = 'cherry-studio-codemate-gateway'
 
 import {
   acquireLocalAgentBrowserLease,
@@ -581,7 +582,7 @@ export class AcpConnection extends LocalConnection {
     this.gatewayLease = gateway
     this.authorizedGatewayModel =
       launch.nativeModel &&
-      (gateway?.modelSwitch || (gateway && dshModelAddress(launch.nativeModel, DEEPSEEK_HARNESS_GATEWAY_ROUTE)))
+      (gateway?.modelSwitch || (gateway && dshModelAddress(launch.nativeModel, LEGACY_DSH_GATEWAY_ROUTE)))
         ? launch.nativeModel
         : undefined
     this.launchConfigSignature = gateway?.modelSwitch ? liveModelSignature : signature
@@ -722,7 +723,7 @@ export class AcpConnection extends LocalConnection {
       if (
         this.authorizedGatewayModel &&
         selection.model &&
-        dshModelAddress(selection.model, DEEPSEEK_HARNESS_GATEWAY_ROUTE)
+        dshModelAddress(selection.model, LEGACY_DSH_GATEWAY_ROUTE)
       ) {
         selection.model = this.authorizedGatewayModel
       }
@@ -1346,7 +1347,7 @@ export class AcpConnection extends LocalConnection {
     if (
       this.authorizedGatewayModel &&
       modelId !== this.authorizedGatewayModel &&
-      dshModelAddress(modelId, DEEPSEEK_HARNESS_GATEWAY_ROUTE)
+      dshModelAddress(modelId, LEGACY_DSH_GATEWAY_ROUTE)
     ) {
       throw new Error(t('code_cli.model.unsupported'))
     }
