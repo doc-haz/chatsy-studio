@@ -1,5 +1,6 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs/promises'
+import os from 'node:os'
 import path from 'node:path'
 
 import { loggerService } from '@logger'
@@ -10,6 +11,39 @@ const logger = loggerService.withContext('LaunchOverlay')
 
 const MANIFEST = 'manifest.json'
 const HOME = 'home'
+
+// B-08-N5R: authoritative overlay -> realHome binding kept in process memory so a tampered
+// manifest.json cannot redirect reconciliation onto an arbitrary directory outside the launch.
+const trustedOverlayRealHomes = new Map<string, string>()
+
+function overlayKey(value: string): string {
+  const resolved = path.resolve(value)
+  return process.platform === 'win32' ? resolved.toLowerCase() : resolved
+}
+
+function isRelativeSafeSegment(value: string): boolean {
+  if (!value || value.includes('\0') || path.isAbsolute(value)) return false
+  return !value.split(/[\\/]+/).some((seg) => seg === '..')
+}
+
+function isValidManifest(manifest: Manifest): boolean {
+  if (!manifest || manifest.version !== 1 || typeof manifest.ready !== 'boolean') return false
+  if (
+    !Array.isArray(manifest.generated) ||
+    !manifest.generated.every((g) => typeof g === 'string' && isRelativeSafeSegment(g))
+  ) {
+    return false
+  }
+  if (!manifest.levels || typeof manifest.levels !== 'object' || Array.isArray(manifest.levels)) return false
+  for (const [level, entries] of Object.entries(manifest.levels)) {
+    if (level !== '' && !isRelativeSafeSegment(level)) return false
+    if (!entries || typeof entries !== 'object' || Array.isArray(entries)) return false
+    for (const name of Object.keys(entries)) {
+      if (!isRelativeSafeSegment(name) || name.includes(path.sep) || name.includes('/')) return false
+    }
+  }
+  return true
+}
 
 /** A file Cherry generates into the overlay, relative to the overlay home. */
 export interface OverlayFile {
@@ -148,6 +182,9 @@ export async function buildLaunchOverlay(
   }
   manifest.ready = true
   await writeManifest(dir, manifest)
+  if (realHome) {
+    trustedOverlayRealHomes.set(overlayKey(dir), path.resolve(realHome))
+  }
   return home
 }
 
@@ -181,6 +218,10 @@ async function writeBack(overlay: string, real: string, realHome: string) {
     throw new Error(`Unsafe overlay write-back path blocked (${realCheck.reason})`)
   }
   const temporary = `${real}.chatsy-${crypto.randomBytes(8).toString('hex')}.tmp`
+  const preTmpCheck = assertNoReparseInPathChain(temporary, { requireFile: false, authorizedRoot: realHome })
+  if (!preTmpCheck.ok) {
+    throw new Error(`Unsafe overlay temp path blocked (${preTmpCheck.reason})`)
+  }
   const data = await fs.readFile(overlay)
   await fs.writeFile(temporary, data, { flag: 'wx', mode: 0o600 })
   try {
@@ -261,15 +302,36 @@ async function reconcileLevel(manifest: Manifest, home: string, level: string, g
  * Returns what the launch changed to the user's home and deletes the overlay: created entries
  * move back, replaced files are written back only over an unchanged original, generated files go.
  */
-export async function reconcileLaunchOverlay(dir: string): Promise<void> {
-  const manifest = await readManifest(dir)
-  const home = path.join(dir, HOME)
-  if (manifest?.ready && manifest.realHome) {
-    const generated = new Set(manifest.generated)
-    const levels = Object.keys(manifest.levels).sort((a, b) => b.length - a.length)
-    for (const level of levels) await reconcileLevel(manifest, home, level, generated)
+export async function reconcileLaunchOverlay(dir: string, options: { expectedRealHome?: string } = {}): Promise<void> {
+  const key = overlayKey(dir)
+  try {
+    const manifest = await readManifest(dir)
+    const home = path.join(dir, HOME)
+    if (manifest?.ready && manifest.realHome) {
+      if (!isValidManifest(manifest)) {
+        logger.warn('Skipped overlay reconciliation due to invalid manifest schema', { dir })
+      } else {
+        // B-08-N5R: never let manifest.realHome authorize writes to an arbitrary directory.
+        // Only reconcile when it matches the process-recorded launch home (or caller's explicit
+        // expectedRealHome, falling back to os.homedir() for post-crash reclaim).
+        const trustedHome = options.expectedRealHome ?? trustedOverlayRealHomes.get(key) ?? os.homedir()
+        const manifestMatchesTrusted =
+          path.isAbsolute(manifest.realHome) && overlayKey(manifest.realHome) === overlayKey(trustedHome)
+        if (!manifestMatchesTrusted) {
+          logger.warn('Skipped overlay reconciliation because manifest.realHome does not match trusted home', {
+            dir
+          })
+        } else {
+          const generated = new Set(manifest.generated)
+          const levels = Object.keys(manifest.levels).sort((a, b) => b.length - a.length)
+          for (const level of levels) await reconcileLevel(manifest, home, level, generated)
+        }
+      }
+    }
+    await removeTree(dir)
+  } finally {
+    trustedOverlayRealHomes.delete(key)
   }
-  await removeTree(dir)
 }
 
 /** Reconciles overlays a previous run left behind, skipping the ones still in use. */

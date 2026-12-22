@@ -102,7 +102,7 @@ describe('Q1 024-Q13 — adversarial pre-audit & Q12 independent probes', () => 
           content: '# old key: sk-toml-comment-secret-123456\ntoken = "arbitraryTomlToken987654"\nmodel = "gpt-5"\n'
         },
         {
-          target: 'claude-settings',
+          target: 'vibe-env',
           path: absPath('/tmp/.env'),
           content: '# old key: sk-env-comment-secret-123456\nTOKEN=arbitraryEnvToken987654\nKEEP_FLAG=1\n'
         }

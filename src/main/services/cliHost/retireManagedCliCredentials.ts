@@ -586,6 +586,37 @@ function updateCodeCliPreferences(): boolean {
  * - Pre-mutation `lstat`/`realpath` re-verification mitigates swaps, though Node on Windows lacks
  *   handle-relative `openat2`/`CreateFileW(FILE_FLAG_OPEN_REPARSE_POINT)` parent handles.
  */
+const ORPHAN_RETIRE_TMP_RE = /\.chatsy-(?:retire|rollback)-[0-9a-f]{16}\.tmp$/i
+
+function sweepOrphanedTempFiles(candidates: ReadonlyArray<{ filePath: string; root: string }>): void {
+  const dirs = new Map<string, string>()
+  for (const { filePath, root } of candidates) {
+    const dir = path.dirname(filePath)
+    if (!dirs.has(dir)) dirs.set(dir, root)
+  }
+  for (const [dir, root] of dirs) {
+    const dirCheck = assertNoReparseInPathChain(dir, { requireFile: false, authorizedRoot: root })
+    if (!dirCheck.ok || dirCheck.missing) continue
+    let entries: string[]
+    try {
+      entries = fs.readdirSync(dir)
+    } catch {
+      continue
+    }
+    for (const name of entries) {
+      if (!ORPHAN_RETIRE_TMP_RE.test(name)) continue
+      const candidate = path.join(dir, name)
+      const fileCheck = assertNoReparseInPathChain(candidate, { requireFile: true, authorizedRoot: root })
+      if (!fileCheck.ok) continue
+      try {
+        fs.unlinkSync(candidate)
+      } catch {
+        // Best-effort orphan cleanup; never log file contents.
+      }
+    }
+  }
+}
+
 export async function retireManagedCliCredentials(
   options: RetireManagedCliCredentialsOptions = {}
 ): Promise<RetireManagedCliCredentialsReport> {
@@ -607,6 +638,8 @@ export async function retireManagedCliCredentials(
   try {
     const shellEnv = await getRawShellEnv().catch(() => ({}))
     const candidates = discoverCandidateFiles(shellEnv)
+    // B-08-N12: remove leftover crash-orphaned staging/rollback temps inside trusted roots.
+    sweepOrphanedTempFiles(candidates)
 
     for (const { filePath, root } of candidates) {
       const check = assertNoReparseInPathChain(filePath, { requireFile: true, authorizedRoot: root })
@@ -706,9 +739,9 @@ export async function retireManagedCliCredentials(
       preferencesUpdated
     }
   } catch (error) {
-    // Full atomic rollback from in-memory original: try exclusive 0o600 temp + atomic rename first,
-    // and if rename itself fails (e.g. EIO), unlink temp and restore via O_NOFOLLOW + inode-pinned fd.
-    // Zero `.bak` files are ever created during normal staging or retirement.
+    // Full atomic rollback from in-memory original via exclusive 0o600 temp + re-verified atomic rename.
+    // B-08-N12: never truncate the destination in place — if atomic rename fails, unlink the temp
+    // and fail closed so no file is ever left truncated to 0 bytes.
     for (const item of renamed.reverse()) {
       const targetCheck = assertNoReparseInPathChain(item.target, { requireFile: true, authorizedRoot: item.root })
       if (!targetCheck.ok || !targetCheck.stat) continue
@@ -722,17 +755,23 @@ export async function retireManagedCliCredentials(
           await fs.promises.rename(rollbackTmp, item.target)
           restored = true
         }
-      } catch {
-        // Fall through to unlink temp and inode-pinned fd restore.
+      } catch (rollbackError) {
+        logger.error('Atomic rollback rename failed; attempting non-truncating pinned-fd restore', {
+          target: item.target,
+          error: rollbackError instanceof Error ? rollbackError.message : String(rollbackError)
+        })
       } finally {
         if (!restored) {
           await fs.promises.unlink(rollbackTmp).catch(() => undefined)
         }
       }
       if (restored) continue
+      // Non-truncating fallback: write the full Buffer before calling ftruncateSync(buf.length) + fsyncSync,
+      // so a failing writeSync never leaves the destination truncated to 0 bytes (B-08-N12).
       const recheck = assertNoReparseInPathChain(item.target, { requireFile: true, authorizedRoot: item.root })
       if (!recheck.ok || !recheck.stat) continue
       const noFollow = typeof fs.constants.O_NOFOLLOW === 'number' ? fs.constants.O_NOFOLLOW : 0
+      const buf = Buffer.from(item.original, 'utf8')
       let fd: number | undefined
       try {
         fd = fs.openSync(item.target, fs.constants.O_WRONLY | noFollow)
@@ -740,10 +779,19 @@ export async function retireManagedCliCredentials(
         if (!openedStat.isFile() || openedStat.ino !== recheck.stat.ino || openedStat.dev !== recheck.stat.dev) {
           continue
         }
-        fs.ftruncateSync(fd, 0)
-        fs.writeSync(fd, item.original, 0, 'utf8')
-      } catch {
-        // Best-effort rollback; original error is always rethrown so caller fails closed.
+        let offset = 0
+        while (offset < buf.length) {
+          const written = fs.writeSync(fd, buf, offset, buf.length - offset, offset)
+          if (written <= 0) throw new Error('Short write during rollback')
+          offset += written
+        }
+        fs.ftruncateSync(fd, buf.length)
+        fs.fsyncSync(fd)
+      } catch (fallbackError) {
+        logger.error('Pinned-fd rollback fallback failed; original error will still be thrown', {
+          target: item.target,
+          error: fallbackError instanceof Error ? fallbackError.message : String(fallbackError)
+        })
       } finally {
         if (fd !== undefined) {
           try {

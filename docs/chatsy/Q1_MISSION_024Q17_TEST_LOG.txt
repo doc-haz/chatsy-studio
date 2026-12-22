@@ -1,0 +1,1774 @@
+=== MISIÓN 024-Q17 EXTENDED GATE LOG ===
+Timestamp: 2026-12-22T10:17:37.9843952-06:00
+Base HEAD: c679ec5c64d772f5ddd4b3525bce9ae44a62f1f5
+Branch: mission024q-diesel-credential-broker
+
+--- [GATE_Q17] ---
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (electron.vite.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/claudeCodeBinaryManifest.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/uiContract/vitePlugin.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/main/services/remoteAccess/localAgentAvatarAssets.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/checkChunkExports.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (packages/ui/scripts/build-theme-css.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/uiContract/scan.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/uiContract/transform.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/uiContract/semanticId.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (packages/ui/scripts/theme-contract.ts:12:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/shared/data/presets/localAgents.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/shared/utils/cliIconArtwork.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/shared/types/codeCli.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+(node:17224) Warning: Accessing non-existent property 'replaceRouteChunk' of module exports inside circular dependency
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:17224) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/__tests__/code.test.tsx" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\__tests__\-code.test.tsx" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/app/__tests__/conversation-entry.test.ts" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\app\__tests__\-conversation-entry.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/scheduled-tasks.test.ts" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-scheduled-tasks.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/skills.test.ts" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-skills.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/app/__tests__/agent-entry-normalization.test.tsx" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\app\__tests__\-agent-entry-normalization.test.tsx" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/mcp.test.tsx" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-mcp.test.tsx" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/about.test.ts" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-about.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/search.test.ts" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-search.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+
+ RUN  v5.1.2 C:/Azuara/Chatsy Studio-mission022
+
+ ✓ |main| src/main/services/cliHost/__tests__/g0Mission024o1Migration.test.ts > G0 024-O1 — legacy managed CLI credential retirement (WP3 contract) > B-07 migration of legacy managed entries > [B-07] removes exactly managed entries while preserving user settings, comments and native validity 753ms
+ ✓ |main| src/main/services/cliHost/__tests__/g0Mission024o1Migration.test.ts > G0 024-O1 — legacy managed CLI credential retirement (WP3 contract) > B-08 conservative handling and atomicity > [B-08] marks invalid, duplicate and partial configurations for manual cleanup without rewriting 194ms
+ ↓ |main| src/main/services/cliHost/__tests__/g0Mission024o1Migration.test.ts > G0 024-O1 — legacy managed CLI credential retirement (WP3 contract) > B-08 conservative handling and atomicity > [B-08] refuses to follow a symlinked config file outside the allowed root 85ms [Windows host lacks symlink creation privilege (EPERM); covered on POSIX runners]
+ ✓ |main| src/main/services/cliHost/__tests__/g0Mission024o1Migration.test.ts > G0 024-O1 — legacy managed CLI credential retirement (WP3 contract) > B-08 conservative handling and atomicity > [B-08] rolls back both files atomically when a deterministic rename failure is injected 285ms
+ ✓ |main| src/main/services/cliHost/__tests__/g0Mission024o1Migration.test.ts > G0 024-O1 — legacy managed CLI credential retirement (WP3 contract) > B-09 idempotence and preferences > [B-09] is a no-op on the second run, resets managed states to native/unavailable and preserves unrelated prefs 734ms
+ ✓ |main| src/main/services/cliHost/__tests__/g0Mission024o1Migration.test.ts > G0 024-O1 — legacy managed CLI credential retirement (WP3 contract) > B-13 exposure warning and no secret leaks outside the original file > [B-13] never leaks legacy keys into logs, temp, backups or preferences and records rotation notice 206ms
+ ✓ |main| src/main/services/cliHost/__tests__/g0Mission024o1Migration.test.ts > G0 024-O1 — legacy managed CLI credential retirement (WP3 contract) > B-14 concurrency and native launch serialization during migration > [B-14] pauses migration at a deterministic barrier so concurrent native launch and second migrator never observe half-migrated state 756ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts > Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Broker (A-01..A-10) > A-01 dedicated loopback cli listener isolated from public/internal routes > [A-01] rejects non-inference routes, keyless requests and wildcard CORS, and refuses non-loopback bind on surface cli 87ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts > Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Broker (A-01..A-10) > A-01 dedicated loopback cli listener isolated from public/internal routes > [A-01] admits a REAL issued csb- lease through real ApiGatewayService on the loopback cli listener 191ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts > Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Broker (A-01..A-10) > A-02 distinct csb- namespace, hashed storage, timing-safe check and cross-surface isolation > [A-02] issues immutable >=256-bit csb- leases stored only as hashes and rejects tampered or foreign tokens 97ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts > Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Broker (A-01..A-10) > A-02 distinct csb- namespace, hashed storage, timing-safe check and cross-surface isolation > [A-02] enforces cross-surface token isolation in authorizeApiRequest 71ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts > Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Broker (A-01..A-10) > A-03 immutable scope with positive and negative protocol-aware checks > [A-03] allows exact Anthropic/OpenAI/Gemini claims and rejects wrong method, path, model and nested overrides via real ApiGatewayService 97ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts > Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Broker (A-01..A-10) > A-04 controlled-clock TTL and concurrent per-lease quotas across every route > [A-04] enforces hard TTL caps (<=45m detached, <=8h child) and expires strictly via controlled clock 106ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts > Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Broker (A-01..A-10) > A-04 controlled-clock TTL and concurrent per-lease quotas across every route > [A-04] enforces maxConcurrent, maxRequests and maxRequestBytes under concurrency and invokes budget guard uniformly 111ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts > Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Broker (A-01..A-10) > A-05 real ApiGatewayService–Vault–logout–child active SSE revocation (zero test-side callback wiring) > [A-05.1] revokes active SSE stream on Credential Vault lock and never resurrects after unlock 176ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts > Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Broker (A-01..A-10) > A-05 real ApiGatewayService–Vault–logout–child active SSE revocation (zero test-side callback wiring) > [A-05.2] revokes active SSE stream on real ApiGatewayService stop (_doStop) and never resurrects after restart 119ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts > Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Broker (A-01..A-10) > A-05 real ApiGatewayService–Vault–logout–child active SSE revocation (zero test-side callback wiring) > [A-05.3] revokes active SSE stream on provider-agnostic OAuthRuntimeService logout without calling revokeAllCliLeases directly 114ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts > Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Broker (A-01..A-10) > A-05 real ApiGatewayService–Vault–logout–child active SSE revocation (zero test-side callback wiring) > [A-05.4] revokes active SSE stream when the real bound child process exits 469ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts > Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Broker (A-01..A-10) > A-05 real ApiGatewayService–Vault–logout–child active SSE revocation (zero test-side callback wiring) > [A-05 baseline] credentialVault.onChange fires immediately when Vault locks 82ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts > Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Broker (A-01..A-10) > A-06 runtime log/error redaction on post-auth failure with active real csb- lease > [A-06] never leaks active csb- token or Vault sentinel when a real authenticated request errors post-guard 95ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts > Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Broker (A-01..A-10) > A-07 frozen canonical upstream origin (no silent repointing or cloud fallback) > [A-07] rejects and revokes when provider origin changes or provider/model is disabled mid-lease 82ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts > Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Broker (A-01..A-10) > A-08 / A-09 / A-10 real cliBrokerFetch wrapper behavior & localAiFetch reuse baselines > [A-08/A-09/A-10] enforces header allowlist, zero redirects, no env proxy, DNS rebinding block and canonical origin lock 107ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts > Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Broker (A-01..A-10) > A-08 / A-09 / A-10 real cliBrokerFetch wrapper behavior & localAiFetch reuse baselines > [A-09 baseline] proves localAiFetch with maxRedirects:0 blocks 302 redirects without forwarding credentials 74ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts > Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Broker (A-01..A-10) > A-08 / A-09 / A-10 real cliBrokerFetch wrapper behavior & localAiFetch reuse baselines > [A-08 baseline] proves localAiFetch blocks metadata IPs and mixed DNS rebinding answers 71ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q1ProductionRemediation.test.ts > Q1 024-Q11 — production wiring & security remediation (R01..R08) > R01 — IPC read_config redaction & write_config secret rejection > redacts Vault sentinels, keys, tokens and duplicate/malformed configs on read_config while keeping benign settings 99ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q1ProductionRemediation.test.ts > Q1 024-Q11 — production wiring & security remediation (R01..R08) > R01 — IPC read_config redaction & write_config secret rejection > rejects raw credentials, broker tokens, duplicate keys and auth-file writes on write_config and retires apply_model_config 79ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q1ProductionRemediation.test.ts > Q1 024-Q11 — production wiring & security remediation (R01..R08) > R02 — customFetch routes active broker scope strictly through cliBrokerFetch > blocks redirects, ignores env proxy, strips csb- and preserves main auth inside active broker transport scope 122ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q1ProductionRemediation.test.ts > Q1 024-Q11 — production wiring & security remediation (R01..R08) > R03 — live provider/model/origin enforcement on every broker request > revokes lease with 403 when canonicalOrigin changes or provider is disabled mid-lease 730ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q1ProductionRemediation.test.ts > Q1 024-Q11 — production wiring & security remediation (R01..R08) > R04 — CodeCliService triggers legacy credential retirement automatically > cleans seeded legacy Claude settings via CodeCliService.ensureLegacyCredentialsRetired() 153ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q1ProductionRemediation.test.ts > Q1 024-Q11 — production wiring & security remediation (R01..R08) > R05 & R06 — profile-scoped allowedPaths (incl. count_tokens) and child exit revocation > issues Claude count_tokens only (no chat/responses) and Codex responses only, and revokes on real child exit 561ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q1ProductionRemediation.test.ts > Q1 024-Q11 — production wiring & security remediation (R01..R08) > R07 — UI/backend certified tool inventory alignment > keeps CERTIFIED_CLI_BROKER_TOOLS strictly aligned and narrower than GATEWAY_CAPABLE_CLI_TOOLS 94ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q1ProductionRemediation.test.ts > Q1 024-Q11 — production wiring & security remediation (R01..R08) > R08 — maxResponseBytes streaming cutoff, active TTL timer and Vault lock/stop race > cuts off streaming responses exceeding maxResponseBytes and expires active leases via timer 71ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q1ProductionRemediation.test.ts > Q1 024-Q11 — production wiring & security remediation (R01..R08) > R08 — maxResponseBytes streaming cutoff, active TTL timer and Vault lock/stop race > rejects issueCliLease if Vault locks concurrently during startup 84ms
+ ✓ |main| src/main/services/cliHost/__tests__/q0CliBrokerPilots.test.ts > Q0 024-Q3 — executable CLI broker pilots, allowlist & non-destructive replacement (A-11..A-15, Q-B*) > A-11 native precedence pilots (Claude Code & Codex — real Claude binary mandatory in G2/G5) > [A-11] certifies Claude Code & Codex bindings override malicious env/settings without leaking Vault secrets 89ms
+ ✓ |main| src/main/services/cliHost/__tests__/q0CliBrokerPilots.test.ts > Q0 024-Q3 — executable CLI broker pilots, allowlist & non-destructive replacement (A-11..A-15, Q-B*) > A-12 protocol fidelity, upstream auth & zero csb- token forwarding over real loopback HTTP > [A-12] preserves SSE tool/reasoning/image/count_tokens fidelity and main upstream auth with cancellation and zero csb- leak 126ms
+ ✓ |main| src/main/services/cliHost/__tests__/q0CliBrokerPilots.test.ts > Q0 024-Q3 — executable CLI broker pilots, allowlist & non-destructive replacement (A-11..A-15, Q-B*) > A-13 fail-closed when broker is unavailable, Vault locked or override executable supplied > [A-13] refuses managed launch with zero fallback to Vault key, persistent gateway key or legacy createScopedCredential 77ms
+ ✓ |main| src/main/services/cliHost/__tests__/q0CliBrokerPilots.test.ts > Q0 024-Q3 — executable CLI broker pilots, allowlist & non-destructive replacement (A-11..A-15, Q-B*) > A-14 effective security allowlist decoupled from GATEWAY_CAPABLE_CLI_TOOLS > [A-14] grants leases only to certified profiles and rejects real uncertified members of GATEWAY_CAPABLE_CLI_TOOLS 85ms
+ ✓ |main| src/main/services/cliHost/__tests__/q0CliBrokerPilots.test.ts > Q0 024-Q3 — executable CLI broker pilots, allowlist & non-destructive replacement (A-11..A-15, Q-B*) > A-15 migration from legacy G0 exports & eligibility exclusions > [A-15] removes seeded legacy Claude sentinel while preserving user settings (empty migrator cannot pass) 170ms
+ ✓ |main| src/main/services/cliHost/__tests__/q0CliBrokerPilots.test.ts > Q0 024-Q3 — executable CLI broker pilots, allowlist & non-destructive replacement (A-11..A-15, Q-B*) > A-15 migration from legacy G0 exports & eligibility exclusions > [A-15 baseline] enforces model eligibility predicates blocking non-chat and managed CherryAI models 91ms
+ ✓ |main| src/main/services/cliHost/__tests__/q0CliBrokerPilots.test.ts > Q0 024-Q3 — executable CLI broker pilots, allowlist & non-destructive replacement (A-11..A-15, Q-B*) > Q-B04 / Q-B11 / Q-B18 positive-preservation + security replacement contract > [Q-B04/Q-B11] preserves automatic Cherry model binding using csb- lease and NEVER calls legacy createScopedCredential 76ms
+ ✓ |main| src/main/services/cliHost/__tests__/q0CliBrokerPilots.test.ts > Q0 024-Q3 — executable CLI broker pilots, allowlist & non-destructive replacement (A-11..A-15, Q-B*) > Q-B04 / Q-B11 / Q-B18 positive-preservation + security replacement contract > [Q-B18] retires legacy hydration modules while preserving working ApiGateway message converters 87ms
+ ✓ |main| src/main/services/cliHost/__tests__/q0CliBrokerPilots.test.ts > Q0 024-Q3 — executable CLI broker pilots, allowlist & non-destructive replacement (A-11..A-15, Q-B*) > Q-B15 / Q-B16 behavioral baselines (public gateway & strict TLS transport) > [Q-B15 baseline] preserves public API Gateway routes and preference defaults for non-CLI consumers 89ms
+ ✓ |main| src/main/services/cliHost/__tests__/q0CliBrokerPilots.test.ts > Q0 024-Q3 — executable CLI broker pilots, allowlist & non-destructive replacement (A-11..A-15, Q-B*) > Q-B15 / Q-B16 behavioral baselines (public gateway & strict TLS transport) > [Q-B16 baseline] localAiFetch enforces valid URL scheme and blocks unsupported file: scheme 74ms
+ ✓ |main| src/main/ai/runtime/cli/__tests__/launchBinding.test.ts > launch model binding > rejects uncertified Pi ACP launches fail-closed without issuing a lease or mutating user files 47ms
+ ✓ |main| src/main/ai/runtime/cli/__tests__/launchBinding.test.ts > launch model binding > rejects concurrent uncertified Pi ACP launches fail-closed without issuing credentials 33ms
+ ✓ |main| src/main/ai/runtime/cli/__tests__/launchBinding.test.ts > launch model binding > routes a scheduled Claude task to the bound model, not the provider in the user settings 41ms
+ ✓ |main| src/main/ai/runtime/cli/__tests__/launchBinding.test.ts > launch model binding > opens a Cherry-bound Codex terminal and keeps its lease until Cherry stops 54ms
+ ✓ |main| src/main/ai/runtime/cli/__tests__/launchBinding.test.ts > launch model binding > releases the terminal lease when opening the terminal fails 25ms
+ ✓ |main| src/main/ai/runtime/cli/__tests__/launchBinding.test.ts > launch model binding > releases the terminal lease when opening the terminal throws 27ms
+ ✓ |main| src/main/ai/runtime/cli/__tests__/launchBinding.test.ts > launch model binding > signs in through the terminal without binding a Cherry model 19ms
+ ✓ |main| src/main/ai/runtime/cli/__tests__/launchBinding.test.ts > launch model binding > rejects uncertified Cline launches fail-closed without issuing a lease or writing files 20ms
+ ✓ |main| src/main/ai/runtime/cli/__tests__/launchBinding.test.ts > launch model binding > passes Codex its provider as quoted overrides and the csb- lease key through the environment only 20ms
+ ✓ |main| src/main/ai/runtime/cli/__tests__/launchBinding.test.ts > launch model binding > rejects uncertified OpenCode launches fail-closed without issuing a lease 25ms
+ ✓ |main| src/main/ai/runtime/cli/__tests__/launchBinding.test.ts > launch model binding > gives Claude Code flag settings in a session and a private settings file in a terminal 33ms
+ ✓ |main| src/main/ai/runtime/cli/__tests__/launchBinding.test.ts > launch model binding > refuses a Cherry model for factory-droid before creating a lease 20ms
+ ✓ |main| src/main/ai/runtime/cli/__tests__/launchBinding.test.ts > launch model binding > refuses a Cherry model for hermes before creating a lease 20ms
+ ✓ |main| src/main/ai/runtime/cli/__tests__/launchBinding.test.ts > launch model binding > refuses a Cherry model for minimax before creating a lease 20ms
+ ✓ |main| src/main/ai/runtime/cli/__tests__/launchBinding.test.ts > launch model binding > refuses a Cherry model for codex before creating a lease 21ms
+ ✓ |main| src/main/ai/runtime/cli/__tests__/launchBinding.test.ts > launch model binding > leaves a launch alone when the Agent uses the CLI model 17ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q15StructuralClosure.test.ts > Q1 024-Q15 — structural security closure & Q14 adversarial probes > R01 — 6 Q14 independent probes & structural sanitization variants > [Q14-R01-1] rejects root JSON array containing credential field on write_config 4ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q15StructuralClosure.test.ts > Q1 024-Q15 — structural security closure & Q14 adversarial probes > R01 — 6 Q14 independent probes & structural sanitization variants > [Q14-R01-2] redacts YAML block scalar value under token: without leaking continuation lines 9ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q15StructuralClosure.test.ts > Q1 024-Q15 — structural security closure & Q14 adversarial probes > R01 — 6 Q14 independent probes & structural sanitization variants > [Q14-R01-3] redacts TOML multiline string value under token = without leaking continuation lines 1ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q15StructuralClosure.test.ts > Q1 024-Q15 — structural security closure & Q14 adversarial probes > R01 — 6 Q14 independent probes & structural sanitization variants > [Q14-R01-4] redacts dotenv multiline quoted value under TOKEN= without leaking continuation lines 1ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q15StructuralClosure.test.ts > Q1 024-Q15 — structural security closure & Q14 adversarial probes > R01 — 6 Q14 independent probes & structural sanitization variants > [Q14-R01-5] strips arbitrary YAML comments so secrets with no known prefix cannot leak 5ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q15StructuralClosure.test.ts > Q1 024-Q15 — structural security closure & Q14 adversarial probes > R01 — 6 Q14 independent probes & structural sanitization variants > [Q14-R01-6] redacts and rejects keys containing invisible Unicode characters (e.g. tok\u200ben) 1ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q15StructuralClosure.test.ts > Q1 024-Q15 — structural security closure & Q14 adversarial probes > R01 — 6 Q14 independent probes & structural sanitization variants > [R01-ADV] handles nested arrays, JSONC escapes, YAML anchors, TOML literal multiline, dotenv backticks, and benign max_tokens 1ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q15StructuralClosure.test.ts > Q1 024-Q15 — structural security closure & Q14 adversarial probes > R05 — certified profile enforcement inside ApiGatewayService.issueCliLease > [R05-ADV] rejects uncertified, unknown, tampered cliTool and cross-profile allowedPaths inside issueCliLease 2ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q15StructuralClosure.test.ts > Q1 024-Q15 — structural security closure & Q14 adversarial probes > B-08 — Windows directory junction filesystem trust boundary > [Q14-B08-JUNCTION] refuses to read, modify, or delete a file reached through an ancestor directory junction 111ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q15StructuralClosure.test.ts > Q1 024-Q15 — structural security closure & Q14 adversarial probes > R04 & R06 — shared migration barrier & spawned child handle callback > [R04-ADV] blocks resolveCliProgram / resolveClaudeLaunch / resolveCodexLaunch when legacy migration is pending or fails 324ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q15StructuralClosure.test.ts > Q1 024-Q15 — structural security closure & Q14 adversarial probes > R04 & R06 — shared migration barrier & spawned child handle callback > [R06-ADV] delivers the real spawned ChildProcess handle via spawnLocalAgentStdio onChildSpawned before exit/close/error 69ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q17SecurityConvergence.test.ts > Q1 024-Q17 — final security convergence (NOVA Q16-N2 blockers) > R01-N9 — real lexer/parser comment detection across YAML, TOML and dotenv > [R01-N9] rejects real comments containing arbitrary secrets even after unbalanced quotes or apostrophes 5ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q17SecurityConvergence.test.ts > Q1 024-Q17 — final security convergence (NOVA Q16-N2 blockers) > R01-N9 — real lexer/parser comment detection across YAML, TOML and dotenv > [R01-N9] accepts legitimate # characters inside YAML block scalars, dotenv values and TOML multiline strings 6ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q17SecurityConvergence.test.ts > Q1 024-Q17 — final security convergence (NOVA Q16-N2 blockers) > R01-N10 — total redaction of auth targets and strict specLanguage precedence on read > [R01-N10A] totally redacts direct auth targets regardless of content shape 1ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q17SecurityConvergence.test.ts > Q1 024-Q17 — final security convergence (NOVA Q16-N2 blockers) > R01-N10 — total redaction of auth targets and strict specLanguage precedence on read > [R01-N10B] enforces specLanguage over .env extension on read_config (fail-closed) 0ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q17SecurityConvergence.test.ts > Q1 024-Q17 — final security convergence (NOVA Q16-N2 blockers) > R04-N6/N7/N8 — migration barrier before side effects on sync, model selection and DSH start > [R04-N6] blocks OpenClawService.syncConfig(viaGateway=true) before runtime, migration, read or write 2ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q17SecurityConvergence.test.ts > Q1 024-Q17 — final security convergence (NOVA Q16-N2 blockers) > R04-N6/N7/N8 — migration barrier before side effects on sync, model selection and DSH start > [R04-N7] blocks DeepSeekHarnessService.applyModel and selectGatewayModel before writing preset or preferences 1ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q17SecurityConvergence.test.ts > Q1 024-Q17 — final security convergence (NOVA Q16-N2 blockers) > R04-N6/N7/N8 — migration barrier before side effects on sync, model selection and DSH start > [R04-N8] blocks DeepSeekHarnessService.start before cached success or stopOwnedProcessLocked() 1ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q17SecurityConvergence.test.ts > Q1 024-Q17 — final security convergence (NOVA Q16-N2 blockers) > B-08 — N4R TOCTOU & read boundary, N5R trusted realHome, N10 HOME junction, N12 safe rollback > [B-08-N4R] blocks swap-to-junction TOCTOU during ensureDir on write and blocks read through junction 27ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q17SecurityConvergence.test.ts > Q1 024-Q17 — final security convergence (NOVA Q16-N2 blockers) > B-08 — N4R TOCTOU & read boundary, N5R trusted realHome, N10 HOME junction, N12 safe rollback > [B-08-N5R] ignores tampered manifest.realHome pointing to an arbitrary normal directory 9ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q17SecurityConvergence.test.ts > Q1 024-Q17 — final security convergence (NOVA Q16-N2 blockers) > B-08 — N4R TOCTOU & read boundary, N5R trusted realHome, N10 HOME junction, N12 safe rollback > [B-08-N10] does not trust a junctioned HOME/USERPROFILE as an anchor in retireManagedCliCredentials 49ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q17SecurityConvergence.test.ts > Q1 024-Q17 — final security convergence (NOVA Q16-N2 blockers) > B-08 — N4R TOCTOU & read boundary, N5R trusted realHome, N10 HOME junction, N12 safe rollback > [B-08-N12] never truncates destination on rollback rename failure and sweeps orphaned temp files 158ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q16ArchitecturalInvariants.test.ts > Q1 024-Q16 — architectural invariant closure (NOVA Q15-N2 blockers) > R01 — N6/N8 parser-by-spec, N2 key classification, N7 auth-target & N3 JSONC comments > [R01-N6] rejects TOML credential writes on all TOML -config targets while accepting benign TOML 5ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q16ArchitecturalInvariants.test.ts > Q1 024-Q16 — architectural invariant closure (NOVA Q15-N2 blockers) > R01 — N6/N8 parser-by-spec, N2 key classification, N7 auth-target & N3 JSONC comments > [R01-N8] accepts benign YAML and rejects secret YAML on targets without -config suffix 5ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q16ArchitecturalInvariants.test.ts > Q1 024-Q16 — architectural invariant closure (NOVA Q15-N2 blockers) > R01 — N6/N8 parser-by-spec, N2 key classification, N7 auth-target & N3 JSONC comments > [R01-N2] redacts and rejects separated, plural, suffixed, combining, homoglyph and lone-surrogate keys 2ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q16ArchitecturalInvariants.test.ts > Q1 024-Q16 — architectural invariant closure (NOVA Q15-N2 blockers) > R01 — N6/N8 parser-by-spec, N2 key classification, N7 auth-target & N3 JSONC comments > [R01-N7/N3] blocks direct auth-target content writes in both Zod schema and guard, and blocks JSONC comments on write 1ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q16ArchitecturalInvariants.test.ts > Q1 024-Q16 — architectural invariant closure (NOVA Q15-N2 blockers) > B-08 — shared filesystem trust boundary (N1 root junctions, N2 zero secret backup, N4 configWriter, N5 launchOverlay) > [B-08-N1 PROBE A/B/F] blocks Windows directory junctions at CLAUDE_CONFIG_DIR, OPENCODE_CONFIG parent, and default home/.claude 52ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q16ArchitecturalInvariants.test.ts > Q1 024-Q16 — architectural invariant closure (NOVA Q15-N2 blockers) > B-08 — shared filesystem trust boundary (N1 root junctions, N2 zero secret backup, N4 configWriter, N5 launchOverlay) > [B-08-N2 PROBE C] never writes plaintext original secrets to .bak or .tmp during retirement and rolls back from memory 47ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q16ArchitecturalInvariants.test.ts > Q1 024-Q16 — architectural invariant closure (NOVA Q15-N2 blockers) > B-08 — shared filesystem trust boundary (N1 root junctions, N2 zero secret backup, N4 configWriter, N5 launchOverlay) > [B-08-N4] blocks writeCliConfigFiles when a config directory is a Windows junction to an external directory 5ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q16ArchitecturalInvariants.test.ts > Q1 024-Q16 — architectural invariant closure (NOVA Q15-N2 blockers) > B-08 — shared filesystem trust boundary (N1 root junctions, N2 zero secret backup, N4 configWriter, N5 launchOverlay) > [B-08-N5] blocks buildLaunchOverlay and skips reconcileLaunchOverlay when realHome traverses a junction 7ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q16ArchitecturalInvariants.test.ts > Q1 024-Q16 — architectural invariant closure (NOVA Q15-N2 blockers) > R04 — N3 Hermes & N4 OpenClaw migration barrier before any side effects > [R04-N3] blocks HermesDashboardService.start() before resolveRuntime or spawn when migration fails 4ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q16ArchitecturalInvariants.test.ts > Q1 024-Q16 — architectural invariant closure (NOVA Q15-N2 blockers) > R04 — N3 Hermes & N4 OpenClaw migration barrier before any side effects > [R04-N4] blocks OpenClawService.startGateway() and acquireGateway() before runtime lookup, preflight or sync 1ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q16ArchitecturalInvariants.test.ts > Q1 024-Q16 — architectural invariant closure (NOVA Q15-N2 blockers) > R06-N2 — aggregated ACP gateway preserves attachChildProcess > [R06-N2] forwards the spawned ChildProcess handle to every lease in an aggregated AcpChatGateway 1ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q13AdversarialPreAudit.test.ts > Q1 024-Q13 — adversarial pre-audit & Q12 independent probes > R01 — Q12 probes & full secret boundary class > [Q12-P1] strips JSONC line and block comments without leaking secrets while keeping URLs intact 7ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q13AdversarialPreAudit.test.ts > Q1 024-Q13 — adversarial pre-audit & Q12 independent probes > R01 — Q12 probes & full secret boundary class > [Q12-P2] redacts literal `token`, camelCase tokens, nested arrays, Basic auth and YAML/TOML/ENV comments 9ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q13AdversarialPreAudit.test.ts > Q1 024-Q13 — adversarial pre-audit & Q12 independent probes > R01 — Q12 probes & full secret boundary class > [Q12-P3] rejects literal `token`, unicode-escaped duplicate keys, JWTs and nested secrets on write_config 1ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q13AdversarialPreAudit.test.ts > Q1 024-Q13 — adversarial pre-audit & Q12 independent probes > R01 — Q12 probes & full secret boundary class > [R01] fails closed on unterminated JSONC block comments 0ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q13AdversarialPreAudit.test.ts > Q1 024-Q13 — adversarial pre-audit & Q12 independent probes > R02 — provider transport composition (Codex OAuth & LOCAL AI) > [R02] preserves buildCodexFetch wrapper (OAuth Bearer + account header + store:false) while enforcing cliBrokerFetch underneath 30ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q13AdversarialPreAudit.test.ts > Q1 024-Q13 — adversarial pre-audit & Q12 independent probes > R02 — provider transport composition (Codex OAuth & LOCAL AI) > [R02] ensures customFetch never bypasses active broker scope even when wrapped 10ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q13AdversarialPreAudit.test.ts > Q1 024-Q13 — adversarial pre-audit & Q12 independent probes > R04 — fail-closed legacy credential migration > [R04] propagates migration failures and blocks CodeCliService.run() instead of swallowing errors 1ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q13AdversarialPreAudit.test.ts > Q1 024-Q13 — adversarial pre-audit & Q12 independent probes > R06 — complete process lifecycle (exit, close, error / ENOENT) > [R06] immediately revokes the lease when spawning a missing binary emits error+close without exit 6ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q13AdversarialPreAudit.test.ts > Q1 024-Q13 — adversarial pre-audit & Q12 independent probes > R06 — complete process lifecycle (exit, close, error / ENOENT) > [R06] revokes idempotently on synthetic error/close without needing exit 1ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q13AdversarialPreAudit.test.ts > Q1 024-Q13 — adversarial pre-audit & Q12 independent probes > R07 — closure of direct credential sync bypasses > [R07] fails closed on openclaw.sync_config without viaGateway at both IPC and service boundaries 1ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q13AdversarialPreAudit.test.ts > Q1 024-Q13 — adversarial pre-audit & Q12 independent probes > R07 — closure of direct credential sync bypasses > [R07] fails closed on deepseek_harness.apply_model and start in direct mode at IPC and service boundaries 1ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q13AdversarialPreAudit.test.ts > Q1 024-Q13 — adversarial pre-audit & Q12 independent probes > R08 — Q12 maxConcurrent:1 stream error accounting probe > [Q12-P4] releases maxConcurrent slot when upstream body errors, on null body, on cancel and on byte-limit cutoff 2ms
+
+ Test Files  9 passed (9)
+      Tests  103 passed | 1 skipped (104)
+   Start at  16:17:47
+   Duration  32.47s (import 55%, tests 33%, transform 11%)
+
+     Import  |main| 1811 modules were evaluated 2973 times · 16.18s total, 55% of tracked time
+             ~6.32s faster with isolate: false — shared modules are evaluated once per worker instead of once per file
+             learn more: https://vitest.dev/guide/improving-performance#test-isolation
+
+GATE_Q17_EXIT=0
+
+--- [OVERLAY_AND_CONFIG_WRITER] ---
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (electron.vite.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/checkChunkExports.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/claudeCodeBinaryManifest.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/uiContract/vitePlugin.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/main/services/remoteAccess/localAgentAvatarAssets.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (packages/ui/scripts/build-theme-css.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/uiContract/semanticId.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/uiContract/transform.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/uiContract/scan.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (packages/ui/scripts/theme-contract.ts:12:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/shared/utils/cliIconArtwork.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/shared/data/presets/localAgents.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/shared/types/codeCli.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+(node:46172) Warning: Accessing non-existent property 'replaceRouteChunk' of module exports inside circular dependency
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:46172) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/__tests__/code.test.tsx" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\__tests__\-code.test.tsx" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/app/__tests__/agent-entry-normalization.test.tsx" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\app\__tests__\-agent-entry-normalization.test.tsx" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/app/__tests__/conversation-entry.test.ts" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\app\__tests__\-conversation-entry.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/mcp.test.tsx" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-mcp.test.tsx" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/about.test.ts" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-about.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/scheduled-tasks.test.ts" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-scheduled-tasks.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/skills.test.ts" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-skills.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/search.test.ts" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-search.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+
+ RUN  v5.1.2 C:/Azuara/Chatsy Studio-mission022
+
+ ✓ |main| src/main/services/cliHost/__tests__/configWriter.test.ts (44 tests | 2 skipped) 831ms
+ ✓ |main| src/main/ai/runtime/cli/__tests__/launchOverlay.test.ts (9 tests) 380ms
+
+ Test Files  2 passed (2)
+      Tests  51 passed | 2 skipped (53)
+   Start at  16:18:29
+   Duration  5.26s (import 48%, tests 27%, transform 25%, setup 1%)
+
+    Isolate  2 workers spawned · ~345ms startup each (spawn + environment, per file)
+             at least ~345ms faster with isolate: false — reuses workers across files instead of one per file
+
+OVERLAY_AND_CONFIG_WRITER_EXIT=0
+
+--- [B03] ---
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (electron.vite.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/uiContract/vitePlugin.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (packages/ui/scripts/build-theme-css.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/main/services/remoteAccess/localAgentAvatarAssets.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/claudeCodeBinaryManifest.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/checkChunkExports.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/uiContract/semanticId.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/uiContract/transform.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/uiContract/scan.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (packages/ui/scripts/theme-contract.ts:12:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/shared/data/presets/localAgents.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/shared/utils/cliIconArtwork.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/shared/types/codeCli.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+(node:48388) Warning: Accessing non-existent property 'replaceRouteChunk' of module exports inside circular dependency
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:48388) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/__tests__/code.test.tsx" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\__tests__\-code.test.tsx" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/app/__tests__/agent-entry-normalization.test.tsx" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\app\__tests__\-agent-entry-normalization.test.tsx" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/mcp.test.tsx" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-mcp.test.tsx" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/app/__tests__/conversation-entry.test.ts" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\app\__tests__\-conversation-entry.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/search.test.ts" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-search.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/about.test.ts" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-about.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/scheduled-tasks.test.ts" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-scheduled-tasks.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/skills.test.ts" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-skills.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+
+ RUN  v5.1.2 C:/Azuara/Chatsy Studio-mission022
+
+ ✓ |main| src/main/services/cliHost/__tests__/g0Mission024o1SecretBoundary.test.ts > G0 024-O1 — no managed CLI credentials cross the boundary > B-03 sentinel containment across CODE CLI/localAgents surfaces > [B-03] never writes the Vault sentinel through apply_model_config or raw write_config 79ms
+ ✓ |main| src/main/services/cliHost/__tests__/g0Mission024o1SecretBoundary.test.ts > G0 024-O1 — no managed CLI credentials cross the boundary > B-03 sentinel containment across CODE CLI/localAgents surfaces > [B-03] never returns the sentinel or an opaque CLI reference over read_config 78ms
+ ✓ |main| src/main/services/cliHost/__tests__/g0Mission024o1SecretBoundary.test.ts > G0 024-O1 — no managed CLI credentials cross the boundary > B-03 sentinel containment across CODE CLI/localAgents surfaces > [B-03] leaves legacy direct CLI sync APIs fail-closed and never reads provider API keys or issues legacy credentials 78ms
+ ↓ |main| src/main/services/cliHost/__tests__/g0Mission024o1SecretBoundary.test.ts > G0 024-O1 — no managed CLI credentials cross the boundary > B-04 gateway secrets never reach CLI flows > [B-04] rejects gateway-backed CLI runs, syncs and launches before touching services
+ ↓ |main| src/main/services/cliHost/__tests__/g0Mission024o1SecretBoundary.test.ts > G0 024-O1 — no managed CLI credentials cross the boundary > B-04 gateway secrets never reach CLI flows > [B-04] removes createScopedCredential from external CLI launch and service paths
+ ↓ |main| src/main/services/cliHost/__tests__/g0Mission024o1SecretBoundary.test.ts > G0 024-O1 — no managed CLI credentials cross the boundary > B-11 direct key sync and gateway launch routes > [B-11] removes direct provider key sync routes and gateway model selection from IPC
+ ↓ |main| src/main/services/cliHost/__tests__/g0Mission024o1SecretBoundary.test.ts > G0 024-O1 — no managed CLI credentials cross the boundary > B-11 direct key sync and gateway launch routes > [B-11] leaves bindLaunchModel, DSH projection and OpenClaw sync unreachable from IPC handlers
+ ↓ |main| src/main/services/cliHost/__tests__/g0Mission024o1SecretBoundary.test.ts > G0 024-O1 — no managed CLI credentials cross the boundary > B-18 dead-code and dependency tree scan > [B-18] removes retired hydration modules, exports and live production imports
+ ↓ |main| src/main/services/cliHost/__tests__/g0Mission024o1SecretBoundary.test.ts > G0 024-O1 — no managed CLI credentials cross the boundary > B-18 dead-code and dependency tree scan > [B-18] removes CLI gateway constants and legacy hydration test coverage
+
+ Test Files  1 passed (1)
+      Tests  3 passed | 6 skipped (9)
+   Start at  16:18:44
+   Duration  6.06s (import 48%, transform 47%, tests 4%)
+
+B03_EXIT=0
+
+--- [G0_SECRET_BOUNDARY_FULL] ---
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (electron.vite.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/main/services/remoteAccess/localAgentAvatarAssets.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (packages/ui/scripts/build-theme-css.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/claudeCodeBinaryManifest.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/checkChunkExports.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/uiContract/vitePlugin.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/uiContract/scan.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (packages/ui/scripts/theme-contract.ts:12:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/uiContract/transform.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/uiContract/semanticId.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/shared/utils/cliIconArtwork.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/shared/data/presets/localAgents.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/shared/types/codeCli.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+(node:40860) Warning: Accessing non-existent property 'replaceRouteChunk' of module exports inside circular dependency
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:40860) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/__tests__/code.test.tsx" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\__tests__\-code.test.tsx" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/app/__tests__/conversation-entry.test.ts" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\app\__tests__\-conversation-entry.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/app/__tests__/agent-entry-normalization.test.tsx" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\app\__tests__\-agent-entry-normalization.test.tsx" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/scheduled-tasks.test.ts" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-scheduled-tasks.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/about.test.ts" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-about.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/mcp.test.tsx" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-mcp.test.tsx" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/search.test.ts" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-search.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/skills.test.ts" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-skills.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+
+ RUN  v5.1.2 C:/Azuara/Chatsy Studio-mission022
+
+ ✓ |main| src/main/services/cliHost/__tests__/g0Mission024o1SecretBoundary.test.ts > G0 024-O1 — no managed CLI credentials cross the boundary > B-03 sentinel containment across CODE CLI/localAgents surfaces > [B-03] never writes the Vault sentinel through apply_model_config or raw write_config 87ms
+ ✓ |main| src/main/services/cliHost/__tests__/g0Mission024o1SecretBoundary.test.ts > G0 024-O1 — no managed CLI credentials cross the boundary > B-03 sentinel containment across CODE CLI/localAgents surfaces > [B-03] never returns the sentinel or an opaque CLI reference over read_config 91ms
+ ✓ |main| src/main/services/cliHost/__tests__/g0Mission024o1SecretBoundary.test.ts > G0 024-O1 — no managed CLI credentials cross the boundary > B-03 sentinel containment across CODE CLI/localAgents surfaces > [B-03] leaves legacy direct CLI sync APIs fail-closed and never reads provider API keys or issues legacy credentials 93ms
+ × |main| src/main/services/cliHost/__tests__/g0Mission024o1SecretBoundary.test.ts > G0 024-O1 — no managed CLI credentials cross the boundary > B-04 gateway secrets never reach CLI flows > [B-04] rejects gateway-backed CLI runs, syncs and launches before touching services 76ms
+   → code_cli.run accepted a gateway-backed CLI input: expected true to be false // Object.is equality
+ ✓ |main| src/main/services/cliHost/__tests__/g0Mission024o1SecretBoundary.test.ts > G0 024-O1 — no managed CLI credentials cross the boundary > B-04 gateway secrets never reach CLI flows > [B-04] removes createScopedCredential from external CLI launch and service paths 82ms
+ × |main| src/main/services/cliHost/__tests__/g0Mission024o1SecretBoundary.test.ts > G0 024-O1 — no managed CLI credentials cross the boundary > B-11 direct key sync and gateway launch routes > [B-11] removes direct provider key sync routes and gateway model selection from IPC 74ms
+   → expected { liveRoutes: [ …(6) ], …(1) } to deeply equal { liveRoutes: [], liveHandlers: [] }
+ × |main| src/main/services/cliHost/__tests__/g0Mission024o1SecretBoundary.test.ts > G0 024-O1 — no managed CLI credentials cross the boundary > B-11 direct key sync and gateway launch routes > [B-11] leaves bindLaunchModel, DSH projection and OpenClaw sync unreachable from IPC handlers 462ms
+   → expected [ { …(3) }, { …(3) }, { …(3) }, …(11) ] to deeply equal []
+ ✓ |main| src/main/services/cliHost/__tests__/g0Mission024o1SecretBoundary.test.ts > G0 024-O1 — no managed CLI credentials cross the boundary > B-18 dead-code and dependency tree scan > [B-18] removes retired hydration modules, exports and live production imports 1532ms
+ × |main| src/main/services/cliHost/__tests__/g0Mission024o1SecretBoundary.test.ts > G0 024-O1 — no managed CLI credentials cross the boundary > B-18 dead-code and dependency tree scan > [B-18] removes CLI gateway constants and legacy hydration test coverage 1021ms
+   → expected [ { …(3) }, { …(3) }, { …(3) }, …(46) ] to deeply equal []
+System.Management.Automation.RemoteException
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+System.Management.Automation.RemoteException
+ FAIL  |main| src/main/services/cliHost/__tests__/g0Mission024o1SecretBoundary.test.ts > G0 024-O1 — no managed CLI credentials cross the boundary > B-04 gateway secrets never reach CLI flows > [B-04] rejects gateway-backed CLI runs, syncs and launches before touching services
+AssertionError: code_cli.run accepted a gateway-backed CLI input: expected true to be false // Object.is equality
+System.Management.Automation.RemoteException
+- Expected
++ Received
+System.Management.Automation.RemoteException
+- false
++ true
+System.Management.Automation.RemoteException
+ ❯ src/main/services/cliHost/__tests__/g0Mission024o1SecretBoundary.test.ts:269:82
+    267|       for (const [route, payload] of attempts) {
+    268|         const outcome = await dispatch(route, payload)
+    269|         expect(outcome.resolved, `${route} accepted a gateway-backed C…
+       |                                                                                  ^
+    270|         if (!outcome.resolved) {
+    271|           expect(outcome.error).toBeInstanceOf(IpcError)
+System.Management.Automation.RemoteException
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+System.Management.Automation.RemoteException
+ FAIL  |main| src/main/services/cliHost/__tests__/g0Mission024o1SecretBoundary.test.ts > G0 024-O1 — no managed CLI credentials cross the boundary > B-11 direct key sync and gateway launch routes > [B-11] removes direct provider key sync routes and gateway model selection from IPC
+AssertionError: expected { liveRoutes: [ …(6) ], …(1) } to deeply equal { liveRoutes: [], liveHandlers: [] }
+System.Management.Automation.RemoteException
+- Expected
++ Received
+System.Management.Automation.RemoteException
+  {
+-   "liveHandlers": [],
+-   "liveRoutes": [],
++   "liveHandlers": [
++     "openclaw.sync_config",
++     "deepseek_harness.apply_model",
++     "deepseek_harness.select_gateway_model",
++     "code_cli.read_config",
++     "code_cli.write_config",
++     "code_cli.apply_model_config",
++   ],
++   "liveRoutes": [
++     "openclaw.sync_config",
++     "deepseek_harness.apply_model",
++     "deepseek_harness.select_gateway_model",
++     "code_cli.read_config",
++     "code_cli.write_config",
++     "code_cli.apply_model_config",
++   ],
+  }
+System.Management.Automation.RemoteException
+ ❯ src/main/services/cliHost/__tests__/g0Mission024o1SecretBoundary.test.ts:308:44
+    306|       const liveRoutes = retiredRoutes.filter((route) => Object.hasOwn…
+    307|       const liveHandlers = retiredRoutes.filter((route) => Object.hasO…
+    308|       expect({ liveRoutes, liveHandlers }).toEqual({ liveRoutes: [], l…
+       |                                            ^
+    309|
+    310|       const selectModelRoute = (
+System.Management.Automation.RemoteException
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+System.Management.Automation.RemoteException
+ FAIL  |main| src/main/services/cliHost/__tests__/g0Mission024o1SecretBoundary.test.ts > G0 024-O1 — no managed CLI credentials cross the boundary > B-11 direct key sync and gateway launch routes > [B-11] leaves bindLaunchModel, DSH projection and OpenClaw sync unreachable from IPC handlers
+AssertionError: expected [ { …(3) }, { …(3) }, { …(3) }, …(11) ] to deeply equal []
+System.Management.Automation.RemoteException
+- Expected
++ Received
+System.Management.Automation.RemoteException
+- []
++ [
++   {
++     "file": "src/main/ai/runtime/cli/cliProgram.ts",
++     "line": 25,
++     "text": "import { bindLaunchModel } from './launchBinding'",
++   },
++   {
++     "file": "src/main/ai/runtime/cli/cliProgram.ts",
++     "line": 247,
++     "text": "? await bindLaunchModel(config, mergeEnvironment(env, preset?.env, config.env), {",
++   },
++   {
++     "file": "src/main/ai/runtime/cli/launchBinding.ts",
++     "line": 124,
++     "text": "async function renderDrafts(",
++   },
++   {
++     "file": "src/main/ai/runtime/cli/launchBinding.ts",
++     "line": 169,
++     "text": "async function bindOverlayHome(",
++   },
++   {
++     "file": "src/main/ai/runtime/cli/launchBinding.ts",
++     "line": 250,
++     "text": "const [draft] = await renderDrafts(config, sourceModelId, credential, address, model, emptyReader)",
++   },
++   {
++     "file": "src/main/ai/runtime/cli/launchBinding.ts",
++     "line": 255,
++     "text": "const drafts = await renderDrafts(config, sourceModelId, credential, address, model, readerFor(env))",
++   },
++   {
++     "file": "src/main/ai/runtime/cli/launchBinding.ts",
++     "line": 263,
++     "text": "const overlay = await bindOverlayHome(binding.variable, drafts, env)",
++   },
++   {
++     "file": "src/main/ai/runtime/cli/launchBinding.ts",
++     "line": 272,
++     "text": "export async function bindLaunchModel(",
++   },
++   {
++     "file": "src/main/services/OpenClawService.ts",
++     "line": 1183,
++     "text": "const launch = selection ? await this.prepareGatewayLaunch(runtime, selection) : undefined",
++   },
++   {
++     "file": "src/main/services/OpenClawService.ts",
++     "line": 1210,
++     "text": "private async prepareGatewayLaunch(runtime: OpenClawRuntime, selection: UniqueModelId): Promise<GatewayLaunch> {",
++   },
++   {
++     "file": "src/main/services/deepSeekHarness/DeepSeekHarnessService.ts",
++     "line": 195,
++     "text": "const { patchPath, env, dispose } = await this.prepareGatewayLaunch(target, settings, 'acp', sessionId, {",
++   },
++   {
++     "file": "src/main/services/deepSeekHarness/DeepSeekHarnessService.ts",
++     "line": 220,
++     "text": "const { patchPath, env, dispose, setModel } = await this.prepareGatewayLaunch(target, settings, 'acp', sessionId)",
++   },
++   {
++     "file": "src/main/services/deepSeekHarness/DeepSeekHarnessService.ts",
++     "line": 262,
++     "text": "private async prepareGatewayLaunch(",
++   },
++   {
++     "file": "src/main/services/deepSeekHarness/DeepSeekHarnessService.ts",
++     "line": 427,
++     "text": "gateway = await this.prepareGatewayLaunch(target, input, 'agent-default-model')",
++   },
++ ]
+System.Management.Automation.RemoteException
+ ❯ src/main/services/cliHost/__tests__/g0Mission024o1SecretBoundary.test.ts:349:36
+    347|         /\b(?:bindLaunchModel|renderDrafts|bindOverlayHome|prepareGate…
+    348|       )
+    349|       expect(directServiceMatches).toEqual([])
+       |                                    ^
+    350|     })
+    351|   })
+System.Management.Automation.RemoteException
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+System.Management.Automation.RemoteException
+ FAIL  |main| src/main/services/cliHost/__tests__/g0Mission024o1SecretBoundary.test.ts > G0 024-O1 — no managed CLI credentials cross the boundary > B-18 dead-code and dependency tree scan > [B-18] removes CLI gateway constants and legacy hydration test coverage
+AssertionError: expected [ { …(3) }, { …(3) }, { …(3) }, …(46) ] to deeply equal []
+System.Management.Automation.RemoteException
+- Expected
++ Received
+System.Management.Automation.RemoteException
+- []
++ [
++   {
++     "file": "src/main/ai/runtime/acp/AcpConnection.ts",
++     "line": 91,
++     "text": "import { DEEPSEEK_HARNESS_GATEWAY_ROUTE } from '@shared/types/codeCli'",
++   },
++   {
++     "file": "src/main/ai/runtime/acp/AcpConnection.ts",
++     "line": 584,
++     "text": "(gateway?.modelSwitch || (gateway && dshModelAddress(launch.nativeModel, DEEPSEEK_HARNESS_GATEWAY_ROUTE)))",
++   },
++   {
++     "file": "src/main/ai/runtime/acp/AcpConnection.ts",
++     "line": 729,
++     "text": "dshModelAddress(selection.model, DEEPSEEK_HARNESS_GATEWAY_ROUTE)",
++   },
++   {
++     "file": "src/main/ai/runtime/acp/AcpConnection.ts",
++     "line": 1353,
++     "text": "dshModelAddress(modelId, DEEPSEEK_HARNESS_GATEWAY_ROUTE)",
++   },
++   {
++     "file": "src/main/ai/runtime/acp/acpPresets.ts",
++     "line": 107,
++     "text": "import { CLI_API_GATEWAY_PROVIDER_ID, CodeCli } from '@shared/types/codeCli'",
++   },
++   {
++     "file": "src/main/ai/runtime/acp/acpPresets.ts",
++     "line": 392,
++     "text": "const gateway = state?.providers?.[CLI_API_GATEWAY_PROVIDER_ID]",
++   },
++   {
++     "file": "src/main/ai/runtime/acp/acpPresets.ts",
++     "line": 393,
++     "text": "if (!liveGatewayModel || state?.current !== CLI_API_GATEWAY_PROVIDER_ID || !gateway?.modelId) {",
++   },
++   {
++     "file": "src/main/ai/runtime/acp/acpPresets.ts",
++     "line": 398,
++     "text": "providers: { ...state.providers, [CLI_API_GATEWAY_PROVIDER_ID]: { ...gateway, modelId: null } }",
++   },
++   {
++     "file": "src/main/ai/runtime/cli/launchBinding.ts",
++     "line": 24,
++     "text": "createCliGatewayProvider,",
++   },
++   {
++     "file": "src/main/ai/runtime/cli/launchBinding.ts",
++     "line": 144,
++     "text": "provider: createCliGatewayProvider(credential.baseUrl, 'CHATSY STUDIO'),",
++   },
++   {
++     "file": "src/main/features/apiGateway/certifiedCliBrokerProfiles.ts",
++     "line": 13,
++     "text": "* Deliberately decoupled from `GATEWAY_CAPABLE_CLI_TOOLS` (12 entries) and aligned with",
++   },
++   {
++     "file": "src/main/services/OpenClawService.ts",
++     "line": 38,
++     "text": "import { CLI_API_GATEWAY_PROVIDER_ID, CodeCli } from '@shared/types/codeCli'",
++   },
++   {
++     "file": "src/main/services/OpenClawService.ts",
++     "line": 1091,
++     "text": "state?.current === CLI_API_GATEWAY_PROVIDER_ID",
++   },
++   {
++     "file": "src/main/services/OpenClawService.ts",
++     "line": 1203,
++     "text": "return (state?.current === CLI_API_GATEWAY_PROVIDER_ID && state.providers[state.current]?.modelId) || null",
++   },
++   {
++     "file": "src/main/services/deepSeekHarness/DeepSeekHarnessService.ts",
++     "line": 23,
++     "text": "CLI_API_GATEWAY_PROVIDER_ID,",
++   },
++   {
++     "file": "src/main/services/deepSeekHarness/DeepSeekHarnessService.ts",
++     "line": 25,
++     "text": "DEEPSEEK_HARNESS_GATEWAY_ROUTE,",
++   },
++   {
++     "file": "src/main/services/deepSeekHarness/DeepSeekHarnessService.ts",
++     "line": 159,
++     "text": "const providerId = CLI_API_GATEWAY_PROVIDER_ID",
++   },
++   {
++     "file": "src/main/services/deepSeekHarness/DeepSeekHarnessService.ts",
++     "line": 193,
++     "text": "const settings = normalizeDeepSeekHarnessSettings(state?.providers[CLI_API_GATEWAY_PROVIDER_ID]?.config)",
++   },
++   {
++     "file": "src/main/services/deepSeekHarness/DeepSeekHarnessService.ts",
++     "line": 199,
++     "text": "nativeModel: JSON.stringify([DEEPSEEK_HARNESS_GATEWAY_ROUTE, target.modelId]),",
++   },
++   {
++     "file": "src/main/services/deepSeekHarness/DeepSeekHarnessService.ts",
++     "line": 223,
++     "text": "nativeModel: JSON.stringify([DEEPSEEK_HARNESS_GATEWAY_ROUTE, target.modelId]),",
++   },
++   {
++     "file": "src/main/services/deepSeekHarness/DeepSeekHarnessService.ts",
++     "line": 232,
++     "text": "const modelId = selection?.providers[CLI_API_GATEWAY_PROVIDER_ID]?.modelId",
++   },
++   {
++     "file": "src/main/services/deepSeekHarness/DeepSeekHarnessService.ts",
++     "line": 233,
++     "text": "if (selection?.current !== CLI_API_GATEWAY_PROVIDER_ID || !modelId || modelId === authorizedModel) return",
++   },
++   {
++     "file": "src/main/services/deepSeekHarness/DeepSeekHarnessService.ts",
++     "line": 236,
++     "text": "id: JSON.stringify([DEEPSEEK_HARNESS_GATEWAY_ROUTE, next.modelId]),",
++   },
++   {
++     "file": "src/main/services/deepSeekHarness/DeepSeekHarnessService.ts",
++     "line": 326,
++     "text": "route: DEEPSEEK_HARNESS_GATEWAY_ROUTE,",
++   },
++   {
++     "file": "src/main/services/remoteAccess/agentQueries.ts",
++     "line": 41,
++     "text": "import { CLI_API_GATEWAY_PROVIDER_ID, CodeCli } from '@shared/types/codeCli'",
++   },
++   {
++     "file": "src/main/services/remoteAccess/agentQueries.ts",
++     "line": 826,
++     "text": "if (dshState?.current === CLI_API_GATEWAY_PROVIDER_ID) {",
++   },
++   {
++     "file": "src/main/services/remoteAccess/agentQueries.ts",
++     "line": 827,
++     "text": "return UniqueModelIdSchema.safeParse(dshState.providers?.[CLI_API_GATEWAY_PROVIDER_ID]?.modelId).data",
++   },
++   {
++     "file": "src/main/services/remoteAccess/localAgentModels.ts",
++     "line": 18,
++     "text": "import { CodeCli, DEEPSEEK_HARNESS_GATEWAY_ROUTE } from '@shared/types/codeCli'",
++   },
++   {
++     "file": "src/main/services/remoteAccess/localAgentModels.ts",
++     "line": 93,
++     "text": "if (isManagedDsh && dshModelAddress(model.id, DEEPSEEK_HARNESS_GATEWAY_ROUTE)) return false",
++   },
++   {
++     "file": "src/renderer/hooks/agent/useLocalAgentModelSelection.ts",
++     "line": 26,
++     "text": "CLI_API_GATEWAY_PROVIDER_ID,",
++   },
++   {
++     "file": "src/renderer/hooks/agent/useLocalAgentModelSelection.ts",
++     "line": 28,
++     "text": "DEEPSEEK_HARNESS_GATEWAY_ROUTE",
++   },
++   {
++     "file": "src/renderer/hooks/agent/useLocalAgentModelSelection.ts",
++     "line": 82,
++     "text": "? extractLocalAgentGatewayModelAddress(config?.presetId, activeNativeModelId, DEEPSEEK_HARNESS_GATEWAY_ROUTE)",
++   },
++   {
++     "file": "src/renderer/hooks/agent/useLocalAgentModelSelection.ts",
++     "line": 111,
++     "text": ": !config?.nativeModel && dshState?.current === CLI_API_GATEWAY_PROVIDER_ID",
++   },
++   {
++     "file": "src/renderer/hooks/agent/useLocalAgentModelSelection.ts",
++     "line": 127,
++     "text": "!extractLocalAgentGatewayModelAddress(config?.presetId, model.id, DEEPSEEK_HARNESS_GATEWAY_ROUTE)",
++   },
++   {
++     "file": "src/renderer/hooks/useApiGatewayProvider.ts",
++     "line": 5,
++     "text": "import { createCliGatewayProvider } from '@shared/cliConfig'",
++   },
++   {
++     "file": "src/renderer/hooks/useApiGatewayProvider.ts",
++     "line": 66,
++     "text": "const provider = createCliGatewayProvider(baseUrl, t('code.api_gateway.title'))",
++   },
++   {
++     "file": "src/shared/cliConfig/gatewayProvider.ts",
++     "line": 3,
++     "text": "import { CLI_API_GATEWAY_PROVIDER_ID } from '@shared/types/codeCli'",
++   },
++   {
++     "file": "src/shared/cliConfig/gatewayProvider.ts",
++     "line": 6,
++     "text": "export function createCliGatewayProvider(baseUrl: string, name: string): Provider {",
++   },
++   {
++     "file": "src/shared/cliConfig/gatewayProvider.ts",
++     "line": 8,
++     "text": "id: CLI_API_GATEWAY_PROVIDER_ID,",
++   },
++   {
++     "file": "src/shared/cliConfig/index.ts",
++     "line": 10,
++     "text": "export { createCliGatewayProvider } from './gatewayProvider'",
++   },
++   {
++     "file": "src/shared/cliConfig/values.ts",
++     "line": 3,
++     "text": "import { CLI_API_GATEWAY_PROVIDER_NAME, isApiGatewayProviderId } from '@shared/types/codeCli'",
++   },
++   {
++     "file": "src/shared/cliConfig/values.ts",
++     "line": 13,
++     "text": "* name; the synthetic API gateway uses the fixed {@link CLI_API_GATEWAY_PROVIDER_NAME} so",
++   },
++   {
++     "file": "src/shared/cliConfig/values.ts",
++     "line": 18,
++     "text": "? CLI_API_GATEWAY_PROVIDER_NAME",
++   },
++   {
++     "file": "src/shared/types/codeCli.ts",
++     "line": 91,
++     "text": "export const CLI_API_GATEWAY_PROVIDER_ID = 'cherry:api-gateway'",
++   },
++   {
++     "file": "src/shared/types/codeCli.ts",
++     "line": 93,
++     "text": "export const DEEPSEEK_HARNESS_GATEWAY_ROUTE = 'cherry-studio-codemate-gateway'",
++   },
++   {
++     "file": "src/shared/types/codeCli.ts",
++     "line": 101,
++     "text": "export const CLI_API_GATEWAY_PROVIDER_NAME = 'gateway'",
++   },
++   {
++     "file": "src/shared/types/codeCli.ts",
++     "line": 104,
++     "text": "return id === CLI_API_GATEWAY_PROVIDER_ID",
++   },
++   {
++     "file": "src/shared/types/codeCli.ts",
++     "line": 113,
++     "text": "export const GATEWAY_CAPABLE_CLI_TOOLS: ReadonlySet<CodeCli> = new Set([",
++   },
++   {
++     "file": "src/shared/types/codeCli.ts",
++     "line": 130,
++     "text": "* Intentionally narrower than `GATEWAY_CAPABLE_CLI_TOOLS` (R07 / A-14).",
++   },
++ ]
+System.Management.Automation.RemoteException
+ ❯ src/main/services/cliHost/__tests__/g0Mission024o1SecretBoundary.test.ts:387:29
+    385|         /\b(?:CLI_API_GATEWAY_PROVIDER_ID|CLI_API_GATEWAY_PROVIDER_NAM…
+    386|       )
+    387|       expect(legacySymbols).toEqual([])
+       |                             ^
+    388|
+    389|       const oldHydrationTests = [
+System.Management.Automation.RemoteException
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+System.Management.Automation.RemoteException
+
+ Test Files  1 failed (1)
+      Tests  4 failed | 5 passed (9)
+   Start at  16:18:59
+   Duration  9.11s (tests 40%, import 30%, transform 29%)
+
+G0_SECRET_BOUNDARY_FULL_EXIT=1
+
+--- [CONNECTIONS_FULL] ---
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (electron.vite.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/checkChunkExports.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/claudeCodeBinaryManifest.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (packages/ui/scripts/build-theme-css.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/main/services/remoteAccess/localAgentAvatarAssets.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/uiContract/vitePlugin.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/uiContract/semanticId.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/uiContract/transform.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (packages/ui/scripts/theme-contract.ts:12:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/uiContract/scan.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/shared/utils/cliIconArtwork.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/shared/data/presets/localAgents.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/shared/types/codeCli.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+(node:32624) Warning: Accessing non-existent property 'replaceRouteChunk' of module exports inside circular dependency
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:32624) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/__tests__/code.test.tsx" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\__tests__\-code.test.tsx" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/app/__tests__/conversation-entry.test.ts" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\app\__tests__\-conversation-entry.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/app/__tests__/agent-entry-normalization.test.tsx" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\app\__tests__\-agent-entry-normalization.test.tsx" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/search.test.ts" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-search.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/mcp.test.tsx" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-mcp.test.tsx" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/scheduled-tasks.test.ts" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-scheduled-tasks.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/skills.test.ts" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-skills.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/about.test.ts" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-about.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+
+ RUN  v5.1.2 C:/Azuara/Chatsy Studio-mission022
+
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > preserves answers while excluding only Pi startup metadata (pi-startup-late, pi-acp, undefined) 383ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > preserves answers while excluding only Pi startup metadata (pi-startup-early, pi-acp, undefined) 253ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > preserves answers while excluding only Pi startup metadata (pi-startup-missing, pi-acp, undefined) 264ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > preserves answers while excluding only Pi startup metadata (pi-startup-late, opencode, undefined) 306ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > preserves answers while excluding only Pi startup metadata (pi-startup-late, pi-acp, native-session) 316ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > joins OpenCode skill processes before releasing a failed ACP startup 1171ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > confirms startup cleanup when an ACP executable disappeared 2ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > uses the Antigravity launch flag when the Agent requests bypass and ACP does not advertise it 462ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > releases the OpenClaw Gateway after closing its ACP bridge 201ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > releases a late OpenClaw lease when its connection has already closed 62ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > redacts a supplied API key from native authentication failures before crossing IPC 246ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > does not report terminal setup as completed authentication: auth-terminal 573ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > does not report terminal setup as completed authentication: auth-legacy-terminal 559ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > negotiates auth.terminal in interactive ACP sessions/management, omits it in headless, and resolves standard terminal auth only 1698ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > sanitizes AuthMethodTerminal launch args and env from renderer-facing metadata while negotiating logout in AcpManagement 1096ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > advertises logout in catalog only when agentCapabilities.auth.logout is present and enforces support in logoutLocalAcp 1091ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > authenticates with advertised native IDs without creating a conversation 444ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > preserves native authentication failures 228ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > cleans up an outstanding authentication process on cancel 344ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > cleans up an outstanding authentication process on stop 354ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > times out pending authentication and releases its owned process 370ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > sends image bytes and local file paths in order (normal) 448ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > sends image bytes and local file paths in order (embedded-files) 259ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > sends audio bytes in prompt order (inline) 247ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > sends audio bytes in prompt order (managed) 280ms
+ × |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > rejects unsupported inline audio or unreadable audio before sending a prompt (normal) 243ms
+   → expected [Function] to throw error including 'does not support audio' but got 'Este agente no admite entradas de aud…'
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > rejects unsupported inline audio or unreadable audio before sending a prompt (audio) 1348ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > degrades existing local audio to a path when audio input is unsupported 309ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > keeps notices out of message content and isolates sessions (undefined) 228ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > keeps notices out of message content and isolates sessions (native-session) 274ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > resolves managed attachments by file entry ID instead of their stale URL 306ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > delivers binary documents and non-UTF-8 files by local path even when embeddedContext is enabled 298ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > rejects unusable attachments before sending any prompt (no-images) 244ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > rejects unusable attachments before sending any prompt (missing-file) 323ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > rejects unusable attachments before sending any prompt (directory) 304ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > rejects unusable attachments before sending any prompt (missing-image) 1372ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > switches advertised modes and restores native state (mode) 290ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > switches advertised modes and restores native state (mode-legacy) 258ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > switches advertised modes and restores native state (mode-legacy-null) 260ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > switches advertised modes and restores native state (mode-both) 315ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > keeps the confirmed mode when a change fails and removes withdrawn options 610ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > preserves thoughts, replaces plans, and merges partial tool details without replaying history 312ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > preserves mixed output order and failed tool content without merging it into text 196ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > closes a partial thought on interruption without starting another response 305ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > preserves restored thought settings when the native model already matches 245ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > keeps the resumed model and its setup controls when a different default is saved 274ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > prefers configOptions over legacy modes regardless of matching labels (thought-legacy-duplicate) 218ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > prefers configOptions over legacy modes regardless of matching labels (thought-legacy-distinct) 272ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > writes Pi legacy thinking levels through native set_mode without publishing permission choices 318ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > treats an empty configOptions list as authoritative 302ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > stops using legacy modes when configOptions arrive in an update 307ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > keeps the newly advertised mode when a legacy set_mode reply arrives after config_option_update 316ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > applies and publishes the advertised ACP effort (thought) 295ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > applies and publishes the advertised ACP effort (thought-uncategorized) 243ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > waits for a pending thought change before prompting and rejects concurrent changes 310ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > preserves the previous thought value on rejection and removes withdrawn options 440ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > selects legacy ACP models and prefers config options when both interfaces exist 533ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > keeps initial commands and config while suppressing replay (resume=undefined) 301ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > keeps initial commands and config while suppressing replay (resume=native-session) 294ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > preserves termination semantics for end_turn 285ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > preserves termination semantics for max_tokens 311ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > preserves termination semantics for max_turn_requests 224ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > preserves termination semantics for refusal 254ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > preserves termination semantics for cancelled 199ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > fails an unattended ACP turn stopped by max_tokens and keeps partial output 245ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > fails an unattended ACP turn stopped by max_turn_requests and keeps partial output 209ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > fails an unattended ACP turn stopped by refusal and keeps partial output 184ms
+stderr | src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > publishes current context snapshots from ACP creation or recovery: undefined
+Error handling notification { method: 'session/update', code: -32602, message: 'Invalid params' }
+System.Management.Automation.RemoteException
+stderr | src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > publishes current context snapshots from ACP creation or recovery: undefined
+Error handling notification { method: 'session/update', code: -32602, message: 'Invalid params' }
+System.Management.Automation.RemoteException
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > publishes current context snapshots from ACP creation or recovery: undefined 286ms
+stderr | src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > publishes current context snapshots from ACP creation or recovery: native-session
+Error handling notification { method: 'session/update', code: -32602, message: 'Invalid params' }
+System.Management.Automation.RemoteException
+stderr | src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > publishes current context snapshots from ACP creation or recovery: native-session
+Error handling notification { method: 'session/update', code: -32602, message: 'Invalid params' }
+System.Management.Automation.RemoteException
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > publishes current context snapshots from ACP creation or recovery: native-session 293ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > retains cumulative costs independently of context and invocation usage: undefined 296ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > retains cumulative costs independently of context and invocation usage: native-session 294ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > records only reported prompt usage, includes cache and reasoning, and resets between turns 317ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > applies Grok legacy effort to the active native model and hides it for an unsupported model 476ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > reads suggestions from the bound Grok session and drops a response for an older request 234ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > answers the original Grok question with exact labels, notes and option previews 322ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > returns the Grok plan decision on its native request ({"approved":true}) 313ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > returns the Grok plan decision on its native request ({"approved":false,"reason":"Change the release date","reasonSource":"user"}) 351ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > returns the Grok plan decision on its native request ({"approved":false,"reasonSource":"user"}) 377ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > returns the Grok plan decision on its native request ({"approved":false,"reason":"The runtime closed"}) 354ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > scopes grok-question-plan discuss to the original wire request and archives the delivered decision 380ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > scopes grok-question-plan skip-interview to the original wire request and archives the delivered decision 335ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > scopes grok-question skip-interview to the original wire request and archives the delivered decision 312ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > can skip the entire Grok plan interview before answering the first question 325ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > retires a Grok question after grok-question-cancel 313ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > retires a Grok question after grok-question-invalid 327ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > only opens native Grok approvals in the owning interactive session (grok-question-foreign, grok-build) 293ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > only opens native Grok approvals in the owning interactive session (grok-plan, grok-build) 301ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > only opens native Grok approvals in the owning interactive session (grok-question, undefined) 301ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > attributes only matching foreground completions for xai-usage 296ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > attributes only matching foreground completions for xai-usage-legacy 269ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > prefers the Grok prompt result over fallback notifications and keeps reported zero usage 259ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > leaves usage unknown when Grok returns a different native prompt ID 218ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > uses ordinary ACP usage for preset copilot 263ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > uses ordinary ACP usage for preset undefined 237ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > keeps Codex usage scoped to the turn without counting history or duplicate notifications 410ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > does not invent Codex usage for normal notifications 355ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > does not invent Codex usage for codex-usage-invalid notifications 359ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > marks context usage as unsupported without inventing numbers when the agent omits it 293ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > acp loads real model IDs without sending a prompt 278ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > codex loads real model IDs without sending a prompt 242ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > reads setup model updates for the queried ACP session without granting host access 245ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > lists Grok effort per model without opening a session 235ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > matches subscription model aliases for display while preserving the native model identity 351ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > loads Antigravity models from the official agy ACP command 323ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > acp applies the selected native model on connection 302ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > codex applies the selected native model on connection 204ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > uses the bound gateway model in Codex with resume token undefined 303ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > uses the bound gateway model in Codex with resume token native-session 296ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > rejects resuming a native Codex thread with a gateway provider so the caller rebuilds with history 266ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > starts a fresh Codex thread with the gateway provider when prewarm resume mismatches 236ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > sends the advertised ACP model ID for a provider-configured model 210ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > acp handshake never sends a prompt 239ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > codex handshake never sends a prompt 284ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > acp reuses its session for multiple turns and settles each once 317ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > codex reuses its session for multiple turns and settles each once 382ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > defers ACP resume-token until a turn runs on a new session, but publishes immediately on restore 568ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > reuses only a single identical approved write (approved-write) 339ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > reuses only a single identical approved write (approved-write-changed) 367ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > reuses only a single identical approved write (approved-write-repeated) 360ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > does not carry an unused write approval into the next turn 386ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > ends incomplete tool presentation without inventing a successful result 292ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > returns a validated ACP form response or a distinct negative outcome (accept) 301ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > returns a validated ACP form response or a distinct negative outcome (decline) 358ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > returns a validated ACP form response or a distinct negative outcome (cancel) 392ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > returns a validated ACP form response or a distinct negative outcome (invalid) 356ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > returns a validated ACP form response or a distinct negative outcome (close) 327ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > does not present unsupported or foreign requests (elicitation-foreign) 322ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > does not present unsupported or foreign requests (elicitation-url) 296ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > handles active-chat URL elicitation (accept) 327ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > handles active-chat URL elicitation (decline) 279ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > handles active-chat URL elicitation (complete) 354ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > handles active-chat URL elicitation (unsafe) 302ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > handles active-chat URL elicitation (headless) 315ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > preserves ACP permission option identity and scope 352ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > settles a standalone ACP approval card even when the agent uses a separate execution tool ID 279ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > keeps Codex command approval details scoped to the current turn 513ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > keeps Codex file approval details scoped to the current turn 523ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > preserves a native Codex interrupted turn as cancellation 357ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > returns the original Codex network allow decision with readable labels 417ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > returns the original Codex network deny decision with readable labels 423ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > formats Codex execpolicy amendment decisions cleanly while preserving the original decision 419ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > acp denies outstanding approvals on close 399ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > codex denies outstanding approvals on close 333ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > acp preserves partial text when the process crashes 233ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > codex preserves partial text when the process crashes 268ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > reports a process startup failure instead of a generic closed connection 10ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > retains redacted stderr when an ACP process exits during initialization 306ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > rejects a saved model that disappeared from the catalog before sending a change request 283ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > preserves and redacts nested ACP failure details instead of reporting only Internal error 316ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > executes terminal-command with the approved command semantics and useful diagnostics 428ms
+ × |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > executes terminal-path with the approved command semantics and useful diagnostics 4ms
+   → EPERM: operation not permitted, symlink 'C:\Users\doc_haz\AppData\Roaming\fnm\node-versions\v26.15.1\installation\node.exe' -> 'C:\Users\doc_haz\AppData\Local\Temp\local-agent-contract-AXDycs\node with spaces.exe'
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > executes terminal-literal with the approved command semantics and useful diagnostics 518ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > executes terminal-missing with the approved command semantics and useful diagnostics 403ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > runs an ACP terminal with a relative cwd inside the session workspace 580ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > performs declared file and terminal callbacks only after write/execution approval 730ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > retains complete UTF-8 characters in terminal output (terminal-split) 776ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > retains complete UTF-8 characters in terminal output (terminal-limit:6) 556ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > retains complete UTF-8 characters in terminal output (terminal-limit:2) 510ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > retains complete UTF-8 characters in terminal output (terminal-limit:0) 617ms
+ ↓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > reports signal termination in terminal output
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > keeps a completed terminal queryable until release after its prompt ends 699ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > rejects foreign-session file and terminal callbacks before accessing resources or requesting approval 672ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > restores ACP state using negotiated capabilities: resume-only, preset=undefined 292ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > restores ACP state using negotiated capabilities: resume-both, preset=undefined 263ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > restores ACP state using negotiated capabilities: resume-null, preset=undefined 249ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > restores ACP state using negotiated capabilities: resume-both, preset=openclaw 226ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > retains a failed restore instead of loading or creating a replacement conversation 202ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > releases the owned process after capability-gated close, including errors and timeout: close-ok 302ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > releases the owned process after capability-gated close, including errors and timeout: close-error 309ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > releases the owned process after capability-gated close, including errors and timeout: close-hang 10318ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > releases the owned process after capability-gated close, including errors and timeout: close-null 297ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > releases the owned process after capability-gated close, including errors and timeout: normal 297ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > settles an active turn before protocol close and releases the process only once 386ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > preserves grouped custom choices and boolean settings, and rejects removed or invalid options 301ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > switches Copilot native approval separately from workflow and keeps the linked Plan command 206ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > keeps MiniMax legacy Plan while refusing the persistent approval setter 259ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > applies antigravity-acp approval through its native session control 217ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > applies kimi approval through its native session control 268ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > applies qwen approval through its native session control 292ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > applies devin approval through its native session control 245ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > applies muse-code approval through its native session control 257ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > keeps Kilo workflows separate from approvals and can still enter native Plan 306ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > changes Amp execution environment independently from approvals even when both are ACP modes 316ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > changes Kiro Autopilot separately from work modes and excludes account options 308ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > switches the native Cline boolean without making Plan an approval setting 337ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > links Junie native approval to its workflow even when the workflow has no category 242ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > keeps additional model, mode and reasoning selectors editable without changing primary selections 274ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > preserves config categories and priority, ignores unknown types, and replaces dependent options completely 262ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > rejects oversized fs/read_text_file reads instead of loading or truncating the file 297ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > preserves speed and model_config categories without misclassifying them as mode or reasoning 256ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > forwards advertised systemPrompt and additionalDirectories on create and restore, and rejects unadvertised capabilities 1469ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > settles a cancelled permission request without lingering approval or unapproved side effects 372ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > settles a cancelled form request without lingering approval or unapproved side effects 372ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > settles a cancelled write request without lingering approval or unapproved side effects 405ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > settles a cancelled terminal request without lingering approval or unapproved side effects 356ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > settles a cancelled wait request without lingering approval or unapproved side effects 1313ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > settles compaction on completed and preserves verified completion only 349ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > settles compaction on failed and preserves verified completion only 310ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > settles compaction on cancel and preserves verified completion only 281ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > settles compaction on crash and preserves verified completion only 318ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > settles compaction on unfinished and preserves verified completion only 334ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > surfaces accumulated compaction_summary_chunk on compaction-complete anchor 291ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > keeps overlapping compactions busy across duplicate, old and unrelated-session events 376ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > reports a standard completion without progress and ignores replayed compaction IDs 304ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > keeps the previous custom setting when the agent rejects a change 287ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > filters OpenClaw technical titles and disables the upstream directory prefix without changing the prompt 265ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > keeps bridge-like titles reported by a custom ACP agent 270ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > receives native titles during setup and conversation without accepting other sessions: undefined 246ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > receives native titles during setup and conversation without accepting other sessions: native-session 243ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > suppresses ACP replay during load and reports a typed error for unsupported restore 438ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > classifies ACP -32002, missing-id, and ZCode expired-alias restore errors without hiding unrelated failures 1449ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > exposes and executes Codex native slash commands (/compact, /usage, /clear, /review) 291ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > returns Codex control feedback and opens a reply only for native work 307ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > delivers an ACP command through native prompt and projects the agent answer 243ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > keeps adjacent Codex items in separate parts and writes terminal-only text exactly once 288ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > normalizes Codex tool items to ExternalToolPresentation and projects Codex subagents via thread/read 313ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > reports missing persisted Codex history without switching to a fresh thread 302ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > recovers when Codex thread has no rollout file yet on resume, rename, compact, or fork 287ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > exposes Codex permission modes from thread metadata and applies mode changes to turn/start 725ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > exposes native DeepSeek Harness modes from ACP config env when ACP omits modes 247ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > rebuilds deepseek-harness ACP connections when feature.code_cli.configs changes, leaving other ACP presets current 587ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > applies a launch-bound gateway model when resuming an ACP session without sourceModelId 235ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > switches a gateway model only if the same ACP session can use its credential (authorized: true) 373ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > switches a gateway model only if the same ACP session can use its credential (authorized: false) 296ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > uses the Cline provider openai-compatible without replaying another provider’s saved model 280ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > uses the Cline provider anthropic without replaying another provider’s saved model 309ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > accepts config-file-only Snow sessions without ACP model selectors while still rejecting arbitrary overrides 552ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > keeps Antigravity usable when the server has no model control for a saved Agent preference 246ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > rejects an explicit Antigravity model override without a model selector 235ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > still applies the saved Antigravity preference when the session offers model selection 213ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > advertises writeTextFile: false and terminal: false for antigravity-acp while keeping defaults for other ACP agents 594ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > keeps Antigravity edits native even if the agent requests unadvertised host tools 333ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > requires separate host approvals for an unverified ACP yolo mode 453ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > applies ACP host Full Access without changing native mode or granting lasting permissions 749ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > honors native ACP read-only mode when the host is set to Full Access 423ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > auto-accepts an ACP edit inside the workspace in the host edit mode 258ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > resolves relative ACP host file paths against the session workspace 217ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > denies unattended ACP approvals, host writes and terminals without prompting 347ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > keeps ACP permission prompts active when native mode is auto 392ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > authorizes each delegated terminal separately and honors explicitly granted session permissions 1354ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > auto-approves Codex command, fileChange, and permissions requests under fullAccess without prompting 321ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > keeps unattended Codex read-only with resume token undefined 296ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > keeps unattended Codex read-only with resume token native-session 295ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > fails unattended startup if Codex does not confirm the requested sandbox 298ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > asks before granting a different Codex permission after a session grant 494ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > synthesizes host-managed allow_session when an ACP server only offers allow_once (like agy acp) 420ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > injects browser MCP into Codex thread config and child env, maps readOnly, normalizes mcpToolCall, and disposes lease 590ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > injects HTTP or stdio shim MCP for ACP presets, skips custom ACP by default, auto-allows injected automation prompts, and disposes lease 1394ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > recognizes observed ACP client automation tool naming variants while rejecting non-automation tools 4ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > honors synthesized allow_session grants across commands even when antigravity-acp runs in auto mode 413ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > routes antigravity interaction_* requests through AskUserQuestion and maps thinking category with role 652ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > emits AskUserQuestion tool calls and updates as AskUserQuestion parts without dropping completion 352ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > adopts matching AskUserQuestion toolCallId during elicitation/create but keeps regular tools separate 622ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > keeps a Codex thread usable when its active model advertises no effort choices 340ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > keeps Codex request tokens while leaving an unreported window unknown 727ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > preserves ACP context occupancy when the agent reports no window 307ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > forwards Antigravity warnings when granting session approval 367ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > keeps ACP prompt billing separate from context occupancy 546ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > handles plain ACP permission approvals/denials and Antigravity interaction cancellation 896ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > maps Codex interactive approval options to unified decisions and honors permissions scope 543ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > merges permission toolCall into toolInputs/timeline and preserves content diffs alongside rawOutput 374ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > resolves relative fs read/write paths against cwd, guards line/limit slicing, and creates parent directories 436ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > invalidates context usage when activeModel changes and assigns monotonic revisions 252ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > merges requestPermission and tool_call_update in receive order without overwriting mid-approval updates 358ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > invalidates context usage when usage_update precedes initial config_option_update model discovery 280ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > publishes late terminal tool completions arriving after prompt completion 277ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > emits session-info events for title resets and updatedAt 226ms
+ × |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > tracks concurrent multi-plan updates and removals, routes child callbacks, and isolates child traffic 300ms
+   → expected { markdown: { …(2) } } to deeply equal { markdown: { …(2) } }
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > preserves linked sessionId, initialTitle, and merged _meta across tool_call_update overwrites 304ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > routes buffered subagentUpdate traffic and coalesces mirrored session_message views into detached child flow 312ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > publishes unlinked root session_message updates onto the active reply in-place 283ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > uses announced child and inherited grandchild cwd for terminal/create approval and spawn 869ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > keeps parent and child permission tool cards collision-free when toolCallIds match 338ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > routes stopTask to session/cancel only for the targeted cancel-capable ACP subagent 310ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > drops historical cancel capabilities replayed on session/load until a live grant arrives 240ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > republishes background-task-event when a running subagent gains or loses cancel capability without a state update 299ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > publishes detached execute lateTools in background-tasks / background-work-state and clears them upon completion 354ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > tracks still-running host ACP terminals after tool/turn completion until exit or release 888ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > preserves authoritative mid-turn harness background task identity and outputFile across turn settle 413ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > applies session nativeModel to Codex thread with resume=undefined 282ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > applies session nativeModel to Codex thread with resume=native-session 244ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > applies ACP native model on fresh start and on resume when activeModel is unreported 542ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > applies session gateway override for DeepSeek Harness ACP with resume=undefined 324ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > applies session gateway override for DeepSeek Harness ACP with resume=native-session 328ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > rejects gateway model switches without modelSwitch 294ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > skips DeepSeek Harness native override only when sessionModelOverride is set so follow-Agent keeps key-rotation refresh 537ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > restores an explicit session ACP override on resume when activeModel differs while keeping follow-Agent defaults 495ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > does not treat completed status as an AskUserQuestion answer when output is omitted 255ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > retires surplus slots when a session_message is replaced with fewer or zero blocks 262ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > keeps ordinary requestPermission out of AskUserQuestion and never falls back to allow_always implicitly 424ms
+ ✓ |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > preserves turnEnded unknown-result metadata on built-in ACP tool calls when turn finishes mid-call 238ms
+System.Management.Automation.RemoteException
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+System.Management.Automation.RemoteException
+ FAIL  |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > rejects unsupported inline audio or unreadable audio before sending a prompt (normal)
+AssertionError: expected [Function] to throw error including 'does not support audio' but got 'Este agente no admite entradas de aud…'
+System.Management.Automation.RemoteException
+Expected: "does not support audio"
+Received: "Este agente no admite entradas de audio. Elimina el audio o elige otro agente."
+System.Management.Automation.RemoteException
+ ❯ src/main/ai/runtime/__tests__/connections.test.ts:571:8
+    569|           }
+    570|         } as AgentRuntimeUserInput)
+    571|       ).rejects.toThrow(scenario === 'normal' ? 'does not support audi…
+       |        ^
+    572|       expect(await readFile(path.join(cwd, 'wire.jsonl'), 'utf8')).not…
+    573|     }
+System.Management.Automation.RemoteException
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+System.Management.Automation.RemoteException
+ FAIL  |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > executes terminal-path with the approved command semantics and useful diagnostics
+Error: EPERM: operation not permitted, symlink 'C:\Users\doc_haz\AppData\Roaming\fnm\node-versions\v26.15.1\installation\node.exe' -> 'C:\Users\doc_haz\AppData\Local\Temp\local-agent-contract-AXDycs\node with spaces.exe'
+ ❯ src/main/ai/runtime/__tests__/connections.test.ts:2125:7
+    2123|     const { connection, events, text } = create('acp', scenario)
+    2124|     if (scenario === 'terminal-path')
+    2125|       await symlink(process.execPath, path.join(cwd, `node with spaces…
+       |       ^
+    2126|     await connection.start(cwd)
+    2127|     const sending = connection.send(input)
+System.Management.Automation.RemoteException
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { errno: -4048, code: 'EPERM', syscall: 'symlink', path: 'C:\Users\doc_haz\AppData\Roaming\fnm\node-versions\v26.15.1\installation\node.exe', dest: 'C:\Users\doc_haz\AppData\Local\Temp\local-agent-contract-AXDycs\node with spaces.exe' }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+System.Management.Automation.RemoteException
+ FAIL  |main| src/main/ai/runtime/__tests__/connections.test.ts > local protocol processes > tracks concurrent multi-plan updates and removals, routes child callbacks, and isolates child traffic
+AssertionError: expected { markdown: { …(2) } } to deeply equal { markdown: { …(2) } }
+System.Management.Automation.RemoteException
+- Expected
++ Received
+System.Management.Automation.RemoteException
+  {
+    "markdown": {
+      "content": "- Markdown plan",
+-     "path": "C:\\Users\\doc_haz\\AppData\\Local\\Temp\\local-agent-contract-ZO3Lms\\plan.md",
++     "path": "C:\\Users\\doc_haz\\AppData\\Local\\Temp\\local-agent-contract-ZO3Lms/plan.md",
+    },
+  }
+System.Management.Automation.RemoteException
+ ❯ src/main/ai/runtime/__tests__/connections.test.ts:4906:27
+    4904|       entries: [{ content: 'Step A', priority: 'high', status: 'comple…
+    4905|     })
+    4906|     expect(plans[1].data).toEqual({
+       |                           ^
+    4907|       markdown: { content: '- Markdown plan', path: path.join(cwd, 'pl…
+    4908|     })
+System.Management.Automation.RemoteException
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+System.Management.Automation.RemoteException
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 287 passed | 1 skipped (291)
+   Start at  16:19:17
+   Duration  122.22s (tests 98%, import 1%, transform 1%)
+
+CONNECTIONS_FULL_EXIT=1
+
+--- [REGRESSIONS_109] ---
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (electron.vite.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/main/services/remoteAccess/localAgentAvatarAssets.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/checkChunkExports.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/uiContract/vitePlugin.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (packages/ui/scripts/build-theme-css.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/claudeCodeBinaryManifest.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/uiContract/scan.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/uiContract/semanticId.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/uiContract/transform.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (packages/ui/scripts/theme-contract.ts:12:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/shared/data/presets/localAgents.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/shared/utils/cliIconArtwork.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/shared/types/codeCli.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+(node:51420) Warning: Accessing non-existent property 'replaceRouteChunk' of module exports inside circular dependency
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:51420) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/__tests__/code.test.tsx" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\__tests__\-code.test.tsx" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/app/__tests__/agent-entry-normalization.test.tsx" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\app\__tests__\-agent-entry-normalization.test.tsx" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/app/__tests__/conversation-entry.test.ts" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\app\__tests__\-conversation-entry.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/scheduled-tasks.test.ts" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-scheduled-tasks.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/search.test.ts" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-search.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/mcp.test.tsx" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-mcp.test.tsx" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/skills.test.ts" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-skills.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/about.test.ts" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-about.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+
+ RUN  v5.1.2 C:/Azuara/Chatsy Studio-mission022
+
+ ✓ |main| src/main/features/apiGateway/middleware/__tests__/auth.test.ts (23 tests) 22ms
+ ✓ |main| src/main/services/__tests__/PdfTranslationService.test.ts (39 tests) 489ms
+ ✓ |main| src/main/features/apiGateway/__tests__/ApiGatewayService.test.ts (47 tests) 1843ms
+
+ Test Files  3 passed (3)
+      Tests  109 passed (109)
+   Start at  16:21:29
+   Duration  4.88s (import 46%, tests 39%, transform 14%, setup 1%, worker 1%)
+
+REGRESSIONS_109_EXIT=0
+
+--- [OAUTH_RUNTIME] ---
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (electron.vite.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/main/services/remoteAccess/localAgentAvatarAssets.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/checkChunkExports.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/claudeCodeBinaryManifest.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/uiContract/vitePlugin.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (packages/ui/scripts/build-theme-css.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/uiContract/semanticId.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/uiContract/transform.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/uiContract/scan.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/shared/data/presets/localAgents.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/shared/utils/cliIconArtwork.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (packages/ui/scripts/theme-contract.ts:12:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/shared/types/codeCli.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+(node:52156) Warning: Accessing non-existent property 'replaceRouteChunk' of module exports inside circular dependency
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:52156) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/__tests__/code.test.tsx" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\__tests__\-code.test.tsx" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/app/__tests__/agent-entry-normalization.test.tsx" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\app\__tests__\-agent-entry-normalization.test.tsx" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/mcp.test.tsx" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-mcp.test.tsx" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/search.test.ts" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-search.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/app/__tests__/conversation-entry.test.ts" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\app\__tests__\-conversation-entry.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/scheduled-tasks.test.ts" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-scheduled-tasks.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/about.test.ts" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-about.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/skills.test.ts" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-skills.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+
+ RUN  v5.1.2 C:/Azuara/Chatsy Studio-mission022
+
+ ✓ |main| src/main/services/oauth/runtime/__tests__/OAuthRuntimeService.test.ts (27 tests) 451ms
+
+ Test Files  1 passed (1)
+      Tests  27 passed (27)
+   Start at  16:21:44
+   Duration  1.00s (tests 73%, import 16%, transform 5%, setup 3%, worker 2%)
+
+OAUTH_RUNTIME_EXIT=0
+
+--- [STREAMING_AND_ISOLATION] ---
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (electron.vite.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/main/services/remoteAccess/localAgentAvatarAssets.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/checkChunkExports.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/uiContract/vitePlugin.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (packages/ui/scripts/build-theme-css.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/claudeCodeBinaryManifest.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/uiContract/semanticId.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/uiContract/transform.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/uiContract/scan.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (packages/ui/scripts/theme-contract.ts:12:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/shared/utils/cliIconArtwork.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/shared/data/presets/localAgents.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/shared/types/codeCli.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+(node:26400) Warning: Accessing non-existent property 'replaceRouteChunk' of module exports inside circular dependency
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:26400) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/__tests__/code.test.tsx" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\__tests__\-code.test.tsx" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/app/__tests__/conversation-entry.test.ts" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\app\__tests__\-conversation-entry.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/app/__tests__/agent-entry-normalization.test.tsx" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\app\__tests__\-agent-entry-normalization.test.tsx" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/about.test.ts" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-about.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/mcp.test.tsx" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-mcp.test.tsx" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/scheduled-tasks.test.ts" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-scheduled-tasks.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/skills.test.ts" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-skills.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/search.test.ts" does not export a Route. This file will not be included in the route tree.
+System.Management.Automation.RemoteException
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-search.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+System.Management.Automation.RemoteException
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+
+ RUN  v5.1.2 C:/Azuara/Chatsy Studio-mission022
+
+ ✓ |main| src/main/ai/streamManager/__tests__/pipeStreamLoop.test.ts (11 tests) 27ms
+ ✓ |main| src/main/services/cherryCloud/__tests__/cherryCloudIsolation.test.ts (9 tests | 1 skipped) 5ms
+ ✓ |main| src/main/ai/streamManager/__tests__/AiStreamManager.dispatch.test.ts (4 tests) 137ms
+ ✓ |main| src/main/ai/streamManager/__tests__/AiStreamManager.pause.test.ts (18 tests) 320ms
+ ✓ |main| src/main/ai/streamManager/__tests__/AiStreamManager.test.ts (194 tests) 4508ms
+   ✓ AiStreamManager (194)
+     ✓ projects a resolved approval immediately and keeps it resolved on later SDK snapshots 436ms
+
+ Test Files  5 passed (5)
+      Tests  235 passed | 1 skipped (236)
+   Start at  16:21:54
+   Duration  9.14s (import 41%, tests 32%, transform 26%, setup 1%)
+
+STREAMING_AND_ISOLATION_EXIT=0
+
+--- [OXFMT_CHECK] ---
+Checking formatting...
+
+All matched files use the correct format.
+Finished in 3126ms on 11 files using 20 threads.
+OXFMT_CHECK_EXIT=0
+
+--- [OXLINT_CHECK] ---
+Found 0 warnings and 0 errors.
+Finished in 5.3s on 11 files with 226 rules using 4 threads.
+OXLINT_CHECK_EXIT=0
+
+--- [TYPECHECK_NODE] ---
+$ tsrs --noEmit -p tsconfig.node.json --composite false
+TYPECHECK_NODE_EXIT=0
+
+--- [TYPECHECK_WEB] ---
+$ tsrs --noEmit -p tsconfig.web.json --composite false
+TYPECHECK_WEB_EXIT=0
+
+--- [GIT_DIFF_CHECK_SRC] ---
+GIT_DIFF_CHECK_SRC_EXIT=0

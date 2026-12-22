@@ -24,19 +24,29 @@ function tryRealpath(value: string): string | undefined {
   }
 }
 
+function isReparseEntry(value: string): boolean {
+  try {
+    return fs.lstatSync(value).isSymbolicLink()
+  } catch {
+    return false
+  }
+}
+
 function collectTrustedOsBases(): string[] {
   const candidates = [os.homedir(), os.tmpdir(), process.env.HOME, process.env.USERPROFILE]
   const resolved: string[] = []
   const seen = new Set<string>()
   for (const candidate of candidates) {
     if (!candidate || !path.isAbsolute(candidate)) continue
-    const canonical = tryRealpath(candidate) ?? path.resolve(candidate)
+    const lexical = path.resolve(candidate)
+    // B-08-N10: never promote a symlinked/junctioned env HOME/USERPROFILE into a trusted anchor.
+    if (isReparseEntry(lexical)) continue
+    const canonical = tryRealpath(candidate) ?? lexical
     const key = normalizePath(canonical)
     if (!seen.has(key)) {
       seen.add(key)
       resolved.push(canonical)
     }
-    const lexical = path.resolve(candidate)
     const lexKey = normalizePath(lexical)
     if (!seen.has(lexKey)) {
       seen.add(lexKey)

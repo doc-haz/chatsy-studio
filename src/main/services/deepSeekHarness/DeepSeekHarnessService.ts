@@ -142,6 +142,7 @@ export class DeepSeekHarnessService extends BaseService {
 
   async applyModel(input: DeepSeekHarnessStartInput): Promise<void> {
     await this.operationMutex.runExclusive(async () => {
+      await this.ensureLegacyMigrationComplete()
       if (input.mode === 'gateway') {
         await this.applyGatewaySelection(input)
         return
@@ -157,6 +158,7 @@ export class DeepSeekHarnessService extends BaseService {
     const preferences = application.get('PreferenceService')
     const providerId = CLI_API_GATEWAY_PROVIDER_ID
     await this.operationMutex.runExclusive(async () => {
+      await this.ensureLegacyMigrationComplete()
       this.assertConfigEditable()
       const previous = preferences.get(CONFIGS_KEY)[CodeCli.DEEPSEEK_HARNESS]?.providers[providerId]
       await this.applyGatewaySelection({ uniqueModelId, ...normalizeDeepSeekHarnessSettings(previous?.config) })
@@ -391,6 +393,11 @@ export class DeepSeekHarnessService extends BaseService {
               'Direct API key sync to DeepSeek Harness is disabled; use native login or the CHATSY Credential Broker'
           }
         }
+        try {
+          await this.ensureLegacyMigrationComplete()
+        } catch (error) {
+          return { success: false, message: error instanceof Error ? error.message : String(error) }
+        }
         const selection = JSON.stringify([input.uniqueModelId, input.agentPreset])
         if (
           this.child &&
@@ -410,7 +417,6 @@ export class DeepSeekHarnessService extends BaseService {
         let runtime: DeepSeekHarnessRuntime | undefined
         let gateway: GatewayLaunch | undefined
         try {
-          await this.ensureLegacyMigrationComplete()
           this.url = undefined
           this.setStatus('starting')
           runtime = await this.resolveRuntime()

@@ -1,5 +1,5 @@
 import { parse as parseToml, stringify as stringifyToml } from 'smol-toml'
-import { parseDocument as parseYamlDocument, stringify as stringifyYaml } from 'yaml'
+import { Lexer as YamlLexer, parseDocument as parseYamlDocument, stringify as stringifyYaml } from 'yaml'
 
 import { CLI_CONFIG_FILE_SPECS, type CliConfigLanguage, type CliConfigTarget } from '@shared/cliConfig'
 
@@ -365,23 +365,84 @@ function hasDuplicateKeysInObject(value: unknown): boolean {
   return false
 }
 
-function hasUnquotedHashComment(text: string): boolean {
-  let quote: '"' | "'" | '`' | null = null
+/**
+ * Exact TOML 1.0 lexical comment detector. Tracks basic/literal single-line and
+ * triple-quoted multiline strings (including backslash escapes inside basic strings)
+ * so apostrophes/quotes inside strings never mask a trailing `# comment`.
+ */
+function hasTomlComment(text: string): boolean {
+  let state: 'none' | 'basic' | 'basic-multi' | 'literal' | 'literal-multi' = 'none'
   for (let i = 0; i < text.length; i++) {
     const ch = text[i]
-    if (quote) {
-      if (ch === '\\' && quote !== "'") {
+    if (state === 'none') {
+      if (ch === '#') return true
+      if (ch === '"' && text[i + 1] === '"' && text[i + 2] === '"') {
+        state = 'basic-multi'
+        i += 2
+      } else if (ch === "'" && text[i + 1] === "'" && text[i + 2] === "'") {
+        state = 'literal-multi'
+        i += 2
+      } else if (ch === '"') {
+        state = 'basic'
+      } else if (ch === "'") {
+        state = 'literal'
+      }
+      continue
+    }
+    if (state === 'basic') {
+      if (ch === '\\') {
         i += 1
         continue
       }
-      if (ch === quote) quote = null
+      if (ch === '"') state = 'none'
       continue
     }
-    if (ch === '"' || ch === "'" || ch === '`') {
-      quote = ch
+    if (state === 'basic-multi') {
+      if (ch === '\\') {
+        i += 1
+        continue
+      }
+      if (ch === '"' && text[i + 1] === '"' && text[i + 2] === '"') {
+        // Handle up to 2 extra quotes at the end of a multiline basic string (TOML 1.0).
+        if (text[i + 3] === '"' && text[i + 4] === '"' && text[i + 5] !== '"') {
+          i += 4
+        } else if (text[i + 3] === '"' && text[i + 4] !== '"') {
+          i += 3
+        } else {
+          i += 2
+        }
+        state = 'none'
+      }
       continue
     }
-    if (ch === '#') return true
+    if (state === 'literal') {
+      if (ch === "'") state = 'none'
+      continue
+    }
+    // literal-multi
+    if (ch === "'" && text[i + 1] === "'" && text[i + 2] === "'") {
+      if (text[i + 3] === "'" && text[i + 4] === "'" && text[i + 5] !== "'") {
+        i += 4
+      } else if (text[i + 3] === "'" && text[i + 4] !== "'") {
+        i += 3
+      } else {
+        i += 2
+      }
+      state = 'none'
+    }
+  }
+  return false
+}
+
+/**
+ * Exact YAML comment detector using the `yaml` package's real lexer stream.
+ * Distinguishes real `# comments` from `#` inside block scalars or quoted strings,
+ * and avoids apostrophe-induced state desynchronization (`note: it's fine`).
+ */
+function hasYamlComment(text: string): boolean {
+  const lexer = new YamlLexer()
+  for (const token of lexer.lex(text)) {
+    if (token.startsWith('#')) return true
   }
   return false
 }
@@ -392,15 +453,22 @@ interface DotenvEntry {
   readonly multiline: boolean
 }
 
-function parseDotenvEntries(text: string): DotenvEntry[] {
+interface DotenvParseResult {
+  readonly entries: DotenvEntry[]
+  readonly hasComment: boolean
+}
+
+function parseDotenvEntries(text: string): DotenvParseResult {
   const entries: DotenvEntry[] = []
   const seen = new Set<string>()
+  let hasComment = false
   let i = 0
 
   while (i < text.length) {
     while (i < text.length && (text[i] === ' ' || text[i] === '\t' || text[i] === '\r' || text[i] === '\n')) i += 1
     if (i >= text.length) break
     if (text[i] === '#') {
+      hasComment = true
       while (i < text.length && text[i] !== '\n') i += 1
       continue
     }
@@ -445,6 +513,7 @@ function parseDotenvEntries(text: string): DotenvEntry[] {
       if (!closed) throw new Error('Unterminated quoted dotenv value')
       while (i < text.length && (text[i] === ' ' || text[i] === '\t')) i += 1
       if (i < text.length && text[i] === '#') {
+        hasComment = true
         while (i < text.length && text[i] !== '\n') i += 1
       }
       if (i < text.length && text[i] !== '\r' && text[i] !== '\n') {
@@ -461,12 +530,13 @@ function parseDotenvEntries(text: string): DotenvEntry[] {
       }
       value = text.slice(valStart, i).trim()
       if (text[i] === '#') {
+        hasComment = true
         while (i < text.length && text[i] !== '\n') i += 1
       }
     }
     entries.push({ key, value, multiline })
   }
-  return entries
+  return { entries, hasComment }
 }
 
 function redactTomlText(text: string): string {
@@ -495,7 +565,7 @@ function redactYamlText(text: string): string {
 
 function redactEnvText(text: string): string {
   try {
-    const entries = parseDotenvEntries(text)
+    const { entries } = parseDotenvEntries(text)
     return entries
       .map(({ key, value, multiline }) => {
         if (isSecretKey(key) && value !== '') return `${key}=${REDACTED_VALUE}`
@@ -526,11 +596,12 @@ function redactFileContent(file: CliConfigReadFile): string | null {
   const trimmed = text.trimStart()
   const specLanguage = resolveTargetLanguage(file.target)
 
-  if (AUTH_FILE_TARGET_RE.test(file.target) && !isJsonLike(filePath, trimmed)) {
+  // R01-N10A: direct auth/credential targets are ALWAYS totally redacted regardless of file shape.
+  if (AUTH_FILE_TARGET_RE.test(file.target)) {
     return REDACTED_VALUE
   }
 
-  if (specLanguage === 'dotenv' || filePath.endsWith('.env')) return redactEnvText(text)
+  // R01-N10B: specLanguage ALWAYS takes precedence over file extension so read and write agree.
   if (specLanguage === 'json' || (!specLanguage && isJsonLike(filePath, trimmed))) {
     if (hasDuplicateJsonKeys(text)) return REDACTED_UNPARSEABLE
     try {
@@ -546,7 +617,7 @@ function redactFileContent(file: CliConfigReadFile): string | null {
   if (specLanguage === 'yaml' || (!specLanguage && (filePath.endsWith('.yaml') || filePath.endsWith('.yml')))) {
     return redactYamlText(text)
   }
-  if (AUTH_FILE_TARGET_RE.test(file.target)) return REDACTED_VALUE
+  if (specLanguage === 'dotenv' || (!specLanguage && filePath.endsWith('.env'))) return redactEnvText(text)
   return REDACTED_UNPARSEABLE
 }
 
@@ -651,7 +722,7 @@ export function assertNoSecretsForCliConfigWrite(files: readonly CliConfigWriteE
     }
 
     if (language === 'toml') {
-      if (hasUnquotedHashComment(text)) {
+      if (hasTomlComment(text)) {
         throw new Error(`Refused write_config for "${file.target}": comments are forbidden in TOML config writes`)
       }
       let parsed: unknown
@@ -669,7 +740,7 @@ export function assertNoSecretsForCliConfigWrite(files: readonly CliConfigWriteE
     }
 
     if (language === 'yaml') {
-      if (hasUnquotedHashComment(text)) {
+      if (hasYamlComment(text)) {
         throw new Error(`Refused write_config for "${file.target}": comments are forbidden in YAML config writes`)
       }
       let parsed: unknown
@@ -689,16 +760,16 @@ export function assertNoSecretsForCliConfigWrite(files: readonly CliConfigWriteE
     }
 
     if (language === 'dotenv') {
-      if (hasUnquotedHashComment(text)) {
-        throw new Error(`Refused write_config for "${file.target}": comments are forbidden in dotenv config writes`)
-      }
-      let entries: DotenvEntry[]
+      let parsedEnv: DotenvParseResult
       try {
-        entries = parseDotenvEntries(text)
+        parsedEnv = parseDotenvEntries(text)
       } catch {
         throw new Error(`Refused write_config for "${file.target}": invalid dotenv payload`)
       }
-      for (const entry of entries) {
+      if (parsedEnv.hasComment) {
+        throw new Error(`Refused write_config for "${file.target}": comments are forbidden in dotenv config writes`)
+      }
+      for (const entry of parsedEnv.entries) {
         if (isSecretKey(entry.key) && entry.value !== '') {
           throw new Error(
             `Refused write_config for "${file.target}": credential field "${stripUnsafeCharsForMessage(entry.key)}" is forbidden`

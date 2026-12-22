@@ -81,7 +81,7 @@ describe('Q1 024-Q15 — structural security closure & Q14 adversarial probes', 
     it('[Q14-R01-4] redacts dotenv multiline quoted value under TOKEN= without leaking continuation lines', () => {
       const [file] = redactCliConfigFilesForRenderer([
         {
-          target: 'claude-settings',
+          target: 'vibe-env',
           path: absPath('/tmp/.env'),
           content: 'TOKEN="\nprobeArbitraryTokenValue123456\n"\nKEEP_FLAG=1\n'
         }
@@ -149,7 +149,7 @@ describe('Q1 024-Q15 — structural security closure & Q14 adversarial probes', 
 
       const [envBacktick] = redactCliConfigFilesForRenderer([
         {
-          target: 'claude-settings',
+          target: 'vibe-env',
           path: absPath('/tmp/.env'),
           content: 'export MY_SECRET=`\narbitraryBacktickSecret777\n`\n# comment: arbitraryEnvComment888\nKEEP=yes\n'
         }

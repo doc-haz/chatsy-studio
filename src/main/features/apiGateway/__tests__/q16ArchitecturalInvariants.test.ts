@@ -277,7 +277,7 @@ describe('Q1 024-Q16 — architectural invariant closure (NOVA Q15-N2 blockers)'
       try {
         await expect(
           writeCliConfigFiles(CodeCli.CLAUDE_CODE, [{ target: 'claude-settings', content: '{"theme":"pwned"}' }])
-        ).rejects.toThrow(/unsafe config write path/i)
+        ).rejects.toThrow(/unsafe config (?:read|write) path/i)
         expect(sha256(outsideFile)).toBe(hashBefore)
       } finally {
         process.env.HOME = prevHome

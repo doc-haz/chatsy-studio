@@ -1641,6 +1641,12 @@ export class OpenClawService extends BaseService {
    */
   public async syncConfig(uniqueModelId: UniqueModelId, port?: number, viaGateway = false): Promise<OperationResult> {
     return this.gatewayLifecycleMutex.runExclusive(async () => {
+      try {
+        await ensureLegacyCredentialMigrationComplete()
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, message }
+      }
       if (this.gatewayLeases.size) return { success: false, message: t('code_cli.model.config_changed') }
       return this.syncSelectedConfig(uniqueModelId, port, viaGateway)
     })

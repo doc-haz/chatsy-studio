@@ -172,6 +172,11 @@ async function resolveTargetPath(
 const OMP_YAML_FALLBACK_TARGETS: ReadonlySet<CliConfigTarget> = new Set(['omp-settings', 'omp-models'])
 
 async function readOrNull(absPath: AbsoluteFilePath): Promise<string | null> {
+  // B-08-N8R: refuse reading through symlinks, directory junctions or reparse escapes.
+  const check = assertNoReparseInPathChain(absPath, { requireFile: false })
+  if (!check.ok) {
+    throw new Error(`Unsafe config read path blocked (${check.reason})`)
+  }
   try {
     return await read(absPath)
   } catch (err) {
@@ -273,10 +278,13 @@ export async function writeCliConfigFiles<T = void>(
       const absPath = await resolveWritePath(activePath)
       snapshots.push({ absPath, existed: previousContent !== null, previousContent: previousContent ?? '' })
       if ('delete' in file) {
+        await resolveWritePath(absPath)
         await remove(absPath)
         logger.info(`Deleted ${cliTool} config at ${absPath}`)
       } else {
         await ensureDir(AbsoluteFilePathSchema.parse(path.dirname(absPath)))
+        // B-08-N4R: re-verify full path chain after any await (ensureDir) immediately before mutation.
+        await resolveWritePath(absPath)
         await atomicWriteFile(absPath, file.content, { mode: CLI_CONFIG_FILE_MODE })
         logger.info(`Applied ${cliTool} config to ${absPath}`)
       }
@@ -284,6 +292,11 @@ export async function writeCliConfigFiles<T = void>(
     return commit?.()
   } catch (error) {
     for (const snapshot of snapshots.slice().reverse()) {
+      const check = assertNoReparseInPathChain(snapshot.absPath, { requireFile: false })
+      if (!check.ok) {
+        logger.error(`Skipped rollback for unsafe path ${snapshot.absPath} (${check.reason})`)
+        continue
+      }
       if (snapshot.existed) {
         await atomicWriteFile(snapshot.absPath, snapshot.previousContent, { mode: CLI_CONFIG_FILE_MODE }).catch(
           (rollbackError) =>
