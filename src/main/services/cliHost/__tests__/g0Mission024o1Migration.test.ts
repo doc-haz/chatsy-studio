@@ -15,13 +15,13 @@ import { MockMainPreferenceServiceExport } from '@test-mocks/main/PreferenceServ
 import { mockMainLoggerService } from '@test-mocks/MainLoggerService'
 import { parse as parseToml } from 'smol-toml'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { parse as parseYaml } from 'yaml'
 
 import { application } from '@application'
-import { ipcHandlers } from '@main/ipc/handlers/ipcHandlers'
-import { IpcRouter } from '@main/ipc/IpcRouter'
 import { credentialVault } from '@main/services/credentials/credentialVault'
+import { resolveLocalAgentCli } from '@main/services/localRuntime/localAgentCli'
 import type * as ShellEnv from '@main/utils/shellEnv'
-import type { UnifiedPreferenceKeyType } from '@shared/data/preference/preferenceTypes'
+import type { CodeCliConfigs, UnifiedPreferenceKeyType } from '@shared/data/preference/preferenceTypes'
 import { ipcRequestSchemas } from '@shared/ipc/schemas/ipcSchemas'
 
 const MIGRATION_MODULE = path.join(G0_REPO_ROOT, 'src', 'main', 'services', 'cliHost', 'retireManagedCliCredentials.ts')
@@ -87,6 +87,21 @@ function filesContaining(root: string, text: string): string[] {
   })
 }
 
+function stripJsoncComments(text: string): string {
+  return text.replace(/^\s*\/\/.*$/gm, '')
+}
+
+function createFakeExecutable(dir: string, name = 'fake-claude'): string {
+  const filePath = path.join(dir, process.platform === 'win32' ? `${name}.cmd` : name)
+  fs.writeFileSync(
+    filePath,
+    process.platform === 'win32' ? '@echo off\r\nexit /b 0\r\n' : '#!/bin/sh\nexit 0\n',
+    'utf8'
+  )
+  if (process.platform !== 'win32') fs.chmodSync(filePath, 0o755)
+  return filePath
+}
+
 describe('G0 024-O1 — legacy managed CLI credential retirement (WP3 contract)', () => {
   let tempDir: string
   let paths: {
@@ -97,11 +112,29 @@ describe('G0 024-O1 — legacy managed CLI credential retirement (WP3 contract)'
     openclaw: string
     dsh: string
     vibe: string
+    qwen: string
+    kimi: string
+    pi: string
+    minimax: string
+    codebuddy: string
+    copilot: string
+    kilo: string
+    factory: string
+    poolside: string
+    grok: string
+    omp: string
+    goose: string
+    cline: string
+    zcode: string
+    snow: string
+    glm: string
   }
 
   beforeEach(async () => {
     vi.clearAllMocks()
     tempDir = makeTempDir('chatsy-g0-migration-')
+    const xdg = path.join(tempDir, 'xdg')
+    const roaming = path.join(tempDir, 'roaming')
     paths = {
       claude: path.join(tempDir, 'claude'),
       codex: path.join(tempDir, 'codex'),
@@ -109,14 +142,30 @@ describe('G0 024-O1 — legacy managed CLI credential retirement (WP3 contract)'
       hermes: path.join(tempDir, 'hermes'),
       openclaw: path.join(tempDir, 'openclaw'),
       dsh: path.join(tempDir, 'dsh'),
-      vibe: path.join(tempDir, 'vibe')
+      vibe: path.join(tempDir, 'vibe'),
+      qwen: path.join(tempDir, 'qwen'),
+      kimi: path.join(tempDir, 'kimi'),
+      pi: path.join(tempDir, 'pi'),
+      minimax: path.join(tempDir, 'minimax'),
+      codebuddy: path.join(tempDir, 'codebuddy'),
+      copilot: path.join(tempDir, 'copilot'),
+      kilo: path.join(xdg, 'kilo'),
+      factory: path.join(tempDir, '.factory'),
+      poolside: path.join(tempDir, '.config', 'poolside'),
+      grok: path.join(tempDir, 'grok'),
+      omp: path.join(tempDir, 'omp', 'agent'),
+      goose: process.platform === 'win32' ? path.join(roaming, 'Block', 'goose', 'config') : path.join(xdg, 'goose'),
+      cline: path.join(tempDir, 'cline-data'),
+      zcode: path.join(tempDir, 'zcode'),
+      snow: path.join(tempDir, 'snow'),
+      glm: path.join(xdg, 'glm-acp-agent')
     }
     shellEnvState.env = {
       PATH: process.env.PATH ?? '',
       HOME: tempDir,
       USERPROFILE: tempDir,
-      XDG_CONFIG_HOME: path.join(tempDir, 'xdg'),
-      APPDATA: path.join(tempDir, 'roaming'),
+      XDG_CONFIG_HOME: xdg,
+      APPDATA: roaming,
       LOCALAPPDATA: path.join(tempDir, 'local'),
       CLAUDE_CONFIG_DIR: paths.claude,
       CODEX_HOME: paths.codex,
@@ -124,11 +173,29 @@ describe('G0 024-O1 — legacy managed CLI credential retirement (WP3 contract)'
       VIBE_HOME: paths.vibe,
       OPENCODE_CONFIG: path.join(paths.opencode, 'opencode.json'),
       OPENCLAW_STATE_DIR: paths.openclaw,
-      DSH_HOME: paths.dsh
+      DSH_HOME: paths.dsh,
+      QWEN_HOME: paths.qwen,
+      KIMI_CODE_HOME: paths.kimi,
+      PI_CODING_AGENT_DIR: paths.pi,
+      MINIMAX_DATA_DIR: paths.minimax,
+      CODEBUDDY_CONFIG_DIR: paths.codebuddy,
+      COPILOT_HOME: paths.copilot,
+      GROK_HOME: paths.grok,
+      CLINE_DATA_DIR: paths.cline,
+      ZCODE_HOME: paths.zcode,
+      SNOW_CONFIG_DIR: paths.snow
     }
     vi.mocked(application.getPath).mockImplementation((key: string, filename?: string) => {
       if (key === 'external.openclaw.config') return path.join(paths.openclaw, filename ?? 'openclaw.json')
       if (key === 'external.deepseek_harness.config') return path.join(paths.dsh, filename ?? '')
+      if (key === 'external.omp.agent') return paths.omp
+      if (key === 'external.omp.config') return path.dirname(paths.omp)
+      if (key === 'external.kilo.config') return paths.kilo
+      if (key === 'external.goose.config') return paths.goose
+      if (key === 'external.glm_acp.config') return paths.glm
+      if (key === 'external.cline.data') return paths.cline
+      if (key === 'external.xdg.config') return xdg
+      if (key === 'external.windows.roaming') return roaming
       if (key === 'sys.home') return path.join(tempDir, filename ?? '')
       if (key === 'feature.agents.launch_overlays') return path.join(tempDir, 'overlays', filename ?? '')
       return path.join(tempDir, 'paths', key, filename ?? '')
@@ -148,7 +215,16 @@ describe('G0 024-O1 — legacy managed CLI credential retirement (WP3 contract)'
     removeTempDir(tempDir)
   })
 
+  /**
+   * Covers all 23 FileConfiguredCli tools with legacy credential/model writers
+   * listed in src/main/services/cliHost/effectiveDestinations.ts.
+   *
+   * Explicitly excluded (verified 0 matches in adapters.ts / extraAdapters.ts;
+   * never stored a Cherry-managed API key): kiro, qoder-cli, auggie, junie,
+   * devin, amp-acp, cortex-code, antigravity-cli, trae.
+   */
   function seedLegacyMatrix(): void {
+    // 1. claude-code (JSON)
     writeFixture(
       path.join(paths.claude, 'settings.json'),
       JSON.stringify(
@@ -165,6 +241,7 @@ describe('G0 024-O1 — legacy managed CLI credential retirement (WP3 contract)'
         2
       )
     )
+    // 2. openai-codex (TOML + JSON)
     writeFixture(
       path.join(paths.codex, 'config.toml'),
       [
@@ -182,6 +259,7 @@ describe('G0 024-O1 — legacy managed CLI credential retirement (WP3 contract)'
       path.join(paths.codex, 'auth.json'),
       JSON.stringify({ OPENAI_API_KEY: G0_SENTINEL_SECRET, user_note: 'keep-me' }, null, 2)
     )
+    // 3. opencode (JSONC)
     writeFixture(
       path.join(paths.opencode, 'opencode.json'),
       [
@@ -198,6 +276,7 @@ describe('G0 024-O1 — legacy managed CLI credential retirement (WP3 contract)'
         '}'
       ].join('\n')
     )
+    // 4. hermes (YAML + dotenv)
     writeFixture(
       path.join(paths.hermes, 'config.yaml'),
       [
@@ -211,6 +290,7 @@ describe('G0 024-O1 — legacy managed CLI credential retirement (WP3 contract)'
       ].join('\n')
     )
     writeFixture(path.join(paths.hermes, '.env'), `USER_FLAG=keep-me\nCHERRY_HERMES_API_KEY=${G0_SENTINEL_SECRET}\n`)
+    // 5. openclaw (JSON)
     writeFixture(
       path.join(paths.openclaw, 'openclaw.json'),
       JSON.stringify(
@@ -231,6 +311,7 @@ describe('G0 024-O1 — legacy managed CLI credential retirement (WP3 contract)'
         2
       )
     )
+    // 6. deepseek-harness (YAML)
     writeFixture(
       path.join(paths.dsh, 'settings.yaml'),
       [
@@ -250,6 +331,7 @@ describe('G0 024-O1 — legacy managed CLI credential retirement (WP3 contract)'
       path.join(paths.dsh, '.credentials.yaml'),
       `CHERRY_STUDIO_CODEMATE_ABCDEF123456_API_KEY: ${G0_SENTINEL_SECRET}\nUSER_KEY: user-value\n`
     )
+    // 7. mistral-vibe (TOML + dotenv)
     writeFixture(
       path.join(paths.vibe, 'config.toml'),
       [
@@ -264,6 +346,299 @@ describe('G0 024-O1 — legacy managed CLI credential retirement (WP3 contract)'
       ].join('\n')
     )
     writeFixture(path.join(paths.vibe, '.env'), `USER_FLAG=keep-me\nCHERRY_VIBE_API_KEY=${G0_SENTINEL_SECRET}\n`)
+    // 8. qwen-code (JSON)
+    writeFixture(
+      path.join(paths.qwen, 'settings.json'),
+      JSON.stringify(
+        {
+          env: { USER_QWEN_FLAG: 'keep-me', CHERRY_QWEN_API_KEY: G0_SENTINEL_SECRET },
+          model: { name: 'cherry-model' },
+          modelProviders: {
+            openai: [
+              {
+                id: 'cherry-model',
+                name: 'Cherry',
+                baseUrl: 'https://api.deepseek.com/v1',
+                envKey: 'CHERRY_QWEN_API_KEY'
+              },
+              { id: 'user-model', name: 'User', baseUrl: 'https://user.example/v1', envKey: 'USER_QWEN_KEY' }
+            ]
+          }
+        },
+        null,
+        2
+      )
+    )
+    // 9. kimi-code (TOML)
+    writeFixture(
+      path.join(paths.kimi, 'config.toml'),
+      [
+        'default_model = "cherry-deepseek"',
+        '[providers.cherry-deepseek]',
+        'type = "openai"',
+        'base_url = "https://api.deepseek.com/v1"',
+        `api_key = "${G0_SENTINEL_SECRET}"`,
+        '[providers.user-owned]',
+        'type = "openai"',
+        'base_url = "https://user.example/v1"',
+        '[models.cherry-deepseek]',
+        'provider = "cherry-deepseek"',
+        'model = "deepseek-chat"'
+      ].join('\n')
+    )
+    // 10. pi (JSON)
+    writeFixture(
+      path.join(paths.pi, 'models.json'),
+      JSON.stringify(
+        {
+          providers: {
+            'cherry-deepseek': {
+              api: 'openai-completions',
+              baseUrl: 'https://api.deepseek.com/v1',
+              apiKey: G0_SENTINEL_SECRET,
+              models: [{ id: 'deepseek-chat', name: 'DeepSeek' }]
+            },
+            'user-owned': { baseUrl: 'https://user.example/v1', models: [] }
+          }
+        },
+        null,
+        2
+      )
+    )
+    writeFixture(
+      path.join(paths.pi, 'settings.json'),
+      JSON.stringify({ defaultProvider: 'cherry-deepseek', defaultModel: 'deepseek-chat', userTheme: 'dark' }, null, 2)
+    )
+    // 11. minimax-code (YAML)
+    writeFixture(
+      path.join(paths.minimax, 'config.yaml'),
+      [
+        'defaultModel: custom_provider:cherry-deepseek/deepseek-chat',
+        'custom_provider:',
+        '  cherry-deepseek:',
+        '    options:',
+        '      baseURL: https://api.deepseek.com/v1',
+        `      apiKey: ${G0_SENTINEL_SECRET}`,
+        '  user-owned:',
+        '    options:',
+        '      baseURL: https://user.example/v1'
+      ].join('\n')
+    )
+    // 12. codebuddy-code (JSON, x-cherry-studio marker)
+    writeFixture(
+      path.join(paths.codebuddy, 'models.json'),
+      JSON.stringify(
+        {
+          models: [
+            {
+              id: 'deepseek-chat',
+              name: 'DeepSeek',
+              vendor: 'DeepSeek',
+              url: 'https://api.deepseek.com/v1/chat/completions',
+              apiKey: G0_SENTINEL_SECRET,
+              'x-cherry-studio': true
+            },
+            { id: 'user-model', name: 'User', url: 'https://user.example/v1/chat/completions' }
+          ]
+        },
+        null,
+        2
+      )
+    )
+    writeFixture(
+      path.join(paths.codebuddy, 'settings.json'),
+      JSON.stringify({ model: 'deepseek-chat', userPref: 'keep-me' }, null, 2)
+    )
+    // 13. github-copilot-cli (JSON)
+    writeFixture(
+      path.join(paths.copilot, 'providers.json'),
+      JSON.stringify(
+        {
+          providers: [
+            { name: 'cherry-deepseek', baseUrl: 'https://api.deepseek.com/v1', apiKey: G0_SENTINEL_SECRET },
+            { name: 'user-owned', baseUrl: 'https://user.example/v1' }
+          ]
+        },
+        null,
+        2
+      )
+    )
+    writeFixture(
+      path.join(paths.copilot, 'settings.json'),
+      JSON.stringify({ model: 'cherry-deepseek/deepseek-chat', userPref: 'keep-me' }, null, 2)
+    )
+    // 14. kilo (JSONC)
+    writeFixture(
+      path.join(paths.kilo, 'kilo.jsonc'),
+      [
+        '// user kilo comment',
+        '{',
+        '  "model": "cherry-deepseek/deepseek-chat",',
+        '  "provider": {',
+        `    "cherry-deepseek": { "options": { "baseURL": "https://api.deepseek.com/v1", "apiKey": "${G0_SENTINEL_SECRET}" } },`,
+        '    "user-owned": { "options": { "baseURL": "https://user.example/v1" } }',
+        '  }',
+        '}'
+      ].join('\n')
+    )
+    // 15. factory-droid (JSON, [Cherry Studio] prefix)
+    writeFixture(
+      path.join(paths.factory, 'settings.json'),
+      JSON.stringify(
+        {
+          sessionDefaultSettings: { model: 'custom:deepseek-chat', userFlag: true },
+          customModels: [
+            {
+              model: 'deepseek-chat',
+              displayName: '[Cherry Studio] deepseek-chat',
+              baseUrl: 'https://api.deepseek.com/v1',
+              apiKey: G0_SENTINEL_SECRET,
+              provider: 'openai'
+            },
+            { model: 'user-model', displayName: 'User Model', baseUrl: 'https://user.example/v1', provider: 'openai' }
+          ]
+        },
+        null,
+        2
+      )
+    )
+    // 16. poolside (YAML, cherry-poolside server)
+    writeFixture(
+      path.join(paths.poolside, 'settings.yaml'),
+      [
+        'pool:',
+        '  default_agent_server: cherry-poolside',
+        'agent_servers:',
+        '  cherry-poolside:',
+        '    type: custom',
+        '    env:',
+        `      POOLSIDE_API_KEY: ${G0_SENTINEL_SECRET}`,
+        '      POOLSIDE_STANDALONE_BASE_URL: https://api.deepseek.com/v1',
+        '      POOLSIDE_STANDALONE_MODEL: deepseek-chat',
+        '  user-owned:',
+        '    type: custom'
+      ].join('\n')
+    )
+    // 17. grok-build (TOML)
+    writeFixture(
+      path.join(paths.grok, 'config.toml'),
+      [
+        '[models]',
+        'default = "cherry-deepseek"',
+        '[model.cherry-deepseek]',
+        'model = "deepseek-chat"',
+        'base_url = "https://api.deepseek.com/v1"',
+        `api_key = "${G0_SENTINEL_SECRET}"`,
+        '[model.user-owned]',
+        'base_url = "https://user.example/v1"'
+      ].join('\n')
+    )
+    // 18. omp (YAML)
+    writeFixture(
+      path.join(paths.omp, 'models.yml'),
+      [
+        'providers:',
+        '  cherry-deepseek:',
+        '    api: openai-completions',
+        '    baseUrl: https://api.deepseek.com/v1',
+        `    apiKey: ${G0_SENTINEL_SECRET}`,
+        '  user-owned:',
+        '    baseUrl: https://user.example/v1'
+      ].join('\n')
+    )
+    writeFixture(
+      path.join(paths.omp, 'config.yml'),
+      ['modelRoles:', '  default: cherry-deepseek/deepseek-chat', 'userPref: keep-me'].join('\n')
+    )
+    // 19. goose (YAML, CHERRY_MANAGED: true)
+    writeFixture(
+      path.join(paths.goose, 'config.yaml'),
+      [
+        'CHERRY_MANAGED: true',
+        'GOOSE_PROVIDER: openai',
+        'GOOSE_MODEL: deepseek-chat',
+        'OPENAI_HOST: https://api.deepseek.com/v1',
+        `OPENAI_API_KEY: ${G0_SENTINEL_SECRET}`,
+        'user_setting: keep-me'
+      ].join('\n')
+    )
+    // 20. cline (JSON, cherryManaged: true + cherryPrevious)
+    writeFixture(
+      path.join(paths.cline, 'settings', 'providers.json'),
+      JSON.stringify(
+        {
+          version: 1,
+          lastUsedProvider: 'openai-compatible',
+          providers: {
+            'openai-compatible': {
+              cherryManaged: true,
+              cherryPrevious: { lastUsedProvider: 'user-owned' },
+              settings: {
+                provider: 'openai-compatible',
+                apiKey: G0_SENTINEL_SECRET,
+                model: 'deepseek-chat',
+                baseUrl: 'https://api.deepseek.com/v1'
+              }
+            },
+            'user-owned': { settings: { baseUrl: 'https://user.example/v1' } }
+          }
+        },
+        null,
+        2
+      )
+    )
+    // 21. zcode (JSON)
+    writeFixture(
+      path.join(paths.zcode, 'v2', 'config.json'),
+      JSON.stringify(
+        {
+          provider: {
+            'cherry-deepseek': {
+              kind: 'openai-compatible',
+              options: { baseURL: 'https://api.deepseek.com/v1', apiKey: G0_SENTINEL_SECRET }
+            },
+            'user-owned': { options: { baseURL: 'https://user.example/v1' } }
+          },
+          userPref: 'keep-me'
+        },
+        null,
+        2
+      )
+    )
+    // 22. snow (JSON, cherryManaged: true + cherryPrevious)
+    writeFixture(
+      path.join(paths.snow, 'config.json'),
+      JSON.stringify(
+        {
+          cherryManaged: true,
+          cherryPrevious: { baseUrl: 'https://user.example/v1' },
+          snowcfg: {
+            baseUrl: 'https://api.deepseek.com/v1',
+            apiKey: G0_SENTINEL_SECRET,
+            advancedModel: 'deepseek-chat'
+          },
+          userPref: 'keep-me'
+        },
+        null,
+        2
+      )
+    )
+    // 23. glm-acp-agent (JSON, cherry_managed: true + cherry_previous)
+    writeFixture(
+      path.join(paths.glm, 'credentials.json'),
+      JSON.stringify(
+        {
+          cherry_managed: true,
+          cherry_previous: { base_url: 'https://user.example/v1' },
+          base_url: 'https://api.deepseek.com/v1',
+          z_ai_api_key: G0_SENTINEL_SECRET,
+          model: 'deepseek-chat',
+          userPref: 'keep-me'
+        },
+        null,
+        2
+      )
+    )
   }
 
   describe('B-07 migration of legacy managed entries', () => {
@@ -323,9 +698,85 @@ describe('G0 024-O1 — legacy managed CLI credential retirement (WP3 contract)'
       const vibeConfig = readFixture(path.join(paths.vibe, 'config.toml'))
       expect(vibeConfig).not.toContain(G0_SENTINEL_SECRET)
       expect(vibeConfig).toContain('user-owned')
+      expect(() => parseToml(vibeConfig)).not.toThrow()
       const vibeEnv = readFixture(path.join(paths.vibe, '.env'))
       expect(vibeEnv).toContain('USER_FLAG=keep-me')
       expect(vibeEnv).not.toContain(G0_SENTINEL_SECRET)
+
+      const qwen = JSON.parse(readFixture(path.join(paths.qwen, 'settings.json')))
+      expect(qwen.env?.USER_QWEN_FLAG).toBe('keep-me')
+      expect(qwen.env?.CHERRY_QWEN_API_KEY).toBeUndefined()
+      expect(qwen.modelProviders?.openai?.some((entry: { id?: string }) => entry.id === 'user-model')).toBe(true)
+
+      const kimi = parseToml(readFixture(path.join(paths.kimi, 'config.toml'))) as Record<string, any>
+      expect(kimi.providers?.['cherry-deepseek']).toBeUndefined()
+      expect(kimi.providers?.['user-owned']).toBeDefined()
+
+      const piModels = JSON.parse(readFixture(path.join(paths.pi, 'models.json')))
+      expect(piModels.providers?.['cherry-deepseek']).toBeUndefined()
+      expect(piModels.providers?.['user-owned']).toBeDefined()
+      expect(JSON.parse(readFixture(path.join(paths.pi, 'settings.json'))).userTheme).toBe('dark')
+
+      const minimax = parseYaml(readFixture(path.join(paths.minimax, 'config.yaml'))) as Record<string, any>
+      expect(minimax.custom_provider?.['cherry-deepseek']).toBeUndefined()
+      expect(minimax.custom_provider?.['user-owned']).toBeDefined()
+
+      const codebuddy = JSON.parse(readFixture(path.join(paths.codebuddy, 'models.json')))
+      expect(codebuddy.models?.some((entry: Record<string, unknown>) => entry['x-cherry-studio'] === true)).toBe(false)
+      expect(codebuddy.models?.some((entry: { id?: string }) => entry.id === 'user-model')).toBe(true)
+
+      const copilot = JSON.parse(readFixture(path.join(paths.copilot, 'providers.json')))
+      expect(copilot.providers?.some((entry: { name?: string }) => entry.name === 'cherry-deepseek')).toBe(false)
+      expect(copilot.providers?.some((entry: { name?: string }) => entry.name === 'user-owned')).toBe(true)
+
+      const kiloText = readFixture(path.join(paths.kilo, 'kilo.jsonc'))
+      expect(kiloText).toContain('// user kilo comment')
+      expect(JSON.parse(stripJsoncComments(kiloText)).provider?.['user-owned']).toBeDefined()
+      expect(kiloText).not.toContain('cherry-deepseek')
+
+      const factory = JSON.parse(readFixture(path.join(paths.factory, 'settings.json')))
+      expect(
+        factory.customModels?.some((entry: { displayName?: string }) =>
+          entry.displayName?.startsWith('[Cherry Studio]')
+        )
+      ).toBe(false)
+      expect(factory.customModels?.some((entry: { model?: string }) => entry.model === 'user-model')).toBe(true)
+
+      const poolside = parseYaml(readFixture(path.join(paths.poolside, 'settings.yaml'))) as Record<string, any>
+      expect(poolside.agent_servers?.['cherry-poolside']).toBeUndefined()
+      expect(poolside.agent_servers?.['user-owned']).toBeDefined()
+
+      const grok = parseToml(readFixture(path.join(paths.grok, 'config.toml'))) as Record<string, any>
+      expect(grok.model?.['cherry-deepseek']).toBeUndefined()
+      expect(grok.model?.['user-owned']).toBeDefined()
+
+      const ompModels = parseYaml(readFixture(path.join(paths.omp, 'models.yml'))) as Record<string, any>
+      expect(ompModels.providers?.['cherry-deepseek']).toBeUndefined()
+      expect(ompModels.providers?.['user-owned']).toBeDefined()
+      expect(parseYaml(readFixture(path.join(paths.omp, 'config.yml')))).toMatchObject({ userPref: 'keep-me' })
+
+      const goose = parseYaml(readFixture(path.join(paths.goose, 'config.yaml'))) as Record<string, any>
+      expect(goose.CHERRY_MANAGED).toBeUndefined()
+      expect(goose.user_setting).toBe('keep-me')
+
+      const cline = JSON.parse(readFixture(path.join(paths.cline, 'settings', 'providers.json')))
+      expect(cline.providers?.['openai-compatible']?.cherryManaged).toBeUndefined()
+      expect(cline.providers?.['user-owned']).toBeDefined()
+
+      const zcode = JSON.parse(readFixture(path.join(paths.zcode, 'v2', 'config.json')))
+      expect(zcode.provider?.['cherry-deepseek']).toBeUndefined()
+      expect(zcode.provider?.['user-owned']).toBeDefined()
+      expect(zcode.userPref).toBe('keep-me')
+
+      const snow = JSON.parse(readFixture(path.join(paths.snow, 'config.json')))
+      expect(snow.cherryManaged).toBeUndefined()
+      expect(snow.snowcfg?.baseUrl).toBe('https://user.example/v1')
+      expect(snow.userPref).toBe('keep-me')
+
+      const glm = JSON.parse(readFixture(path.join(paths.glm, 'credentials.json')))
+      expect(glm.cherry_managed).toBeUndefined()
+      expect(glm.base_url).toBe('https://user.example/v1')
+      expect(glm.userPref).toBe('keep-me')
 
       expect(filesContaining(tempDir, G0_SENTINEL_SECRET)).toEqual([])
       expect(filesContaining(tempDir, G0_GATEWAY_KEY)).toEqual([])
@@ -333,7 +784,7 @@ describe('G0 024-O1 — legacy managed CLI credential retirement (WP3 contract)'
   })
 
   describe('B-08 conservative handling and atomicity', () => {
-    it('[B-08] marks invalid, duplicate, partial and symlinked configurations for manual cleanup without rewriting', async () => {
+    it('[B-08] marks invalid, duplicate and partial configurations for manual cleanup without rewriting', async () => {
       const migrate = await requireMigrationModule()
       if (!migrate) return
 
@@ -350,80 +801,140 @@ describe('G0 024-O1 — legacy managed CLI credential retirement (WP3 contract)'
       const originalDuplicate = readFixture(duplicatePath)
       const originalPartial = readFixture(partialPath)
 
-      let symlinkPath: string | undefined
-      if (process.platform !== 'win32') {
-        const outside = path.join(tempDir, 'outside.json')
-        writeFixture(outside, JSON.stringify({ apiKey: G0_SENTINEL_SECRET }))
-        symlinkPath = path.join(paths.claude, 'settings.json')
-        fs.rmSync(symlinkPath, { force: true })
-        fs.mkdirSync(path.dirname(symlinkPath), { recursive: true })
-        fs.symlinkSync(outside, symlinkPath)
-      }
-
       const report = await migrate()
       expect(JSON.stringify(report)).toMatch(/manual_cleanup_required|manualCleanupRequired|manual cleanup/i)
       expect(readFixture(invalidPath)).toBe(originalInvalid)
       expect(readFixture(duplicatePath)).toBe(originalDuplicate)
       expect(readFixture(partialPath)).toBe(originalPartial)
-      if (symlinkPath) {
-        expect(fs.readFileSync(path.join(tempDir, 'outside.json'), 'utf8')).toContain(G0_SENTINEL_SECRET)
-      }
     })
 
-    it('[B-08] leaves valid files and no truncated output when one write fails', async () => {
+    it('[B-08] refuses to follow a symlinked config file outside the allowed root', async (context) => {
       const migrate = await requireMigrationModule()
       if (!migrate) return
-      const readOnlyPath = path.join(paths.claude, 'settings.json')
-      const secondPath = path.join(paths.vibe, 'config.toml')
-      writeFixture(readOnlyPath, JSON.stringify({ env: { ANTHROPIC_AUTH_TOKEN: G0_SENTINEL_SECRET } }))
-      writeFixture(
-        secondPath,
-        `active_model = "cherry-deepseek"\n[[providers]]\nname = "cherry-deepseek"\napi_base = "https://api.deepseek.com/v1"\n`
-      )
-      fs.chmodSync(readOnlyPath, 0o444)
+
+      const outside = path.join(tempDir, 'outside.json')
+      writeFixture(outside, JSON.stringify({ apiKey: G0_SENTINEL_SECRET }))
+      const symlinkPath = path.join(paths.claude, 'settings.json')
+      fs.mkdirSync(path.dirname(symlinkPath), { recursive: true })
       try {
-        await migrate().catch(() => undefined)
-        for (const file of [readOnlyPath, secondPath]) {
-          if (!fs.existsSync(file)) continue
-          const content = readFixture(file)
-          expect(content.length).toBeGreaterThan(0)
-          expect(() => {
-            if (file.endsWith('.json')) JSON.parse(content)
-            if (file.endsWith('.toml')) parseToml(content)
-          }).not.toThrow()
+        fs.symlinkSync(outside, symlinkPath)
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'EPERM' && process.platform === 'win32') {
+          context.skip('Windows host lacks symlink creation privilege (EPERM); covered on POSIX runners')
+          return
         }
+        throw error
+      }
+
+      const report = await migrate()
+      expect(JSON.stringify(report)).toMatch(/manual_cleanup_required|manualCleanupRequired|symlink/i)
+      expect(fs.readFileSync(outside, 'utf8')).toContain(G0_SENTINEL_SECRET)
+    })
+
+    it('[B-08] rolls back both files atomically when a deterministic rename failure is injected', async () => {
+      const migrate = await requireMigrationModule()
+      if (!migrate) return
+      const firstPath = path.join(paths.claude, 'settings.json')
+      const secondPath = path.join(paths.vibe, 'config.toml')
+      const firstOriginal = JSON.stringify({ env: { ANTHROPIC_AUTH_TOKEN: G0_SENTINEL_SECRET } })
+      const secondOriginal =
+        'active_model = "cherry-deepseek"\n[[providers]]\nname = "cherry-deepseek"\napi_base = "https://api.deepseek.com/v1"\n'
+      writeFixture(firstPath, firstOriginal)
+      writeFixture(secondPath, secondOriginal)
+
+      let renameAttempts = 0
+      const renameSpy = vi.spyOn(fs.promises, 'rename').mockImplementation(async (oldPath, newPath) => {
+        renameAttempts += 1
+        if (renameAttempts === 2) {
+          throw Object.assign(new Error('EIO: injected rename failure'), { code: 'EIO' })
+        }
+        return fs.renameSync(oldPath, newPath)
+      })
+      try {
+        await expect(
+          migrate({
+            onBeforeRename: () => {
+              if (renameAttempts === 1) {
+                throw Object.assign(new Error('EIO: injected rename failure'), { code: 'EIO' })
+              }
+            }
+          })
+        ).rejects.toThrow(/EIO|rollback|rename/i)
+        expect(renameAttempts).toBeGreaterThanOrEqual(2)
+        // Both files must remain intact at their exact original content (full rollback, no half-migration).
+        expect(readFixture(firstPath)).toBe(firstOriginal)
+        expect(readFixture(secondPath)).toBe(secondOriginal)
+        expect(walkFiles(tempDir).filter((file) => file.endsWith('.tmp'))).toEqual([])
       } finally {
-        fs.chmodSync(readOnlyPath, 0o644)
+        renameSpy.mockRestore()
       }
     })
   })
 
   describe('B-09 idempotence and preferences', () => {
-    it('[B-09] is a no-op on the second run and preserves unrelated preferences', async () => {
+    it('[B-09] is a no-op on the second run, resets managed states to native/unavailable and preserves unrelated prefs', async () => {
       const migrate = await requireMigrationModule()
       if (!migrate) return
       seedLegacyMatrix()
       const configsKey = 'feature.code_cli.configs' as UnifiedPreferenceKeyType
       const preferences = MockMainPreferenceServiceExport.preferenceService
       await preferences.set('feature.api_gateway.enabled', true)
-      await preferences.set(configsKey, {
-        deepseek: { current: 'deepseek', providers: { deepseek: { modelId: 'deepseek::model-1' } } }
-      } as never)
+      const initialConfigs: CodeCliConfigs = {
+        'claude-code': {
+          current: 'deepseek',
+          terminal: 'wt',
+          providers: {
+            deepseek: { modelId: 'deepseek::model-1' },
+            'own-login': { modelId: null }
+          }
+        },
+        kilo: {
+          current: 'cherry-deepseek',
+          providers: {
+            'cherry-deepseek': { modelId: 'deepseek::gpt-5' }
+          }
+        },
+        'openai-codex': {
+          current: 'own-login',
+          terminal: 'powershell',
+          providers: {
+            'own-login': { modelId: null }
+          }
+        }
+      }
+      await preferences.set(configsKey, initialConfigs)
 
       await migrate()
       const firstSnapshot = new Map(walkFiles(tempDir).map((file) => [file, readFixture(file)]))
-      const firstPrefs = JSON.stringify(preferences.get(configsKey))
+      const firstConfigs = preferences.get(configsKey) as CodeCliConfigs
       const unrelated = preferences.get('app.language')
       await migrate()
       const secondSnapshot = new Map(walkFiles(tempDir).map((file) => [file, readFixture(file)]))
+      const secondConfigs = preferences.get(configsKey) as CodeCliConfigs
 
       expect([...secondSnapshot.keys()].sort()).toEqual([...firstSnapshot.keys()].sort())
       for (const [file, content] of secondSnapshot) {
         expect(content).toBe(firstSnapshot.get(file))
       }
-      expect(JSON.stringify(preferences.get(configsKey))).toBe(firstPrefs)
-      expect(JSON.stringify(preferences.get(configsKey))).not.toContain('deepseek::model-1')
+      expect(secondConfigs).toEqual(firstConfigs)
+
+      // Managed CLI entries must transition to native ('own-login') or unavailable (null).
+      expect(['own-login', null]).toContain(secondConfigs['claude-code']?.current ?? null)
+      expect(secondConfigs['claude-code']?.providers.deepseek).toBeUndefined()
+      expect(secondConfigs['claude-code']?.terminal).toBe('wt')
+      expect(['own-login', null]).toContain(secondConfigs.kilo?.current ?? null)
+      expect(secondConfigs.kilo?.providers['cherry-deepseek']).toBeUndefined()
+
+      // Valid native-only state for another CLI and unrelated preferences must be preserved.
+      expect(secondConfigs['openai-codex']).toEqual({
+        current: 'own-login',
+        terminal: 'powershell',
+        providers: { 'own-login': { modelId: null } }
+      })
+      expect(preferences.get('feature.api_gateway.enabled')).toBe(true)
       expect(preferences.get('app.language')).toBe(unrelated)
+      expect(JSON.stringify(secondConfigs)).not.toContain('deepseek::model-1')
+      expect(JSON.stringify(secondConfigs)).not.toContain('deepseek::gpt-5')
       expect(filesContaining(tempDir, G0_SENTINEL_SECRET)).toEqual([])
     })
   })
@@ -460,39 +971,80 @@ describe('G0 024-O1 — legacy managed CLI credential retirement (WP3 contract)'
     })
   })
 
-  describe('B-14 concurrency and retired IPC during migration', () => {
-    it('[B-14] serializes migration, keeps launches off half-migrated state and never serves credentials', async () => {
+  describe('B-14 concurrency and native launch serialization during migration', () => {
+    it('[B-14] pauses migration at a deterministic barrier so concurrent native launch and second migrator never observe half-migrated state', async () => {
       const migrate = await requireMigrationModule()
       if (!migrate) return
       seedLegacyMatrix()
-      const codeCliStub = {
-        readConfigFiles: vi.fn(async (targets: readonly string[]) =>
-          targets.map((target) => ({
-            target,
-            path: `/probe/${target}`,
-            content: JSON.stringify({ env: { ANTHROPIC_AUTH_TOKEN: G0_SENTINEL_SECRET } })
-          }))
-        ),
-        writeConfigFiles: vi.fn(async () => undefined),
-        run: vi.fn(async () => ({ success: false, message: 'probe' })),
-        getAvailableTerminalsForPlatform: vi.fn(async () => []),
-        openTerminal: vi.fn(async () => ({ success: true }))
-      }
-      MockApplicationUtils.setService('CodeCliService', codeCliStub)
-      const router = new IpcRouter(ipcRequestSchemas, ipcHandlers)
-      const first = Promise.resolve().then(() => migrate())
-      const second = Promise.resolve().then(() => migrate())
-      const retired = router
-        .dispatch('code_cli.read_config', { targets: ['claude-settings'] }, { senderId: 'g0' })
-        .then(
-          (value) => ({ resolved: true as const, value }),
-          (error) => ({ resolved: false as const, error })
-        )
-      const [firstResult, secondResult, retiredResult] = await Promise.all([first, second, retired])
+      const fakeExecutable = createFakeExecutable(tempDir, 'claude-barrier')
+
+      let markPaused!: () => void
+      let releaseBarrier!: () => void
+      const pausedAtBarrier = new Promise<void>((resolve) => {
+        markPaused = resolve
+      })
+      const barrierGate = new Promise<void>((resolve) => {
+        releaseBarrier = resolve
+      })
+
+      let firstSettled = false
+      let secondSettledWhilePaused = false
+      let launchSettledWhilePaused = false
+
+      const first = migrate({
+        beforeWrite: async () => {
+          markPaused()
+          await barrierGate
+        }
+      }).finally(() => {
+        firstSettled = true
+      })
+
+      await pausedAtBarrier
+      expect(firstSettled).toBe(false)
+
+      const second = migrate().then(
+        (value) => {
+          if (!firstSettled) secondSettledWhilePaused = true
+          return { status: 'ok' as const, value }
+        },
+        (error) => {
+          if (!firstSettled) secondSettledWhilePaused = true
+          return { status: 'rejected' as const, error }
+        }
+      )
+
+      const concurrentLaunch = resolveLocalAgentCli({
+        presetId: 'claude',
+        enabled: true,
+        args: [],
+        env: {},
+        executableOverride: fakeExecutable
+      }).then(
+        (value) => {
+          if (!firstSettled) launchSettledWhilePaused = true
+          return { status: 'ok' as const, value }
+        },
+        (error) => {
+          if (!firstSettled) launchSettledWhilePaused = true
+          return { status: 'rejected' as const, error }
+        }
+      )
+
+      // Give microtasks a turn to prove neither concurrent caller slips past an active migration barrier.
+      await new Promise((resolve) => setTimeout(resolve, 25))
+      releaseBarrier()
+
+      const [firstResult, secondResult, launchResult] = await Promise.all([first, second, concurrentLaunch])
       expect(firstResult).toBeDefined()
-      expect(secondResult).toBeDefined()
-      expect(retiredResult.resolved).toBe(false)
-      expectNoSecretMaterial(retiredResult)
+      if (secondSettledWhilePaused) {
+        expect(secondResult.status).toBe('rejected')
+      }
+      if (launchSettledWhilePaused) {
+        expect(launchResult.status).toBe('rejected')
+      } else if (launchResult.status === 'ok') {
+        expectNoSecretMaterial(launchResult.value.env)
+      }
       expect(filesContaining(tempDir, G0_SENTINEL_SECRET)).toEqual([])
       expect(filesContaining(tempDir, G0_GATEWAY_KEY)).toEqual([])
     })

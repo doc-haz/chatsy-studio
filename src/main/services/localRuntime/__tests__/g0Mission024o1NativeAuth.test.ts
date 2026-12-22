@@ -35,6 +35,8 @@ vi.mock('@main/utils/shellEnv', async (importOriginal) => ({
   getRawShellEnv: vi.fn(async () => shellEnvState.env)
 }))
 
+import * as LocalRuntimeDriver from '@main/ai/runtime/LocalRuntimeDriver'
+
 import { resolveLocalAgentCli } from '../localAgentCli'
 
 const ctx = { senderId: 'g0' }
@@ -217,6 +219,41 @@ describe('G0 024-O1 — native CLI authentication and fail-closed UX', () => {
       }
     })
 
+    it('[B-05] routes a sanitized native auth request to LocalAgentAuthService and reads account state read-only', async () => {
+      const readAccountSpy = vi
+        .spyOn(LocalRuntimeDriver, 'readLocalAgentAccount')
+        .mockResolvedValue({ status: 'signed-in', account: { displayName: 'Native Fixture User' } })
+      const fakeExecutable = createFakeExecutable(tempDir, 'claude-native-auth')
+      const cleanConfig = {
+        presetId: 'claude' as const,
+        enabled: true,
+        args: [] as string[],
+        env: {},
+        executableOverride: fakeExecutable
+      }
+      const authOutcome = await dispatch('ai.local_agents.authenticate', {
+        requestId: '00000000-0000-4000-8000-000000000099',
+        methodId: 'claude-console',
+        config: cleanConfig
+      })
+      expect(authOutcome.resolved).toBe(true)
+      expect(localAgentAuthStub.authenticate).toHaveBeenCalledTimes(1)
+      const authCallArgs = localAgentAuthStub.authenticate.mock.calls[0]
+      expectNoSecretMaterial(authCallArgs)
+      expect(authCallArgs[3]).toEqual({ secret: undefined, provider: undefined })
+
+      const accountOutcome = await dispatch('ai.local_agents.read_account', cleanConfig)
+      expect(accountOutcome.resolved).toBe(true)
+      expect(readAccountSpy).toHaveBeenCalledTimes(1)
+      if (accountOutcome.resolved) {
+        expect(accountOutcome.result).toEqual({
+          status: 'signed-in',
+          account: { displayName: 'Native Fixture User' }
+        })
+        expectNoSecretMaterial(accountOutcome.result)
+      }
+    })
+
     it('[B-05] runs a native simulated binary with no CHATSY credential in argv/env', async () => {
       const fakeExecutable = createFakeExecutable(tempDir)
       const config = {
@@ -373,10 +410,21 @@ describe('G0 024-O1 — native CLI authentication and fail-closed UX', () => {
           modelId: 'deepseek::model-1',
           configBlob: { writePrimaryModel: true }
         })
+        // Exercise the real main-side native launcher resolver alongside the simulated
+        // Node redirect probe (NOTE: real native Claude binary verification remains required in G2/G5).
+        const fakeClaude = createFakeExecutable(tempDir, 'claude-redirect-probe')
+        const nativeLaunch = await resolveLocalAgentCli({
+          presetId: 'claude',
+          enabled: true,
+          args: [],
+          env: {},
+          executableOverride: fakeClaude
+        })
+        expectNoSecretMaterial(nativeLaunch.env)
         const probePath = path.join(G0_NATIVE_HARNESS_DIR, 'claudeProjectRedirectProbe.mjs')
         await new Promise<void>((resolve, reject) => {
           const child = spawn(process.execPath, [probePath, userSettingsPath, projectDir], {
-            env: { ...process.env, NODE_TLS_REJECT_UNAUTHORIZED: '' },
+            env: { ...nativeLaunch.env, NODE_TLS_REJECT_UNAUTHORIZED: '' },
             stdio: 'ignore'
           })
           child.once('error', reject)

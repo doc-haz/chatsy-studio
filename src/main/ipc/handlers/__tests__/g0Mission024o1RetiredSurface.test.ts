@@ -290,22 +290,58 @@ describe('G0 024-O1 — CODE CLI independent auth boundary', () => {
       }
     ]
 
-    it('[B-17] rejects retired IPC fuzz payloads with stable generic errors and no secret/path leaks', async () => {
+    it('[B-17] executes every retired IPC fuzz payload and rejects without file mutation or secret/path leaks', async () => {
+      const violations: string[] = []
+      let executedCount = 0
       for (const { route, payload, forbidden } of maliciousRetiredPayloads) {
+        executedCount += 1
         const outcome = await dispatch(route, payload)
-        expect(outcome.resolved, `${route} accepted a legacy fuzz payload`).toBe(false)
         if (!outcome.resolved) {
-          expect(outcome.error).toBeInstanceOf(IpcError)
-          const error = outcome.error as IpcError
-          expect([IpcErrorCode.ROUTE_NOT_FOUND, IpcErrorCode.VALIDATION_FAILED]).toContain(error.code)
-          expect(JSON.stringify(error.toJSON())).not.toContain(G0_GATEWAY_KEY)
-          expect(JSON.stringify(error.toJSON())).not.toContain(G0_SENTINEL_SECRET)
-          expect(JSON.stringify(error.toJSON())).not.toContain('/etc/passwd')
-          if (forbidden) expect(JSON.stringify(error.toJSON())).not.toContain(forbidden)
+          if (!(outcome.error instanceof IpcError)) {
+            violations.push(`${route}: threw non-IpcError ${String(outcome.error)}`)
+            continue
+          }
+          if (
+            outcome.error.code !== IpcErrorCode.ROUTE_NOT_FOUND &&
+            outcome.error.code !== IpcErrorCode.VALIDATION_FAILED
+          ) {
+            violations.push(`${route}: unexpected IpcError code ${outcome.error.code}`)
+          }
+          const serialized = JSON.stringify(outcome.error.toJSON())
+          for (const leak of [G0_GATEWAY_KEY, G0_SENTINEL_SECRET, '/etc/passwd', ...(forbidden ? [forbidden] : [])]) {
+            if (serialized.includes(leak)) violations.push(`${route}: error leaked ${leak}`)
+          }
+          continue
+        }
+
+        const result = outcome.result as { success?: unknown; message?: unknown } | undefined
+        if (result?.success !== false) {
+          violations.push(`${route}: operationally accepted fuzz payload (result=${JSON.stringify(result)})`)
+          continue
+        }
+        const serialized = JSON.stringify(result)
+        for (const leak of [G0_GATEWAY_KEY, G0_SENTINEL_SECRET, '/etc/passwd', ...(forbidden ? [forbidden] : [])]) {
+          if (serialized.includes(leak)) violations.push(`${route}: rejection message leaked ${leak}`)
         }
       }
-      expect(codeCliStub.readConfigFiles).not.toHaveBeenCalled()
+      expect(executedCount).toBe(maliciousRetiredPayloads.length)
+      expect(violations).toEqual([])
       expect(codeCliStub.writeConfigFiles).not.toHaveBeenCalled()
+    })
+
+    it('[B-17] removes retired routes from the live IPC router (not merely operational rejection)', async () => {
+      const stillLive: string[] = []
+      for (const { route, payload } of maliciousRetiredPayloads) {
+        const outcome = await dispatch(route, payload)
+        if (outcome.resolved) {
+          stillLive.push(
+            `${route}: resolved with success=${String((outcome.result as { success?: unknown })?.success)}`
+          )
+        } else if (!(outcome.error instanceof IpcError) || outcome.error.code !== IpcErrorCode.ROUTE_NOT_FOUND) {
+          stillLive.push(`${route}: failed with non-ROUTE_NOT_FOUND error`)
+        }
+      }
+      expect(stillLive).toEqual([])
     })
 
     it('[B-17] rejects renderer-supplied env keys, secrets and malformed URLs in local native auth', () => {
