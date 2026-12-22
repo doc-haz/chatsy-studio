@@ -9,7 +9,7 @@
 sin release, sin claves productivas. `G0`, `G1`, `G2`, `G3` y `G7` no se declaran aprobados;
 `SEC-01`, `SEC-02` y `SEC-03` siguen abiertos HIGH hasta reauditoría independiente. La remediación
 024-E de E22-01, E22-02 y E22-03 está en la rama `mission022-024e-remediation` (commit `119861cc77`);
-la remediación 024-F de F22-01 está en la rama `mission022-024f-remediation` (commit `d4b402016f`); la remediación 024-H1 de G22-01 está en la misma rama (commit `be54d96d80`).
+la remediación 024-F de F22-01 está en la rama `mission022-024f-remediation` (commit `d4b402016f`); la remediación 024-H1 de G22-01 está en la misma rama (commit `be54d96d80`); la remediación 024-J1 de las rutas residuales de G22-01 (CLI y web search) está en la misma rama (commit `3f71ed5d2a`).
 
 ## 1. Registro de inicio y alcance de gates
 
@@ -197,6 +197,48 @@ para que la función sea ejecutable y comprobable; deben revisarse al integrar:
   handlers IPC de IA/CLI/web search, `src/shared/utils/api/format.ts`, schemas de proveedores/IPC y
   ajustes/renderer tests asociados de credenciales, CLI config, web search y health checks.
 
+### 2.4 Remediación 024-J1 (G22-01 residual: CODE CLI y WEB SEARCH)
+
+- **CLI sin resolución arbitraria de `apiKeyRef`:** se retiró del contrato/implementación
+  `code_cli.write_config` la sustitución del placeholder `__CHATSY_MANAGED_PROVIDER_KEY__` por una
+  clave almacenada elegida por el renderer. Escribir el placeholder ahora falla cerrado. Las
+  escrituras gestionadas con clave enmascarada usan la nueva ruta
+  `code_cli.apply_model_config`: main resuelve proveedor, modelo y credencial, valida el binding
+  main-owned de LOCAL AI o el origen autorizado del proveedor, reconstruye el borrador desde los
+  archivos en disco y escribe la configuración. `code_cli.read_config` redacta secretos conocidos
+  (proveedores, API gateway) y campos sensibles estructurales en JSON/YAML/TOML/dotenv como
+  referencias opacas ligadas al `target` y a los orígenes autorizados; `write_config` solo las
+  rehidrata si el conjunto efectivo de archivos del CLI permanece en esos orígenes (y rechaza
+  referencias cruzadas de target o redirecciones a otro host). Cubre también `dsh-credentials`,
+  `openclaw-config` y `.env` de Hermes en el editor crudo/clear.
+- **Web search sin claves completas en preferencias:** `web_search.sync_provider_api_keys` persiste
+  solo referencias `provider:<providerId>:<keyId>`; las claves manuales y `basicAuthPassword` se
+  sellan como tokens Vault con scope por proveedor. `PreferenceService` sanea `set`/`setMultiple`
+  antes de persistir, cachear o notificar, y proyecta `get`/`getMultipleRaw`/`getAll`/broadcast sin
+  texto plano (fallo cerrado si el Vault está bloqueado). La migración en `initialize`/`unlock` sella
+  preferencias heredadas; la exportación a respaldo descifra solo dentro del snapshot cifrado y la
+  restauración vuelve a sellar. La resolución de credenciales ocurre exclusivamente en main al
+  ejecutar/verificar búsqueda, admite refs/tokens/legado y exige que el `apiHost` efectivo del
+  proveedor corresponda a los orígenes autorizados (incluidas herencias Zhipu/ExaMCP).
+- **Superficies revisadas:** lectura/escritura cruda y gestionada de CLI, borrado/clear, gateway y
+  servicios DSH/OpenClaw/Hermes vía `read_config`; lectura/escritura de overrides, sync desde modelo,
+  resolución runtime, fallback, verificación de proveedor, UI y respaldo/restauración de web search.
+  Sin cambios en Trusted Device ni componentes aprobados.
+- **Evidencia 024-J1:** main dirigido **23 archivos, 342 passed, 19 skipped** (handlers CLI/web
+  search, `configSecrets`, `CodeCliService`/`configWriter`, credenciales/Vault, preferencias reales y
+  config de web search); renderer dirigido **49 archivos, 610 passed** (`cliConfig`, `localAgents`,
+  `useWebSearch`, `WebSearchSettings`, `FileProcessingSettings`); `typecheck:node` y
+  `typecheck:web` exit 0; `oxlint --deny-warnings`, `oxfmt --check` y `git diff --check` dirigidos OK.
+  Regresiones permanentes cubren la sonda DIESEL `write_config`→`read_config`, redacción JSON/YAML/
+  dotenv, round-trip con origen autorizado vs. redirección, resolución CLI main, refs/tokens de web
+  search, migración y proyección sin texto plano. Datos sintéticos; sin push, release, ZIP ni claves
+  productivas.
+- **Archivos principales tocados:** `src/main/services/cliHost/{configSecrets,managedConfig}.ts`,
+  `src/main/services/credentials/{webSearchCredentialSanitizer,webSearchCredentialRefs}.ts`,
+  `src/main/data/PreferenceService.ts`, `credentialVaultService.ts`, handler y schema de CLI,
+  handler de web search, `webSearch/utils/config.ts`, `renderer/services/cliConfig/draft.ts` y
+  pruebas asociadas.
+
 ## 3. Archivos principales de la implementación
 
 | Área | Archivos |
@@ -296,6 +338,7 @@ Notas de honestidad sobre los controles:
 | `119861cc77` | Remediación 024-E (E22-01/E22-02/E22-03) en rama `mission022-024e-remediation` creada desde la candidata auditada `4a4777bceb`: binding de credencial a proveedor+origen, política de cabeceras sensibles y recibos de generación emitidos por main, con regresiones permanentes |
 | `d4b402016f` | Remediación 024-F (F22-01) en rama `mission022-024f-remediation` creada desde la candidata 024-F `bc4a810aad`: binding main-owned por llave y origen autorizado, revisión de create/update/batchUpsert/migración/probe/ejecución normal y regresión permanente del ataque de DIESEL |
 | `be54d96d80` | Remediación 024-H1 (G22-01) en rama `mission022-024f-remediation`: bloqueo de reautorización por reenvío de claves existentes, GET de API keys redactado, autorización main de un solo uso para nuevos orígenes, soporte de edición por id/valor enmascarado y regresión permanente de la sonda DIESEL |
+| `3f71ed5d2a` | Remediación 024-J1 (G22-01 residual) en rama `mission022-024f-remediation`: config CLI gestionada y `read_config` redactado con referencias opacas ligadas al origen, y web search con referencias Vault/refs de proveedor, sanea/migra/exporta preferencias y resuelve solo en main |
 | Commit posterior | Informe de misión, actualizaciones documentales y manifiesto SHA-256; hash visible con `git log -1 -- docs/chatsy/MISSION_022_REPORT.md` |
 
 No se hizo push ni se modificaron `main`, MISIÓN 020-B, MISIÓN 020-A, TASTE ni la base `d1282b3c77`.
