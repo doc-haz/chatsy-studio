@@ -3,7 +3,7 @@
 # Base: d1282b3c77 (mission019c-owner-decisions)
 # Fecha de cálculo: 2026-12-21 (America/Mexico_City)
 # Formato: sha256sum — rutas relativas a la raíz del repositorio.
-ec842e87ff3df7a54d746d98da2aa312e18ccec3d9bca7ff019cb339b4f29247  docs/chatsy/MISSION_022_REPORT.md
+43e9673c79f65812ffdab1af197496a34752f70b7c318e57d6879f0d007e387c  docs/chatsy/MISSION_022_REPORT.md
 dd4c0e05554c573e1357d90426a01d2b425d51f9c64329176a4734fea079bac2  docs/chatsy/MISSION_022_EXECUTION_PACKAGE.md
 93b72a063c41204b1dc056b3edc82420d7a140b7da01a31699cb939eca8f12b2  docs/user/local-ai.es.md
 d1787abd2c04cf5a38da67e6058478b46b297b6ba0d863662cb41c9a8cb4c93c  docs/user/local-ai.md

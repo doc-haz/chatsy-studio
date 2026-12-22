@@ -9,7 +9,7 @@
 sin release, sin claves productivas. `G0`, `G1`, `G2`, `G3` y `G7` no se declaran aprobados;
 `SEC-01`, `SEC-02` y `SEC-03` siguen abiertos HIGH hasta reauditoría independiente. La remediación
 024-E de E22-01, E22-02 y E22-03 está en la rama `mission022-024e-remediation` (commit `119861cc77`);
-la remediación 024-F de F22-01 está en la rama `mission022-024f-remediation` (commit `d4b402016f`).
+la remediación 024-F de F22-01 está en la rama `mission022-024f-remediation` (commit `d4b402016f`); la remediación 024-H1 de G22-01 está en la misma rama (commit `be54d96d80`).
 
 ## 1. Registro de inicio y alcance de gates
 
@@ -161,6 +161,42 @@ para que la función sea ejecutable y comprobable; deben revisarse al integrar:
   `src/main/data/services/ProviderService.ts`, `src/main/ai/provider/{config,listModels}.ts`,
   `src/main/ai/utils/provider.ts` y pruebas asociadas.
 
+### 2.3 Remediación 024-H1 (G22-01)
+
+- **Bloqueo de reautorización por reenvío:** `ProviderService.replaceApiKeys`, `updateApiKey` y `addApiKey`
+  tratan como no nueva cualquier entrada reenviada con el mismo valor guardado o con la forma enmascarada
+  que devuelve el GET; conservan la clave real y el binding main-owned del `keyId` sin renovarlo a los
+  orígenes actuales. `create` y `batchUpsert` tampoco vinculan valores ya presentes en el Vault. Las
+  credenciales genuinamente nuevas siguen vinculándose a los orígenes configurados explícitamente.
+- **GET Data API sin secretos completos:** `GET /providers/:providerId/api-keys` devuelve valores
+  enmascarados (`maskApiKeyForDisplay`; claves cortas como `••••••••`), nunca el secreto completo. Los
+  contratos `PUT`/`PATCH` aceptan `key` omitida o enmascarada para conservar la credencial existente y
+  solo añadir o rotar valores nuevos. Ajustes asociados: health checks resuelven `apiKeyId` en main,
+  CLI config usa un placeholder resuelto por main al escribir (`apiKeyRef`), la sincronización de claves
+  de web search se ejecuta en main, la detección de duplicados usa máscaras y el diálogo de alta no
+  envía como override una clave enmascarada.
+- **Autorización explícita main no reutilizable:** `credentialOriginAuthorization.ts` emite tokens
+  aleatorios de un solo uso, TTL de 5 minutos, ligados a `providerId`, `keyId`, origen y huella SHA-256
+  del secreto. Solo se emiten tras un `local_ai.probe`/`test_generation` exitoso con `auth.secret`
+  explícito que coincide con una clave guardada; `updateApiKey`/`replaceApiKeys` consumen el token para
+  añadir el origen nuevo y rechazan replay, expiración, otro proveedor o llave distinta.
+- **Rutas alternativas, concurrencia y migración:** regresiones permanentes en `service.test.ts`
+  cubren cambio de endpoint `A → B`, reenvío por `replaceApiKeys`/`updateApiKey`/`addApiKey`, copia con
+  otro id, `create`/`batchUpsert`, edición con valor enmascarado u omitido, autorización explícita,
+  replay/expiración, edición concurrente serializada con `withWriteTx`, migración CHATSY HOME sin
+  bindings inventados y runtime/probe (`localAiConfig.test.ts`). La sonda original de DIESEL queda como
+  regresión permanente: tras `ProviderService.update` a B, B no recibe ninguna solicitud ni la clave.
+- **Evidencia 024-H1:** main dirigido **17 archivos, 271 passed** (LOCAL AI, `ProviderService`,
+  `localAiConfig`, handlers de proveedores/IA/CLI/web search); shared `api.test.ts` **1 archivo, 78
+  passed**; renderer dirigido **17 archivos, 265 passed** (11/122 + 4/32 + 2/111); `typecheck:node` y
+  `typecheck:web` exit 0; `oxlint --deny-warnings`, `oxfmt --check` y `git diff --check` dirigidos OK.
+  Pruebas con datos sintéticos y loopback; sin cambios en Trusted Device, banderas en `false`, sin push,
+  release, ZIP ni claves productivas.
+- **Archivos principales tocados:** `src/main/features/localAi/credentialOriginAuthorization.ts`,
+  `src/main/features/localAi/{service,settings}.ts`, `ProviderService.ts`, handler de proveedores,
+  handlers IPC de IA/CLI/web search, `src/shared/utils/api/format.ts`, schemas de proveedores/IPC y
+  ajustes/renderer tests asociados de credenciales, CLI config, web search y health checks.
+
 ## 3. Archivos principales de la implementación
 
 | Área | Archivos |
@@ -259,6 +295,7 @@ Notas de honestidad sobre los controles:
 | `1420596402c1a61e48f30fab516e9b9c2fbf74fa` | Implementación candidata MISIÓN 022: desacoplamiento, migración 0063, núcleo LOCAL AI, seguridad de red, UI/wizard, i18n, pruebas y documentación de usuario |
 | `119861cc77` | Remediación 024-E (E22-01/E22-02/E22-03) en rama `mission022-024e-remediation` creada desde la candidata auditada `4a4777bceb`: binding de credencial a proveedor+origen, política de cabeceras sensibles y recibos de generación emitidos por main, con regresiones permanentes |
 | `d4b402016f` | Remediación 024-F (F22-01) en rama `mission022-024f-remediation` creada desde la candidata 024-F `bc4a810aad`: binding main-owned por llave y origen autorizado, revisión de create/update/batchUpsert/migración/probe/ejecución normal y regresión permanente del ataque de DIESEL |
+| `be54d96d80` | Remediación 024-H1 (G22-01) en rama `mission022-024f-remediation`: bloqueo de reautorización por reenvío de claves existentes, GET de API keys redactado, autorización main de un solo uso para nuevos orígenes, soporte de edición por id/valor enmascarado y regresión permanente de la sonda DIESEL |
 | Commit posterior | Informe de misión, actualizaciones documentales y manifiesto SHA-256; hash visible con `git log -1 -- docs/chatsy/MISSION_022_REPORT.md` |
 
 No se hizo push ni se modificaron `main`, MISIÓN 020-B, MISIÓN 020-A, TASTE ni la base `d1282b3c77`.
