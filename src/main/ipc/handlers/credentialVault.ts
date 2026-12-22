@@ -1,11 +1,17 @@
 import { credentialVault } from '@main/services/credentials/credentialVault'
 import {
   changeCredentialVaultPassword,
+  disableStrictCredentialVaultMode,
   exportEncryptedCredentialBackup,
+  forgetAllTrustedDeviceAuthorizations,
   importEncryptedCredentialBackup,
   initializeCredentialVault,
   listEncryptedCredentialBackups,
+  listTrustedDeviceAuthorizations,
   lockCredentialVault,
+  restoreStrictCredentialVaultMode,
+  revokeCurrentTrustedDeviceAuthorization,
+  revokeTrustedDeviceAuthorization,
   unlockCredentialVault
 } from '@main/services/credentials/credentialVaultService'
 import type { credentialVaultRequestSchemas } from '@shared/ipc/schemas/credentialVault'
@@ -20,7 +26,32 @@ function publicStatus() {
     minPasswordLength: status.minPasswordLength,
     ...(status.generation !== undefined ? { generation: status.generation } : {}),
     ...(status.updatedAt !== undefined ? { updatedAt: status.updatedAt } : {}),
-    ...(status.lastError !== undefined ? { lastError: status.lastError.slice(0, 300) } : {})
+    ...(status.lastError !== undefined ? { lastError: status.lastError.slice(0, 300) } : {}),
+    unlockMode: status.unlockMode,
+    strictMode: status.strictMode,
+    trustedDeviceAvailable: status.trustedDeviceAvailable,
+    ...(status.trustedDeviceBackend !== undefined ? { trustedDeviceBackend: status.trustedDeviceBackend } : {}),
+    ...(status.trustedDeviceReason !== undefined ? { trustedDeviceReason: status.trustedDeviceReason } : {}),
+    ...(status.currentAuthorization !== undefined
+      ? {
+          currentAuthorization: {
+            status: status.currentAuthorization.status,
+            ...(status.currentAuthorization.modality !== undefined
+              ? { modality: status.currentAuthorization.modality }
+              : {}),
+            ...(status.currentAuthorization.authorizedAt !== undefined
+              ? { authorizedAt: status.currentAuthorization.authorizedAt }
+              : {}),
+            ...(status.currentAuthorization.expiresAt !== undefined
+              ? { expiresAt: status.currentAuthorization.expiresAt }
+              : {}),
+            ...(status.currentAuthorization.reason !== undefined
+              ? { reason: status.currentAuthorization.reason.slice(0, 120) }
+              : {})
+          }
+        }
+      : {}),
+    ...(status.trustedDeviceError !== undefined ? { trustedDeviceError: status.trustedDeviceError.slice(0, 300) } : {})
   }
 }
 
@@ -43,8 +74,8 @@ export const credentialVaultHandlers: IpcHandlersFor<typeof credentialVaultReque
     const result = await initializeCredentialVault(password)
     return { status: publicStatus(), migration: summarizeMigration(result.migration) }
   },
-  'credential_vault.unlock': async ({ password }) => {
-    const result = await unlockCredentialVault(password)
+  'credential_vault.unlock': async ({ password, modality }) => {
+    const result = await unlockCredentialVault(password, modality ?? 'always_ask')
     return { status: publicStatus(), migration: summarizeMigration(result.migration) }
   },
   'credential_vault.lock': async () => {
@@ -76,5 +107,34 @@ export const credentialVaultHandlers: IpcHandlersFor<typeof credentialVaultReque
         skipped: Number(result.counts.skipped ?? 0)
       }
     }
+  },
+  'credential_vault.trusted_devices.list': async () =>
+    listTrustedDeviceAuthorizations().map((entry) => ({
+      id: entry.id,
+      isCurrent: entry.isCurrent,
+      modality: entry.modality,
+      authorizedAt: entry.authorizedAt,
+      expiresAt: entry.expiresAt,
+      status: entry.status
+    })),
+  'credential_vault.trusted_devices.revoke_current': async () => {
+    revokeCurrentTrustedDeviceAuthorization()
+    return publicStatus()
+  },
+  'credential_vault.trusted_devices.revoke': async ({ id }) => {
+    revokeTrustedDeviceAuthorization(id)
+    return publicStatus()
+  },
+  'credential_vault.trusted_devices.forget_all': async () => {
+    forgetAllTrustedDeviceAuthorizations()
+    return publicStatus()
+  },
+  'credential_vault.trusted_devices.restore_strict': async () => {
+    await restoreStrictCredentialVaultMode()
+    return publicStatus()
+  },
+  'credential_vault.trusted_devices.disable_strict': async () => {
+    disableStrictCredentialVaultMode()
+    return publicStatus()
   }
 }
