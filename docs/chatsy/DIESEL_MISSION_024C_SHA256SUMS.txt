@@ -1,0 +1,10 @@
+# MISIÓN 024-C — SHA-256 de los cinco entregables preservados
+# Candidata auditada: e454d0ae24fdde95ff9a43f904d58c7e713faca4 (MAGNA 024-B)
+# Commit de preservación de los informes: 7c08623448bfbab6bade2dc6aced693088524f63
+# Fecha de cálculo: 2026-12-21 (America/Mexico_City)
+# Formato: sha256sum — rutas relativas a la raíz del repositorio.
+a299cf6942cac89aab635c555afc6f2c5a843d7e5dca5a1e4c9e0bdf75a53516  docs/chatsy/DIESEL_ZERO_COST_UPDATER_AUDIT.md
+5ab7d6b6ffb33611cb6428b1cefe8066eaca54cfccea4627e6d7eb979a78fd43  docs/chatsy/DIESEL_COMPENSATING_CONTROLS_MATRIX.md
+9fb86c051b1d86bebb1191418f5ceefcde8c8e37ef50971301fe193f872c4c4a  docs/chatsy/DIESEL_UPDATER_TRUST_MODEL.md
+67f5e4119a7cb8b1ce1d21f4dc52672ff20f754d34fe6ef20a06ef80949c61e8  docs/chatsy/DIESEL_G7_A02_AMENDMENT_REVIEW.md
+c1efdf5b288953d3cd340e54d3b3109bf0ba3522d8394cb82badef7d54deff7b  docs/chatsy/MISSION_024C_REPORT.md

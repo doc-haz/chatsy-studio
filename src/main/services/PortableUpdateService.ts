@@ -8,10 +8,12 @@ import { BaseService, DependsOn, Injectable, Phase, ServicePhase } from '@main/c
 import { PORTABLE_PATHS } from '@main/core/paths/constants'
 import { WindowType } from '@main/core/window/types'
 import { defaultAuthenticodeVerifier } from '@main/updater/authenticode'
-import { isNativeUpdaterRuntimeEnabled } from '@main/updater/config'
+import { ALLOWED_DOWNLOAD_HOSTS, isNativeUpdaterRuntimeEnabled } from '@main/updater/config'
 import { PortableUpdaterEngine } from '@main/updater/engine'
+import { enrollFromLocalBootstrap, hasLocalBootstrapBundle } from '@main/updater/enrollment'
 import { spawnUpdaterHelperDetached, writeHelperBundle, type HelperAuthority } from '@main/updater/helper'
 import { UpdaterHttpClient } from '@main/updater/network'
+import { readUpdaterState } from '@main/updater/state'
 import type { NativeUpdaterProgress, NativeUpdaterState, UpdaterSettingsRecord } from '@shared/updater/types'
 import type { UpdateChannel } from '@shared/updater/versions'
 import { CHATSY_APP_UPDATES_ENABLED } from '@shared/utils/constants'
@@ -44,7 +46,8 @@ export class PortableUpdateService extends BaseService {
         helperBytesEstimate,
         requireFullPortableLayout: true,
         http: new UpdaterHttpClient({
-          fetchImpl: (url, init) => net.fetch(url, init)
+          fetchImpl: (url, init) => net.fetch(url, init),
+          allowedHosts: ALLOWED_DOWNLOAD_HOSTS
         }),
         authenticodeVerifier: defaultAuthenticodeVerifier,
         prepareHelperBundle: (root, _transactionId, authority) => {
@@ -58,6 +61,9 @@ export class PortableUpdateService extends BaseService {
         enabled,
         channel: this.engine.getSettings().channel
       })
+      if (enabled) {
+        this.tryEnrollFromLocalBootstrap(portableRoot)
+      }
     } catch (error) {
       logger.error('Failed to initialize Native Updater engine', error as Error)
       this.engine = null
@@ -113,6 +119,28 @@ export class PortableUpdateService extends BaseService {
     }
   }
 
+  private tryEnrollFromLocalBootstrap(portableRoot: string): void {
+    if (!hasLocalBootstrapBundle(portableRoot)) return
+    const stateRead = readUpdaterState(portableRoot)
+    if (stateRead.status === 'ok' && stateRead.state.lastHealthyRelease !== null) return
+    try {
+      const result = enrollFromLocalBootstrap({
+        root: portableRoot,
+        currentVersion: app.getVersion()
+      })
+      logger.info('Native Updater bootstrap enrollment verified', {
+        version: result.version,
+        channel: result.channel,
+        rootVersion: result.rootVersion,
+        alreadyEnrolled: result.alreadyEnrolled
+      })
+    } catch (error) {
+      logger.warn('Native Updater bootstrap enrollment rejected; updater remains fail-closed', {
+        message: error instanceof Error ? error.message : String(error)
+      })
+    }
+  }
+
   public getState(): NativeUpdaterState {
     if (!this.engine) return this.disabledState()
     return this.engine.getState()
@@ -120,6 +148,9 @@ export class PortableUpdateService extends BaseService {
 
   public async checkForUpdates(): Promise<NativeUpdaterState> {
     if (!this.engine) return this.disabledState()
+    if (this.engine.getState().enabled && PORTABLE_PATHS) {
+      this.tryEnrollFromLocalBootstrap(PORTABLE_PATHS.root)
+    }
     return this.engine.checkForUpdates()
   }
 

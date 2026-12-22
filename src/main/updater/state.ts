@@ -43,7 +43,18 @@ export const updaterStateSchema = z
     lastTransactionPhase: z.enum(['committed', 'rolled-back', 'recovery-required']).nullable(),
     lastHealthyAt: z.string().min(1).max(64),
     updatedAt: z.string().min(1).max(64),
-    lastHealthyRelease: releaseIdentitySchema.nullable()
+    lastHealthyRelease: releaseIdentitySchema.nullable(),
+    maxChannelSequence: z
+      .strictObject({
+        stable: z.number().int().positive().optional(),
+        beta: z.number().int().positive().optional(),
+        dev: z.number().int().positive().optional()
+      })
+      .optional(),
+    lastSeenAt: z.string().min(1).max(64).optional(),
+    rootVersion: z.number().int().positive().optional(),
+    revokedKeyIds: z.array(z.string().min(1).max(128)).max(128).optional(),
+    revokedVersions: z.array(releaseVersionSchema).max(256).optional()
   })
   .superRefine((state, context) => {
     // Chromium monotonicity is enforced by convention; a state file whose
@@ -261,6 +272,11 @@ export function recordCommittedTransaction(
   const previousMax = existing?.maxHealthyVersion ?? transaction.toVersion
   const maxHealthyVersion =
     compareReleaseVersions(transaction.toVersion, previousMax) > 0 ? transaction.toVersion : previousMax
+  const prevSeq = existing?.maxChannelSequence?.[transaction.channel]
+  const nextSeq =
+    transaction.descriptorSequence !== undefined && (prevSeq === undefined || transaction.descriptorSequence > prevSeq)
+      ? transaction.descriptorSequence
+      : prevSeq
   const next: UpdaterStateRecord = {
     schemaVersion: 1,
     currentVersion: transaction.toVersion,
@@ -270,6 +286,15 @@ export function recordCommittedTransaction(
     lastTransactionPhase: 'committed',
     lastHealthyAt: nowIso,
     updatedAt: nowIso,
+    ...(existing?.lastSeenAt ? { lastSeenAt: existing.lastSeenAt } : { lastSeenAt: nowIso }),
+    ...(existing?.rootVersion !== undefined ? { rootVersion: existing.rootVersion } : {}),
+    ...(existing?.revokedKeyIds ? { revokedKeyIds: existing.revokedKeyIds } : {}),
+    ...(existing?.revokedVersions ? { revokedVersions: existing.revokedVersions } : {}),
+    ...(nextSeq !== undefined
+      ? { maxChannelSequence: { ...existing?.maxChannelSequence, [transaction.channel]: nextSeq } }
+      : existing?.maxChannelSequence
+        ? { maxChannelSequence: existing.maxChannelSequence }
+        : {}),
     lastHealthyRelease: {
       version: transaction.toVersion,
       channel: transaction.channel,
@@ -309,6 +334,11 @@ export function recordRolledBackTransaction(
     lastTransactionPhase: 'rolled-back',
     lastHealthyAt: persistentExisting?.lastHealthyAt ?? nowIso,
     updatedAt: nowIso,
+    ...(persistentExisting?.maxChannelSequence ? { maxChannelSequence: persistentExisting.maxChannelSequence } : {}),
+    ...(persistentExisting?.lastSeenAt ? { lastSeenAt: persistentExisting.lastSeenAt } : {}),
+    ...(persistentExisting?.rootVersion !== undefined ? { rootVersion: persistentExisting.rootVersion } : {}),
+    ...(persistentExisting?.revokedKeyIds ? { revokedKeyIds: persistentExisting.revokedKeyIds } : {}),
+    ...(persistentExisting?.revokedVersions ? { revokedVersions: persistentExisting.revokedVersions } : {}),
     lastHealthyRelease:
       persistentExisting && persistentExisting.lastHealthyRelease?.version === maxHealthyVersion
         ? persistentExisting.lastHealthyRelease
@@ -360,4 +390,131 @@ export function assertCandidateAgainstState(input: {
     throw new UpdaterError('FEED_CHANNEL_MISMATCH', 'Candidate channel does not match requested transition channel')
   }
   return state
+}
+
+/** Default wall-clock rollback tolerance (5 minutes for NTP jitter). */
+export const DEFAULT_CLOCK_ROLLBACK_TOLERANCE_MS = 5 * 60 * 1000
+
+/**
+ * Defense-in-depth clock high-water check (ZCU-04). Rejects significant wall-
+ * clock rollback relative to `state.lastSeenAt` so an attacker cannot rewind
+ * the clock to make expired descriptors appear fresh.
+ */
+export function assertClockNotRolledBack(
+  state: UpdaterStateRecord,
+  now: Date = new Date(),
+  toleranceMs: number = DEFAULT_CLOCK_ROLLBACK_TOLERANCE_MS
+): void {
+  if (!state.lastSeenAt) return
+  const lastSeenMs = Date.parse(state.lastSeenAt)
+  if (!Number.isFinite(lastSeenMs)) return
+  if (now.getTime() + toleranceMs < lastSeenMs) {
+    throw new UpdaterError(
+      'CLOCK_ROLLBACK_DETECTED',
+      `System clock (${now.toISOString()}) is behind recorded high-water timestamp (${state.lastSeenAt})`
+    )
+  }
+}
+
+/**
+ * Enforce anti-freeze (`expires`), monotonic descriptor `sequence`, and
+ * revoked-version checks for ALL checks/installs (manual and automatic).
+ */
+export function assertDescriptorFreshnessAndSequence(input: {
+  readonly state: UpdaterStateRecord
+  readonly channel: UpdateChannel
+  readonly version: string
+  readonly sequence?: number
+  readonly expires?: string
+  readonly descriptorRevokedVersions?: readonly string[]
+  readonly now?: Date
+  readonly toleranceMs?: number
+}): void {
+  const now = input.now ?? new Date()
+  assertClockNotRolledBack(input.state, now, input.toleranceMs)
+
+  if (input.expires !== undefined) {
+    const expiresMs = Date.parse(input.expires)
+    if (!Number.isFinite(expiresMs) || now.getTime() > expiresMs) {
+      throw new UpdaterError(
+        'METADATA_EXPIRED',
+        `Channel ${input.channel} metadata expired at ${input.expires}; refusing stale update (possible freeze attack)`
+      )
+    }
+  }
+
+  if (input.sequence !== undefined) {
+    const prev = input.state.maxChannelSequence?.[input.channel]
+    if (prev !== undefined && input.sequence <= prev) {
+      throw new UpdaterError(
+        'SEQUENCE_REPLAY_FORBIDDEN',
+        `Descriptor sequence ${input.sequence} for channel ${input.channel} is not greater than persisted ${prev}`
+      )
+    }
+  }
+
+  const revoked = new Set<string>([...(input.state.revokedVersions ?? []), ...(input.descriptorRevokedVersions ?? [])])
+  if (revoked.has(input.version)) {
+    throw new UpdaterError('VERSION_REVOKED', `Release version ${input.version} has been revoked`)
+  }
+}
+
+/**
+ * Persist accepted channel sequence watermark and monotonic `lastSeenAt`
+ * high-water timestamp. Never lowers existing watermarks (ZCU-04).
+ */
+export function recordChannelSequenceAndClock(
+  root: string,
+  channel: UpdateChannel,
+  sequence: number | undefined,
+  revokedVersions?: readonly string[],
+  now: Date = new Date()
+): UpdaterStateRecord {
+  const state = requireUpdaterState(root)
+  const prevSeq = state.maxChannelSequence?.[channel]
+  const nextSeq = sequence !== undefined && (prevSeq === undefined || sequence > prevSeq) ? sequence : prevSeq
+  const prevSeenMs = state.lastSeenAt ? Date.parse(state.lastSeenAt) : Number.NaN
+  const nextSeenAt = Number.isFinite(prevSeenMs) && prevSeenMs > now.getTime() ? state.lastSeenAt! : now.toISOString()
+  const mergedRevoked = [...new Set([...(state.revokedVersions ?? []), ...(revokedVersions ?? [])])]
+  const next: UpdaterStateRecord = {
+    ...state,
+    updatedAt: now.toISOString(),
+    lastSeenAt: nextSeenAt,
+    ...(nextSeq !== undefined ? { maxChannelSequence: { ...state.maxChannelSequence, [channel]: nextSeq } } : {}),
+    ...(mergedRevoked.length > 0 ? { revokedVersions: mergedRevoked } : {})
+  }
+  return writeUpdaterState(root, next)
+}
+
+/**
+ * Persist threshold-verified root policy version and cumulative revocations
+ * so a primary-signed descriptor can never suppress them (ZCU-02).
+ */
+export function recordRootPolicyState(
+  root: string,
+  input: {
+    readonly rootVersion: number
+    readonly revokedKeyIds: readonly string[]
+    readonly revokedVersions: readonly string[]
+    readonly now?: Date
+  }
+): UpdaterStateRecord {
+  const state = requireUpdaterState(root)
+  if (state.rootVersion !== undefined && input.rootVersion < state.rootVersion) {
+    throw new UpdaterError(
+      'ROOT_POLICY_INVALID',
+      `Root version ${input.rootVersion} cannot regress below persisted ${state.rootVersion}`
+    )
+  }
+  const now = input.now ?? new Date()
+  const nextRevokedKeys = [...new Set([...(state.revokedKeyIds ?? []), ...input.revokedKeyIds])]
+  const nextRevokedVersions = [...new Set([...(state.revokedVersions ?? []), ...input.revokedVersions])]
+  const next: UpdaterStateRecord = {
+    ...state,
+    updatedAt: now.toISOString(),
+    rootVersion: input.rootVersion,
+    revokedKeyIds: nextRevokedKeys,
+    revokedVersions: nextRevokedVersions
+  }
+  return writeUpdaterState(root, next)
 }
