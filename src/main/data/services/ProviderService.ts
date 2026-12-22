@@ -33,6 +33,12 @@ import {
   reconcileLogoSlotTx
 } from '@data/services/utils/singleFileRef'
 import { loggerService } from '@logger'
+import {
+  decodeProviderApiKeys,
+  decodeProviderAuthConfig,
+  encodeProviderApiKeys,
+  encodeProviderAuthConfig
+} from '@main/services/credentials/providerSecrets'
 import { DataApiError, DataApiErrorFactory, ErrorCode } from '@shared/data/api/errors'
 import type { OrderBatchRequest, OrderRequest } from '@shared/data/api/schemas/_endpointHelpers'
 import type { CreateProviderDto, ListProvidersQuery, UpdateProviderDto } from '@shared/data/api/schemas/providers'
@@ -289,14 +295,16 @@ function rowToRuntimeProvider(
   const presetMetadata =
     metadata ?? providerRegistryService.getProviderDisplayMetadata(row.providerId, row.presetProviderId)
 
-  // Process API keys (strip actual key values for security)
+  // Process API keys (strip actual key values for security). While the vault is
+  // locked, only clear metadata is available; secrets stay sealed at rest.
   // oxlint-disable-next-line no-unused-vars
-  const apiKeys = (row.apiKeys ?? []).map(({ key: _key, ...rest }) => rest)
+  const apiKeys = decodeProviderApiKeys(row.providerId, row.apiKeys, true).map(({ key: _key, ...rest }) => rest)
 
-  // Determine auth type
+  // Determine auth type (metadata-only shell while locked)
   let authType: AuthType = 'api-key'
-  if (row.authConfig?.type) {
-    authType = row.authConfig.type
+  const authConfig = decodeProviderAuthConfig(row.providerId, row.authConfig, true)
+  if (authConfig?.type) {
+    authType = authConfig.type
   }
 
   // Merge settings
@@ -528,8 +536,8 @@ class ProviderService {
             logoKey: logoCols.logoKey,
             endpointConfigs,
             defaultChatEndpoint,
-            apiKeys: dto.apiKeys ?? [],
-            authConfig: dto.authConfig ?? null,
+            apiKeys: encodeProviderApiKeys(dto.providerId, dto.apiKeys ?? []),
+            authConfig: encodeProviderAuthConfig(dto.providerId, dto.authConfig ?? null),
             providerSettings: dto.providerSettings ?? null,
             isEnabled: false
           }
@@ -596,7 +604,7 @@ class ProviderService {
           current.endpointConfigs
         )
       }
-      if (dto.authConfig !== undefined) updates.authConfig = dto.authConfig
+      if (dto.authConfig !== undefined) updates.authConfig = encodeProviderAuthConfig(providerId, dto.authConfig)
       const presetMetadata =
         dto.defaultChatEndpoint !== undefined
           ? getDataService('ProviderRegistryService').getProviderDisplayMetadata(providerId, current.presetProviderId)
@@ -657,7 +665,15 @@ class ProviderService {
 
     if (newProviders.length === 0) return 0
 
-    insertManyWithOrderKey(tx, userProviderTable, newProviders, {
+    const preparedProviders = newProviders.map((provider) => ({
+      ...provider,
+      apiKeys: provider.apiKeys ? encodeProviderApiKeys(provider.providerId, provider.apiKeys) : provider.apiKeys,
+      authConfig:
+        provider.authConfig !== undefined
+          ? encodeProviderAuthConfig(provider.providerId, provider.authConfig)
+          : provider.authConfig
+    }))
+    insertManyWithOrderKey(tx, userProviderTable, preparedProviders, {
       pkColumn: userProviderTable.providerId
     })
     return newProviders.length
@@ -675,7 +691,7 @@ class ProviderService {
 
     assertProviderAvailable(row, providerId)
 
-    const allKeys = row.apiKeys ?? []
+    const allKeys = decodeProviderApiKeys(providerId, row.apiKeys)
     if (override !== undefined) {
       const matched = allKeys.find((entry) => entry.key === override)
       return matched ? toResolvedProviderApiKey(override, 'matched', matched) : unknownCredential(override)
@@ -730,7 +746,7 @@ class ProviderService {
 
     assertProviderAvailable(row, providerId)
 
-    const apiKeys = row.apiKeys ?? []
+    const apiKeys = decodeProviderApiKeys(providerId, row.apiKeys)
     return options.enabled ? apiKeys.filter((k) => k.isEnabled) : apiKeys
   }
 
@@ -743,7 +759,7 @@ class ProviderService {
 
     assertProviderAvailable(row, providerId)
 
-    return row.authConfig ?? null
+    return decodeProviderAuthConfig(providerId, row.authConfig)
   }
 
   /**
@@ -764,7 +780,7 @@ class ProviderService {
 
       assertProviderAvailable(row, providerId)
 
-      const existingKeys = row.apiKeys ?? []
+      const existingKeys = decodeProviderApiKeys(providerId, row.apiKeys)
 
       // Skip if key value already exists
       if (existingKeys.some((k) => k.key === key)) {
@@ -782,7 +798,7 @@ class ProviderService {
 
       const [updated] = tx
         .update(userProviderTable)
-        .set({ apiKeys: updatedKeys })
+        .set({ apiKeys: encodeProviderApiKeys(providerId, updatedKeys) })
         .where(eq(userProviderTable.providerId, providerId))
         .returning()
         .all()
@@ -819,7 +835,7 @@ class ProviderService {
       const normalizedApiKeys = normalizeApiKeyEntries(apiKeys)
       const [row] = tx
         .update(userProviderTable)
-        .set({ apiKeys: normalizedApiKeys })
+        .set({ apiKeys: encodeProviderApiKeys(providerId, normalizedApiKeys) })
         .where(eq(userProviderTable.providerId, providerId))
         .returning()
         .all()
@@ -861,7 +877,7 @@ class ProviderService {
 
       assertProviderAvailable(row, providerId)
 
-      const existingKeys = row.apiKeys ?? []
+      const existingKeys = decodeProviderApiKeys(providerId, row.apiKeys)
       const keyIndex = existingKeys.findIndex((entry) => entry.id === keyId)
 
       if (keyIndex === -1) {
@@ -901,7 +917,7 @@ class ProviderService {
 
       const [updated] = tx
         .update(userProviderTable)
-        .set({ apiKeys: updatedKeys })
+        .set({ apiKeys: encodeProviderApiKeys(providerId, updatedKeys) })
         .where(eq(userProviderTable.providerId, providerId))
         .returning()
         .all()
@@ -931,7 +947,7 @@ class ProviderService {
 
       assertProviderAvailable(row, providerId)
 
-      const existingKeys = row.apiKeys ?? []
+      const existingKeys = decodeProviderApiKeys(providerId, row.apiKeys)
       const updatedKeys = existingKeys.filter((entry) => entry.id !== keyId)
 
       if (updatedKeys.length === existingKeys.length) {
@@ -940,7 +956,7 @@ class ProviderService {
 
       const [updated] = tx
         .update(userProviderTable)
-        .set({ apiKeys: updatedKeys })
+        .set({ apiKeys: encodeProviderApiKeys(providerId, updatedKeys) })
         .where(eq(userProviderTable.providerId, providerId))
         .returning()
         .all()

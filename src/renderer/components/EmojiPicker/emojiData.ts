@@ -38,6 +38,7 @@ const DATA_URL_MAP: Record<LanguageVarious, string> = {
   'cs-CZ': dataEN,
   'de-DE': dataDE,
   'el-GR': dataEN,
+  'es-MX': dataES,
   'es-ES': dataES,
   'fr-FR': dataFR,
   'it-IT': dataIT,

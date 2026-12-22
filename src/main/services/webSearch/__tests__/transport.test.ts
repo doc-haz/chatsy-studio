@@ -1,6 +1,8 @@
 import { net } from 'electron'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { APP_NAME } from '@shared/utils/constants'
+
 import { electronWebSearchTransport } from '../transport'
 
 const request = {
@@ -26,7 +28,8 @@ describe('Electron web search transport', () => {
     const [, init] = fetchMock.mock.calls[0]
     expect(init?.body).toBe('{"query":"hello"}')
     expect(new Headers(init?.headers).get('authorization')).toBe('Bearer selected-key')
-    expect(new Headers(init?.headers).get('x-title')).toBe('Cherry Studio')
+    expect(new Headers(init?.headers).get('x-title')).toBe(APP_NAME)
+    expect(new Headers(init?.headers).get('http-referer')).toBe('https://github.com/doc-haz/chatsy-studio')
   })
 
   it('rejects pre-cancelled calls without starting a request', async () => {

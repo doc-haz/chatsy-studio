@@ -171,9 +171,10 @@ vi.mock('node:fs', () => ({
 
 async function loadModules() {
   const { BaseService } = await import('@main/core/lifecycle')
+  const { t } = await import('@main/i18n')
   const { CodeCliService } = await import('../CodeCliService')
   const codeCliService = new CodeCliService()
-  return { BaseService, CodeCliService, codeCliService }
+  return { BaseService, CodeCliService, codeCliService, t }
 }
 
 describe('CodeCliService', () => {
@@ -314,11 +315,12 @@ describe('CodeCliService', () => {
         removed: ['pi-acp'],
         remaining: ['pi']
       })
-      const { codeCliService } = await loadModules()
+      const { codeCliService, t } = await loadModules()
       const result = await codeCliService.removeCli({ name: 'pi' })
       expect(result).toMatchObject({ status: 'cleanup_blocked', reason: 'cleanup_failed' })
-      expect('message' in result && result.message).toContain('pi-acp')
-      expect('message' in result && result.message).toMatch(/Not fully removed: pi/)
+      expect('message' in result && result.message).toBe(
+        t('code_cli.uninstall_partial', { removed: 'pi-acp', remaining: 'pi' })
+      )
     })
 
     it('removes the owned skill when no CLI remains after removal', async () => {

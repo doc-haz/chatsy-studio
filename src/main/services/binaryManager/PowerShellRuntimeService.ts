@@ -24,6 +24,7 @@ import {
   resolvePowerShellRuntimePackage
 } from '@main/utils/windowsPowerShell'
 import { BINARY_INSTALL_PREFERENCE_KEY } from '@shared/data/presets/binaryTools'
+import { CHATSY_AUTO_RUNTIME_PROVISIONING_ENABLED } from '@shared/utils/constants'
 
 const logger = loggerService.withContext('PowerShellRuntimeService')
 const execFileAsync = promisify(execFile)
@@ -338,6 +339,7 @@ export class PowerShellRuntimeService extends BaseService {
   }
 
   protected onAllReady(): void {
+    if (!CHATSY_AUTO_RUNTIME_PROVISIONING_ENABLED) return
     this.ensure()
   }
 

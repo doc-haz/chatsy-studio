@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import path from 'path'
 
 import { optimizer } from '@electron-toolkit/utils'
-import type { BrowserWindow } from 'electron'
+import type { BrowserWindow, Session } from 'electron'
 import { app, dialog, nativeImage, nativeTheme, screen, session, shell } from 'electron'
 
 import { application } from '@application'
@@ -18,7 +18,6 @@ import { WindowType } from '@main/core/window/types'
 import { MAIN_TITLE_BAR_HEIGHT } from '@main/core/window/windowRegistry'
 import { isMiniAppPartition } from '@main/features/miniApp/runtime/partition'
 import { t } from '@main/i18n'
-import { desktopRegionService } from '@main/services/DesktopRegionService'
 import { openRequestPath } from '@main/services/file'
 import { fitMainWindowBounds, resolveMainWindowOptions } from '@main/services/mainWindowBounds'
 import { openTabInMainWindow, resetMainRendererTabAttachDelivery } from '@main/services/mainWindowNavigation'
@@ -29,10 +28,12 @@ import {
   isAllowedAgentHtmlArtifactEntryUrl
 } from '@main/utils/agentWebviewRequest'
 import { isAllowedHtmlArtifactRequest } from '@main/utils/htmlArtifactRequest'
+import { applySpellCheckPreference, applySpellCheckSettings } from '@main/utils/spellCheck'
 import { getWindowsBackgroundMaterial, replaceDevtoolsFont } from '@main/utils/windowUtil'
 import type { InputFor, WindowId } from '@shared/ipc/types'
 import type { MainWindowInitData } from '@shared/types/mainWindow'
 import { normalizeBrowserEntryUrl, normalizeBrowserUrl } from '@shared/utils/browserUrl'
+import { CHATSY_RELEASES_URL } from '@shared/utils/chatsyLinks'
 import { resolveSafeExternalUrl } from '@shared/utils/externalUrlSafety'
 import { HTML_ARTIFACT_PREVIEW_DATA_URL_PREFIX, HTML_ARTIFACT_PREVIEW_PARTITION } from '@shared/utils/htmlArtifact'
 import { getWebviewPartition, getWebviewSecurityProfile, WebviewSecurityProfile } from '@shared/utils/webviewSecurity'
@@ -57,6 +58,7 @@ export class MainWindowService extends BaseService {
   public readonly onMainWindowCreated: Event<BrowserWindow>
 
   private readonly externalWebsiteCleanups = new Set<() => void>()
+  private readonly restrictedSpellCheckSessions = new Set<Session>()
 
   // Direct BrowserWindow reference, kept in sync with WindowManager's lifecycle
   // events (onWindowCreatedByType / onWindowDestroyedByType). External callers
@@ -94,9 +96,11 @@ export class MainWindowService extends BaseService {
 
   protected async onInit() {
     const windowManager = application.get('WindowManager')
+    // Apply spellcheck before creating any partition session so Chromium never
+    // starts a background dictionary request with its default settings.
+    this.setupSpellCheck()
     this.setupHtmlArtifactPreviewSession()
     this.setupAgentWebviewSessions()
-    this.setupSpellCheck()
 
     this.registerDisposable(() => {
       for (const cleanup of this.externalWebsiteCleanups) cleanup()
@@ -263,6 +267,9 @@ export class MainWindowService extends BaseService {
         ...(windowsBackgroundMaterial ? { backgroundMaterial: windowsBackgroundMaterial } : {}),
         ...(mainWindowBackgroundColor ? { backgroundColor: mainWindowBackgroundColor } : {}),
         webPreferences: {
+          // Honor the spellcheck preference at webContents creation so Chromium never
+          // queues a dictionary download before the session-level setting applies.
+          spellcheck: preferenceService.get('app.spell_check.enabled'),
           zoomFactor: preferenceService.get('app.zoom_factor')
         }
       }
@@ -303,9 +310,9 @@ export class MainWindowService extends BaseService {
       try {
         const enabled = preferenceService.get('app.spell_check.enabled')
         const languages = preferenceService.get('app.spell_check.languages')
-        session.defaultSession.setSpellCheckerEnabled(enabled)
-        if (enabled && languages.length > 0) {
-          session.defaultSession.setSpellCheckerLanguages(languages)
+        applySpellCheckSettings(session.defaultSession, enabled, languages)
+        for (const restrictedSession of this.restrictedSpellCheckSessions) {
+          applySpellCheckSettings(restrictedSession, enabled, languages)
         }
       } catch (error) {
         logger.error('Failed to apply spell check settings:', error as Error)
@@ -387,6 +394,12 @@ export class MainWindowService extends BaseService {
     allowDownloads = false
   ) {
     const restrictedSession = session.fromPartition(partition)
+    this.restrictedSpellCheckSessions.add(restrictedSession)
+    try {
+      applySpellCheckPreference(restrictedSession)
+    } catch (error) {
+      logger.error('Failed to apply spell check settings:', error as Error)
+    }
     const handleWillDownload = (event: Electron.Event) => event.preventDefault()
     const userAgent = restrictedSession
       .getUserAgent()
@@ -414,6 +427,7 @@ export class MainWindowService extends BaseService {
     })
 
     this.registerDisposable(() => {
+      this.restrictedSpellCheckSessions.delete(restrictedSession)
       restrictedSession.setPermissionCheckHandler(null)
       restrictedSession.setPermissionRequestHandler(null)
       restrictedSession.removeListener('will-download', handleWillDownload)
@@ -475,6 +489,7 @@ export class MainWindowService extends BaseService {
       webPreferences.webSecurity = true
       webPreferences.allowRunningInsecureContent = false
       webPreferences.safeDialogs = true
+      webPreferences.spellcheck = false
       if (securityProfile === WebviewSecurityProfile.AgentBrowser) webPreferences.enableBlinkFeatures = 'WebMCP'
     })
 
@@ -515,11 +530,7 @@ export class MainWindowService extends BaseService {
       noLink: true
     })
     if (response === 0) {
-      await shell.openExternal(
-        desktopRegionService.getEdition() === 'cn'
-          ? 'https://cherryai.com.cn/download'
-          : 'https://cherryai.com/download'
-      )
+      await shell.openExternal(CHATSY_RELEASES_URL)
     }
   }
 
@@ -770,6 +781,8 @@ export class MainWindowService extends BaseService {
         'https://maas.aiionly.com/login'
       ]
       const billingUrls = [
+        'https://cloud.siliconflow.com/bills',
+        'https://cloud.siliconflow.com/expensebill',
         'https://cloud.siliconflow.cn/bills',
         'https://cloud.siliconflow.cn/expensebill',
         'https://console.inferera.com/topup',
@@ -791,7 +804,8 @@ export class MainWindowService extends BaseService {
               nodeIntegration: false,
               contextIsolation: true,
               preload: undefined,
-              webviewTag: false
+              webviewTag: false,
+              spellcheck: false
             }
           }
         }

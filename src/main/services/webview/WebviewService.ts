@@ -11,6 +11,7 @@ import type { WebviewAnnotation, WebviewAnnotationTarget } from '@shared/types/w
 import { getWebviewPartition, WebviewSecurityProfile } from '@shared/utils/webviewSecurity'
 
 import { isSafeExternalUrl } from '../../utils/externalUrlSafety'
+import { applySpellCheckPreference } from '../../utils/spellCheck'
 import { exportAnnotationDocument } from './annotationExport'
 import { AnnotationSession } from './AnnotationSession'
 import { HiddenGuestFreezer } from './HiddenGuestFreezer'
@@ -167,6 +168,11 @@ export class WebviewService extends BaseService {
    */
   private initSessionUserAgent() {
     const wvSession = session.fromPartition(WEBVIEW_PARTITION)
+    try {
+      applySpellCheckPreference(wvSession)
+    } catch (error) {
+      logger.error('Failed to apply spell check settings:', error as Error)
+    }
     const originUA = wvSession.getUserAgent()
     const newUA = originUA.replace(/CherryStudio\/\S+\s/, '').replace(/Electron\/\S+\s/, '')
 
@@ -222,6 +228,7 @@ export class WebviewService extends BaseService {
       webPreferences.nodeIntegrationInSubFrames = false
       webPreferences.contextIsolation = true
       webPreferences.sandbox = true
+      webPreferences.spellcheck = false
     }
 
     contents.on('will-attach-webview', handler)

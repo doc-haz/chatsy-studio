@@ -2,6 +2,8 @@ import type { UpdateInfo } from 'builder-util-runtime'
 import { CancellationError, HttpError } from 'builder-util-runtime'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type * as SharedConstants from '@shared/utils/constants'
+
 const { loggerErrorMock, netFetchMock, releaseNotesCheckMock, releaseNotesUpdaterInstances, trackAppUpdateMock } =
   vi.hoisted(() => ({
     loggerErrorMock: vi.fn(),
@@ -124,7 +126,12 @@ import { UpgradeChannel } from '@shared/data/preference/preferenceTypes'
 import { APP_NAME } from '@shared/utils/constants'
 import { shouldReportFailure } from '@shared/utils/errorReporting'
 
-import { AppUpdaterService, classifyUpdateFailure } from '../AppUpdaterService'
+import { AppUpdaterService, classifyUpdateFailure, RELEASE_HISTORY_URL } from '../AppUpdaterService'
+
+vi.mock('@shared/utils/constants', async (importOriginal) => ({
+  ...(await importOriginal<typeof SharedConstants>()),
+  CHATSY_APP_UPDATES_ENABLED: true
+}))
 
 describe('AppUpdaterService', () => {
   let appUpdater: AppUpdaterService
@@ -304,7 +311,7 @@ describe('AppUpdaterService', () => {
       await expect(appUpdater.getReleaseHistory()).resolves.toEqual(history)
 
       expect(net.fetch).toHaveBeenCalledWith(
-        'https://releases.cherry-ai.com/release-history.json',
+        RELEASE_HISTORY_URL,
         expect.objectContaining({
           headers: expect.objectContaining({
             'App-Version': 'v1.0.0',

@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { application } from '@application'
 import { BaseService } from '@main/core/lifecycle/BaseService'
 import { WindowType } from '@main/core/window/types'
+import type * as SharedConstants from '@shared/utils/constants'
 
 import { AppUpdaterService } from '../AppUpdaterService'
 
@@ -74,6 +75,11 @@ function feedInfo(version: string): UpdateInfo {
     releaseDate: '2026-09-01T00:00:00.000Z'
   }
 }
+
+vi.mock('@shared/utils/constants', async (importOriginal) => ({
+  ...(await importOriginal<typeof SharedConstants>()),
+  CHATSY_APP_UPDATES_ENABLED: true
+}))
 
 describe('AppUpdaterService — update-not-available feed target', () => {
   let onUpdateNotAvailable: ((info: UpdateInfo) => void) | undefined

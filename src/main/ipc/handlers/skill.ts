@@ -8,12 +8,23 @@ import { t } from '@main/i18n'
 import { PluginError } from '@main/utils/markdownParser'
 import { SkillImportError, SkillRemoteUpdateError } from '@main/utils/skillErrors'
 import { IpcError } from '@shared/ipc/errors/IpcError'
+import { skillErrorCodes } from '@shared/ipc/errors/skill'
 import type { skillRequestSchemas } from '@shared/ipc/schemas/skill'
 import type { IpcHandlersFor } from '@shared/ipc/types'
 import { AbsoluteFilePathSchema } from '@shared/types/file'
 import type { SkillResult } from '@shared/types/skill'
 
 const logger = loggerService.withContext('skillHandlers')
+
+function assertRemoteCatalogConsent(): void {
+  const preferences = application.get('PreferenceService')
+  if (!preferences.get('app.privacy.remote_catalogs.enabled')) {
+    throw new IpcError(
+      skillErrorCodes.REMOTE_CATALOG_CONSENT_REQUIRED,
+      'Remote extension catalogs require explicit consent in Settings'
+    )
+  }
+}
 
 interface LocalImportFailure {
   code: string
@@ -77,23 +88,45 @@ async function toSkillResult<T>(
 }
 
 export const skillHandlers: IpcHandlersFor<typeof skillRequestSchemas> = {
-  'skill.subscription.add': ({ url }) => application.get('SkillSubscriptionService').add(url),
+  'skill.subscription.add': ({ url }) => {
+    assertRemoteCatalogConsent()
+    return application.get('SkillSubscriptionService').add(url)
+  },
   'skill.subscription.list': async ({ sourceId }) => application.get('SkillSubscriptionService').list(sourceId),
-  'skill.subscription.refresh': ({ sourceId }) => application.get('SkillSubscriptionService').refresh(sourceId),
+  'skill.subscription.refresh': ({ sourceId }) => {
+    assertRemoteCatalogConsent()
+    return application.get('SkillSubscriptionService').refresh(sourceId)
+  },
   'skill.subscription.remove': ({ sourceId }) => application.get('SkillSubscriptionService').remove(sourceId),
-  'skill.subscription.detail': ({ sourceId, itemId }) =>
-    application.get('SkillSubscriptionService').detail(sourceId, itemId),
-  'skill.subscription.install': ({ sourceId, itemId }) =>
-    application.get('SkillSubscriptionService').install(sourceId, itemId),
+  'skill.subscription.detail': ({ sourceId, itemId }) => {
+    assertRemoteCatalogConsent()
+    return application.get('SkillSubscriptionService').detail(sourceId, itemId)
+  },
+  'skill.subscription.install': ({ sourceId, itemId }) => {
+    assertRemoteCatalogConsent()
+    return application.get('SkillSubscriptionService').install(sourceId, itemId)
+  },
   'skill.export': ({ skillId }) => skillService.exportArchive(skillId),
-  'skill.marketplace.list': (input) => listMarketplaceSkills(input),
-  'skill.marketplace.detail': ({ id }) => application.get('PluginManagerService').getMarketplaceSkillDetail(id),
-  'skill.marketplace.scan_repo': ({ repository, registry }) =>
-    application.get('PluginManagerService').scanSkillRepository(repository, registry),
-  'skill.marketplace.install_repo': ({ installSources }) =>
-    application.get('PluginManagerService').installRepositorySkills(installSources),
-  'skill.marketplace.install': ({ id, memberPaths }) =>
-    application.get('PluginManagerService').installMarketplaceSkill(id, memberPaths),
+  'skill.marketplace.list': (input) => {
+    assertRemoteCatalogConsent()
+    return listMarketplaceSkills(input)
+  },
+  'skill.marketplace.detail': ({ id }) => {
+    assertRemoteCatalogConsent()
+    return application.get('PluginManagerService').getMarketplaceSkillDetail(id)
+  },
+  'skill.marketplace.scan_repo': ({ repository, registry }) => {
+    assertRemoteCatalogConsent()
+    return application.get('PluginManagerService').scanSkillRepository(repository, registry)
+  },
+  'skill.marketplace.install_repo': ({ installSources }) => {
+    assertRemoteCatalogConsent()
+    return application.get('PluginManagerService').installRepositorySkills(installSources)
+  },
+  'skill.marketplace.install': ({ id, memberPaths }) => {
+    assertRemoteCatalogConsent()
+    return application.get('PluginManagerService').installMarketplaceSkill(id, memberPaths)
+  },
   'skill.install': ({ installSource }) =>
     toSkillResult(
       () => application.get('PluginManagerService').installRemoteSkill({ installSource }),

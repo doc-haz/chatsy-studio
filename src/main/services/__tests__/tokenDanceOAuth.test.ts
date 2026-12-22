@@ -51,11 +51,11 @@ describe('authorizeTokenDanceApiKey', () => {
 
     expect(browserResponse?.status).toBe(200)
     expect(browserResponse?.headers.get('connection')).toBe('close')
-    expect(await browserResponse?.text()).toContain('Authentication Successful')
+    expect(await browserResponse?.text()).toContain('Autenticación Exitosa')
     expect(authorizationUrl?.origin).toBe('https://tokendance.space')
     expect(authorizationUrl?.pathname).toBe('/auth')
     expect(authorizationUrl?.searchParams.get('app_url')).toBe('app://cherryai.com.cn')
-    expect(authorizationUrl?.searchParams.get('key_name')).toBe('Cherry Studio')
+    expect(authorizationUrl?.searchParams.get('key_name')).toBe('CHATSY STUDIO')
     expect(authorizationUrl?.searchParams.get('code_challenge_method')).toBe('S256')
 
     const callbackUrl = new URL(authorizationUrl!.searchParams.get('callback_url')!)

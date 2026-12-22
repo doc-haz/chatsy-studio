@@ -47,12 +47,12 @@ it.each(['delete', 'restart'] as const)('repairs only missing translation choice
     await translateHandlers['/translate/languages/:langCode'].DELETE({ params: { langCode: 'fr-ca' } })
   }
   const expected = {
-    'feature.translate.page.target_language': 'zh-cn',
+    'feature.translate.page.target_language': 'es-mx',
     'feature.translate.page.source_language': 'auto',
-    'feature.translate.page.bidirectional_pair': ['en-us', 'zh-cn'],
-    'feature.translate.mini_window.target_lang': 'zh-cn',
+    'feature.translate.page.bidirectional_pair': ['en-us', 'es-mx'],
+    'feature.translate.mini_window.target_lang': 'es-mx',
     'chat.input.translate.target_language': 'de-ch',
-    'feature.translate.action.preferred_lang': 'en-us',
+    'feature.translate.action.preferred_lang': 'es-mx',
     'feature.translate.action.alter_lang': 'zh-cn'
   }
   expect(service.getAll()).toMatchObject(expected)

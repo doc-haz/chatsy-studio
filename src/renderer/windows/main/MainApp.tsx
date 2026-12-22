@@ -11,6 +11,7 @@ import {
 import { CodeStyleProvider } from '@renderer/components/CodeStyleProvider'
 import { CommandContextKeyProvider, CommandProvider } from '@renderer/components/command'
 import { ConversationNotificationRuntime } from '@renderer/components/ConversationNotificationRuntime'
+import { CredentialVaultBanner } from '@renderer/components/credentials/CredentialVaultPanel'
 import { DictationShortcutHost } from '@renderer/components/DictationShortcutHost'
 import { ErrorBoundary } from '@renderer/components/ErrorBoundary'
 import { FileEditSessionProvider } from '@renderer/components/FileEditSessionProvider'
@@ -40,7 +41,6 @@ import type { Tab } from '@shared/data/cache/cacheValueTypes'
 import { AppShell } from './AppShell'
 import { useAppUpdateHandler } from './hooks/useAppUpdateHandler'
 import { useAutoBackupEvents } from './hooks/useAutoBackupEvents'
-import { useCherryCloudSubscriptionReminder } from './hooks/useCherryCloudSubscriptionReminder'
 import { useTopicNamingErrorNotification } from './hooks/useTopicNamingErrorNotification'
 import { MAIN_WINDOW_ONBOARDING_GUIDES } from './onboarding/guides'
 import { PrivacyPolicyUpdateGate } from './privacy/PrivacyPolicyUpdateGate'
@@ -78,7 +78,7 @@ function MainWindowFatalFallback(props: React.ComponentProps<typeof WindowFatalF
 function BootFallback(): React.ReactElement {
   return (
     <div className="fixed inset-0 flex items-center justify-center">
-      <img src={AppLogo} alt="" className="w-25 rounded-full" />
+      <img src={AppLogo} alt="" className="w-25" />
     </div>
   )
 }
@@ -114,7 +114,6 @@ function MainWindowRuntime(): null {
   useAutoBackupEvents()
   useStorageMonitorNotification()
   useTopicNamingErrorNotification()
-  useCherryCloudSubscriptionReminder()
 
   return null
 }
@@ -167,6 +166,7 @@ export function MainWindowContent(): React.ReactElement {
           <VoicePlaybackHost />
           {providerSetupStatus === 'pending' ? null : <PrivacyPolicyUpdateGate />}
           <QuitConfirmationHost />
+          <CredentialVaultBanner />
           {providerSetupStatus === 'pending' ? null : <OnboardingGuideHost guides={MAIN_WINDOW_ONBOARDING_GUIDES} />}
         </MandatoryGateProvider>
       </SidebarShortcutRegistryProvider>

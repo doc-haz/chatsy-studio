@@ -112,7 +112,12 @@ export interface MarketplaceUninstallPlan {
   readonly ownershipUnresolved: boolean
 }
 
-export function useMarketplace(sourceId: string | null = null, active = true) {
+export function useMarketplace(
+  sourceId: string | null = null,
+  active = true,
+  options?: { fetchRemote?: boolean }
+) {
+  const remoteFetchActive = active && (options?.fetchRemote ?? true)
   const { t, i18n } = useTranslation()
   const { mutate } = useSWRConfig()
   const [persistedCatalog, setPersistedCatalog] = usePersistCache('feature.marketplace.skill_catalog')
@@ -137,7 +142,7 @@ export function useMarketplace(sourceId: string | null = null, active = true) {
   }, [])
   const catalogKey = sourceId ? ['skill.subscription.catalog', sourceId] : 'skill.marketplace.list'
   const catalog = useSWR<MarketplaceSkill[]>(
-    active ? catalogKey : null,
+    remoteFetchActive ? catalogKey : null,
     async () => {
       if (!sourceId) return loadMarketplaceSkills(persistedCatalogRef.current ? undefined : setPartial)
       const snapshot = await ipcApi.request('skill.subscription.refresh', { sourceId })
@@ -542,8 +547,8 @@ export function useMarketplace(sourceId: string | null = null, active = true) {
     catalog: {
       ...catalog,
       data: items,
-      isLoading: !items && (catalog.isLoading || cached.isLoading),
-      error: catalog.error ?? cached.error
+      isLoading: !items && (remoteFetchActive ? catalog.isLoading || cached.isLoading : false),
+      error: (remoteFetchActive ? catalog.error : undefined) ?? cached.error
     },
     rememberMembers,
     skipped: sourceSummary?.sourceId === sourceId ? sourceSummary.skipped : (cached.data?.skipped ?? 0),

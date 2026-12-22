@@ -32,7 +32,7 @@ export const getDefaultGroupName = (id: string, provider?: string): string => {
   let firstDelimiters = ['/', ' ', ':']
   let secondDelimiters = ['-', '_']
 
-  if (provider && ['aihubmix', 'silicon', 'ocoolai', 'o3', 'dmxapi'].includes(provider.toLowerCase())) {
+  if (provider && ['aihubmix', 'silicon', 'silicon-cn', 'ocoolai', 'o3', 'dmxapi'].includes(provider.toLowerCase())) {
     firstDelimiters = ['/', ' ', '-', '_', ':']
     secondDelimiters = []
   }

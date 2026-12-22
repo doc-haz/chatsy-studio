@@ -14,7 +14,24 @@ const OpenAIModelSchema = z.looseObject({
   name: z.string().optional(),
   object: z.string().optional().default('model'),
   created: z.number().optional(),
-  owned_by: z.string().optional()
+  owned_by: z.string().optional(),
+  description: z.string().optional(),
+  // Provider-declared metadata consumed by `extractOfficialModelMetadata`.
+  // Kept permissive here so future upstream field shapes never reject a row.
+  architecture: z.unknown().optional(),
+  supported_parameters: z.unknown().optional(),
+  reasoning: z.unknown().optional(),
+  endpoints: z.unknown().optional(),
+  input_modalities: z.unknown().optional(),
+  output_modalities: z.unknown().optional(),
+  context_length: z.unknown().optional(),
+  max_output_tokens: z.unknown().optional(),
+  tags: z.unknown().optional(),
+  capabilities: z.unknown().optional(),
+  type: z.unknown().optional(),
+  model_type: z.unknown().optional(),
+  modelType: z.unknown().optional(),
+  supported_endpoints: z.unknown().optional()
 })
 
 const OpenAIModelItemSchema = z.unknown().transform((model) => {

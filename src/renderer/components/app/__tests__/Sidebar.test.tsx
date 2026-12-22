@@ -358,7 +358,7 @@ describe('app Sidebar', () => {
     await waitFor(() => expect(screen.getByTestId('account-menu')).toHaveFocus())
   })
 
-  it('marks the account avatar until a Subscribe touchpoint has been used', async () => {
+  it('does not mark the account avatar with subscription reminders', async () => {
     mocks.subscribePromptSeen = false
     vi.mocked(window.api.ipcApi.request).mockImplementation(async (route) =>
       route === 'cherry_cloud.account.get'
@@ -374,18 +374,11 @@ describe('app Sidebar', () => {
           }
         : { ok: true, data: undefined }
     )
-    const { unmount } = render(<Sidebar />)
-
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'User' })).toHaveAccessibleDescription(
-        'settings.subscription.go_to_subscribe'
-      )
-    )
-
-    unmount()
-    mocks.subscribePromptSeen = true
     render(<Sidebar />)
 
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+
+    expect(screen.queryByRole('status', { name: 'settings.subscription.go_to_subscribe' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'User' })).not.toHaveAccessibleDescription()
   })
 

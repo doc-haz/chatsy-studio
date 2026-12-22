@@ -8,10 +8,13 @@ import type { ConcreteApiPaths } from '@shared/data/api/types'
 import {
   type EndpointType as RuntimeEndpointType,
   type ListedModels,
+  MODEL_CAPABILITY,
   type Model,
+  type ModelCapability,
   parseUniqueModelId
 } from '@shared/data/types/model'
 import type { Provider } from '@shared/data/types/provider'
+import { orderModelCapabilities } from '@shared/utils/model'
 import { isNewApiProvider } from '@shared/utils/provider'
 
 const logger = loggerService.withContext('ProviderModelSync')
@@ -58,14 +61,20 @@ export function toCreateModelDto(
 ): CreateModelDto {
   const modelId = getRawModelId(model)
   const resolvedEndpointTypes = endpointTypes?.length ? endpointTypes : model.endpointTypes
-  const capabilities = !model.presetModelId && model.capabilities?.length ? model.capabilities : undefined
+  // API-detected capabilities/modalities may differ from the static catalog (or a
+  // model may have no catalog row at all). Forward them for both custom and
+  // preset-backed rows: ModelService stores only differences from the resolved
+  // baseline, so catalog-equal values stay unfrozen while detected metadata wins.
+  const capabilities = model.capabilities?.length ? model.capabilities : undefined
 
   return {
     providerId,
     modelId,
     name: model.name,
     group: model.group,
-    ...(capabilities ? { capabilities: [...capabilities] } : {}),
+    ...(capabilities ? { capabilities: orderModelCapabilities([...capabilities]) } : {}),
+    ...(model.inputModalities?.length ? { inputModalities: [...model.inputModalities] } : {}),
+    ...(model.outputModalities?.length ? { outputModalities: [...model.outputModalities] } : {}),
     ...(resolvedEndpointTypes?.length ? { endpointTypes: [...resolvedEndpointTypes] } : {}),
     // Discovered rather than registry-supplied for local providers — Ollama's window comes from
     // `/api/show`, and dropping it here leaves the row without one, so no `num_ctx` is ever sent.
@@ -136,10 +145,34 @@ async function enrichFetchedModels(providerId: string, fetchedModels: Partial<Mo
     const keepFetchedName = !!base.name && base.name !== base.apiModelId
 
     for (const field of REGISTRY_FIELDS) {
+      if (field === 'capabilities') {
+        // Official API metadata wins; the static catalog only fills categories
+        // the API did not declare (e.g. a sparse `/models` response).
+        const capabilities = mergeCapabilitiesWithRegistry(base, registry.capabilities)
+        if (capabilities) {
+          merged.capabilities = capabilities
+        }
+        continue
+      }
       if (field === 'endpointTypes' && base.endpointTypes?.length) {
         continue
       }
       if (field === 'name' && keepFetchedName) {
+        continue
+      }
+      if (field === 'inputModalities' && base.inputModalities?.length) {
+        continue
+      }
+      if (field === 'outputModalities' && base.outputModalities?.length) {
+        continue
+      }
+      if (
+        (field === 'contextWindow' || field === 'maxOutputTokens' || field === 'maxInputTokens') &&
+        base[field] !== undefined
+      ) {
+        continue
+      }
+      if (field === 'description' && base.description) {
         continue
       }
       const value = registry[field]
@@ -150,6 +183,49 @@ async function enrichFetchedModels(providerId: string, fetchedModels: Partial<Mo
 
     return merged
   })
+}
+
+const INPUT_DERIVED_CAPABILITIES = new Set<ModelCapability>([
+  MODEL_CAPABILITY.IMAGE_RECOGNITION,
+  MODEL_CAPABILITY.AUDIO_RECOGNITION,
+  MODEL_CAPABILITY.VIDEO_RECOGNITION,
+  MODEL_CAPABILITY.FILE_INPUT
+])
+
+const OUTPUT_DERIVED_CAPABILITIES = new Set<ModelCapability>([
+  MODEL_CAPABILITY.IMAGE_GENERATION,
+  MODEL_CAPABILITY.AUDIO_GENERATION,
+  MODEL_CAPABILITY.VIDEO_GENERATION,
+  MODEL_CAPABILITY.EMBEDDING,
+  MODEL_CAPABILITY.RERANK
+])
+
+function mergeCapabilitiesWithRegistry(
+  fetched: Pick<Partial<Model>, 'capabilities' | 'inputModalities' | 'outputModalities'>,
+  registryCapabilities: readonly ModelCapability[] | undefined
+): ModelCapability[] | undefined {
+  const detected = fetched.capabilities ?? []
+  if (detected.length === 0) {
+    return registryCapabilities?.length ? orderModelCapabilities(registryCapabilities) : undefined
+  }
+
+  const merged = [...detected]
+  const seen = new Set(merged)
+  const hasDeclaredInput = !!fetched.inputModalities?.length
+  const hasDeclaredOutput = !!fetched.outputModalities?.length
+  // Architecture input+output means the API declared the full capability surface;
+  // catalog flags not confirmed by it are stale, not additive.
+  const hasAuthoritativeMetadata = hasDeclaredInput && hasDeclaredOutput
+
+  for (const capability of registryCapabilities ?? []) {
+    if (seen.has(capability)) continue
+    if (hasAuthoritativeMetadata) continue
+    if (hasDeclaredInput && INPUT_DERIVED_CAPABILITIES.has(capability)) continue
+    if (hasDeclaredOutput && OUTPUT_DERIVED_CAPABILITIES.has(capability)) continue
+    merged.push(capability)
+    seen.add(capability)
+  }
+  return orderModelCapabilities(merged)
 }
 
 /**

@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/doc-haz/chatsy-studio/schemas/update-manifest.v1.json",
+  "title": "CHATSY STUDIO update manifest (v1 contract)",
+  "description": "Contract for the future Native Updater defined by docs/chatsy/NATIVE_UPDATER_SPEC.md. NOT consumed by the app today: CHATSY_APP_UPDATES_ENABLED=false and no updater exists. Publish only manifests produced with real hashes/URLs from a built artifact and signed with a detached Ed25519 signature (chatsy-update-manifest-<version>.json.sig.json). Never publish placeholder hashes or fake metrics.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "product", "channel", "version", "releasedAt", "requiresDataBackup", "assets"],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "product": {
+      "const": "CHATSY STUDIO"
+    },
+    "channel": {
+      "enum": ["dev", "beta", "stable"],
+      "description": "Release channel. dev is internal only; beta includes RC prereleases; stable requires signed/verified artifacts and closed v1.0.0 gates."
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+(?:-(?:beta|rc|dev)\\.\\d+)?$",
+      "description": "SemVer without build metadata. Must equal the release tag without the leading v."
+    },
+    "releasedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "requiresDataBackup": {
+      "type": "boolean",
+      "description": "True when the release carries data migrations requiring an automatic chatsy-data backup before first boot. The updater must also back up when it detects pending migrations regardless of this flag."
+    },
+    "notesUrl": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://"
+    },
+    "minimumVersion": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+(?:-(?:beta|rc|dev)\\.\\d+)?$",
+      "description": "Optional minimum installed version eligible for this update. Values below it must not be auto-downgraded or silently upgraded; the updater must instruct manual resolution."
+    },
+    "assets": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["platform", "arch", "kind", "name", "url", "size", "sha256", "sha512", "signature"],
+        "properties": {
+          "platform": {
+            "enum": ["windows", "linux"]
+          },
+          "arch": {
+            "enum": ["x64"]
+          },
+          "kind": {
+            "enum": ["portable-zip", "appimage", "tar.gz", "deb", "rpm"],
+            "description": "portable-zip (Windows) and tar.gz (Linux portable) are the updater-managed formats for Native Updater v1; AppImage/deb/rpm are listed for distribution but package-manager update handling requires owner decision."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^https://",
+            "description": "Public HTTPS download URL requiring no repository credentials or tokens."
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "sha512": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{128}$"
+          },
+          "signature": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type", "status"],
+            "properties": {
+              "type": {
+                "enum": ["authenticode", "checksum-signature", "none"]
+              },
+              "status": {
+                "enum": ["valid", "unsigned", "not-verified"]
+              },
+              "keyId": {
+                "type": "string"
+              },
+              "value": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

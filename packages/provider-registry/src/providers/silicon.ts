@@ -46,30 +46,37 @@ const siliconReasoningModels = [
   'qwen3-vl-235b-a22b'
 ]
 
+/** Shared by the Global default preset and the opt-in China regional preset. */
+export const siliconModelTemplates = siliconReasoningModels.map((modelId) => ({
+  modelId,
+  ...(modelId === 'qwen3-vl-235b-a22b' ? { capabilities: { add: ['reasoning' as const] } } : {}),
+  reasoningContracts: {
+    'openai-chat-completions': {
+      wire: siliconReasoningWire,
+      ...(modelId === 'qwen3-vl-235b-a22b'
+        ? { support: { controls: [{ kind: 'budget' as const, min: 1024, max: 38_912 }] } }
+        : {})
+    }
+  }
+}))
+
 export default openaiCompatible({
   id: 'silicon',
-  name: 'Silicon',
+  name: 'SiliconFlow',
   availableInEditions: ['global', 'cn'],
-  baseUrl: 'https://api.siliconflow.cn/v1',
+  // International default. The base URL intentionally omits `/v1`; the
+  // provider config/request layer appends it exactly once for each endpoint
+  // and model listing (`listModels.ts`), matching SiliconFlow's documented
+  // root and preventing `/v1/v1` paths.
+  baseUrl: 'https://api.siliconflow.com',
   reasoningFormat: { type: 'openai-chat' },
-  anthropic: 'https://api.siliconflow.cn',
+  anthropic: 'https://api.siliconflow.com',
   website: {
-    apiKey: 'https://cloud.siliconflow.cn/i/d1nTBKXU',
-    docs: 'https://docs.siliconflow.cn/',
-    models: 'https://cloud.siliconflow.cn/models',
-    official: 'https://www.siliconflow.cn'
+    apiKey: 'https://cloud.siliconflow.com/account/ak',
+    docs: 'https://docs.siliconflow.com/',
+    models: 'https://cloud.siliconflow.com/models',
+    official: 'https://www.siliconflow.com'
   },
   modelsDevProvider: 'siliconflow',
-  modelTemplates: siliconReasoningModels.map((modelId) => ({
-    modelId,
-    ...(modelId === 'qwen3-vl-235b-a22b' ? { capabilities: { add: ['reasoning' as const] } } : {}),
-    reasoningContracts: {
-      'openai-chat-completions': {
-        wire: siliconReasoningWire,
-        ...(modelId === 'qwen3-vl-235b-a22b'
-          ? { support: { controls: [{ kind: 'budget' as const, min: 1024, max: 38_912 }] } }
-          : {})
-      }
-    }
-  }))
+  modelTemplates: siliconModelTemplates
 })

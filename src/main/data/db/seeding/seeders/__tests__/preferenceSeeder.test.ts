@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { preferenceTable } from '@data/db/schemas/preference'
 import { PreferenceSeeder } from '@data/db/seeding/seeders/preferenceSeeder'
 import { DefaultPreferences } from '@shared/data/preference/preferenceSchemas'
+import { LATEST_PRIVACY_POLICY_VERSION } from '@shared/utils/constants'
 
 describe('PreferenceSeeder', () => {
   const dbh = setupTestDatabase()
@@ -91,5 +92,25 @@ describe('PreferenceSeeder', () => {
       .from(preferenceTable)
       .where(and(eq(preferenceTable.scope, 'default'), eq(preferenceTable.key, sidebarKey)))
     expect(row.value).toEqual(persisted)
+  })
+
+  it('ships privacy consent disabled by default and preserves valid existing consent on migration', async () => {
+    expect(DefaultPreferences.default['app.privacy.policy_version']).toBe('')
+    expect(DefaultPreferences.default['app.privacy.data_collection.enabled']).toBe(false)
+    expect(DefaultPreferences.default['app.user.profile_context_enabled']).toBe(false)
+
+    await dbh.db.insert(preferenceTable).values([
+      { scope: 'default', key: 'app.privacy.policy_version', value: LATEST_PRIVACY_POLICY_VERSION },
+      { scope: 'default', key: 'app.privacy.data_collection.enabled', value: true },
+      { scope: 'default', key: 'app.user.profile_context_enabled', value: true }
+    ])
+
+    new PreferenceSeeder().run(dbh.db)
+
+    const rows = await dbh.db.select().from(preferenceTable)
+    const byKey = new Map(rows.filter((row) => row.scope === 'default').map((row) => [row.key, row.value]))
+    expect(byKey.get('app.privacy.policy_version')).toBe(LATEST_PRIVACY_POLICY_VERSION)
+    expect(byKey.get('app.privacy.data_collection.enabled')).toBe(true)
+    expect(byKey.get('app.user.profile_context_enabled')).toBe(true)
   })
 })

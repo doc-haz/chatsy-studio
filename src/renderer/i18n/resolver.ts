@@ -2,6 +2,7 @@ import 'dayjs/locale/cs'
 import 'dayjs/locale/de'
 import 'dayjs/locale/el'
 import 'dayjs/locale/es'
+import 'dayjs/locale/es-mx'
 import 'dayjs/locale/fr'
 import 'dayjs/locale/it'
 import 'dayjs/locale/ja'
@@ -23,7 +24,7 @@ import { initReactI18next } from 'react-i18next'
 import { loggerService } from '@logger'
 import { preferenceService } from '@renderer/data/PreferenceService'
 import type { LanguageVarious } from '@shared/data/preference/preferenceTypes'
-import { defaultLanguage } from '@shared/utils/languages'
+import { defaultAppLanguage, defaultLanguage } from '@shared/utils/languages'
 
 const logger = loggerService.withContext('I18N')
 
@@ -37,6 +38,7 @@ const localeLoaders = {
   'cs-CZ': () => import('./locales/cs-cz.json'),
   'de-DE': () => import('./locales/de-de.json'),
   'el-GR': () => import('./locales/el-gr.json'),
+  'es-MX': () => import('./locales/es-mx.json'),
   'es-ES': () => import('./locales/es-es.json'),
   'fr-FR': () => import('./locales/fr-fr.json'),
   'it-IT': () => import('./locales/it-it.json'),
@@ -52,7 +54,7 @@ const localeLoaders = {
 } satisfies Record<LanguageVarious, () => Promise<unknown>>
 
 export const getLanguage = async () => {
-  return (await preferenceService.get('app.language')) || navigator.language || defaultLanguage
+  return (await preferenceService.get('app.language')) || defaultAppLanguage
 }
 
 export const getLanguageCode = async () => {
@@ -70,6 +72,7 @@ const dayjsLocaleMap: Record<string, string> = {
   'cs-CZ': 'cs',
   'de-DE': 'de',
   'el-GR': 'el',
+  'es-MX': 'es-mx',
   'es-ES': 'es',
   'fr-FR': 'fr',
   'it-IT': 'it',
@@ -91,7 +94,7 @@ let initPromise: Promise<void> | null = null
 const doInit = async (): Promise<void> => {
   // Resolve the language up front. A rejected lookup falls back rather than
   // rejecting init — the UI must still render (in the fallback language).
-  const lng = await getLanguage().catch(() => defaultLanguage)
+  const lng = await getLanguage().catch(() => defaultAppLanguage)
 
   await i18n
     .use(

@@ -3,10 +3,10 @@ import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { DropdownMenuItem, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from '@cherrystudio/ui'
-import AppLogo from '@renderer/assets/images/logo.png'
 import { DoctorPopup } from '@renderer/components/doctor'
-import { useMiniAppPopup } from '@renderer/hooks/useMiniAppPopup'
 import { useOpenReleaseNotes } from '@renderer/hooks/useOpenReleaseNotes'
+import { ipcApi } from '@renderer/ipc'
+import { CHATSY_DOCS_URL } from '@shared/utils/chatsyLinks'
 
 export function HelpMenu({
   onFeedbackClick,
@@ -16,21 +16,12 @@ export function HelpMenu({
   /** Runs the action once the whole account menu has closed and focus has settled. */
   runAfterClose: (action: () => void | Promise<void>, options?: { restoreFocus?: boolean }) => void
 }) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const triggerRef = useRef<HTMLDivElement>(null)
-  const { openSmartMiniApp } = useMiniAppPopup()
   const openReleaseNotes = useOpenReleaseNotes()
   const openDocs = () => {
-    const language = i18n.resolvedLanguage ?? i18n.language
-    const url =
-      language === 'zh-CN' || language === 'zh-TW' ? 'https://cherryai.com.cn/docs' : 'https://cherryai.com/docs'
-    openSmartMiniApp({
-      appId: 'cherrystudio-guide',
-      name: t('help.guide'),
-      url,
-      logo: AppLogo
-    })
+    void ipcApi.request('system.shell.open_website', CHATSY_DOCS_URL)
   }
 
   return (

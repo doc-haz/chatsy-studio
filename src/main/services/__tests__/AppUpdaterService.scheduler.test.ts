@@ -23,6 +23,7 @@ import { appStateTable } from '@data/db/schemas/appState'
 import { BaseService } from '@main/core/lifecycle/BaseService'
 import { SchedulerService } from '@main/core/scheduler/SchedulerService'
 import { regionService } from '@main/services/RegionService'
+import type * as SharedConstants from '@shared/utils/constants'
 
 import { AppUpdaterService } from '../AppUpdaterService'
 
@@ -91,6 +92,11 @@ const BACKOFF_FIRST = 5 * 60 * 1000
 const setPackaged = (value: boolean) => {
   ;(app as unknown as { isPackaged: boolean }).isPackaged = value
 }
+
+vi.mock('@shared/utils/constants', async (importOriginal) => ({
+  ...(await importOriginal<typeof SharedConstants>()),
+  CHATSY_APP_UPDATES_ENABLED: true
+}))
 
 describe('AppUpdaterService — auto update-check scheduling', () => {
   const dbh = setupTestDatabase()

@@ -3,7 +3,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createRegistry } from '@cherrystudio/provider-registry'
 import { getModelDisplayTags } from '@renderer/utils/model/tags'
-import { ENDPOINT_TYPE, MODEL_CAPABILITY } from '@shared/data/types/model'
+import { ENDPOINT_TYPE, MODALITY, MODEL_CAPABILITY, type Model } from '@shared/data/types/model'
+import {
+  isEmbeddingModel,
+  isGenerateImageModel,
+  isNonChatModel,
+  isReasoningModel,
+  isVisionModel
+} from '@shared/utils/model'
 
 import { bundledCatalog } from '../../../../../../../packages/provider-registry/src/bundled-catalog'
 import { calculateModelListDerivedState } from '../../ModelList/modelListDerivedState'
@@ -194,6 +201,196 @@ describe('fetchResolvedProviderModels', () => {
     expect(models[0].name).toBe('Qwen1.5 1.8b Chat')
   })
 
+  it('keeps API-detected capabilities authoritative for the accepted model families', async () => {
+    const fetchedModels: Partial<Model>[] = [
+      {
+        id: 'openrouter::z-ai/glm-5.4',
+        providerId: 'openrouter',
+        apiModelId: 'z-ai/glm-5.4',
+        name: 'Z.ai: GLM 5.4',
+        capabilities: [
+          MODEL_CAPABILITY.FUNCTION_CALL,
+          MODEL_CAPABILITY.REASONING,
+          MODEL_CAPABILITY.IMAGE_RECOGNITION,
+          MODEL_CAPABILITY.VIDEO_RECOGNITION,
+          MODEL_CAPABILITY.STRUCTURED_OUTPUT
+        ],
+        inputModalities: [MODALITY.TEXT, MODALITY.IMAGE, MODALITY.VIDEO],
+        outputModalities: [MODALITY.TEXT]
+      },
+      {
+        id: 'openrouter::mistralai/mistral-5-flash',
+        providerId: 'openrouter',
+        apiModelId: 'mistralai/mistral-5-flash',
+        name: 'Mistral: Mistral 5 Flash',
+        capabilities: [
+          MODEL_CAPABILITY.FUNCTION_CALL,
+          MODEL_CAPABILITY.REASONING,
+          MODEL_CAPABILITY.IMAGE_RECOGNITION,
+          MODEL_CAPABILITY.STRUCTURED_OUTPUT
+        ],
+        inputModalities: [MODALITY.TEXT, MODALITY.IMAGE],
+        outputModalities: [MODALITY.TEXT]
+      },
+      {
+        id: 'openrouter::qwen/qwen3-embedding-8b',
+        providerId: 'openrouter',
+        apiModelId: 'qwen/qwen3-embedding-8b',
+        name: 'Qwen: Qwen3 Embedding 8B',
+        capabilities: [MODEL_CAPABILITY.EMBEDDING],
+        inputModalities: [MODALITY.TEXT],
+        outputModalities: [MODALITY.VECTOR]
+      },
+      {
+        id: 'silicon::black-forest-labs/FLUX.1-schnell',
+        providerId: 'silicon',
+        apiModelId: 'black-forest-labs/FLUX.1-schnell',
+        name: 'black-forest-labs/FLUX.1-schnell',
+        capabilities: [MODEL_CAPABILITY.IMAGE_GENERATION],
+        inputModalities: [MODALITY.TEXT],
+        outputModalities: [MODALITY.IMAGE]
+      },
+      {
+        id: 'silicon::Tongyi-MAI/Z-Image-Turbo',
+        providerId: 'silicon',
+        apiModelId: 'Tongyi-MAI/Z-Image-Turbo',
+        name: 'Tongyi-MAI/Z-Image-Turbo',
+        capabilities: [MODEL_CAPABILITY.IMAGE_GENERATION],
+        inputModalities: [MODALITY.TEXT],
+        outputModalities: [MODALITY.IMAGE]
+      }
+    ]
+    listModelsMock.mockResolvedValueOnce({ models: fetchedModels })
+    dataApiGetMock.mockResolvedValueOnce([
+      {
+        id: 'openrouter::z-ai/glm-5.4',
+        providerId: 'openrouter',
+        apiModelId: 'z-ai/glm-5.4',
+        presetModelId: 'glm-5-4',
+        name: 'GLM-5.4',
+        // Stale catalog row claiming file input the official metadata withheld.
+        capabilities: [
+          MODEL_CAPABILITY.FUNCTION_CALL,
+          MODEL_CAPABILITY.REASONING,
+          MODEL_CAPABILITY.IMAGE_RECOGNITION,
+          MODEL_CAPABILITY.VIDEO_RECOGNITION,
+          MODEL_CAPABILITY.STRUCTURED_OUTPUT,
+          MODEL_CAPABILITY.FILE_INPUT
+        ],
+        inputModalities: [MODALITY.TEXT, MODALITY.IMAGE, MODALITY.VIDEO],
+        outputModalities: [MODALITY.TEXT]
+      },
+      {
+        id: 'openrouter::mistralai/mistral-5-flash',
+        providerId: 'openrouter',
+        apiModelId: 'mistralai/mistral-5-flash',
+        name: 'mistralai/mistral-5-flash',
+        capabilities: []
+      },
+      {
+        id: 'openrouter::qwen/qwen3-embedding-8b',
+        providerId: 'openrouter',
+        apiModelId: 'qwen/qwen3-embedding-8b',
+        presetModelId: 'qwen3-embedding-8b',
+        name: 'Qwen3 Embedding 8B',
+        capabilities: [MODEL_CAPABILITY.EMBEDDING],
+        outputModalities: [MODALITY.VECTOR]
+      },
+      {
+        id: 'silicon::black-forest-labs/FLUX.1-schnell',
+        providerId: 'silicon',
+        apiModelId: 'black-forest-labs/FLUX.1-schnell',
+        presetModelId: 'flux-1-schnell',
+        name: 'FLUX.1-schnell',
+        capabilities: [MODEL_CAPABILITY.IMAGE_GENERATION]
+      },
+      {
+        id: 'silicon::Tongyi-MAI/Z-Image-Turbo',
+        providerId: 'silicon',
+        apiModelId: 'Tongyi-MAI/Z-Image-Turbo',
+        presetModelId: 'z-image-turbo',
+        name: 'Z-Image Turbo',
+        capabilities: [MODEL_CAPABILITY.IMAGE_GENERATION]
+      }
+    ])
+
+    const { models } = await fetchResolvedProviderModels('openrouter')
+    const byApiId = (apiModelId: string) => {
+      const model = models.find((candidate) => candidate.apiModelId === apiModelId)
+      if (!model) throw new Error(`missing model ${apiModelId}`)
+      return model
+    }
+
+    const glm = byApiId('z-ai/glm-5.4')
+    expect(glm.capabilities).toEqual([
+      MODEL_CAPABILITY.FUNCTION_CALL,
+      MODEL_CAPABILITY.REASONING,
+      MODEL_CAPABILITY.IMAGE_RECOGNITION,
+      MODEL_CAPABILITY.VIDEO_RECOGNITION,
+      MODEL_CAPABILITY.STRUCTURED_OUTPUT
+    ])
+    expect(isVisionModel(glm)).toBe(true)
+    expect(isReasoningModel(glm)).toBe(true)
+    expect(isGenerateImageModel(glm)).toBe(false)
+    expect(isNonChatModel(glm)).toBe(false)
+
+    const mistralFlash = byApiId('mistralai/mistral-5-flash')
+    expect(mistralFlash.name).toBe('Mistral: Mistral 5 Flash')
+    expect(mistralFlash.capabilities).toEqual([
+      MODEL_CAPABILITY.FUNCTION_CALL,
+      MODEL_CAPABILITY.REASONING,
+      MODEL_CAPABILITY.IMAGE_RECOGNITION,
+      MODEL_CAPABILITY.STRUCTURED_OUTPUT
+    ])
+    expect(isReasoningModel(mistralFlash)).toBe(true)
+    expect(isNonChatModel(mistralFlash)).toBe(false)
+    expect(toCreateModelDto('openrouter', mistralFlash)).toMatchObject({
+      capabilities: mistralFlash.capabilities,
+      inputModalities: [MODALITY.TEXT, MODALITY.IMAGE],
+      outputModalities: [MODALITY.TEXT]
+    })
+
+    const embedding = byApiId('qwen/qwen3-embedding-8b')
+    expect(isEmbeddingModel(embedding)).toBe(true)
+    expect(isNonChatModel(embedding)).toBe(true)
+    expect(embedding.outputModalities).toEqual([MODALITY.VECTOR])
+
+    for (const imageGenId of ['black-forest-labs/FLUX.1-schnell', 'Tongyi-MAI/Z-Image-Turbo']) {
+      const imageGen = byApiId(imageGenId)
+      expect(isGenerateImageModel(imageGen)).toBe(true)
+      expect(isNonChatModel(imageGen)).toBe(true)
+      expect(imageGen.outputModalities).toEqual([MODALITY.IMAGE])
+    }
+
+    const textTab = calculateModelListDerivedState({
+      models,
+      searchText: '',
+      selectedFilter: 'text',
+      failedModelIds: new Set()
+    })
+    expect(textTab.filteredModels.map((model) => model.apiModelId)).toEqual([
+      'z-ai/glm-5.4',
+      'mistralai/mistral-5-flash'
+    ])
+    const imageTab = calculateModelListDerivedState({
+      models,
+      searchText: '',
+      selectedFilter: 'image',
+      failedModelIds: new Set()
+    })
+    expect(imageTab.filteredModels.map((model) => model.apiModelId)).toEqual([
+      'black-forest-labs/FLUX.1-schnell',
+      'Tongyi-MAI/Z-Image-Turbo'
+    ])
+    const embeddingTab = calculateModelListDerivedState({
+      models,
+      searchText: '',
+      selectedFilter: 'embedding',
+      failedModelIds: new Set()
+    })
+    expect(embeddingTab.filteredModels.map((model) => model.apiModelId)).toEqual(['qwen/qwen3-embedding-8b'])
+  })
+
   it.each([
     { kind: 'custom', presetModelId: undefined },
     { kind: 'preset', presetModelId: 'custom-model' }
@@ -297,7 +494,7 @@ describe('toCreateModelDto', () => {
     })
   })
 
-  it('does not forward capabilities for a preset-backed model', () => {
+  it('forwards detected capabilities and modalities for a preset-backed model', () => {
     const dto = toCreateModelDto('ppio', {
       id: 'ppio::bge-reranker-v2-m3',
       providerId: 'ppio',
@@ -306,13 +503,21 @@ describe('toCreateModelDto', () => {
       name: 'BGE Reranker',
       group: 'rerankers',
       capabilities: [MODEL_CAPABILITY.RERANK, MODEL_CAPABILITY.FUNCTION_CALL, MODEL_CAPABILITY.IMAGE_GENERATION],
+      inputModalities: [MODALITY.TEXT, MODALITY.IMAGE],
+      outputModalities: [MODALITY.IMAGE],
       endpointTypes: [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS],
       supportsStreaming: true,
       isEnabled: true,
       isHidden: false
     })
 
-    expect(dto.capabilities).toBeUndefined()
+    expect(dto.capabilities).toEqual([
+      MODEL_CAPABILITY.FUNCTION_CALL,
+      MODEL_CAPABILITY.IMAGE_GENERATION,
+      MODEL_CAPABILITY.RERANK
+    ])
+    expect(dto.inputModalities).toEqual([MODALITY.TEXT, MODALITY.IMAGE])
+    expect(dto.outputModalities).toEqual([MODALITY.IMAGE])
     expect(dto).toMatchObject({
       providerId: 'ppio',
       modelId: 'bge-reranker-v2-m3',
@@ -332,7 +537,7 @@ describe('toCreateModelDto', () => {
       isHidden: false
     })
 
-    expect(dto.capabilities).toEqual([MODEL_CAPABILITY.REASONING, MODEL_CAPABILITY.FUNCTION_CALL])
+    expect(dto.capabilities).toEqual([MODEL_CAPABILITY.FUNCTION_CALL, MODEL_CAPABILITY.REASONING])
   })
 
   it('persists a discovered context window so the runtime can send num_ctx', () => {
@@ -368,7 +573,7 @@ describe('toCreateModelDto', () => {
     expect(dto).not.toHaveProperty('contextWindow')
   })
 
-  it('keeps registry capabilities inherited for a preset-backed thinking model', () => {
+  it('forwards registry capabilities inherited for a preset-backed thinking model', () => {
     const dto = toCreateModelDto('ollama', {
       id: 'ollama::qwen3:32b',
       providerId: 'ollama',
@@ -381,7 +586,7 @@ describe('toCreateModelDto', () => {
       isHidden: false
     })
 
-    expect(dto.capabilities).toBeUndefined()
+    expect(dto.capabilities).toEqual([MODEL_CAPABILITY.FUNCTION_CALL, MODEL_CAPABILITY.REASONING])
   })
 })
 

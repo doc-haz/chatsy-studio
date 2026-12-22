@@ -1,4 +1,5 @@
 import '@testing-library/jest-dom/vitest'
+import { MockUsePreferenceUtils } from '@test-mocks/renderer/usePreference'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ComponentProps, ReactNode } from 'react'
@@ -183,6 +184,7 @@ vi.mock('@renderer/components/VirtualList', () => ({
 
 beforeEach(() => {
   vi.clearAllMocks()
+  MockUsePreferenceUtils.setPreferenceValue('app.privacy.remote_catalogs.enabled', true)
   skillSearchState = {
     results: resultsFixture,
     searching: false,

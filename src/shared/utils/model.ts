@@ -16,6 +16,42 @@ import { CHERRYAI_PROVIDER_ID, isManagedCherryAiDefaultModel } from '@shared/dat
 import type { Model, ParameterSupport, RuntimeParameterSupport } from '@shared/data/types/model'
 import { MODEL_CAPABILITY, parseUniqueModelId } from '@shared/data/types/model'
 
+type ModelCapability = (typeof MODEL_CAPABILITY)[keyof typeof MODEL_CAPABILITY]
+
+/**
+ * Canonical capability order shared by runtime metadata extraction, DTO
+ * serialization and delta comparison. Keeps equivalent capability sets stable
+ * when API metadata, the bundled catalog and stored rows order them differently.
+ */
+export const MODEL_CAPABILITY_ORDER: readonly ModelCapability[] = [
+  MODEL_CAPABILITY.FUNCTION_CALL,
+  MODEL_CAPABILITY.REASONING,
+  MODEL_CAPABILITY.IMAGE_RECOGNITION,
+  MODEL_CAPABILITY.IMAGE_GENERATION,
+  MODEL_CAPABILITY.AUDIO_RECOGNITION,
+  MODEL_CAPABILITY.AUDIO_GENERATION,
+  MODEL_CAPABILITY.AUDIO_TRANSCRIPT,
+  MODEL_CAPABILITY.VIDEO_RECOGNITION,
+  MODEL_CAPABILITY.VIDEO_GENERATION,
+  MODEL_CAPABILITY.STRUCTURED_OUTPUT,
+  MODEL_CAPABILITY.FILE_INPUT,
+  MODEL_CAPABILITY.EMBEDDING,
+  MODEL_CAPABILITY.RERANK,
+  MODEL_CAPABILITY.CODE_EXECUTION,
+  MODEL_CAPABILITY.FILE_SEARCH,
+  MODEL_CAPABILITY.COMPUTER_USE
+]
+
+export function orderModelCapabilities(capabilities: readonly ModelCapability[]): ModelCapability[] {
+  const unique = new Set(capabilities)
+  return [
+    ...MODEL_CAPABILITY_ORDER.filter((capability) => unique.has(capability)),
+    ...capabilities.filter(
+      (capability, index) => !MODEL_CAPABILITY_ORDER.includes(capability) && capabilities.indexOf(capability) === index
+    )
+  ]
+}
+
 /** Check if model has reasoning capability */
 export const isReasoningModel = (model: Model): boolean =>
   model.capabilities.includes(MODEL_CAPABILITY.REASONING) || model.reasoning != null

@@ -1,95 +1,112 @@
-name: 🐛 Bug Report
-description: Create a report to help us improve
+name: Bug Report
+description: Report a problem with CHATSY STUDIO
 title: "[Bug]: "
 labels: []
-type: Bug
 body:
   - type: markdown
     attributes:
       value: |
-        Thank you for taking the time to fill out this bug report!
-        Before submitting this issue, please make sure that you have understood the [FAQ](https://cherryai.com/docs/en/question-contact/questions/) and [Knowledge Science](https://cherryai.com/docs/en/question-contact/knowledge/)
+        Thank you for reporting a problem with CHATSY STUDIO.
+
+        **Do not open public issues for security vulnerabilities.** Report them privately via
+        [GitHub Security Advisories](https://github.com/doc-haz/chatsy-studio/security/advisories/new)
+        as described in [SECURITY.md](https://github.com/doc-haz/chatsy-studio/blob/chatsy-development/SECURITY.md).
+
+        Never include API keys, tokens, passwords, personal data, unreviewed logs or `chatsy-data` folders.
+        This project is currently a pre-release / internal candidate; check the known limitations in
+        README/FEATURES/ROADMAP before filing.
 
   - type: checkboxes
     id: checklist
     attributes:
-      label: Issue Checklist
-      description: |
-        Before submitting an issue, please make sure you have completed the following steps
+      label: Issue checklist
+      description: Confirm the following before submitting
       options:
-        - label: I understand that issues are for feedback and problem solving, not for complaining in the comment section, and will provide as much information as possible to help solve the problem.
+        - label: I searched existing issues and did not find a duplicate.
           required: true
-        - label: My issue is not listed in the [FAQ](https://github.com/CherryHQ/cherry-studio/issues/3881).
+        - label: I am using the latest available CHATSY STUDIO candidate or build I can access.
           required: true
-        - label: I've looked at **pinned issues** and searched for existing [Open Issues](https://github.com/CherryHQ/cherry-studio/issues), [Closed Issues](https://github.com/CherryHQ/cherry-studio/issues?q=is%3Aissue%20state%3Aclosed), and [Discussions](https://github.com/CherryHQ/cherry-studio/discussions), no similar issue or discussion was found.
+        - label: I read the known limitations and security notes and this is not a private security report.
           required: true
-        - label: I've filled in short, clear headings so that developers can quickly identify a rough idea of what to expect when flipping through the list of issues. And not "a suggestion", "stuck", etc.
-          required: true
-        - label: I've confirmed that I am using the latest version of Cherry Studio.
+        - label: I have removed credentials, personal data and sensitive profile content from everything I attach.
           required: true
 
   - type: dropdown
     id: platform
     attributes:
       label: Platform
-      description: What platform are you using?
+      description: Which platform are you using?
       options:
-        - Windows
-        - macOS
-        - Linux
+        - Windows 10/11 x64 (portable ZIP)
+        - Windows 10/11 x64 (built from source)
+        - Linux x64 (not validated/supported yet)
+        - macOS (out of scope)
+        - Other
     validations:
       required: true
 
   - type: input
     id: version
     attributes:
-      label: Version
-      description: What version of Cherry Studio are you running?
-      placeholder: e.g. v1.0.0
+      label: CHATSY STUDIO version
+      description: The version shown in the app or package.json (for example 0.2.2 candidate)
+      placeholder: "0.2.2 candidate"
     validations:
       required: true
 
   - type: textarea
+    id: artifact
+    attributes:
+      label: Artifact details
+      description: If you used a packaged build, provide the ZIP filename and its SHA-256 (never upload the profile or keys). If built from source, provide the commit hash.
+      placeholder: "CHATSY-STUDIO-0.2.2-win-x64-portable.zip — SHA-256: <paste hash> / commit: <hash>"
+
+  - type: textarea
     id: description
     attributes:
-      label: Bug Description
-      description: Please be as detailed as possible when describing the problem. Please provide screenshots or screen recordings whenever possible to help us better understand the issue.
-      placeholder: Tell us what happened... (Remember to attach screenshots/recordings if applicable)
+      label: Bug description
+      description: Describe what happened and why it is a problem. Include screenshots or recordings only from a real CHATSY STUDIO build with sanitized test data.
+      placeholder: "Tell us what happened..."
     validations:
       required: true
 
   - type: textarea
     id: reproduction
     attributes:
-      label: Steps To Reproduce
-      description: Provide detailed steps to reproduce the issue so that our developers can reproduce the issue accurately. Please include screenshots or screen recordings for each step when possible.
+      label: Steps to reproduce
+      description: Provide clear steps so the issue can be reproduced.
       placeholder: |
-        1. Go to '...'
-        2. Click on '....'
-        3. Scroll down to '....'
-        4. See error
-
-        Remember to attach screenshots/recordings for each step when possible!
+        1. Open...
+        2. Select...
+        3. Observe...
     validations:
       required: true
 
   - type: textarea
     id: expected
     attributes:
-      label: Expected Behavior
-      description: A clear and concise description of what you expected to happen
+      label: Expected behavior
+      description: What did you expect to happen?
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: What happened instead? Include the exact error message if any.
     validations:
       required: true
 
   - type: textarea
     id: logs
     attributes:
-      label: Relevant Log Output
-      description: Please copy and paste any relevant log output
+      label: Relevant sanitized logs
+      description: Paste only the relevant log lines after removing credentials, tokens, personal paths, prompts and personal data. Do not attach chatsy-data.
       render: shell
 
   - type: textarea
     id: additional
     attributes:
-      label: Additional Context
-      description: Anything that gives us a better understanding of the problem you're experiencing
+      label: Additional context
+      description: Provider/model involved (no API keys), configuration relevant to the issue, recent updates, antivirus behavior, etc.

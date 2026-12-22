@@ -44,7 +44,9 @@ export const PROVIDER_SPECIFIC_SETTINGS_REGISTRY: Record<ProviderSpecificPlaceme
   beforeAuth: [
     {
       key: 'oauth',
-      when: ({ provider }) => isProviderSupportAuth(provider) || (provider.id === 'silicon' && hasApiKeys(provider)),
+      when: ({ provider }) =>
+        isProviderSupportAuth(provider) ||
+        ((provider.id === 'silicon' || provider.id === 'silicon-cn') && hasApiKeys(provider)),
       render: (providerId) => <ProviderOauth providerId={providerId} />
     },
     {

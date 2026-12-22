@@ -35,6 +35,7 @@ const {
     getUserAgent: vi.fn(() => 'CherryStudio/1.0 Electron/1.0 Browser/1.0'),
     setUserAgent: vi.fn(),
     setSpellCheckerEnabled: vi.fn(),
+    setSpellCheckerLanguages: vi.fn(),
     webRequest: { onBeforeSendHeaders: vi.fn() }
   },
   localSession: { setSpellCheckerEnabled: vi.fn(), removeListener: vi.fn() }

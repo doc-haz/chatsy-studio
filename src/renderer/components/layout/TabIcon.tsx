@@ -11,6 +11,7 @@ import { parseAppRouteUrl } from '@renderer/utils/appRouteUrl'
 import { MINI_APP_ROUTE_PREFIX } from '@renderer/utils/miniAppKeepAlive'
 import { cn } from '@renderer/utils/style'
 import { TAB_ICON_CLI_PREFIX, TAB_ICON_EMOJI_PREFIX } from '@renderer/utils/tabIcons'
+import { isChatsyAvatar } from '@shared/utils/chatsyAvatar'
 import { isCherryIpAvatar } from '@shared/utils/cherryIpAvatar'
 
 import type { Tab } from '../../hooks/tab'
@@ -45,16 +46,22 @@ export const TabIcon: FC<{ tab: Tab; size: number; className?: string }> = ({ ta
   if (icon) {
     // Per-entity emoji (chat assistant / agent avatar), stored as `emoji:<glyph>`.
     if (icon.startsWith(TAB_ICON_EMOJI_PREFIX)) {
+      const glyph = icon.slice(TAB_ICON_EMOJI_PREFIX.length)
+      if (isChatsyAvatar(glyph) || isCherryIpAvatar(glyph)) {
+        return <AvatarGlyph emoji={glyph} size={size} className={className} />
+      }
       return (
         <span
           aria-hidden="true"
           className={cn('shrink-0 select-none leading-none', className)}
           style={{ fontSize: size }}>
-          {icon.slice(TAB_ICON_EMOJI_PREFIX.length)}
+          {glyph}
         </span>
       )
     }
-    if (isCherryIpAvatar(icon)) return <AvatarGlyph emoji={icon} size={size} className={className} />
+    if (isChatsyAvatar(icon) || isCherryIpAvatar(icon)) {
+      return <AvatarGlyph emoji={icon} size={size} className={className} />
+    }
     if (getMiniAppsLogoRef(icon)) {
       return Logo ? (
         <Logo.Avatar size={size} shape={isMiniApp ? 'circle' : 'rounded'} className={cn('select-none', className)} />

@@ -265,7 +265,10 @@ export class PowerService extends BaseService {
       const shutdownHookWindow = new BrowserWindow({
         show: false,
         paintWhenInitiallyHidden: false,
-        skipTaskbar: true
+        skipTaskbar: true,
+        // No content is loaded, but keep Chromium's spellchecker disabled so startup
+        // never queues a dictionary download.
+        webPreferences: { spellcheck: false }
       })
       ElectronShutdownHandler.setWindowHandle(shutdownHookWindow.getNativeWindowHandle())
 
@@ -285,7 +288,7 @@ export class PowerService extends BaseService {
       // observes the event and does NOT hold the OS — this is what makes the Windows
       // path a real barrier, symmetric with preventDefault() on macOS/Linux. Must be
       // called after the listener is attached (the listener is what installs the hook).
-      ElectronShutdownHandler.blockShutdown('Cherry Studio is finishing background work')
+      ElectronShutdownHandler.blockShutdown('CHATSY STUDIO is finishing background work')
 
       this.registerDisposable(() => {
         if (!shutdownHookWindow.isDestroyed()) shutdownHookWindow.destroy()

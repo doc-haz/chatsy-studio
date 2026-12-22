@@ -149,18 +149,23 @@ describe('popup message OAuth flows', () => {
   })
 
   it.each([
-    ['charge', providerCharge],
-    ['bills', providerBills]
-  ] as const)('preserves the OAuth handler when %s opens in the system browser', async (_label, openPage) => {
-    const setKey = vi.fn()
-    await oauthWithAiOnly(setKey)
-    const oauthPopup = openedPopups[0]
+    ['charge', providerCharge, 'silicon'],
+    ['bills', providerBills, 'silicon'],
+    ['charge', providerCharge, 'silicon-cn'],
+    ['bills', providerBills, 'silicon-cn']
+  ] as const)(
+    'preserves the OAuth handler when %s opens for %s in the system browser',
+    async (_label, openPage, providerId) => {
+      const setKey = vi.fn()
+      await oauthWithAiOnly(setKey)
+      const oauthPopup = openedPopups[0]
 
-    await openPage('silicon')
-    dispatchPopupMessage(oauthPopup, 'https://maas.aiionly.com', [{ secretKey: 'stale-key' }])
+      await openPage(providerId)
+      dispatchPopupMessage(oauthPopup, 'https://maas.aiionly.com', [{ secretKey: 'stale-key' }])
 
-    await vi.waitFor(() => expect(setKey).toHaveBeenCalledWith('stale-key'))
-  })
+      await vi.waitFor(() => expect(setKey).toHaveBeenCalledWith('stale-key'))
+    }
+  )
 
   it('removes a handler when its popup closes', async () => {
     const setKey = vi.fn()
@@ -275,14 +280,16 @@ describe('provider websites', () => {
   })
 
   it.each([
-    ['charge', providerCharge, 'https://tokendance.space/credits'],
-    ['bills', providerBills, 'https://tokendance.space/activity/requests'],
-    ['charge', providerCharge, 'https://cloud.siliconflow.cn/expensebill'],
-    ['bills', providerBills, 'https://cloud.siliconflow.cn/bills']
+    ['charge', providerCharge, 'tokendance', 'https://tokendance.space/credits'],
+    ['bills', providerBills, 'tokendance', 'https://tokendance.space/activity/requests'],
+    ['charge', providerCharge, 'silicon', 'https://cloud.siliconflow.com/expensebill'],
+    ['bills', providerBills, 'silicon', 'https://cloud.siliconflow.com/bills'],
+    ['charge', providerCharge, 'silicon-cn', 'https://cloud.siliconflow.cn/expensebill'],
+    ['bills', providerBills, 'silicon-cn', 'https://cloud.siliconflow.cn/bills']
   ] as const)(
-    'opens provider %s externally instead of losing the existing browser session',
-    async (_name, open, url) => {
-      await open(url.includes('siliconflow') ? 'silicon' : 'tokendance')
+    'opens provider %s externally for %s instead of losing the existing browser session',
+    async (_name, open, providerId, url) => {
+      await open(providerId)
       expect(ipcApi.request).toHaveBeenCalledWith('system.shell.open_external_website', url)
     }
   )

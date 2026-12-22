@@ -28,7 +28,7 @@ import {
   CHERRYAI_DEFAULT_UNIQUE_MODEL_ID,
   CHERRYAI_PROVIDER_ID
 } from '@shared/data/presets/cherryai'
-import { createUniqueModelId, MODEL_CAPABILITY, ModelSchema } from '@shared/data/types/model'
+import { createUniqueModelId, MODALITY, MODEL_CAPABILITY, ModelSchema } from '@shared/data/types/model'
 
 const { notifyDataApiDataChangeMock } = vi.hoisted(() => ({ notifyDataApiDataChangeMock: vi.fn() }))
 vi.mock('@data/dataApiDataChange', () => ({ notifyDataApiDataChange: notifyDataApiDataChangeMock }))
@@ -1810,6 +1810,58 @@ describe('ModelService.list — registry enrichment', () => {
 
     expect(model.capabilities).toEqual([MODEL_CAPABILITY.FUNCTION_CALL])
     expect(model.capabilities).not.toContain(MODEL_CAPABILITY.REASONING)
+  })
+
+  it('stores API-detected preset capabilities as a delta and preserves manual overrides across catalog updates', async () => {
+    await dbh.db.insert(userProviderTable).values(providerRow('openai', 'OpenAI'))
+    const baseline = {
+      presetModel: {
+        id: 'gpt-4o',
+        name: 'GPT-4o',
+        capabilities: [MODEL_CAPABILITY.FUNCTION_CALL],
+        inputModalities: [MODALITY.TEXT]
+      },
+      registryOverride: null,
+      reasoningProfile: OPENAI_CHAT_REASONING_PROFILE
+    }
+
+    const [created] = modelService.create([
+      {
+        dto: {
+          providerId: 'openai',
+          modelId: 'gpt-4o',
+          capabilities: [MODEL_CAPABILITY.FUNCTION_CALL, MODEL_CAPABILITY.REASONING],
+          inputModalities: [MODALITY.TEXT, MODALITY.IMAGE]
+        },
+        registryData: baseline
+      }
+    ])
+    expect(created.capabilities).toEqual([MODEL_CAPABILITY.FUNCTION_CALL, MODEL_CAPABILITY.REASONING])
+    expect(created.inputModalities).toEqual([MODALITY.TEXT, MODALITY.IMAGE])
+
+    const stored = dbh.db.select().from(userModelTable).get()!
+    expect(stored.capabilities).toEqual([MODEL_CAPABILITY.FUNCTION_CALL, MODEL_CAPABILITY.REASONING])
+    expect(stored.inputModalities).toEqual([MODALITY.TEXT, MODALITY.IMAGE])
+
+    // A later catalog update adds a new capability; the stored detected/manual
+    // delta remains authoritative while untouched rows can inherit catalog fields.
+    resolveModelMock.mockReturnValue({
+      presetModel: {
+        ...baseline.presetModel,
+        capabilities: [MODEL_CAPABILITY.FUNCTION_CALL, MODEL_CAPABILITY.REASONING, MODEL_CAPABILITY.IMAGE_RECOGNITION],
+        inputModalities: [MODALITY.TEXT, MODALITY.IMAGE, MODALITY.AUDIO]
+      },
+      registryOverride: null,
+      reasoningProfile: OPENAI_CHAT_REASONING_PROFILE
+    })
+    const [afterCatalogUpdate] = modelService.list({ providerId: 'openai' })
+    expect(afterCatalogUpdate.capabilities).toEqual([MODEL_CAPABILITY.FUNCTION_CALL, MODEL_CAPABILITY.REASONING])
+    expect(afterCatalogUpdate.inputModalities).toEqual([MODALITY.TEXT, MODALITY.IMAGE])
+
+    modelService.update('openai', 'gpt-4o', { capabilities: [MODEL_CAPABILITY.FUNCTION_CALL] })
+    const [afterManualUpdate] = modelService.list({ providerId: 'openai' })
+    expect(afterManualUpdate.capabilities).toEqual([MODEL_CAPABILITY.FUNCTION_CALL])
+    expect(afterManualUpdate.inputModalities).toEqual([MODALITY.TEXT, MODALITY.IMAGE])
   })
 })
 

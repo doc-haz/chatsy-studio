@@ -69,6 +69,22 @@ describe('withSseKeepaliveFilter', () => {
     expect(await filter(wrapped + suffix)).toBe(wrapped + suffix)
   })
 
+  it('preserves multibyte Unicode split across every byte of an SSE stream without marking it rewritten', async () => {
+    const text =
+      'El médico realizó una valoración clínica. La canción del niño tenía emoción. ¡Qué magnífico día! ¿Cómo estás? ÁÉÍÓÚ áéíóú Ññ Üü. 日本語 中文 한국어 🚀🧠'
+    const stream = `data: ${JSON.stringify({ choices: [{ delta: { content: text } }] })}\n\ndata: [DONE]\n\n`
+    const bytes = encoder.encode(stream)
+    const response = await withSseKeepaliveFilter(
+      async () => new Response(byteSplit(stream), { headers: { ...headers, 'content-length': String(bytes.length) } })
+    )(url)
+    const meta = getSseKeepaliveResponseMeta(response)
+    const output = await response.text()
+    expect(output).toBe(stream)
+    const firstData = output.slice('data: '.length, output.indexOf('\n'))
+    expect(JSON.parse(firstData).choices[0].delta.content).toBe(text)
+    expect(meta?.wasBodyRewritten()).toBe(false)
+  })
+
   it('forwards the request and preserves only valid response metadata', async () => {
     const init = { signal: new AbortController().signal, [HTTP_TRACE_FINAL_BODY_SLOT]: {} }
     const input = new URL(url)

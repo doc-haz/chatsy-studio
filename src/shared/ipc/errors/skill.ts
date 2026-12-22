@@ -8,5 +8,7 @@ export const skillErrorCodes = {
   /** The checked remote/local revision no longer matches the apply request. */
   REMOTE_STALE: 'SKILL_REMOTE_STALE',
   /** Applying without an explicit overwrite would discard local maintenance. */
-  REMOTE_LOCAL_CHANGES: 'SKILL_REMOTE_LOCAL_CHANGES'
+  REMOTE_LOCAL_CHANGES: 'SKILL_REMOTE_LOCAL_CHANGES',
+  /** Optional remote catalogs require explicit user consent in preferences. */
+  REMOTE_CATALOG_CONSENT_REQUIRED: 'SKILL_REMOTE_CATALOG_CONSENT_REQUIRED'
 } as const

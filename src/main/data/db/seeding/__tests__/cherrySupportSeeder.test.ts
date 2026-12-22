@@ -6,12 +6,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { agentTable } from '@data/db/schemas/agent'
 import { agentSessionTable } from '@data/db/schemas/agentSession'
 import { agentWorkspaceTable } from '@data/db/schemas/agentWorkspace'
-import { CherryAiDefaultModelSeeder } from '@data/db/seeding/seeders/cherryaiDefaultModelSeeder'
+import { userModelTable } from '@data/db/schemas/userModel'
+import { userProviderTable } from '@data/db/schemas/userProvider'
 import { CherryAssistantSeeder } from '@data/db/seeding/seeders/cherryAssistantSeeder'
 import { CherrySupportSeeder } from '@data/db/seeding/seeders/cherrySupportSeeder'
+import { generateOrderKeyBetween } from '@data/services/utils/orderKey'
 import { BUILTIN_AGENT_ROLE, CHERRY_SUPPORT_AGENT_ID } from '@shared/ai/builtinAgent'
 import { AGENT_WORKSPACE_TYPE } from '@shared/data/api/schemas/agentWorkspaces'
-import { CHERRYAI_DEFAULT_UNIQUE_MODEL_ID } from '@shared/data/presets/cherryai'
+
+const TEST_COPIED_MODEL_ID = 'openai::gpt-4o'
 
 function builtinAgents(db: ReturnType<typeof setupTestDatabase>['db'], role: string) {
   return db
@@ -29,14 +32,28 @@ describe('CherrySupportSeeder', () => {
   })
 
   it('creates Cherry Support beside Cherry Assistant with a system session and copied model', () => {
-    new CherryAiDefaultModelSeeder().run(dbh.db)
+    dbh.db
+      .insert(userProviderTable)
+      .values({
+        providerId: 'openai',
+        name: 'OpenAI',
+        isEnabled: true,
+        orderKey: generateOrderKeyBetween(null, null)
+      })
+      .run()
+    dbh.db
+      .insert(userModelTable)
+      .values({
+        id: TEST_COPIED_MODEL_ID,
+        providerId: 'openai',
+        modelId: 'gpt-4o',
+        presetModelId: 'gpt-4o',
+        orderKey: generateOrderKeyBetween(null, null)
+      })
+      .run()
     new CherryAssistantSeeder().run(dbh.db)
     const [assistant] = builtinAgents(dbh.db, BUILTIN_AGENT_ROLE.ASSISTANT)
-    dbh.db
-      .update(agentTable)
-      .set({ model: CHERRYAI_DEFAULT_UNIQUE_MODEL_ID })
-      .where(eq(agentTable.id, assistant.id))
-      .run()
+    dbh.db.update(agentTable).set({ model: TEST_COPIED_MODEL_ID }).where(eq(agentTable.id, assistant.id)).run()
 
     new CherrySupportSeeder().run(dbh.db)
 
@@ -44,7 +61,7 @@ describe('CherrySupportSeeder', () => {
     expect(support).toMatchObject({
       id: CHERRY_SUPPORT_AGENT_ID,
       type: 'pi-durable',
-      model: CHERRYAI_DEFAULT_UNIQUE_MODEL_ID
+      model: TEST_COPIED_MODEL_ID
     })
     expect(support.configuration).toMatchObject({
       builtin_role: BUILTIN_AGENT_ROLE.SUPPORT,
@@ -77,7 +94,7 @@ describe('CherrySupportSeeder', () => {
     dbh.db.update(agentTable).set({ name: 'Cherry 支持' }).where(eq(agentTable.id, CHERRY_SUPPORT_AGENT_ID)).run()
 
     new CherrySupportSeeder().run(dbh.db)
-    expect(builtinAgents(dbh.db, BUILTIN_AGENT_ROLE.SUPPORT)[0].name).toBe('产品反馈')
+    expect(builtinAgents(dbh.db, BUILTIN_AGENT_ROLE.SUPPORT)[0].name).toBe('CHATSY Support')
 
     dbh.db.update(agentTable).set({ name: '我的反馈助手' }).where(eq(agentTable.id, CHERRY_SUPPORT_AGENT_ID)).run()
     new CherrySupportSeeder().run(dbh.db)

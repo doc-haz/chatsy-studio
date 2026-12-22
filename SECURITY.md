@@ -1,64 +1,95 @@
-# Security Policy
+# CHATSY STUDIO — Security Policy (v0.2.2)
 
-## 📢 Reporting a Vulnerability
+This is the root security policy for CHATSY STUDIO. Technical controls, threat notes and residual
+risks are documented in [docs/chatsy/SECURITY.md](docs/chatsy/SECURITY.md); validation evidence and
+pending items are in [docs/chatsy/PORTABLE_VALIDATION.md](docs/chatsy/PORTABLE_VALIDATION.md) and
+[docs/chatsy/RELEASE_V022.md](docs/chatsy/RELEASE_V022.md). For the upstream intelligence review,
+see [docs/chatsy/UPSTREAM_AUDIT_001.md](docs/chatsy/UPSTREAM_AUDIT_001.md).
 
-At Cherry Studio, we take security seriously and appreciate your efforts to responsibly disclose vulnerabilities. If you discover a security issue, please report it as soon as possible.
+## Supported versions
 
-**Please do not create public issues for security-related reports.**
+| Version | Status |
+|---|---|
+| `0.2.2` (portable Windows x64 candidate) | Consolidated candidate supported for owner validation, audit and controlled internal use; **not a public release** |
+| `0.2.1` (historical) | No active support; ZIP and checksums preserved unmodified in `dist/` |
+| `0.2.0` (historical) | No active support; ZIP and checksums preserved unmodified in `dist/` |
+| `0.1.x` (historical) | No support; v0.1.2 artifacts preserved for reference in `dist/` |
+| Linux x64 | No real validation (C-01); support is not claimed |
 
-- To report a security issue, please use the GitHub Security Advisories tab to "[Open a draft security advisory](https://github.com/CherryHQ/cherry-studio/security/advisories/new)".
-- Include a detailed description of the issue, steps to reproduce, potential impact, and any possible mitigations.
-- If applicable, please also attach proof-of-concept code or screenshots.
+Windows x64 artifacts are **not Authenticode-signed** (`NotSigned`, A-02 open). Before running any
+ZIP or executable, verify SHA-256 and SHA-512 against the release checksum files
+`SHA256SUMS-0.2.2.txt` and `SHA512SUMS-0.2.2.txt`, plus the internal `SHA256SUMS.txt` (1,400 entries).
+The verified v0.2.2 ZIP is 449,380,456 bytes; its hashes are recorded in
+[docs/chatsy/RELEASE_V022.md](docs/chatsy/RELEASE_V022.md).
 
-We will acknowledge your report within **72 hours** and provide a status update as we investigate.
+## How to report a vulnerability
 
----
+- **Do not** open public issues with exploitable details and never attach credentials, personal data,
+  unreviewed logs or `chatsy-data` profiles.
+- Use the repository's private security channel:
+  `https://github.com/doc-haz/chatsy-studio/security/advisories/new` (GitHub Security Advisories). If
+  the repository is not accessible to you, contact the project owner through the usual private
+  channel.
+- Include the version (`0.2.2`), artifact filename and hash, reproduction steps, impact and sanitized
+  evidence. No formal SLA is offered while the project is an internal candidate; receipt will be
+  acknowledged and coordinated disclosure arranged.
+- Scope: CHATSY STUDIO code, portable architecture, credential vault, packaging, workflows and
+  documentation. For vulnerabilities in third-party providers or upstream Cherry Studio, report them
+  to the respective owner; if an upstream issue also affects CHATSY STUDIO, report it privately here
+  while preserving upstream attribution.
 
-## 🔒 Supported Versions
+## Security model and important limits
 
-We aim to support the latest released version and one previous minor release.
+- **Credentials:** the master-password encrypted vault (authenticated AES-256-GCM with scrypt,
+  `N=32768, r=8, p=1`, 64 MiB memory bound) encrypts provider credentials, MCP OAuth tokens,
+  local-agent credentials, Copilot token, remote-access identity, plugin secrets and explicitly
+  sensitive preferences in packaged builds. It **does not encrypt** conversations, attachments,
+  notes, knowledge bases, logs or the full SQLite database. A forgotten master password without an
+  exported encrypted backup cannot be recovered. See [docs/chatsy/CREDENTIAL_VAULT.md](docs/chatsy/CREDENTIAL_VAULT.md).
+- **Network and privacy:** no telemetry (`CHATSY_TELEMETRY_ENABLED = false`), no automatic update
+  checks in portable mode, no Cherry Cloud/CherryAI and no remote error uploads. Remote extension/
+  marketplace catalogs are off by default and require explicit consent with a destination list and
+  manual load; configured providers and optional user-enabled features can use the network. See
+  [PRIVACY.md](PRIVACY.md) / [PRIVACY.en.md](PRIVACY.en.md).
+- **Portable:** the official Windows x64 distribution is a ZIP with `win-unpacked`, no NSIS/SFX
+  installer, no Windows Registry entries, no administrator rights and no automatic updates. Data
+  lives in `chatsy-data/` next to the executable; ensure write permissions and at least 64 MiB free.
+  See [docs/chatsy/PORTABLE_ARCHITECTURE.md](docs/chatsy/PORTABLE_ARCHITECTURE.md).
+- **Logging caveat (R-01):** file logs redact sensitive key names, but free-text credential masking
+  (API keys, Bearer/Basic tokens, JWT, PEM) is **not yet hardened** in `LoggerService`; the upstream
+  PR #29003 approach plus QA issues #29176/#29175/#29177 were audited in
+  [docs/chatsy/UPSTREAM_AUDIT_001.md](docs/chatsy/UPSTREAM_AUDIT_001.md) as an adaptation
+  recommendation. Treat local logs and diagnostics as potentially sensitive and review them before
+  sharing. Do not attach raw logs containing secrets.
+- **Antivirus / Norton:** do not disable Norton or create exclusions automatically. The older
+  `IDP.HELU.PSD11` detection on the 0.1.2 SFX is documented in
+  [docs/chatsy/NORTON_DETECTIONS.md](docs/chatsy/NORTON_DETECTIONS.md). If Norton blocks the v0.2.2
+  ZIP or executable, stop, keep protection enabled and document the case as `BLOCKED`.
+- **Residual risks:** Unified Gateway open CORS, unknown deep-link broadcast, client secrets in the
+  renderer for some OAuth flows, inherited upstream dependencies, local backups unencrypted by
+  default and missing Authenticode signature. See [docs/chatsy/SECURITY.md](docs/chatsy/SECURITY.md).
+  Audit 001 additionally recommends owner decisions on mandatory SHA-256 for binary agent installs
+  (R-02), dangling persistence references (R-03), local-model download fallback (R-04) and open
+  upstream PRs (#28796/R-05, #29099/R-06); none were implemented in MISSION 013.
+- **Portable update v0.2.2:** data stays in `chatsy-data/`. The verified manual safe-update procedure
+  (close app, rollback copy, hash verification, fresh extraction and copying `chatsy-data/` or
+  replacing app files without deleting data) is documented in
+  [docs/chatsy/PORTABLE_UPDATE_GUIDE.md](docs/chatsy/PORTABLE_UPDATE_GUIDE.md) and
+  [docs/chatsy/RELEASE_V022.md](docs/chatsy/RELEASE_V022.md). Evidence includes 99/99 assertions, 3
+  launches and 271 `chatsy-data` files preserved byte-identical on 0.2.1 → 0.2.2. The Native Updater
+  is specified in [docs/chatsy/NATIVE_UPDATER_SPEC.md](docs/chatsy/NATIVE_UPDATER_SPEC.md) but remains
+  disabled (`CHATSY_APP_UPDATES_ENABLED = false`).
+- **CI/CD security:** the four CHATSY workflows integrated locally use least-privilege permissions,
+  SHA-pinned actions, protected environments and Draft-only/manual publication; they are not active.
+  The 25 inherited upstream workflows must be disabled/archived before any remote push; see
+  [docs/chatsy/WORKFLOW_AUDIT_NOVA.md](docs/chatsy/WORKFLOW_AUDIT_NOVA.md) and
+  [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md).
 
-| Version         | Supported        |
-| --------------- | ---------------- |
-| Latest (`main`) | ✅ Supported     |
-| Previous minor  | ✅ Supported     |
-| Older versions  | ❌ Not supported |
+## Disclosure and attribution
 
-If you are using an unsupported version, we strongly recommend updating to the latest release to receive security fixes.
-
----
-
-## 💡 Security Measures
-
-Cherry Studio integrates several security best practices, including:
-
-- Strict dependency updates and regular vulnerability scanning.
-- TypeScript strict mode and linting to reduce potential injection or runtime issues.
-- Enforced code formatting and pre-commit hooks.
-- Internal security reviews before releases.
-- Dedicated MCP (Model Context Protocol) safeguards for model interactions and data privacy.
-
----
-
-## 🛡️ Disclosure Policy
-
-- We follow a **coordinated disclosure** approach.
-- We will not publicly disclose vulnerabilities until a fix has been developed and released.
-- Credit will be given to researchers who responsibly disclose vulnerabilities, if requested.
-
----
-
-## 🤝 Acknowledgements
-
-We greatly appreciate contributions from the security community and strive to recognize all researchers who help keep Cherry Studio safe.
-
----
-
-## 🌟 Questions?
-
-For any security-related questions not involving vulnerabilities, please reach out to:  
-**security@cherry-ai.com**
-
----
-
-Thank you for helping keep Cherry Studio and its users secure!
+Coordinated disclosure is followed: details are not published before a fix/mitigation exists.
+CHATSY STUDIO is an independent derivative based on Cherry Studio 2.2.8 under `AGPL-3.0-or-later`;
+third-party attributions and licenses are preserved in [LICENSE](LICENSE),
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), [LICENSES.md](LICENSES.md),
+[docs/chatsy/IDENTITY.md](docs/chatsy/IDENTITY.md) and the packaged notices. Formal legal review
+(N-07) remains pending.

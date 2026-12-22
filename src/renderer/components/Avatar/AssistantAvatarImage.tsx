@@ -1,8 +1,10 @@
 import { isValidElement, type ReactNode, useState } from 'react'
 
 import { EmojiIcon } from '@cherrystudio/ui'
+import { parseChatsyAvatarToken, type ChatsyAvatarId } from '@shared/utils/chatsyAvatar'
 import { parseCherryIpAvatarSpec } from '@shared/utils/cherryIpAvatar'
 
+import { ChatsyAvatar } from './ChatsyAvatar'
 import { CherryIpAvatar, type CherryIpState } from './CherryIpAvatar'
 
 function extractCherryPresetFromFallback(fallback: ReactNode) {
@@ -14,8 +16,19 @@ function extractCherryPresetFromFallback(fallback: ReactNode) {
   return undefined
 }
 
+function extractChatsyAvatarFromFallback(fallback: ReactNode): ChatsyAvatarId | undefined {
+  if (typeof fallback === 'string') return parseChatsyAvatarToken(fallback)
+  if (!isValidElement(fallback)) return undefined
+  const props = fallback.props as { emoji?: unknown; children?: unknown } | undefined
+  if (typeof props?.emoji === 'string') return parseChatsyAvatarToken(props.emoji)
+  if (typeof props?.children === 'string') return parseChatsyAvatarToken(props.children)
+  return undefined
+}
+
 /** Compact icons stay still in tabs, menus and notifications. */
 export function AvatarGlyph({ emoji, size, className }: { emoji: string; size: number; className?: string }) {
+  const chatsyId = parseChatsyAvatarToken(emoji)
+  if (chatsyId) return <ChatsyAvatar id={chatsyId} size={size} className={className} />
   const spec = parseCherryIpAvatarSpec(emoji)
   return spec ? (
     <CherryIpAvatar {...spec} size={size} animated={false} className={className} />
@@ -42,6 +55,11 @@ export function AssistantAvatarImage({
   animated?: boolean
 }) {
   const [failedSrc, setFailedSrc] = useState<string>()
+
+  const chatsyId = parseChatsyAvatarToken(src) ?? extractChatsyAvatarFromFallback(fallback)
+  if (chatsyId) {
+    return <ChatsyAvatar id={chatsyId} size={size ?? '100%'} className={className} />
+  }
 
   const srcSpec = parseCherryIpAvatarSpec(src)
   if (src && !srcSpec && src !== failedSrc) {

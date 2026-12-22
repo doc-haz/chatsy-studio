@@ -3,6 +3,9 @@ import type * as NodePathModule from 'node:path'
 import { createMockApplication } from '@test-mocks/main/application'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+// oxlint-disable-next-line native-platform/explicit-tags -- These cases assert POSIX directory fsync ordering/failures.
+const itPosix = it.skipIf(process.platform === 'win32')
+
 // The in-memory filesystem exercises the reset marker protocol without disk I/O.
 
 const USER_DATA = '/mock/home/appdata/CherryStudio'
@@ -430,8 +433,7 @@ describe('runDataReset', () => {
     expect(fsCtl.commits).toEqual([])
   })
 
-  it('fsyncs the marker parent directory after each marker rename and unlink on POSIX', async () => {
-    if (process.platform === 'win32') return
+  itPosix('fsyncs the marker parent directory after each marker rename and unlink on POSIX', async () => {
     stubAll(pendingMarker())
     await runReset()
 
@@ -618,8 +620,7 @@ describe('runDataReset', () => {
     expect(applicationMock.forceExit).not.toHaveBeenCalled()
   })
 
-  it('quits after a clean wipe when the completion record cannot be durably committed', async () => {
-    if (process.platform === 'win32') return
+  itPosix('quits after a clean wipe when the completion record cannot be durably committed', async () => {
     stubAll(pendingMarker())
     fsCtl.failDirectorySync = true
     fsCtl.directorySyncFailuresToSkip = 1
@@ -631,8 +632,7 @@ describe('runDataReset', () => {
     expect(applicationMock.relaunch).not.toHaveBeenCalled()
   })
 
-  it('relaunches after a clean wipe even when the marker unlink cannot be proven durable', async () => {
-    if (process.platform === 'win32') return
+  itPosix('relaunches after a clean wipe even when the marker unlink cannot be proven durable', async () => {
     stubAll(pendingMarker())
     fsCtl.failDirectorySync = true
     fsCtl.directorySyncFailuresToSkip = 2
@@ -665,8 +665,7 @@ describe('runDataReset', () => {
     expect(applicationMock.forceExit).not.toHaveBeenCalled()
   })
 
-  it('fails closed across boots until the completed record is proven durable', async () => {
-    if (process.platform === 'win32') return
+  itPosix('fails closed across boots until the completed record is proven durable', async () => {
     stubAll(pendingMarker())
     // First boot
     fsCtl.failDirectorySync = true
@@ -825,19 +824,21 @@ describe('requestDataReset', () => {
     expect(applicationMock.relaunch).not.toHaveBeenCalled()
   })
 
-  it('uses the guarded graceful relaunch when the marker rename commits but its directory fsync fails', async () => {
-    if (process.platform === 'win32') return
-    stubAll(null)
-    fsCtl.failDirectorySync = true
+  itPosix(
+    'uses the guarded graceful relaunch when the marker rename commits but its directory fsync fails',
+    async () => {
+      stubAll(null)
+      fsCtl.failDirectorySync = true
 
-    await expect(requestReset()).resolves.toBeUndefined()
+      await expect(requestReset()).resolves.toBeUndefined()
 
-    expect(fsCtl.commits).toHaveLength(1)
-    expect(markerExists()).toBe(true)
-    expect(applicationMock.shutdown).toHaveBeenCalledTimes(1)
-    expect(applicationMock.relaunch).toHaveBeenCalledTimes(1)
-    expect(applicationMock.forceExit).not.toHaveBeenCalled()
-  })
+      expect(fsCtl.commits).toHaveLength(1)
+      expect(markerExists()).toBe(true)
+      expect(applicationMock.shutdown).toHaveBeenCalledTimes(1)
+      expect(applicationMock.relaunch).toHaveBeenCalledTimes(1)
+      expect(applicationMock.forceExit).not.toHaveBeenCalled()
+    }
+  )
 
   it('clears both Chromium sessions after the marker is durable and before shutdown', async () => {
     stubAll(null)

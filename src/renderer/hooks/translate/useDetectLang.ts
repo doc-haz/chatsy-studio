@@ -98,7 +98,7 @@ export const detectLanguageByFranc = (inputText: string): TranslateLangCode => {
     kor: BUILTIN_LANGUAGE.koKR.langCode,
     rus: BUILTIN_LANGUAGE.ruRU.langCode,
     ara: BUILTIN_LANGUAGE.arSA.langCode,
-    spa: BUILTIN_LANGUAGE.esES.langCode,
+    spa: BUILTIN_LANGUAGE.esMX.langCode,
     fra: BUILTIN_LANGUAGE.frFR.langCode,
     deu: BUILTIN_LANGUAGE.deDE.langCode,
     ita: BUILTIN_LANGUAGE.itIT.langCode,

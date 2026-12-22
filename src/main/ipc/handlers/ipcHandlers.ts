@@ -19,6 +19,7 @@ import { commandHandlers } from './command'
 import { computerUseHandlers } from './computerUse'
 import { conversationImportHandlers } from './conversationImport'
 import { copilotHandlers } from './copilot'
+import { credentialVaultHandlers } from './credentialVault'
 import { deepSeekHarnessHandlers } from './deepSeekHarness'
 import { diagnosticsHandlers } from './diagnostics'
 import { doctorHandlers } from './doctor'
@@ -90,6 +91,7 @@ export const ipcHandlers: IpcHandlersFor<IpcRequestSchemas> = {
   ...conversationImportHandlers,
   ...computerUseHandlers,
   ...copilotHandlers,
+  ...credentialVaultHandlers,
   ...deepSeekHarnessHandlers,
   ...diagnosticsHandlers,
   ...doctorHandlers,

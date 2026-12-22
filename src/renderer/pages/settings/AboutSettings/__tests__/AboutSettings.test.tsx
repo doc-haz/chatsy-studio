@@ -27,7 +27,8 @@ vi.mock('@renderer/components/doctor', () => ({
 }))
 
 vi.mock('@renderer/ipc', () => ({
-  ipcApi: { request: mocks.request }
+  ipcApi: { request: mocks.request },
+  useIpcOn: vi.fn()
 }))
 
 vi.mock('@tanstack/react-router', () => ({
@@ -94,7 +95,7 @@ vi.mock('@renderer/components/icons/LogoAvatar', () => ({
 
 import { AboutSettings } from '..'
 
-const REPOSITORY_URL = 'https://github.com/CherryHQ/cherry-studio'
+const REPOSITORY_URL = 'https://github.com/doc-haz/chatsy-studio'
 
 afterEach(() => {
   cleanup()
@@ -159,6 +160,89 @@ describe('AboutSettings diagnostics entry', () => {
     expect(screen.getByRole('heading', { name: 'settings.about.feedback.dialog.title' })).toBeVisible()
     expect(screen.getByRole('button', { name: /Contact/ })).toBeVisible()
     expect(mocks.showDoctor).not.toHaveBeenCalled()
+  })
+})
+
+describe('AboutSettings native updater panel', () => {
+  const baseState = {
+    schemaVersion: 1,
+    enabled: true,
+    currentVersion: '0.3.0',
+    platform: 'windows',
+    arch: 'x64',
+    channel: 'stable',
+    autoCheck: false,
+    phase: 'available',
+    release: {
+      version: '0.4.0-dev.1',
+      channel: 'dev',
+      releasedAt: '2026-12-20T12:00:00.000Z',
+      size: 1024,
+      sha256: 'a'.repeat(64),
+      sha512: 'b'.repeat(128),
+      requiresDataBackup: true,
+      assetName: 'CHATSY-STUDIO-0.4.0-dev.1-win-x64-portable.zip',
+      platform: 'windows',
+      arch: 'x64',
+      kind: 'portable-zip',
+      authenticode: 'unsigned',
+      manifestKeyId: 'chatsy-dev-test',
+      descriptorKeyId: 'chatsy-dev-test'
+    },
+    downloadProgress: null,
+    stagedVersion: null,
+    pendingTransaction: null,
+    recoveryRequired: false,
+    lastError: null,
+    lastCheckedAt: '2026-12-20T12:00:00.000Z',
+    statusMessage: null
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mocks.search = {}
+  })
+
+  it('shows disabled state without exposing download/install actions', async () => {
+    mocks.request.mockImplementation(async (route: string) => {
+      if (route === 'app.get_info') return { isPortable: true, version: '0.3.0' }
+      if (route === 'app.updater.native.state') {
+        return { ...baseState, enabled: false, phase: 'idle', release: null }
+      }
+      return undefined
+    })
+    await renderAboutSettings()
+    await waitFor(() => expect(mocks.request).toHaveBeenCalledWith('app.updater.native.state'))
+    expect(screen.getByText('settings.about.nativeUpdater.disabled')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'settings.about.nativeUpdater.download' })).not.toBeInTheDocument()
+  })
+
+  it('shows release details, requires confirmation to change channel and triggers check', async () => {
+    const confirm = vi.fn(() => true)
+    vi.stubGlobal('confirm', confirm)
+    mocks.request.mockImplementation(async (route: string) => {
+      if (route === 'app.get_info') return { isPortable: true, version: '0.3.0' }
+      if (route === 'app.updater.native.state') return baseState
+      if (route === 'app.updater.native.check') return baseState
+      if (route === 'app.updater.native.channel.set') {
+        return { ...baseState, channel: 'beta', release: null, phase: 'idle' }
+      }
+      return undefined
+    })
+    const user = userEvent.setup()
+    await renderAboutSettings()
+    await waitFor(() => expect(screen.getByText(/settings\.about\.nativeUpdater\.signature\.unsigned/)).toBeVisible())
+    expect(screen.getByText('settings.about.nativeUpdater.available — v0.4.0-dev.1 (dev)')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'settings.about.nativeUpdater.channel.beta' }))
+    await waitFor(() =>
+      expect(mocks.request).toHaveBeenCalledWith('app.updater.native.channel.set', {
+        channel: 'beta',
+        confirm: true
+      })
+    )
+    expect(confirm).toHaveBeenCalledWith('settings.about.nativeUpdater.channel.confirm')
+    await user.click(screen.getByRole('button', { name: 'settings.about.nativeUpdater.check' }))
+    await waitFor(() => expect(mocks.request).toHaveBeenCalledWith('app.updater.native.check'))
   })
 })
 
@@ -264,75 +348,17 @@ describe('AboutSettings repository entry', () => {
     expect(mocks.request).toHaveBeenCalledWith('system.shell.open_external_website', REPOSITORY_URL)
   })
 
-  it('uses the same Japanese Enterprise name for the adjacent edition links', async () => {
-    const previousLanguage = i18n.language
-    try {
-      await i18n.changeLanguage('ja-JP')
-      mocks.useRealI18n = true
-      const user = userEvent.setup()
-      await renderAboutSettings()
+  it('opens CHATSY STUDIO documentation and does not expose CherryHQ enterprise links', async () => {
+    const user = userEvent.setup()
+    await renderAboutSettings()
 
-      const enterprise = screen.getByRole('button', { name: 'エンタープライズ' })
-      expect(enterprise).toBeVisible()
-      const buttons = screen.getAllByRole('button')
-      const comparison = buttons[buttons.indexOf(enterprise) + 1]
-      expect(comparison).toBeVisible()
-      expect(comparison).toHaveTextContent('エンタープライズ')
-      expect(comparison).not.toHaveTextContent(/\bEnterprise\b/i)
-
-      await user.click(comparison)
-      expect(mocks.request).toHaveBeenLastCalledWith(
-        'system.shell.open_external_website',
-        'https://cherryai.com/docs/en/contact-us/editions-comparison/'
-      )
-    } finally {
-      await i18n.changeLanguage(previousLanguage)
-    }
+    expect(screen.queryByRole('button', { name: 'settings.about.enterprise.title' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'settings.about.editions.title' })).not.toBeInTheDocument()
+    const docsButton = screen.getByRole('button', { name: 'docs.title' })
+    await user.click(docsButton)
+    expect(mocks.request).toHaveBeenLastCalledWith(
+      'system.shell.open_external_website',
+      'https://github.com/doc-haz/chatsy-studio/tree/main/docs/chatsy'
+    )
   })
-
-  it.each([
-    [
-      'zh-CN',
-      'https://cherryai.com.cn',
-      'https://enterprise.cherry-ai.com',
-      'https://cherryai.com.cn/docs/zh-cn/contact-us/editions-comparison/'
-    ],
-    [
-      'zh-TW',
-      'https://cherryai.com.cn',
-      'https://enterprise.cherry-ai.com',
-      'https://cherryai.com.cn/docs/zh-cn/contact-us/editions-comparison/'
-    ],
-    [
-      'en-US',
-      'https://cherryai.com',
-      'https://enterprise.cherryai.com/',
-      'https://cherryai.com/docs/en/contact-us/editions-comparison/'
-    ],
-    [
-      'ja-JP',
-      'https://cherryai.com',
-      'https://enterprise.cherryai.com/',
-      'https://cherryai.com/docs/en/contact-us/editions-comparison/'
-    ]
-  ])(
-    'opens the language-specific official and enterprise websites for %s',
-    async (language, officialUrl, enterpriseUrl, comparisonUrl) => {
-      const previousLanguage = i18n.language
-      await i18n.changeLanguage(language)
-      try {
-        const user = userEvent.setup()
-        await renderAboutSettings()
-
-        await user.click(screen.getByRole('button', { name: 'settings.about.website.title' }))
-        expect(mocks.request).toHaveBeenLastCalledWith('system.shell.open_external_website', officialUrl)
-        await user.click(screen.getByRole('button', { name: 'settings.about.enterprise.title' }))
-        expect(mocks.request).toHaveBeenLastCalledWith('system.shell.open_external_website', enterpriseUrl)
-        await user.click(screen.getByRole('button', { name: 'settings.about.editions.title' }))
-        expect(mocks.request).toHaveBeenLastCalledWith('system.shell.open_external_website', comparisonUrl)
-      } finally {
-        await i18n.changeLanguage(previousLanguage)
-      }
-    }
-  )
 })

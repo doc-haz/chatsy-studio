@@ -35,6 +35,16 @@ function uniqueById(models: Model[]): Model[] {
   return Array.from(result.values())
 }
 
+function mergeFetchedWithLocal(fetched: Model, local: Model | undefined): Model {
+  if (!local) return fetched
+  const merged: Model = { ...fetched }
+  if (Array.isArray(local.capabilities)) merged.capabilities = [...local.capabilities]
+  if (local.inputModalities !== undefined) merged.inputModalities = [...local.inputModalities]
+  if (local.outputModalities !== undefined) merged.outputModalities = [...local.outputModalities]
+  if (local.presetModelId !== undefined) merged.presetModelId = local.presetModelId
+  return merged
+}
+
 interface ProviderModelLoadResult {
   models: Model[]
   error: unknown | null
@@ -91,7 +101,16 @@ export function useProviderModelPullReconcile(providerId: string) {
     { refresh: ['/models'] }
   )
 
-  const allModels = useMemo(() => uniqueById([...fetchedModels, ...models]), [fetchedModels, models])
+  // Existing local rows keep their (possibly manual) capability/modal metadata in
+  // the drawer when a resync returns the same model IDs; fetched-only models are appended.
+  // Endpoint types still follow the current discovery so routing metadata stays fresh.
+  const allModels = useMemo(() => {
+    const localById = new Map(models.map((model) => [model.id, model]))
+    return uniqueById([
+      ...fetchedModels.map((model) => mergeFetchedWithLocal(model, localById.get(model.id))),
+      ...models
+    ])
+  }, [fetchedModels, models])
   const remoteModelIds = useMemo(() => new Set(fetchedModels.map((model) => model.id)), [fetchedModels])
   const defaultModelIds = useMemo(
     () =>

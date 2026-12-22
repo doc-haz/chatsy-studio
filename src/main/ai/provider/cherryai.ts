@@ -6,17 +6,6 @@
  */
 import { createHash, createHmac, randomUUID } from 'node:crypto'
 
-const CLIENT_SECRET = import.meta.env.MAIN_VITE_CHERRYAI_CLIENT_SECRET
-const CLIENT_ID = 'cherry-studio'
-const CLIENT_SECRET_SUFFIX = 'GvI6I5ZrEHcGOWjO5AKhJKGmnwwGfM62XKpWqkjhvzRU2NZIinM77aTGIqhqys0g'
-
-function getClientSecret(): string {
-  if (!CLIENT_SECRET) {
-    throw new Error('CherryAI client secret is not configured')
-  }
-  return CLIENT_SECRET + '.' + CLIENT_SECRET_SUFFIX
-}
-
 function requireClientSecret(clientSecret: string): string {
   if (!clientSecret) {
     throw new Error('CherryAI client secret is not configured')
@@ -60,8 +49,11 @@ export class SignatureClient {
   private clientSecret: string
 
   constructor(clientId?: string, clientSecret?: string) {
-    this.clientId = clientId || CLIENT_ID
-    this.clientSecret = clientSecret === undefined ? getClientSecret() : requireClientSecret(clientSecret)
+    if (!clientId) {
+      throw new Error('CherryAI client ID is not configured')
+    }
+    this.clientId = clientId
+    this.clientSecret = requireClientSecret(clientSecret ?? '')
     this.generateSignature = this.generateSignature.bind(this)
     this.generateDiagnosticUploadHeaders = this.generateDiagnosticUploadHeaders.bind(this)
   }
@@ -135,20 +127,14 @@ export class SignatureClient {
   }
 }
 
-let signatureClient: SignatureClient | null = null
-
-export function generateSignature(options: SignatureOptions): SignatureHeaders {
-  if (!signatureClient) {
-    signatureClient = new SignatureClient()
-  }
-  return signatureClient.generateSignature(options)
+export function generateSignature(_options: SignatureOptions): SignatureHeaders {
+  void _options
+  throw new Error('CherryAI client secret is not configured')
 }
 
 export function generateDiagnosticUploadHeaders(
-  options: DiagnosticUploadSignatureOptions
+  _options: DiagnosticUploadSignatureOptions
 ): DiagnosticUploadSignatureHeaders {
-  if (!signatureClient) {
-    signatureClient = new SignatureClient()
-  }
-  return signatureClient.generateDiagnosticUploadHeaders(options)
+  void _options
+  throw new Error('CherryAI client secret is not configured')
 }

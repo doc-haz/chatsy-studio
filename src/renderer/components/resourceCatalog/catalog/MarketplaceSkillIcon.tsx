@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 
 import { Avatar, AvatarFallback, AvatarImage } from '@cherrystudio/ui'
+import { usePreference } from '@data/hooks/usePreference'
 import { getSkillSourceAvatarUrl } from '@renderer/utils/skillSourceAvatar'
 import type { MarketplaceSkill } from '@shared/types/skillMarketplace'
 import { parseSkillSourceUrl } from '@shared/utils/skillMarketplace'
@@ -43,6 +44,7 @@ export function MarketplaceSkillIcon({
   large?: boolean
   size?: 'sm' | 'md' | 'lg'
 }) {
+  const [remoteCatalogsEnabled] = usePreference('app.privacy.remote_catalogs.enabled')
   const resolvedSize = size ?? (large ? 'lg' : 'md')
   const boxClass =
     resolvedSize === 'sm' ? 'size-8 rounded-lg' : resolvedSize === 'lg' ? 'size-11 rounded-xl' : 'size-10 rounded-xl'
@@ -54,7 +56,7 @@ export function MarketplaceSkillIcon({
     (source?.sourceRegistry === 'skills.sh' || source?.sourceRegistry === 'claude-plugins.dev'
       ? getSkillSourceAvatarUrl(skill.sourceUrl)
       : null)
-  if (!skill.icon && avatarUrl) {
+  if (remoteCatalogsEnabled && !skill.icon && avatarUrl) {
     return (
       <Avatar className={boxClass} aria-hidden="true">
         <AvatarImage src={avatarUrl} alt="" />

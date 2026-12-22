@@ -3,6 +3,7 @@ import { app } from 'electron'
 
 import { application } from '@application'
 import { getClientId } from '@main/utils/systemInfo'
+import { CHATSY_TELEMETRY_ENABLED } from '@shared/utils/constants'
 import { getSentryBuildContext, getSentryLogContext, sanitizeSentryEvent } from '@shared/utils/sentry'
 
 import { dependencies, name } from '../../../../package.json'
@@ -37,7 +38,7 @@ function consentGranted(): boolean {
 }
 
 export function initSentry(): void {
-  if (import.meta.env.DEV) return
+  if (!CHATSY_TELEMETRY_ENABLED || import.meta.env.DEV) return
   const version = app.getVersion()
   const buildContext = getSentryBuildContext(name, version, __APP_EDITION__)
 
@@ -83,6 +84,7 @@ export function initSentry(): void {
 }
 
 export function captureLoggedError(info: Record<string, unknown>): void {
+  if (!CHATSY_TELEMETRY_ENABLED) return
   const context = getSentryLogContext(info)
   if (!context) return
   context.tags['capture.source'] = 'log'

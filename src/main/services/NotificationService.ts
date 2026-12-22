@@ -18,6 +18,7 @@ import {
 } from '@shared/types/notification'
 import { redactSecretText, redactSecretTokens } from '@shared/utils/redaction'
 
+import notificationIcon from '../../../build/icons/256x256.png?asset'
 import { activateNotification, resolveNotificationConversationName } from './notificationActivation'
 
 const logger = loggerService.withContext('NotificationService')
@@ -129,6 +130,7 @@ export class NotificationService extends BaseService {
       const notification = new ElectronNotification({
         title: record.title,
         body: record.message,
+        icon: notificationIcon,
         ...(sound ? { silent: true } : {})
       })
       notification.on('click', () => {
@@ -181,6 +183,7 @@ export class NotificationService extends BaseService {
     const electronNotification = new ElectronNotification({
       title: notification.title,
       body: notification.message,
+      icon: notificationIcon,
       ...(notification.silent === undefined ? {} : { silent: notification.silent })
     })
 

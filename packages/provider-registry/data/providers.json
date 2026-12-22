@@ -52,15 +52,15 @@
     {
       "availableInEditions": ["global", "cn"],
       "defaultChatEndpoint": "openai-chat-completions",
-      "description": "Silicon - AI model provider",
+      "description": "SiliconFlow - AI model provider",
       "endpointConfigs": {
         "anthropic-messages": {
           "adapterFamily": "anthropic",
-          "baseUrl": "https://api.siliconflow.cn"
+          "baseUrl": "https://api.siliconflow.com"
         },
         "openai-chat-completions": {
           "adapterFamily": "openai-compatible",
-          "baseUrl": "https://api.siliconflow.cn/v1",
+          "baseUrl": "https://api.siliconflow.com",
           "reasoningFormat": {
             "type": "openai-chat"
           }
@@ -69,13 +69,13 @@
       "id": "silicon",
       "metadata": {
         "website": {
-          "apiKey": "https://cloud.siliconflow.cn/i/d1nTBKXU",
-          "docs": "https://docs.siliconflow.cn/",
-          "models": "https://cloud.siliconflow.cn/models",
-          "official": "https://www.siliconflow.cn"
+          "apiKey": "https://cloud.siliconflow.com/account/ak",
+          "docs": "https://docs.siliconflow.com/",
+          "models": "https://cloud.siliconflow.com/models",
+          "official": "https://www.siliconflow.com"
         }
       },
-      "name": "Silicon"
+      "name": "SiliconFlow"
     },
     {
       "availableInEditions": ["global"],
@@ -3026,7 +3026,36 @@
         }
       },
       "name": "Command Code"
+    },
+    {
+      "availableInEditions": ["global", "cn"],
+      "defaultChatEndpoint": "openai-chat-completions",
+      "description": "SiliconFlow CN - AI model provider",
+      "endpointConfigs": {
+        "anthropic-messages": {
+          "adapterFamily": "anthropic",
+          "baseUrl": "https://api.siliconflow.cn"
+        },
+        "openai-chat-completions": {
+          "adapterFamily": "openai-compatible",
+          "baseUrl": "https://api.siliconflow.cn/v1",
+          "reasoningFormat": {
+            "type": "openai-chat"
+          }
+        }
+      },
+      "id": "silicon-cn",
+      "metadata": {
+        "website": {
+          "apiKey": "https://cloud.siliconflow.cn/i/d1nTBKXU",
+          "docs": "https://docs.siliconflow.cn/",
+          "models": "https://cloud.siliconflow.cn/models",
+          "official": "https://www.siliconflow.cn"
+        }
+      },
+      "name": "SiliconFlow CN",
+      "presetProviderId": "silicon"
     }
   ],
-  "version": "4a5c189a267b8c77"
+  "version": "214a6ee6b4f79ad7"
 }

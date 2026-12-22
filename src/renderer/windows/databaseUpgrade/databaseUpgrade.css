@@ -33,22 +33,21 @@
   content: '';
 }
 
-.upgrade-cherries {
+.upgrade-mark {
   position: absolute;
-  /* Lift the cherries over the readout as they reach the last cells. */
+  /* Lift the mark over the readout as it reaches the last cells. */
   bottom: clamp(6px, calc(var(--charge-x) - 100vw + 76px), calc(13px + 7 * var(--dot)));
   left: clamp(0px, calc(var(--charge-x) - var(--sprite-size) / 2), calc(100% - var(--sprite-size)));
   width: var(--sprite-size);
   height: var(--sprite-size);
-  background: url('./pixel-cherries.png') center / contain no-repeat;
-  image-rendering: pixelated;
-  animation: cherry-hop 1.15s ease-in-out infinite;
+  background: url('./chatsy-mark.png') center / contain no-repeat;
+  animation: chatsy-hop 1.15s ease-in-out infinite;
   transition:
     left 200ms linear,
     bottom 200ms linear;
 }
 
-@keyframes cherry-hop {
+@keyframes chatsy-hop {
   50% {
     transform: translateY(-4px);
   }
@@ -104,7 +103,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .upgrade-cherries {
+  .upgrade-mark {
     animation: none;
     transition: none;
   }

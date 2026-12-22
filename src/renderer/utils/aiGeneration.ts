@@ -81,11 +81,9 @@ export async function fetchNoteSummary({
   assistant?: Assistant
 }): Promise<string | null> {
   let prompt = i18n.t('prompts.note_title')
-  // Note summarisation always uses the quick-assistant model. The optional
-  // assistant parameter was a v1 escape hatch (read assistant.model); in v2 the
-  // assistant has no embedded model, so we go straight to the user's quick
-  // model preference.
-  const model = (await readQuickModel()) ?? (await readDefaultModel())
+  // Note summarisation uses the independent quick-assistant model. It never
+  // falls back to the chat default model, matching the React hook contract.
+  const model = await readQuickModel()
   if (!model) return null
 
   if (prompt && containsSupportedVariables(prompt)) {

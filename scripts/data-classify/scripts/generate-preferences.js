@@ -87,6 +87,7 @@ class PreferencesGenerator {
           targetKey: def.targetKey,
           type: def.type,
           defaultValue: def.defaultValue,
+          nullable: def.nullable,
           source: 'target-key-definitions',
           sourceCategory: def.source || 'complex',
           originalKey: def.source || 'complex',
@@ -207,7 +208,7 @@ class PreferencesGenerator {
 
       // 直接使用targetKey作为键，不进行拆分
       structure.default[item.targetKey] = {
-        type: this.mapType(item.type, item.defaultValue),
+        type: this.mapType(item.type, item.defaultValue, item.nullable),
         defaultValue: item.defaultValue,
         description: `${item.source}/${item.sourceCategory}/${item.originalKey}`,
         originalItem: item
@@ -217,10 +218,11 @@ class PreferencesGenerator {
     return structure
   }
 
-  mapType(itemType, defaultValue) {
+  mapType(itemType, defaultValue, nullable) {
     // 优先使用明确定义的类型，只有当type为unknown时才进行类型推断
     // 'VALUE: null' is a special marker to indicate the value should be null and not overwritten
-    const isNullable = defaultValue === null || defaultValue === undefined || defaultValue === 'VALUE: null'
+    const isNullable =
+      nullable === true || defaultValue === null || defaultValue === undefined || defaultValue === 'VALUE: null'
 
     // 如果type不是unknown，直接使用定义好的类型
     if (itemType && itemType !== 'unknown') {

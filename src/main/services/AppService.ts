@@ -86,10 +86,10 @@ export class AppService extends BaseService {
         // Create desktop file content
         const desktopContent = `[Desktop Entry]
   Type=Application
-  Name=Cherry Studio
+  Name=CHATSY STUDIO
   Comment=A powerful AI assistant for producer.
   Exec=${executablePath}
-  Icon=cherrystudio
+  Icon=chatsy-studio
   Terminal=false
   StartupNotify=false
   Categories=Development;Utility;

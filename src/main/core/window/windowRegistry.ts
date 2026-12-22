@@ -17,7 +17,8 @@ export const DEFAULT_WINDOW_CONFIG: WindowOptions = {
   autoHideMenuBar: true,
   webPreferences: {
     nodeIntegration: false,
-    contextIsolation: true
+    contextIsolation: true,
+    spellcheck: false
   }
 }
 
@@ -94,7 +95,8 @@ export const WINDOW_TYPE_REGISTRY: Partial<Record<WindowType, WindowTypeMetadata
         webSecurity: false,
         webviewTag: true,
         allowRunningInsecureContent: true,
-        backgroundThrottling: false
+        backgroundThrottling: false,
+        spellcheck: false
         // zoomFactor depends on PreferenceService → injected via args.options
       }
     },

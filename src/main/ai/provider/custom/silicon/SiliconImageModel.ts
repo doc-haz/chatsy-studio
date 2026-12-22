@@ -12,7 +12,7 @@ import { fileToDataUrl } from '../transportUtils'
  * the same body shape; only the field set each model honors differs, and
  * the registry's `imageGeneration.supports` drives which fields the form
  * collects — extras are silently ignored by the vendor.
- * @see https://api-docs.siliconflow.cn/docs/api/images-generations-post
+ * @see https://docs.siliconflow.com/
  */
 
 export interface SiliconImageModelConfig {

@@ -7,7 +7,6 @@ import { Badge, Button, ConfirmDialog, ScrollArea, Tooltip } from '@cherrystudio
 import { usePreference } from '@data/hooks/usePreference'
 import AppLogo from '@renderer/assets/images/logo.png'
 import { ExtensionsAddMenu } from '@renderer/components/extensions/ExtensionsAddMenu'
-import FallbackFavicon from '@renderer/components/icons/FallbackFavicon'
 import { settingsFlatDividerClassName, settingsFlatGroupClassName } from '@renderer/components/settingsLayoutStyles'
 import {
   SettingDivider,
@@ -24,7 +23,7 @@ import { toast } from '@renderer/services/toast'
 const BUILTIN_SOURCES = [
   {
     id: 'curated',
-    title: 'Cherry Studio Curated',
+    title: 'CHATSY STUDIO Curated',
     descriptionKey: 'extensions.sources.builtin_curated_desc',
     to: '/app/marketplace' as const
   },
@@ -55,21 +54,12 @@ function BuiltinSourceLogo({ id }: { id: BuiltinSourceId }) {
     <div className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-background-subtle text-foreground">
       {id === 'curated' ? (
         <img src={AppLogo} alt="" className="size-full object-cover" aria-hidden />
+      ) : id === 'skills.sh' ? (
+        <Terminal className="size-4" aria-hidden />
+      ) : id === 'claude-plugins.dev' ? (
+        <Blocks className="size-4" aria-hidden />
       ) : (
-        <FallbackFavicon
-          hostname={id}
-          alt=""
-          fullBleed
-          fallback={
-            id === 'skills.sh' ? (
-              <Terminal className="size-4" aria-hidden />
-            ) : id === 'claude-plugins.dev' ? (
-              <Blocks className="size-4" aria-hidden />
-            ) : (
-              <Sparkles className="size-4" aria-hidden />
-            )
-          }
-        />
+        <Sparkles className="size-4" aria-hidden />
       )}
     </div>
   )

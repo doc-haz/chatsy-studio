@@ -1,5 +1,7 @@
-appId: com.kangfenmao.CherryStudio
-productName: Cherry Studio
+appId: com.chatsy.studio
+productName: CHATSY STUDIO
+copyright: Copyright © 2026 CHATSY STUDIO
+publish: []
 electronLanguages:
   - zh-CN
   - zh-TW
@@ -12,11 +14,12 @@ electronLanguages:
   - de
 directories:
   buildResources: build
+npmRebuild: false
 
 protocols:
-  - name: Cherry Studio
+  - name: CHATSY STUDIO
     schemes:
-      - cherrystudio
+      - chatsy
 files:
   - "**/*"
   - "!**/node_modules/@anthropic-ai/claude-agent-sdk-*/**" # ClaudeCodeBinaryService downloads the native runtime on demand
@@ -44,6 +47,8 @@ files:
   - "!**/{.editorconfig,.jekyll-metadata}"
   - "!src"
   - "!native"
+  - "!dist/**"
+  - "!.portable-build/**"
   - "!migrations/sqlite-drizzle/**" # The packaged migration reader uses extraResources.
   - "!config"
   - "!patches"
@@ -53,6 +58,7 @@ files:
   - "!scripts"
   - "!local"
   - "!docs"
+  - "!resources/cherry-studio/**" # Legacy Cherry Studio release history is never shipped.
   - "!packages"
   - "!.swc"
   - "!.bin"
@@ -75,7 +81,8 @@ files:
   - "!**/dist/demo/**"
   - "!**/amd/**"
   - "!**/{.DS_Store,Thumbs.db,thumbs.db,__pycache__}"
-  - "!**/{LICENSE,license,LICENSE.*,*.LICENSE.txt,NOTICE.txt,README.md,readme.md,CHANGELOG.md}"
+  # Legal notices and license files from dependencies must remain available.
+  - "!**/{README.md,readme.md,CHANGELOG.md}"
   - "!node_modules/mammoth/{mammoth.browser.js,mammoth.browser.min.js}"
   - "!**/node_modules/better-sqlite3/{bin,build,deps,src}/**"
   - "!**/node_modules/{selection-hook,@earendil-works/pi-coding-agent,@earendil-works/chord,ai,@ai-sdk/gateway,undici}/docs/**"
@@ -105,6 +112,7 @@ files:
   - "resources/**/*"
   - "!resources/terminal/shellIntegration/**"
   - "!resources/devtools/**" # dev-only extensions are loaded from source in development
+  - "!resources/cherry-studio/**" # legacy Cherry Studio release history is not distributed
 asarUnpack:
   - "**/node_modules/@node-datachannel/*/**"
   - resources/**
@@ -148,38 +156,22 @@ extraResources:
   - from: "node_modules/pdfjs-dist/standard_fonts"
     to: "pdfjs/standard_fonts"
 win:
-  executableName: Cherry Studio
-  artifactName: ${productName}-${version}-${arch}-setup.${ext}
+  executableName: CHATSY STUDIO
+  # CHATSY STUDIO 0.2.4 is distributed exclusively as a self-contained portable ZIP.
+  # The unpacked directory is staged and zipped by scripts/chatsy/build-portable-zip.mjs.
+  artifactName: ${productName}-${version}-${arch}-portable.${ext}
   extraResources:
     # before-pack adds system-speech only for x64; extraResources .exe files use signtoolOptions below.
     - from: "node_modules/@aiany/sqlite-vec-windows-${arch}/vec0.dll"
       to: "app.asar.unpacked/node_modules/@aiany/sqlite-vec-windows-${arch}/vec0.dll"
   target:
-    - target: nsis
-    - target: portable
+    - target: dir
   signtoolOptions:
     sign: scripts/packaging/win-sign.js
     signingHashAlgorithms: [sha256]
   signExts:
     - .node
-  verifyUpdateCodeSignature: false
-nsis:
-  # Preserve the installer identity for in-place Windows upgrades.
-  guid: 41a4ccd8-bcc0-5710-9eee-0e164da68057
-  artifactName: ${productName}-${version}-${arch}-setup.${ext}
-  shortcutName: ${productName}
-  uninstallDisplayName: ${productName}
-  createDesktopShortcut: always
-  allowToChangeInstallationDirectory: true
-  oneClick: false
-  include: build/nsis-installer.nsh
-  buildUniversalInstaller: false
-  differentialPackage: true
-portable:
-  artifactName: ${productName}-${version}-${arch}-portable.${ext}
-  buildUniversalInstaller: false
-  # electron-builder 26.15.6 uses true for a unique $PLUGINSDIR on every launch.
-  unpackDirName: true
+  verifyUpdateCodeSignature: true
 mac:
   # Keep unchanged renderer assets reusable across macOS ZIP updates.
   asarUnpack:
@@ -196,15 +188,15 @@ mac:
   extendInfo:
     NSCameraUsageDescription: Application requests access to the device's camera.
     NSMicrophoneUsageDescription: Application requests access to the device's microphone.
-    NSSpeechRecognitionUsageDescription: Cherry Studio transcribes voice recordings on this device.
+    NSSpeechRecognitionUsageDescription: CHATSY STUDIO transcribes voice recordings on this device.
     NSDocumentsFolderUsageDescription: Application requests access to the user's Documents folder.
     NSDownloadsFolderUsageDescription: Application requests access to the user's Downloads folder.
-    NSCalendarsUsageDescription: Cherry Studio allows local MCP servers to read and manage your calendar events.
-    NSCalendarsFullAccessUsageDescription: Cherry Studio allows local MCP servers to read and manage your calendar events.
-    NSCalendarsWriteOnlyAccessUsageDescription: Cherry Studio allows local MCP servers to create calendar events.
-    NSRemindersUsageDescription: Cherry Studio allows local MCP servers to read and manage your reminders.
-    NSRemindersFullAccessUsageDescription: Cherry Studio allows local MCP servers to read and manage your reminders.
-    NSAppleEventsUsageDescription: Cherry Studio allows local MCP servers to control other applications using AppleScript.
+    NSCalendarsUsageDescription: CHATSY STUDIO allows local MCP servers to read and manage your calendar events.
+    NSCalendarsFullAccessUsageDescription: CHATSY STUDIO allows local MCP servers to read and manage your calendar events.
+    NSCalendarsWriteOnlyAccessUsageDescription: CHATSY STUDIO allows local MCP servers to create calendar events.
+    NSRemindersUsageDescription: CHATSY STUDIO allows local MCP servers to read and manage your reminders.
+    NSRemindersFullAccessUsageDescription: CHATSY STUDIO allows local MCP servers to read and manage your reminders.
+    NSAppleEventsUsageDescription: CHATSY STUDIO allows local MCP servers to control other applications using AppleScript.
   target:
     - target: dmg
     - target: zip
@@ -230,27 +222,23 @@ toolsets:
   appimage: "1.0.3"
 linux:
   artifactName: ${productName}-${version}-${arch}.${ext}
-  executableName: CherryStudio
+  executableName: chatsy-studio
   target:
     - target: AppImage
     - target: deb
     - target: rpm
-  maintainer: electronjs.org
+  maintainer: CHATSY STUDIO <noreply@chatsy.studio>
   category: Utility
   desktop:
     entry:
-      Name: Cherry Studio
-      StartupWMClass: CherryStudio
+      Name: CHATSY STUDIO
+      StartupWMClass: chatsy-studio
   mimeTypes:
-    - x-scheme-handler/cherrystudio
+    - x-scheme-handler/chatsy
 rpm:
   # Workaround for electron build issue on rpm package:
   # https://github.com/electron/forge/issues/3594
   fpm: ["--rpm-rpmbuild-define=_build_id_links none", "--rpm-rpmbuild-define=_binary_payload w2T0.xzdio"]
-publish:
-  provider: generic
-  url: https://releases.cherry-ai.com
-  useMultipleRangeRequest: false
 electronDownload:
   mirror: https://npmmirror.com/mirrors/electron/
 beforePack: scripts/packaging/before-pack.js
@@ -260,80 +248,22 @@ artifactBuildCompleted: scripts/packaging/artifact-build-completed.js
 releaseInfo:
   releaseNotes: |
     <!--LANG:en-->
-    Cherry Studio 2.2.10 - Agent Workbench, Scheduled Tasks and Extensions Center
+    CHATSY STUDIO 0.4.0 - Native Updater security and transactional hardening
 
-    ✨ New Features
-    - [Work] Each scheduled run works in a separate background session. Choose a conversation for reports, review recent runs and missed runs, and continue chatting from a report. Linked conversations are hidden from Work by default. Turn on Scheduled tasks in the source filter to show them.
-    - [Agent] Ask an Agent to pause or resume a task, check its run history or explain why it paused. Existing heartbeat schedules are converted to scheduled tasks. Deleting a task keeps its conversation. When deleting a conversation, you can choose whether to delete its tasks too.
-    - [Work] Arrange files, terminals and change reviews in a workbench for each tab. Dock panels on the right or at the bottom, search terminal output by command and review file changes from a single turn.
-    - [Projects] Start with an empty project, a local folder or a Git repository. Use a Git worktree to isolate changes and follow setup progress in the conversation. The GitHub plugin lets you review pull requests, inspect diffs and ask an Agent for help from the review page.
-    - [Extensions] Discover and manage Agents, Skills, MCP servers and plugins in the Extensions Center. Scan local tools for existing extensions, install from links or files, and select multiple skills from a repository.
-    - [Navigation] Switch between sidebar and tab navigation. Choose floating or connected tabs in Labs. Create custom groups and drag conversations between them.
-    - [Chat] Replies can include images alongside interactive charts and controls. Open EPUB books directly in the file preview.
-    - [Models] GPT-6.3 Astra accepts audio and video on supported providers. The composer checks attachment formats and sizes before sending. Code CLI adds an Oh My Pi preset.
-    - [Backup] Choose a local start time for automatic backups. Subsequent backups follow the interval you set. Leave the time blank to keep using the interval alone.
-    - [MCP] Agents can track long-running MCP tasks and receive server events. Requests for more information appear in the conversation that started the task.
-    - [Devices] Device Connections is now Phone Remote, a standalone app in the sidebar and Launchpad. It is pinned to the sidebar once after updating, can be unpinned, and is still available in Settings.
-    - [Chat] Cherry AI subscribers whose reply fails on another provider (bad key, quota, rate limit, region, unavailable model, or outage) now see a "Use a subscription model" strip above the composer in chats and agent sessions; picking a model switches the conversation to it.
-    - [Agent] The Agent session sidebar adds a Status grouping mode that sorts sessions into Needs you, Active, and Done, with Done collapsed by default. Use the session context menu to mark a conversation done or active again; sending a new message reopens a completed session.
-    - [Agent] Pi Durable Auto can read files outside the workspace and generate images without confirmation; read-only shell commands no longer prompt just for home paths, and unattended Agents can list Agents and check or cancel their own tasks. Review Auto permissions and image provider costs if you rely on the previous prompts.
-    - [Gateway] The API gateway, Code tools, and BabelDOC PDF translation now offer only the Cherry Cloud models enabled for gateway use on your account. If a saved model is unavailable, choose another model.
-
-    🐛 Bug Fixes
-    - [Chat] Fixed empty turns in Gemini conversations caused by blank reasoning blocks. OpenAI-compatible streams now ignore keepalive messages wrapped as response data.
-    - [Notes] Creating or renaming a note with a title ending in .md no longer adds the extension twice.
-    - [Cherry Cloud] When the free daily model limit is reached, the chat and Agent composers now show the free-limit notice with a Subscribe button instead of only an error. The notice wraps instead of being cut off, no longer overlaps the Agent project selector, and its text is shorter and names the subscription plan.
-    - [Chat] Scrolled session and topic list rows no longer bleed through and overlap the sidebar header in dark mode. Charts and images in streamed inline UI responses reserve their size as soon as it is known, avoiding a layout jump.
-    - [Knowledge] Long localized status labels in the compact data-source list no longer overlap the updated time, and source names no longer wrap a few characters at a time in narrow panels.
-    - [Settings] API keys containing backslashes or escaped commas are now preserved when saving multi-key provider settings, and the update progress ring is centered around the logo on the About page.
-    - [Extensions] The install dialog keeps Cancel and Preview reachable in small windows at high zoom.
-    - [Models] AWS Bedrock and Google Vertex Claude 4.5 requests no longer send both temperature and top_p, which the API rejects. Gemini-backed OpenAI-compatible relays no longer reject tool schemas with nested const keywords, and relays that reject reasoning with function tools can now retry without reasoning.
-    - [Remote Access] Cherry Relay reconnects after a temporary authorization failure instead of staying disconnected.
-    - [MCP] Late or duplicate MCP events no longer overwrite the stop or error pause reason. Follow-up questions to text-only models no longer receive internal tool fields when an image tool result is replayed after its server is unbound or disabled, and resource preview refresh failures are announced to assistive technology while the previous content stays visible.
-    - [Agent] Work replies are saved even when the model or context referenced at the start of the turn was removed meanwhile, and the plugin send confirmation shows the target workspace and directory so same-named sessions can be told apart. Pi Durable Goal Mode no longer resets its no-progress counter for rephrased blocked replies, and the first Goal round keeps its own badge instead of attaching to the previous reply.
-
-    💄 Improvements
-    - [Chat] Streamed answers appear more smoothly. Tool calls show web sources, the latest shell output and links to file changes. The model picker groups models by provider and the composer puts reasoning controls in one place.
-    - [Agent] Use /clear in Pi Durable to start with a fresh context while keeping earlier messages. If tasks are running when you quit, the confirmation now appears inside the main window.
-    - [Performance] Opening a long conversation loads less message history up front. The Extensions Center reuses catalog data, and the quick panel shows its items as soon as it opens.
-    - [Localization] Fixed several translation issues, including Greek and Spanish/Portuguese task status menu labels, the Simplified Chinese label of the Git worktree toggle, and a mixed-language Git tag rejection message in project creation.
+    - POS-015-01 full data backup and rollback: every chatsy-data entry except updater-owned updates/recovery, backups, temp and crashDumps is copied and verified (unknown files and directories, modes, mtimes, SQLite db/WAL/SHM) into a schema v2 manifest; rollback quarantines the failed version's complete data set under chatsy-data/recovery/<tx>, restores and byte-verifies the previous tree, and aborts before installation changes when the backup cannot be guaranteed.
+    - POS-015-02 production trust boundary: removed CHATSY_UPDATER_DEV_TEST and test feed/public-key environment overrides from the distributable runtime and UI state. Trust authority is compiled/pinned (empty until owner-provisioned keys); isolated harnesses inject ephemeral synthetic keys explicitly. CHATSY_APP_UPDATES_ENABLED remains false.
+    - POS-015-03 persistent anti-replay: atomic chatsy-data/updates/state.json records currentVersion, monotonic maxHealthyVersion, channel, last transaction and healthy release identity; the watermark advances only after a verified health check. minimumUpdaterVersion is enforced before fetching the manifest and again before download/install; replay/downgrade is rejected; Stable/Beta/Dev transitions are explicit (dev < beta/rc < stable); corrupt or missing state fails closed while legitimate rollback recovery remains available and keeps the watermark.
+    - POS-015-04 helper and TOCTOU hardening: the external helper revalidates the signed Ed25519 descriptor/manifest from staging with embedded authority, binds journal fields and durable state, authenticates package size/SHA-256/SHA-512, and compares the extracted tree byte-for-byte with the signed ZIP instead of trusting mutable SHA256SUMS.txt. Hardlinks, symlinks/reparse points and same-size or hardlinked helper substitutions are rejected by SHA-256 verification.
+    - Validation: added regressions for the full backup/rollback set, lock/symlink/hardlink/tamper/failpoint cases, state transitions and helper integrity, plus isolated dynamic v0.3.0 -> v0.3.1 validation with fault injection and official-package authority scans.
+    - Upgrade/gates: continue using the manual portable procedure (close the app, verify hashes, extract into a new folder and preserve chatsy-data). Artifacts remain unsigned (Authenticode NotSigned); production keys/feed approval, Linux real validation, physical USB/another PC/clean VM and legal review remain pending. Historical artifacts untouched; no push or public release.
 
     <!--LANG:zh-CN-->
-    Cherry Studio 2.2.10 - 智能体工作台、定时任务与扩展中心
+    CHATSY STUDIO 0.4.0 - 原生更新器安全与事务加固
 
-    ✨ 新功能
-    - [工作] 定时任务每次在独立的后台会话中运行。你可以指定接收报告的对话，查看最近的运行记录和错过的任务，在报告中继续对话。关联对话默认不出现在工作列表中，可在来源筛选里开启「定时任务」。
-    - [智能体] 可直接让智能体暂停或恢复定时任务、查看运行记录或说明暂停原因。原有心跳计划会转换为定时任务。删除任务会保留对话，删除对话时可选择是否一并删除关联任务。
-    - [工作] 每个标签页都有独立的工作台，可将文件、终端和变更视图停靠在右侧或底部，按命令搜索终端输出，并查看单轮对话修改了哪些文件。
-    - [项目] 可从空项目、本地文件夹或 Git 仓库开始工作，用 Git 工作树隔离改动，在对话中查看创建进度。使用 GitHub 插件时，可在审查页面查看拉取请求和文件差异，并直接请智能体协助。
-    - [扩展] 在扩展中心发现和管理智能体、技能、MCP 服务器及插件。可扫描本机工具中已有的扩展，通过链接或文件安装，也能从同一仓库批量选择技能。
-    - [导航] 可在侧边栏和标签页导航之间切换，在实验室选择悬浮式或一体式标签页。对话列表支持自定义分组和拖放整理。
-    - [对话] 回复中的交互界面可以同时展示图片、图表和控件。文件预览支持直接阅读 EPUB 电子书。
-    - [模型] 在支持的服务商上，GPT-6.3 Astra 可接收音频和视频，输入框会在发送前检查附件格式和大小。Code CLI 新增 Oh My Pi 预设。
-    - [备份] 自动备份可指定每天的起始时间，后续按设定间隔执行。留空即可沿用原来的间隔备份方式。
-    - [MCP] 智能体可跟踪长时间运行的 MCP 任务并接收服务器事件。需要补充信息时，问题会显示在发起任务的对话中。
-    - [设备] 设备互联现更名为「手机遥控电脑」，成为侧边栏和启动台中的独立应用。更新后会固定到侧边栏一次，可取消固定，仍可在设置中打开。
-    - [对话] Cherry AI 订阅用户在其他服务商回复失败时（密钥无效、额度、限流、地区、模型不可用或服务中断），会在对话和智能体会话的输入框上方看到「改用订阅模型」提示条，选择模型即可将当前对话切换到该模型。
-    - [智能体] 智能体会话侧边栏新增「状态」分组方式，将会话分为待处理、进行中、已完成，其中「已完成」默认折叠。可通过会话右键菜单将会话标记为已完成或恢复为进行中；发送新消息会自动重新打开已完成的会话。
-    - [智能体] Pi Durable 的 Auto 模式现在无需确认即可读取工作区之外的文件并生成图片；只读 shell 命令不再仅因访问主目录而请求批准，无人值守的智能体可以列出智能体并查看或取消自己的任务。如仍依赖原有的确认提示，请重新检查 Auto 权限与图像服务费用。
-    - [网关] API 网关、Code 工具和 BabelDOC PDF 翻译现在只提供账户中已启用网关使用的 Cherry Cloud 模型。若已保存的模型不可用，请改选其他模型。
-
-    🐛 问题修复
-    - [对话] 修复空白推理内容导致 Gemini 对话出现空轮次的问题。兼容 OpenAI 的流式接口会忽略被包装成响应数据的保活消息。
-    - [笔记] 新建笔记或重命名时，如果标题以 .md 结尾，不再重复添加扩展名。
-    - [Cherry Cloud] 免费模型当日次数用尽后，对话与智能体输入框现在会显示带「订阅」按钮的免费额度提示，而不再只显示错误。提示会自动换行而不再被截断，不再遮挡智能体的项目选择器，文案更简短并会显示订阅方案名称。
-    - [对话] 深色模式下，滚动后的会话与话题列表行不再透过并遮挡侧边栏标题栏。内联界面流式回复中的图表和图片会在拿到尺寸后立即预留空间，避免排版跳动。
-    - [知识库] 紧凑数据源列表中的较长本地化状态标签不再与更新时间重叠，窄面板中的来源名称也不再每次只折行几个字符。
-    - [设置] 保存多密钥服务商设置时，包含反斜杠或转义逗号的 API 密钥不再丢失；「关于」页面的更新进度圆环已居中显示在 Logo 周围。
-    - [扩展] 在高缩放的小窗口中，安装对话框仍可访问「取消」和「预览」按钮。
-    - [模型] AWS Bedrock 和 Google Vertex 的 Claude 4.5 请求不再同时发送 temperature 和 top_p（API 会拒绝）。兼容 OpenAI 的 Gemini 中转不再拒绝包含嵌套 const 关键字的工具 schema，拒绝「推理 + 函数工具」组合的中转现在可关闭推理后重试。
-    - [远程访问] Cherry 中继在临时授权失败后会重新连接，而不再一直断开。
-    - [MCP] 迟到的或重复的 MCP 事件不再覆盖停止或错误的暂停原因。当图像工具结果在其服务器被解绑或禁用后重放时，发给纯文本模型的后续问题不再携带内部工具字段；资源预览刷新失败会以无障碍状态更新的形式向辅助技术播报，同时保留原有内容可见。
-    - [智能体] 即使回合开始时引用的模型或上下文随后被移除，工作对话也会保存已完成的回复；插件发送确认会显示目标工作区与目录，便于区分不同工作区中的同名会话。Pi Durable 的 Goal 模式不再把改写过措辞的受阻回复计入无进展计数，第一轮 Goal 也会保留自己的标记，而不再附到上一条回复上。
-
-    💄 改进
-    - [对话] 流式回复显示更平滑。工具调用可展示网页来源、最新终端输出和文件变更入口。模型选择器按服务商分组，推理设置集中在输入区域。
-    - [智能体] Pi Durable 支持用 /clear 开启新上下文，同时保留之前的消息。退出应用时，如仍有任务在运行，确认提示会直接显示在主窗口内。
-    - [性能] 打开长对话时减少首次加载的历史消息量。扩展中心复用已加载的目录数据，快捷面板展开时即可看到选项。
-    - [多语言] 修复了若干翻译问题，包括希腊语及西班牙语/葡萄牙语的任务状态菜单文案、简体中文的 Git 工作树开关标签，以及创建项目时 Git 标签被拒绝提示中混入英文的问题。
+    - POS-015-01 完整数据备份与回滚：除更新器自有的 updates/recovery、backups、temp 与 crashDumps 外，chatsy-data 中的全部条目（未知文件与目录、权限、修改时间、SQLite 数据库/WAL/SHM）均复制并校验到 schema v2 清单；回滚将失败版本的完整数据隔离到 chatsy-data/recovery/<tx>，恢复并逐字节校验旧数据树；无法保证备份时在修改安装前中止。
+    - POS-015-02 生产信任边界：从分发运行时与界面状态中移除 CHATSY_UPDATER_DEV_TEST 及测试 feed/公钥环境变量覆盖。信任根在编译/构造时固定（所有者提供真实密钥前为空）；隔离测试工具显式注入临时合成密钥。CHATSY_APP_UPDATES_ENABLED 保持 false。
+    - POS-015-03 持久抗重放：原子写入 chatsy-data/updates/state.json 记录 currentVersion、单调递增的 maxHealthyVersion、通道、最后事务与健康发布身份；水位仅在通过健康检查后推进。minimumUpdaterVersion 在读取清单前及下载/安装前强制执行；拒绝重放/降级；明确 Stable/Beta/Dev 迁移（dev < beta/rc < stable）；状态丢失或损坏时默认拒绝更新，同时保留合法回滚恢复与历史水位。
+    - POS-015-04 辅助程序与 TOCTOU 加固：外部辅助程序使用内嵌授权重新验证暂存区中 Ed25519 签名描述符/清单，绑定日志字段与持久状态，校验包大小/SHA-256/SHA-512，并将解压树与已签名 ZIP 逐字节比对，不再信任可变的 SHA256SUMS.txt。硬链接、符号链接/重解析点以及等大小或硬链接的辅助程序替换均被 SHA-256 校验拒绝。
+    - 验证：新增完整备份/回滚、锁定文件/符号链接/硬链接/篡改/故障注入、状态迁移与辅助程序完整性回归；并执行隔离的 v0.3.0 -> v0.3.1 动态验证及官方包权威扫描。
+    - 升级/门控：继续使用人工便携流程（关闭应用、校验哈希、解压到新文件夹并保留 chatsy-data）。制品仍未签名（Authenticode NotSigned）；生产密钥/feed 批准、Linux 真实验证、物理 USB/另一台电脑/干净虚拟机与法律审查仍待完成。历史制品不变；无推送或公开发布。
     <!--LANG:END-->

@@ -110,6 +110,7 @@ const GeneralSettings: FC = () => {
   const [preventSleepWhenBusy, setPreventSleepWhenBusy] = usePreference('app.power.prevent_sleep_when_busy')
   const [allowPrivateNetworkFetch, setAllowPrivateNetworkFetch] = usePreference('app.fetch.allow_private_network')
   const [promptSuggestions, setPromptSuggestions] = usePreference('agent.input.suggestions.enabled')
+  const [remoteCatalogsEnabled, setRemoteCatalogsEnabled] = usePreference('app.privacy.remote_catalogs.enabled')
   const [commitAttribution, setCommitAttribution] = usePreference('agent.commit_attribution.enabled')
   const [storeProxyMode, setProxyMode] = usePreference('app.proxy.mode')
   const [storeProxyBypassRules, _setProxyBypassRules] = usePreference('app.proxy.bypass_rules')
@@ -586,6 +587,24 @@ const GeneralSettings: FC = () => {
             aria-label={t('settings.power.prevent_sleep_when_busy')}
             checked={preventSleepWhenBusy}
             onCheckedChange={(checked) => void setPreventSleepWhenBusy(checked)}
+          />
+        </SettingRow>
+        <SettingDivider className={settingsFlatDividerClassName} />
+      </SettingGroup>
+      <SettingGroup theme={theme} variant="plain" className={settingsFlatGroupClassName}>
+        <SettingTitle role="heading" aria-level={2}>
+          {t('settings.privacy.remote_catalogs.section')}
+        </SettingTitle>
+        <SettingRow>
+          <SettingRowTitle>
+            {t('settings.privacy.remote_catalogs.title')}
+            <HelpTooltip content={t('settings.privacy.remote_catalogs.description')} />
+          </SettingRowTitle>
+          <Switch
+            className="ml-auto shrink-0"
+            aria-label={t('settings.privacy.remote_catalogs.title')}
+            checked={remoteCatalogsEnabled}
+            onCheckedChange={(checked) => void setRemoteCatalogsEnabled(checked)}
           />
         </SettingRow>
         <SettingDivider className={settingsFlatDividerClassName} />

@@ -8,7 +8,7 @@ import { type Activatable, BaseService, Injectable, Phase, ServicePhase } from '
 import { getPackageEdition } from '@main/utils/appEdition'
 import { isDataCollectionConsented } from '@main/utils/privacyConsent'
 import { generateUserAgent, getClientId } from '@main/utils/systemInfo'
-import { APP_NAME } from '@shared/utils/constants'
+import { APP_NAME, CHATSY_TELEMETRY_ENABLED } from '@shared/utils/constants'
 
 const logger = loggerService.withContext('AnalyticsService')
 
@@ -64,10 +64,12 @@ export class AnalyticsService extends BaseService implements Activatable {
 
   private refreshDesiredEnabled(): void {
     const preferenceService = application.get('PreferenceService')
-    this.desiredEnabled = isDataCollectionConsented(
-      preferenceService.get('app.privacy.data_collection.enabled'),
-      preferenceService.get('app.privacy.policy_version')
-    )
+    this.desiredEnabled =
+      CHATSY_TELEMETRY_ENABLED &&
+      isDataCollectionConsented(
+        preferenceService.get('app.privacy.data_collection.enabled'),
+        preferenceService.get('app.privacy.policy_version')
+      )
     this.reconciler.request()
   }
 

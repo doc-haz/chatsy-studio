@@ -8,6 +8,8 @@ import { application } from '@application'
 import { createDeviceIdentity, deviceIdentityId } from '@cherrystudio/remote-transport'
 import { apiGatewayPairedDeviceService } from '@data/services/ApiGatewayPairedDeviceService'
 import { loggerService } from '@logger'
+import { CREDENTIAL_SCOPES } from '@main/services/credentials/credentialScopes'
+import { credentialVault } from '@main/services/credentials/credentialVault'
 
 import { moveIdentityFile, syncIdentityDirectory } from './identityFiles'
 
@@ -29,12 +31,29 @@ function decodeIdentity(base64: string): Uint8Array {
 }
 
 async function hasOsProtectedKeyStore(platform: NodeJS.Platform): Promise<boolean> {
+  if (credentialVault.requiresEncryptedSecrets()) return credentialVault.isUnlocked()
   // Async availability only confirms encryptor initialization, which on Linux may use
   // Chromium's hardcoded POSIX fallback key rather than an OS-protected key store.
   if (platform === 'linux') {
     return safeStorage.isEncryptionAvailable() && safeStorage.getSelectedStorageBackend() !== 'basic_text'
   }
   return safeStorage.isAsyncEncryptionAvailable()
+}
+
+async function sealIdentity(encoded: string): Promise<Buffer> {
+  if (credentialVault.requiresEncryptedSecrets()) {
+    return Buffer.from(credentialVault.sealToken(encoded, CREDENTIAL_SCOPES.remoteIdentity), 'utf8')
+  }
+  return requireProtectedCiphertext(await safeStorage.encryptStringAsync(encoded))
+}
+
+async function decryptIdentity(file: string): Promise<string> {
+  const raw = await readFile(file)
+  const text = raw.toString('utf8')
+  if (credentialVault.isVaultToken(text)) {
+    return credentialVault.openToken(text, CREDENTIAL_SCOPES.remoteIdentity)
+  }
+  return (await safeStorage.decryptStringAsync(requireProtectedCiphertext(raw))).result
 }
 
 function identityPaths() {
@@ -102,7 +121,7 @@ async function publish(file: string, data: Buffer | string) {
 }
 
 async function verify(file: string, expected: string) {
-  const { result } = await safeStorage.decryptStringAsync(requireProtectedCiphertext(await readFile(file)))
+  const result = await decryptIdentity(file)
   const identity = decodeIdentity(result)
   if (deviceIdentityId(identity) !== expected) throw new Error('Remote identity verification failed')
   return identity
@@ -126,9 +145,7 @@ async function finishReset(paths: Paths, expected: string) {
 async function replaceIdentity(paths: Paths, confirmed: IdentitySnapshot, sealed?: Buffer) {
   const identity = await createDeviceIdentity()
   const expected = deviceIdentityId(identity)
-  const encrypted = requireProtectedCiphertext(
-    await safeStorage.encryptStringAsync(Buffer.from(identity).toString('base64'))
-  )
+  const encrypted = await sealIdentity(Buffer.from(identity).toString('base64'))
   try {
     await publish(paths.staged, encrypted)
     await verify(paths.staged, expected)
@@ -151,7 +168,10 @@ export async function loadDesktopIdentity({ confirmed, onResetAvailable }: LoadO
   const paths = identityPaths()
   const journal = await readIfExists(paths.journal)
   if (journal) {
-    if (!(await hasOsProtectedKeyStore(process.platform))) throw new Error('OS-protected key storage is unavailable')
+    if (!(await hasOsProtectedKeyStore(process.platform))) {
+      if (credentialVault.requiresEncryptedSecrets()) credentialVault.getDekOrThrow()
+      throw new Error('OS-protected key storage is unavailable')
+    }
     return finishReset(paths, journal.toString())
   }
 
@@ -166,9 +186,15 @@ export async function loadDesktopIdentity({ confirmed, onResetAvailable }: LoadO
   const plain = sealed ? undefined : await readIfExists(paths.plain)
   let base64 = plain?.toString()
   if (sealed) {
-    if (!(await hasOsProtectedKeyStore(process.platform))) throw new Error('OS-protected key storage is unavailable')
+    const sealedText = sealed.toString('utf8')
+    const isVaultSealed = credentialVault.isVaultToken(sealedText)
+    if (!isVaultSealed && !(await hasOsProtectedKeyStore(process.platform))) {
+      throw new Error('OS-protected key storage is unavailable')
+    }
     try {
-      base64 = (await safeStorage.decryptStringAsync(sealed)).result
+      base64 = isVaultSealed
+        ? credentialVault.openToken(sealedText, CREDENTIAL_SCOPES.remoteIdentity)
+        : (await safeStorage.decryptStringAsync(sealed)).result
     } catch (error) {
       // Electron reports transient provider failures separately. Unknown failures stay retry-only.
       if (
@@ -200,8 +226,11 @@ export async function loadDesktopIdentity({ confirmed, onResetAvailable }: LoadO
 
   const identity = await createDeviceIdentity()
   const encoded = Buffer.from(identity).toString('base64')
-  if (secure) {
-    await writeFile(paths.sealed, requireProtectedCiphertext(await safeStorage.encryptStringAsync(encoded)), {
+  if (credentialVault.requiresEncryptedSecrets()) {
+    credentialVault.getDekOrThrow()
+    await writeFile(paths.sealed, await sealIdentity(encoded), { mode: 0o600, flag: 'wx' })
+  } else if (secure) {
+    await writeFile(paths.sealed, await sealIdentity(encoded), {
       mode: 0o600,
       flag: 'wx'
     })

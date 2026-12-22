@@ -14,8 +14,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
  * above the setter, LOGS_DIR would come back as the undiverted default.
  */
 
-const DEFAULT_LOGS = '/default/Logs/CherryStudio'
-const DEFAULT_USER_DATA = '/default/userData/CherryStudio'
+const DEFAULT_APP_DATA = '/default/appData'
+const CHATSY_USER_DATA = path.join(DEFAULT_APP_DATA, 'ChatsyStudio')
+const CHATSY_USER_DATA_DEV = `${CHATSY_USER_DATA}Dev`
+const CHATSY_LOGS = path.join(CHATSY_USER_DATA, 'logs')
+const CHATSY_LOGS_DEV = path.join(CHATSY_USER_DATA_DEV, 'logs')
 const DEV_PROFILE_ROOT = '/private/tmp/cherry-profile'
 const REAL_PLATFORM = process.platform
 
@@ -25,18 +28,21 @@ function stubPlatform(platform: NodeJS.Platform) {
 
 function stubElectron({
   isPackaged = false,
-  userData = DEFAULT_USER_DATA
+  userData = path.join(DEFAULT_APP_DATA, 'CherryStudio'),
+  appData = DEFAULT_APP_DATA
 }: {
   isPackaged?: boolean
   userData?: string
+  appData?: string
 } = {}) {
-  const state = { logs: DEFAULT_LOGS }
+  const state = { logs: '/default/Logs/CherryStudio' }
   const setAppLogsPath = vi.fn((p: string) => {
     state.logs = p
   })
   const getPath = vi.fn((key: string) => {
     if (key === 'logs') return state.logs
     if (key === 'userData') return userData
+    if (key === 'appData') return appData
     return '/mock/unknown'
   })
   vi.doMock('electron', () => ({
@@ -73,14 +79,14 @@ afterEach(() => {
 })
 
 describe('LOGS_DIR dev diversion', () => {
-  it('packaged: ignores even an unsafe dev profile root and leaves platform defaults untouched', async () => {
+  it('packaged: ignores even an unsafe dev profile root and uses independent CHATSY paths', async () => {
     stubPlatform('darwin')
     vi.stubEnv('CS_DEV_PROFILE_ROOT', 'relative/profile')
     const { setAppLogsPath } = stubElectron({ isPackaged: true })
     const { CHERRY_HOME, LOGS_DIR } = await loadConstants()
-    expect(setAppLogsPath).not.toHaveBeenCalled()
-    expect(CHERRY_HOME).toBe(path.join(os.homedir(), '.cherrystudio'))
-    expect(LOGS_DIR).toBe(DEFAULT_LOGS)
+    expect(setAppLogsPath).toHaveBeenCalledWith(CHATSY_LOGS)
+    expect(CHERRY_HOME).toBe(path.join(os.homedir(), '.chatsy-studio'))
+    expect(LOGS_DIR).toBe(CHATSY_LOGS)
   })
 
   it('dev profile root keeps Cherry home, BootConfig, userData, and logs outside the real home', async () => {
@@ -93,8 +99,8 @@ describe('LOGS_DIR dev diversion', () => {
 
     const isolatedPaths = [CHERRY_HOME, BOOT_CONFIG_PATH, resolveDevUserDataPath(), LOGS_DIR]
     expect(isolatedPaths).toEqual([
-      path.join(DEV_PROFILE_ROOT, '.cherrystudio'),
-      path.join(DEV_PROFILE_ROOT, '.cherrystudio', 'boot-config.json'),
+      path.join(DEV_PROFILE_ROOT, '.chatsy-studio'),
+      path.join(DEV_PROFILE_ROOT, '.chatsy-studio', 'boot-config.json'),
       path.join(DEV_PROFILE_ROOT, 'userData'),
       path.join(DEV_PROFILE_ROOT, 'logs')
     ])
@@ -109,21 +115,21 @@ describe('LOGS_DIR dev diversion', () => {
     expect(setAppLogsPath).toHaveBeenCalledWith(path.join(DEV_PROFILE_ROOT, 'logs'))
   })
 
-  it('dev macOS: suffixes the name-derived logs directory', async () => {
+  it('dev macOS: uses the suffixed CHATSY userData logs path', async () => {
     stubPlatform('darwin')
     const { setAppLogsPath } = stubElectron()
     const { LOGS_DIR } = await loadConstants()
-    expect(setAppLogsPath).toHaveBeenCalledWith(`${DEFAULT_LOGS}Dev`)
-    expect(LOGS_DIR).toBe(`${DEFAULT_LOGS}Dev`)
+    expect(setAppLogsPath).toHaveBeenCalledWith(CHATSY_LOGS_DEV)
+    expect(LOGS_DIR).toBe(CHATSY_LOGS_DEV)
   })
 
   it('dev Windows: nests logs under the suffixed userData (win32 semantics)', async () => {
     stubPlatform('win32')
     stubWin32Path()
-    const { setAppLogsPath } = stubElectron({ userData: 'C:\\Users\\dev\\AppData\\Roaming\\CherryStudio' })
+    const { setAppLogsPath } = stubElectron({ appData: 'C:\\Users\\dev\\AppData\\Roaming' })
     const { LOGS_DIR } = await loadConstants()
     vi.doUnmock('node:path')
-    const expected = 'C:\\Users\\dev\\AppData\\Roaming\\CherryStudioDev\\logs'
+    const expected = 'C:\\Users\\dev\\AppData\\Roaming\\ChatsyStudioDev\\logs'
     expect(setAppLogsPath).toHaveBeenCalledWith(expected)
     expect(LOGS_DIR).toBe(expected)
   })
@@ -132,7 +138,7 @@ describe('LOGS_DIR dev diversion', () => {
     stubPlatform('linux')
     stubElectron()
     const { LOGS_DIR } = await loadConstants()
-    expect(LOGS_DIR).toBe(path.join(`${DEFAULT_USER_DATA}Dev`, 'logs'))
+    expect(LOGS_DIR).toBe(CHATSY_LOGS_DEV)
   })
 
   it('dev: honors the configured CS_DEV_USER_DATA_SUFFIX', async () => {
@@ -140,7 +146,7 @@ describe('LOGS_DIR dev diversion', () => {
     vi.stubEnv('CS_DEV_USER_DATA_SUFFIX', 'DevQuito')
     stubElectron()
     const { LOGS_DIR } = await loadConstants()
-    expect(LOGS_DIR).toBe(`${DEFAULT_LOGS}DevQuito`)
+    expect(LOGS_DIR).toBe(path.join(`${CHATSY_USER_DATA}DevQuito`, 'logs'))
   })
 
   it('dev: blank configured suffix falls back to Dev', async () => {
@@ -148,7 +154,7 @@ describe('LOGS_DIR dev diversion', () => {
     vi.stubEnv('CS_DEV_USER_DATA_SUFFIX', '   ')
     stubElectron()
     const { LOGS_DIR } = await loadConstants()
-    expect(LOGS_DIR).toBe(`${DEFAULT_LOGS}Dev`)
+    expect(LOGS_DIR).toBe(CHATSY_LOGS_DEV)
   })
 
   it('dev: a traversal suffix aborts startup instead of collapsing LOGS_DIR onto the packaged directory', async () => {
@@ -188,7 +194,7 @@ describe('CS_DEV_USER_DATA_SUFFIX validation', () => {
       vi.stubEnv('CS_DEV_USER_DATA_SUFFIX', value)
       stubElectron()
       const { LOGS_DIR } = await loadConstants()
-      expect(LOGS_DIR).toBe(`${DEFAULT_LOGS}${value}`)
+      expect(LOGS_DIR).toBe(path.join(`${CHATSY_USER_DATA}${value}`, 'logs'))
     }
   )
 
@@ -197,7 +203,7 @@ describe('CS_DEV_USER_DATA_SUFFIX validation', () => {
     vi.stubEnv('CS_DEV_USER_DATA_SUFFIX', '  Dev2  ')
     stubElectron()
     const { LOGS_DIR } = await loadConstants()
-    expect(LOGS_DIR).toBe(`${DEFAULT_LOGS}Dev2`)
+    expect(LOGS_DIR).toBe(path.join(`${CHATSY_USER_DATA}Dev2`, 'logs'))
   })
 })
 
@@ -215,8 +221,8 @@ describe('CS_DEV_PROFILE_ROOT validation', () => {
     vi.stubEnv('CS_DEV_USER_DATA_SUFFIX', 'DevQuito')
     stubElectron()
     const { CHERRY_HOME, LOGS_DIR, resolveDevUserDataPath } = await loadConstants()
-    expect(CHERRY_HOME).toBe(path.join(os.homedir(), '.cherrystudio'))
-    expect(resolveDevUserDataPath()).toBe(`${DEFAULT_USER_DATA}DevQuito`)
-    expect(LOGS_DIR).toBe(`${DEFAULT_LOGS}DevQuito`)
+    expect(CHERRY_HOME).toBe(path.join(os.homedir(), '.chatsy-studio'))
+    expect(resolveDevUserDataPath()).toBe(`${CHATSY_USER_DATA}DevQuito`)
+    expect(LOGS_DIR).toBe(path.join(`${CHATSY_USER_DATA}DevQuito`, 'logs'))
   })
 })

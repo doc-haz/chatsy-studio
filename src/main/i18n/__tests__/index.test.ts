@@ -16,7 +16,12 @@ describe('main i18n', () => {
       expect(getAppLanguage()).toBe('ja-JP')
     })
 
+    it('defaults to Spanish (Mexico) when the preference is at its default', () => {
+      expect(getAppLanguage()).toBe('es-MX')
+    })
+
     it('falls back to the system locale (app.getLocale) when no preference is set', () => {
+      MockMainPreferenceServiceUtils.setPreferenceValue('app.language', null)
       // The shared electron mock returns 'en-US' from app.getLocale().
       expect(getAppLanguage()).toBe('en-US')
     })
@@ -28,6 +33,7 @@ describe('main i18n', () => {
       ['ko', 'ko-KR'],
       ['ru', 'ru-RU']
     ] as const)('maps the language-only system locale %s to %s', (systemLocale, expected) => {
+      MockMainPreferenceServiceUtils.setPreferenceValue('app.language', null)
       vi.mocked(app.getLocale).mockReturnValueOnce(systemLocale)
       expect(getAppLanguage()).toBe(expected)
     })
@@ -41,22 +47,32 @@ describe('main i18n', () => {
       ['zh-SG', 'zh-CN'],
       ['zh', 'zh-CN']
     ] as const)('maps the Chinese system locale %s to %s', (systemLocale, expected) => {
+      MockMainPreferenceServiceUtils.setPreferenceValue('app.language', null)
       vi.mocked(app.getLocale).mockReturnValueOnce(systemLocale)
       expect(getAppLanguage()).toBe(expected)
     })
 
+    it('maps generic Spanish system locales to es-MX by default', () => {
+      MockMainPreferenceServiceUtils.setPreferenceValue('app.language', null)
+      vi.mocked(app.getLocale).mockReturnValueOnce('es-AR')
+      expect(getAppLanguage()).toBe('es-MX')
+    })
+
     it('uses the Traditional Chinese recovery dialog for a Hong Kong system locale', () => {
+      MockMainPreferenceServiceUtils.setPreferenceValue('app.language', null)
       vi.mocked(app.getLocale).mockReturnValueOnce('zh-HK')
       expect(t('dialog.legacy_upgrade.quit')).toBe('結束')
     })
 
     it('falls back to the default language when the system locale is not in the catalog', () => {
+      MockMainPreferenceServiceUtils.setPreferenceValue('app.language', null)
       vi.mocked(app.getLocale).mockReturnValueOnce('xx-YY')
       const resolved = getAppLanguage()
       expect(resolved).toBe(defaultLanguage)
     })
 
     it.each(['ko-KR', 'ko-kr', 'ko'])('uses Korean dialogs for the system locale %s', (systemLocale) => {
+      MockMainPreferenceServiceUtils.setPreferenceValue('app.language', null)
       vi.mocked(app.getLocale).mockReturnValueOnce(systemLocale)
       expect(t('dialog.save_file')).toBe('파일 저장')
     })
@@ -101,6 +117,7 @@ describe('main i18n', () => {
       expect(t('dialog.save_file', undefined, 'tr-TR')).toBe('Dosyayı Kaydet')
       expect(t('dialog.save_file', undefined, 'it-IT')).toBe('Salva file')
       expect(t('dialog.save_file', undefined, 'ko-KR')).toBe('파일 저장')
+      expect(t('dialog.save_file', undefined, 'es-MX')).toBe('Guardar archivo')
       expect(t('dialog.save_file')).toBe('Save File')
     })
   })

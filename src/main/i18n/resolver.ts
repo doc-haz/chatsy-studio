@@ -9,6 +9,7 @@ import deDE from './locales/de-de.json'
 import elGR from './locales/el-gr.json'
 import EnUs from './locales/en-us.json'
 import esES from './locales/es-es.json'
+import esMX from './locales/es-mx.json'
 import frFR from './locales/fr-fr.json'
 import itIT from './locales/it-it.json'
 import JaJP from './locales/ja-jp.json'
@@ -34,6 +35,7 @@ const locales = Object.fromEntries(
     ['cs-CZ', csCZ],
     ['de-DE', deDE],
     ['el-GR', elGR],
+    ['es-MX', esMX],
     ['es-ES', esES],
     ['fr-FR', frFR],
     ['pl-PL', plPL],

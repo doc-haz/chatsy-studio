@@ -25,7 +25,7 @@ import { providerService } from '@main/data/services/ProviderService'
 import { copilotService } from '@main/services/CopilotService'
 import { mergeHeaders } from '@main/utils/http'
 import { OPENAI_CODEX_PROVIDER_ID } from '@shared/data/presets/codex'
-import type { EndpointType, ListedModels, Model } from '@shared/data/types/model'
+import type { EndpointType, ListedModels, Model, ModelCapability } from '@shared/data/types/model'
 import {
   createUniqueModelId,
   ENDPOINT_TYPE,
@@ -87,6 +87,7 @@ import {
   VertexPublisherModelsResponseSchema
 } from './listModelsSchemas'
 import { resolveLmStudioServerRoot } from './lmstudio'
+import { extractOfficialModelMetadata, mergeOfficialModelMetadata, type OfficialModelMetadata } from './modelMetadata'
 import { isVertexMaasModelId } from './vertex'
 
 const logger = loggerService.withContext('ModelListService')
@@ -312,10 +313,12 @@ const ollamaFetcher: ModelFetcher = {
         const capabilities: Model['capabilities'] = []
         if (m.capabilities?.includes('thinking')) capabilities.push(MODEL_CAPABILITY.REASONING)
         if (m.capabilities?.includes('tools')) capabilities.push(MODEL_CAPABILITY.FUNCTION_CALL)
+        if (m.capabilities?.includes('vision')) capabilities.push(MODEL_CAPABILITY.IMAGE_RECOGNITION)
         if (m.capabilities?.includes('embedding')) capabilities.push(MODEL_CAPABILITY.EMBEDDING)
         return toModel(m.name, provider, {
           ownedBy: 'ollama',
           capabilities,
+          ...(m.capabilities?.includes('vision') ? { inputModalities: [MODALITY.TEXT, MODALITY.IMAGE] } : {}),
           ...(contextWindows[index] ? { contextWindow: contextWindows[index] } : {})
         })
       })
@@ -523,7 +526,14 @@ const copilotFetcher: ModelFetcher = {
       )
     })
 
-    return listing(dedup(filtered, (m) => m.id).map((m) => toModel(m.id, provider, { ownedBy: m.owned_by })))
+    return listing(
+      dedup(filtered, (m) => m.id).map((m) => {
+        return toModel(m.id, provider, {
+          ...extractOfficialModelMetadata(m),
+          ownedBy: m.owned_by
+        })
+      })
+    )
   }
 }
 
@@ -545,6 +555,7 @@ const codexFetcher: ModelFetcher = {
         // Hidden models still accept requests: keep the ones the catalog offers, drop internal ones.
         if (m.visibility !== 'list' && !inCatalog) return []
         return toModel(m.slug, provider, {
+          ...extractOfficialModelMetadata(m),
           ...(!inCatalog && m.display_name ? { name: m.display_name } : {}),
           ...(m.context_window ? { contextWindow: m.context_window } : {})
         })
@@ -624,6 +635,7 @@ const togetherFetcher: ModelFetcher = {
     return listing(
       dedup(response, (m) => m.id).map((m) =>
         toModel(m.id, provider, {
+          ...extractOfficialModelMetadata(m),
           name: m.display_name || m.id,
           description: m.description,
           ownedBy: m.organization
@@ -703,6 +715,7 @@ const newApiFetcher: ModelFetcher = {
         const impliedCapability = endpointImpliedCapability(endpointTypes?.[0])
 
         return toModel(m.id, provider, {
+          ...extractOfficialModelMetadata(m),
           ownedBy: m.owned_by,
           endpointTypes,
           ...(impliedCapability ? { capabilities: [impliedCapability] } : {})
@@ -734,6 +747,7 @@ const tokenDanceFetcher: ModelFetcher = {
           const impliedCapability = endpointImpliedCapability(endpointTypes[0])
 
           return toModel(m.id, provider, {
+            ...extractOfficialModelMetadata(m),
             name: m.name || m.id,
             description: m.description,
             contextWindow: m.context_length,
@@ -799,8 +813,47 @@ const openRouterFetcher: ModelFetcher = {
       imageModelsResponse,
       rerankModelsResponse
     )
-    const imageModelsById = new Map(imageModelsResponse.data.map((model) => [model.id, model]))
+    const imageModelsById = new Map(imageModelsResponse.data.map((model) => [model.id.trim(), model]))
+    const embedModelIds = new Set(embedModelsResponse.data.map((model) => model.id.trim()))
     const rerankModelIds = new Set(rerankModelsResponse.data.map((model) => model.id.trim()))
+
+    const metadataById = new Map<string, OfficialModelMetadata>()
+    const rememberMetadata = (id: string, metadata: OfficialModelMetadata) => {
+      if (Object.keys(metadata).length === 0) return
+      const key = id.trim()
+      const existing = metadataById.get(key)
+      metadataById.set(key, existing ? mergeOfficialModelMetadata(existing, metadata) : metadata)
+    }
+    for (const model of modelsResponse.data) {
+      rememberMetadata(model.id, extractOfficialModelMetadata(model))
+    }
+    for (const model of embedModelsResponse.data) {
+      rememberMetadata(
+        model.id,
+        mergeOfficialModelMetadata(extractOfficialModelMetadata(model), {
+          capabilities: [MODEL_CAPABILITY.EMBEDDING],
+          outputModalities: [MODALITY.VECTOR]
+        })
+      )
+    }
+    for (const model of imageModelsResponse.data) {
+      rememberMetadata(
+        model.id,
+        mergeOfficialModelMetadata(extractOfficialModelMetadata(model), {
+          capabilities: [MODEL_CAPABILITY.IMAGE_GENERATION],
+          outputModalities: [MODALITY.IMAGE]
+        })
+      )
+    }
+    for (const model of rerankModelsResponse.data) {
+      rememberMetadata(
+        model.id,
+        mergeOfficialModelMetadata(extractOfficialModelMetadata(model), {
+          capabilities: [MODEL_CAPABILITY.RERANK]
+        })
+      )
+    }
+
     const { supported, excluded } = partitionOpenAIModels(provider, [
       ...modelsResponse.data,
       ...embedModelsResponse.data,
@@ -810,20 +863,39 @@ const openRouterFetcher: ModelFetcher = {
     return listing(
       dedup(supported, (m) => m.id).map((m) => {
         // A different OpenRouter endpoint may still list this ID as usable.
-        excluded.delete(m.id.trim())
-        const imageModel = imageModelsById.get(m.id)
+        const key = m.id.trim()
+        excluded.delete(key)
+        const imageModel = imageModelsById.get(key)
+        const metadata = metadataById.get(key) ?? {}
+        const capabilities = new Set<ModelCapability>([
+          ...(metadata.capabilities ?? []),
+          ...(embedModelIds.has(key) ? [MODEL_CAPABILITY.EMBEDDING] : []),
+          ...(imageModel ? [MODEL_CAPABILITY.IMAGE_GENERATION] : []),
+          ...(rerankModelIds.has(key) ? [MODEL_CAPABILITY.RERANK] : [])
+        ])
+        // Chat endpoint declarations stay advisory so the provider's default chat
+        // routing is untouched; non-chat endpoints (embeddings, images, rerank,
+        // audio, video) are authoritative endpoint declarations.
+        const nonChatEndpointTypes = metadata.endpointTypes?.filter(
+          (endpointType) => endpointImpliedCapability(endpointType) !== undefined
+        )
+        const endpointTypes = imageModel
+          ? [ENDPOINT_TYPE.OPENAI_IMAGE_GENERATION]
+          : nonChatEndpointTypes?.length
+            ? nonChatEndpointTypes
+            : undefined
         const model = toModel(m.id, provider, {
+          ...(metadata.inputModalities?.length ? { inputModalities: metadata.inputModalities } : {}),
+          ...(metadata.outputModalities?.length ? { outputModalities: metadata.outputModalities } : {}),
+          ...(metadata.contextWindow !== undefined ? { contextWindow: metadata.contextWindow } : {}),
+          ...(metadata.maxOutputTokens !== undefined ? { maxOutputTokens: metadata.maxOutputTokens } : {}),
+          ...(capabilities.size > 0 ? { capabilities: [...capabilities] } : {}),
           name: imageModel?.name ?? m.name,
           ownedBy: m.owned_by,
-          ...(imageModel
-            ? {
-                capabilities: [MODEL_CAPABILITY.IMAGE_GENERATION],
-                endpointTypes: [ENDPOINT_TYPE.OPENAI_IMAGE_GENERATION]
-              }
-            : {})
+          ...(endpointTypes ? { endpointTypes } : {})
         })
-        if (rerankModelIds.has(m.id.trim())) {
-          model.capabilities = Array.from(new Set([...(model.capabilities ?? []), MODEL_CAPABILITY.RERANK]))
+        if (capabilities.size > 0) {
+          model.capabilities = [...capabilities]
         }
         return model
       }),
@@ -869,24 +941,51 @@ const ppioFetcher: ModelFetcher = {
     ])
     warnSkippedOpenAIModelEntries(provider.id, chat, embed, reranker)
     const modelsById = new Map<string, Partial<Model>>()
-    const mergeModel = (model: OpenAIModelResponseItem, capability?: (typeof MODEL_CAPABILITY.RERANK)[]) => {
+    const mergeModel = (
+      model: OpenAIModelResponseItem,
+      extra: { capability?: ModelCapability; metadata?: OfficialModelMetadata } = {}
+    ) => {
       const id = model.id?.trim()
       if (!id) return
 
+      const metadata = mergeOfficialModelMetadata(extractOfficialModelMetadata(model), extra.metadata)
+      const categoryCapabilities = extra.capability ? [extra.capability] : []
+      const capabilities = Array.from(new Set([...(metadata.capabilities ?? []), ...categoryCapabilities]))
       const existing = modelsById.get(id)
       if (!existing) {
-        modelsById.set(id, toModel(id, provider, { ownedBy: model.owned_by, capabilities: capability ?? [] }))
+        modelsById.set(
+          id,
+          toModel(id, provider, {
+            ...metadata,
+            ...(capabilities.length ? { capabilities } : {}),
+            ownedBy: model.owned_by
+          })
+        )
         return
       }
 
-      if (capability) {
-        existing.capabilities = Array.from(new Set([...(existing.capabilities ?? []), ...capability]))
+      if (capabilities.length) {
+        existing.capabilities = Array.from(new Set([...(existing.capabilities ?? []), ...capabilities]))
+      }
+      if (metadata.inputModalities?.length && !existing.inputModalities?.length) {
+        existing.inputModalities = metadata.inputModalities
+      }
+      if (metadata.outputModalities?.length && !existing.outputModalities?.length) {
+        existing.outputModalities = metadata.outputModalities
+      }
+      if (metadata.contextWindow !== undefined && existing.contextWindow === undefined) {
+        existing.contextWindow = metadata.contextWindow
+      }
+      if (metadata.maxOutputTokens !== undefined && existing.maxOutputTokens === undefined) {
+        existing.maxOutputTokens = metadata.maxOutputTokens
       }
     }
 
     for (const model of chat.data) mergeModel(model)
-    for (const model of embed.data) mergeModel(model)
-    for (const model of reranker.data) mergeModel(model, [MODEL_CAPABILITY.RERANK])
+    for (const model of embed.data) {
+      mergeModel(model, { capability: MODEL_CAPABILITY.EMBEDDING, metadata: { outputModalities: [MODALITY.VECTOR] } })
+    }
+    for (const model of reranker.data) mergeModel(model, { capability: MODEL_CAPABILITY.RERANK })
 
     return listing(Array.from(modelsById.values()))
   }
@@ -904,6 +1003,7 @@ const aiHubMixFetcher: ModelFetcher = {
     return listing(
       dedup(response.data, (m) => m.model_id).map((m) =>
         toModel(m.model_id, provider, {
+          ...extractOfficialModelMetadata(m),
           name: m.model_name || m.model_id,
           description: m.desc
         })
@@ -931,6 +1031,7 @@ const gatewayFetcher: ModelFetcher = {
     return listing(
       dedup(response.models, (m) => m.id).map((m) =>
         toModel(m.id, provider, {
+          ...extractOfficialModelMetadata(m),
           name: m.name || m.id,
           description: m.description,
           ownedBy: m.specification?.provider
@@ -990,7 +1091,11 @@ const jinaFetcher: ModelFetcher = {
     return listing(
       dedup(response.data, (m) => m.id).map((m) => {
         const apiModelId = m.id.replace(/^jina-ai\//, '')
-        return toModel(apiModelId, provider, { name: m.name || apiModelId, ownedBy: m.owned_by })
+        return toModel(apiModelId, provider, {
+          ...extractOfficialModelMetadata(m),
+          name: m.name || apiModelId,
+          ownedBy: m.owned_by
+        })
       })
     )
   }
@@ -1016,6 +1121,7 @@ const huggingFaceFetcher: ModelFetcher = {
     return listing(
       dedup(response.data, (m) => m.id).map((m) =>
         toModel(m.id, provider, {
+          ...extractOfficialModelMetadata(m),
           ownedBy: m.owned_by,
           endpointTypes: [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS, ENDPOINT_TYPE.ANTHROPIC_MESSAGES]
         })
@@ -1038,7 +1144,7 @@ const openAIFetcher: ModelFetcher = {
     return listing(
       dedup(response.data, (m) => m.id)
         .filter((m) => isSupportedOpenAIModel(m.id))
-        .map((m) => toModel(m.id, provider, { ownedBy: m.owned_by }))
+        .map((m) => toModel(m.id, provider, { ...extractOfficialModelMetadata(m), ownedBy: m.owned_by }))
     )
   }
 }
@@ -1047,17 +1153,26 @@ function readDeclaredOutputModalities(model: OpenAIModelResponseItem): string[] 
   function normalize(value: unknown): string[] | undefined {
     if (!Array.isArray(value)) return undefined
     const modalities = value
-      .filter((item): item is string => typeof item === 'string')
-      .map((item) => item.trim().toLowerCase())
+      .flatMap((item) => {
+        const modality = typeof item === 'string' ? item : (item as { type?: unknown } | null)?.type
+        return typeof modality === 'string' ? [modality.trim().toLowerCase()] : []
+      })
       .filter(Boolean)
     return modalities.length ? modalities : undefined
   }
 
   const { architecture } = model
-  if (architecture && typeof architecture === 'object' && 'output_modalities' in architecture) {
-    return normalize(architecture.output_modalities) ?? normalize(model.output)
+  const architectureOutput =
+    architecture && typeof architecture === 'object' && 'output_modalities' in architecture
+      ? (architecture as { output_modalities?: unknown }).output_modalities
+      : undefined
+  if (architectureOutput !== undefined) {
+    return normalize(architectureOutput) ?? normalize((model as { output?: unknown }).output)
   }
-  return normalize(model.output)
+  return (
+    normalize((model as { output?: unknown }).output) ??
+    normalize((model as { output_modalities?: unknown }).output_modalities)
+  )
 }
 
 function isDecisionOnlyOpenAIModel(model: OpenAIModelResponseItem): boolean {
@@ -1097,6 +1212,7 @@ async function listOpenAICompatibleModels(
   return listing(
     supported.map((m) =>
       toModel(m.id, provider, {
+        ...extractOfficialModelMetadata(m),
         name: m.name || m.id,
         ownedBy: m.owned_by
       })
@@ -1181,11 +1297,22 @@ const commandCodeFetcher: ModelFetcher = {
     return listing(
       dedup(response.data, (m) => m.id).map((m) => {
         const { registryOverride } = providerRegistryService.resolveModel(provider, m.id)
+        const metadata = extractOfficialModelMetadata({ ...m, supported_endpoints: undefined })
+        const endpointTypes = resolveCommandCodeChatEndpointTypes(
+          m.supported_endpoints,
+          registryOverride?.endpointTypes
+        )
+        const endpointOnlyMetadata = endpointTypes
+          ? {}
+          : extractOfficialModelMetadata({ supported_endpoints: m.supported_endpoints })
         return toModel(m.id, provider, {
+          ...endpointOnlyMetadata,
+          ...metadata,
           name: m.name || m.id,
           ownedBy: m.owned_by,
           ...(m.context_length ? { contextWindow: m.context_length } : {}),
-          endpointTypes: resolveCommandCodeChatEndpointTypes(m.supported_endpoints, registryOverride?.endpointTypes)
+          ...(metadata.capabilities?.length ? { capabilities: metadata.capabilities } : {}),
+          endpointTypes
         })
       })
     )
@@ -1205,12 +1332,136 @@ const poeFetcher: ModelFetcher = {
     return listing(
       dedup(response.data, (m) => m.id).map((m) => {
         const { registryOverride } = providerRegistryService.resolveModel(provider, m.id)
+        const metadata = extractOfficialModelMetadata({ ...m, supported_endpoints: undefined })
+        const endpointTypes = resolvePoeChatEndpointTypes(m.supported_endpoints, registryOverride?.endpointTypes)
+        const endpointOnlyMetadata = endpointTypes
+          ? {}
+          : extractOfficialModelMetadata({ supported_endpoints: m.supported_endpoints })
         return toModel(m.id, provider, {
+          ...endpointOnlyMetadata,
+          ...metadata,
           name: m.name || m.id,
           ownedBy: m.owned_by,
-          endpointTypes: resolvePoeChatEndpointTypes(m.supported_endpoints, registryOverride?.endpointTypes)
+          ...(metadata.capabilities?.length ? { capabilities: metadata.capabilities } : {}),
+          endpointTypes
         })
       })
+    )
+  }
+}
+
+type SiliconSubType = 'embedding' | 'reranker' | 'text-to-image' | 'image-to-image' | 'speech-to-text' | 'text-to-video'
+
+const SILICON_SUB_TYPE_METADATA: Record<SiliconSubType, OfficialModelMetadata> = {
+  embedding: {
+    capabilities: [MODEL_CAPABILITY.EMBEDDING],
+    inputModalities: [MODALITY.TEXT],
+    outputModalities: [MODALITY.VECTOR]
+  },
+  reranker: {
+    capabilities: [MODEL_CAPABILITY.RERANK]
+  },
+  'text-to-image': {
+    capabilities: [MODEL_CAPABILITY.IMAGE_GENERATION],
+    inputModalities: [MODALITY.TEXT],
+    outputModalities: [MODALITY.IMAGE]
+  },
+  'image-to-image': {
+    capabilities: [MODEL_CAPABILITY.IMAGE_GENERATION],
+    inputModalities: [MODALITY.TEXT, MODALITY.IMAGE],
+    outputModalities: [MODALITY.IMAGE]
+  },
+  'speech-to-text': {
+    capabilities: [MODEL_CAPABILITY.AUDIO_TRANSCRIPT],
+    inputModalities: [MODALITY.AUDIO],
+    outputModalities: [MODALITY.TEXT]
+  },
+  'text-to-video': {
+    capabilities: [MODEL_CAPABILITY.VIDEO_GENERATION],
+    inputModalities: [MODALITY.TEXT],
+    outputModalities: [MODALITY.VIDEO]
+  }
+}
+
+const SILICON_SUB_TYPES = Object.keys(SILICON_SUB_TYPE_METADATA) as SiliconSubType[]
+
+/**
+ * SiliconFlow `/models` returns only `id`/`object`/`created`/`owned_by` and
+ * accepts an official `sub_type` filter for each non-chat model family. Querying
+ * those declared families gives image/embedding/rerank/audio/video models their
+ * capability without relying on model names or the static catalog.
+ */
+const siliconFetcher: ModelFetcher = {
+  match: (p) => matchesPreset(p, SystemProviderIds.silicon),
+  fetch: async (provider, signal) => {
+    const baseUrl = formatApiHost(getBaseUrl(provider))
+    const headers = defaultHeaders(provider)
+    const primary = await getFromApi({
+      url: `${baseUrl}/models`,
+      headers,
+      responseSchema: OpenAIModelsResponseSchema,
+      abortSignal: signal
+    })
+    warnSkippedOpenAIModelEntries(provider.id, primary)
+
+    const modelsById = new Map<string, { raw: OpenAIModelResponseItem; metadata: OfficialModelMetadata }>()
+    const remember = (model: OpenAIModelResponseItem, metadata: OfficialModelMetadata) => {
+      const id = model.id.trim()
+      if (!id) return
+      const existing = modelsById.get(id)
+      if (existing) {
+        existing.metadata = mergeOfficialModelMetadata(existing.metadata, metadata)
+      } else {
+        modelsById.set(id, { raw: model, metadata })
+      }
+    }
+
+    for (const model of primary.data) {
+      remember(model, extractOfficialModelMetadata(model))
+    }
+
+    const subtypeResponses = await Promise.all(
+      SILICON_SUB_TYPES.map(async (subType) => {
+        try {
+          const response = await getFromApi({
+            url: `${baseUrl}/models?sub_type=${subType}`,
+            headers,
+            responseSchema: OpenAIModelsResponseSchema,
+            abortSignal: signal
+          })
+          warnSkippedOpenAIModelEntries(provider.id, response)
+          return { subType, data: Array.isArray(response.data) ? response.data : [] }
+        } catch (error) {
+          return {
+            subType,
+            data: recoverOptionalModelListFailure<OpenAIModelResponseItem>(error, {
+              providerId: provider.id,
+              endpoint: `silicon-${subType}-models`
+            }).data
+          }
+        }
+      })
+    )
+
+    for (const { subType, data } of subtypeResponses) {
+      for (const model of data) {
+        remember(
+          model,
+          mergeOfficialModelMetadata(extractOfficialModelMetadata(model), SILICON_SUB_TYPE_METADATA[subType])
+        )
+      }
+    }
+
+    return listing(
+      Array.from(modelsById.values()).map(({ raw, metadata }) =>
+        toModel(raw.id.trim(), provider, {
+          ...metadata,
+          name: raw.name || raw.id.trim(),
+          ownedBy: raw.owned_by,
+          ...(raw.description ? { description: raw.description } : {}),
+          ...(metadata.capabilities?.length ? { capabilities: metadata.capabilities } : {})
+        })
+      )
     )
   }
 }
@@ -1346,6 +1597,7 @@ const lmStudioFetcher: ModelFetcher = {
           ownedBy: m.publisher,
           ...(endpointTypes ? { endpointTypes } : {}),
           capabilities,
+          ...(m.capabilities?.vision ? { inputModalities: [MODALITY.TEXT, MODALITY.IMAGE] } : {}),
           ...(m.max_context_length ? { contextWindow: m.max_context_length } : {})
         })
       })
@@ -1407,6 +1659,7 @@ const fetchers: ModelFetcher[] = [
   openAIFetcher,
   poeFetcher,
   commandCodeFetcher,
+  siliconFetcher,
   openAICompatibleFetcher // always-match fallback, must be last
 ]
 

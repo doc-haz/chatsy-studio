@@ -27,6 +27,14 @@ export function isSensitiveKey(key: string): boolean {
   return isCredentialFieldKey(key) || SENSITIVE_KEY_EXACT.includes(lower) || REDACTED_CONTAINER_KEYS.includes(lower)
 }
 
+const EXTRA_SENSITIVE_URL_PARAM_KEY =
+  /^(?:sig|signature|sas|sas[_-]?token|shared[_-]?access(?:[_-]?(?:signature|key))?|account[_-]?key|x-amz-(?:signature|credential|security-token)|x-goog-(?:signature|credential)|x-goog-signature)$/i
+
+/** URL parameter names that are credentials even though they carry no generic key/token stem. */
+export function isSensitiveUrlParamKey(key: string): boolean {
+  return isSensitiveKey(key) || EXTRA_SENSITIVE_URL_PARAM_KEY.test(key)
+}
+
 /** Shallow redaction of a flat string map (env vars, headers). */
 export function redactRecord(record: Record<string, string>): Record<string, string> {
   const out: Record<string, string> = {}
@@ -138,7 +146,7 @@ export function redactUrlParams(rawUrl: string, extraKeys: readonly string[] = [
     if (url.username) url.username = REDACTED
     if (url.password) url.password = REDACTED
     for (const key of [...url.searchParams.keys()]) {
-      if (isSensitiveKey(key) || extraKeys.includes(key.toLowerCase())) {
+      if (isSensitiveUrlParamKey(key) || extraKeys.includes(key.toLowerCase())) {
         url.searchParams.set(key, REDACTED)
       }
     }
@@ -249,6 +257,9 @@ function maskToken(token: string): string {
 }
 
 function maskRecognizedToken(match: string, value: string | undefined): string {
+  // Idempotence: caller data may already contain a placeholder from `redactSecretText`
+  // or from an earlier pass; never mask a marker again.
+  if (match.includes(REDACTED) || match.includes('****')) return match
   if (value !== undefined) return match.replace(value, () => maskToken(value))
   const scheme = SCHEME_TOKEN_RE.exec(match.trim())
   if (scheme) {

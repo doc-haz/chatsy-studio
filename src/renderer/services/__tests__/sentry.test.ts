@@ -2,6 +2,8 @@ import type * as SentryRenderer from '@sentry/electron/renderer'
 import { BrowserClient, defaultStackParser } from '@sentry/electron/renderer'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type * as SharedConstants from '@shared/utils/constants'
+
 const { initMock, captureExceptionMock, captureEventMock } = vi.hoisted(() => ({
   initMock: vi.fn(),
   captureExceptionMock: vi.fn(),
@@ -32,6 +34,11 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllEnvs()
 })
+
+vi.mock('@shared/utils/constants', async (importOriginal) => ({
+  ...(await importOriginal<typeof SharedConstants>()),
+  CHATSY_TELEMETRY_ENABLED: true
+}))
 
 describe('renderer Sentry initialization', () => {
   it('forwards repeated and distinct failures through the SDK for main-process policy', async () => {

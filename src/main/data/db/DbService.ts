@@ -168,6 +168,13 @@ export class DbService extends BaseService {
       } catch (error) {
         logger.debug('Skipped shutdown PRAGMA optimize', { error })
       }
+      try {
+        // Fold every committed WAL frame before closing so removable media can
+        // be ejected safely after a clean exit.
+        this.sqlite.pragma('wal_checkpoint(TRUNCATE)')
+      } catch (error) {
+        logger.debug('Skipped shutdown WAL checkpoint', { error })
+      }
       this.sqlite.close()
       logger.info('Database connection closed')
     }
@@ -220,6 +227,7 @@ export class DbService extends BaseService {
     try {
       const migrationsFolder = application.getPath('app.database.migrations')
       if (hasPendingDatabaseUpgrade(this.sqlite, migrationsFolder)) {
+        this.createPreMigrationSnapshot()
         const hold = application.preventQuit('Database upgrade')
         try {
           await runDatabaseUpgrade(this.sqlite, migrationsFolder)
@@ -240,6 +248,33 @@ export class DbService extends BaseService {
         'error'
       )
       throw error
+    }
+  }
+
+  /**
+   * Preserve a consistent pre-upgrade snapshot inside the profile backups
+   * directory. Best-effort: a snapshot failure must not block a migration the
+   * user explicitly launched, but it is logged prominently.
+   */
+  private createPreMigrationSnapshot(): void {
+    try {
+      const dbPath = application.getPath('app.database.file')
+      if (!fs.existsSync(dbPath) || fs.statSync(dbPath).size === 0) return
+      const directory = application.getPath('feature.backup.pre_migration')
+      fs.mkdirSync(directory, { recursive: true })
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-')
+      const target = path.join(directory, `chatsy-before-migration-${stamp}.sqlite`)
+      snapshotTo(this.sqlite, target)
+      const snapshots = fs
+        .readdirSync(directory)
+        .filter((name) => name.startsWith('chatsy-before-migration-') && name.endsWith('.sqlite'))
+        .sort()
+      for (const stale of snapshots.slice(0, Math.max(0, snapshots.length - 5))) {
+        fs.rmSync(path.join(directory, stale), { force: true })
+      }
+      logger.info('Pre-migration database snapshot created', { target })
+    } catch (error) {
+      logger.warn('Could not create pre-migration database snapshot', error as Error)
     }
   }
 

@@ -52,7 +52,7 @@ export const PRESET_MCP_SERVERS = freezePresets([
     reference: 'https://flomoapp.com',
     type: 'streamableHttp',
     baseUrl: 'https://flomoapp.com/mcp',
-    headers: { APP: 'Cherry Studio' },
+    headers: { APP: 'CHATSY STUDIO' },
     isActive: false,
     provider: 'flomo',
     installSource: 'builtin',
@@ -63,7 +63,7 @@ export const PRESET_MCP_SERVERS = freezePresets([
     reference: 'https://qveris.ai/docs/mcp-server',
     type: 'streamableHttp',
     baseUrl: 'https://mcp.qveris.ai/mcp',
-    headers: { APP: 'Cherry Studio' },
+    headers: { APP: 'CHATSY STUDIO' },
     isActive: false,
     env: {
       QVERIS_API_KEY: ''
@@ -174,7 +174,7 @@ export const PRESET_MCP_SERVERS = freezePresets([
     reference: 'https://mem.nowledge.co/',
     type: 'streamableHttp',
     baseUrl: 'http://127.0.0.1:14242/mcp',
-    headers: { APP: 'Cherry Studio' },
+    headers: { APP: 'CHATSY STUDIO' },
     isActive: false,
     provider: 'Nowledge',
     installSource: 'builtin',

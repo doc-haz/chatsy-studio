@@ -316,6 +316,9 @@ export const providerCharge = async (provider: string) => {
   const lang = await getLanguageCode()
   const chargeUrlMap = {
     silicon: {
+      url: 'https://cloud.siliconflow.com/expensebill'
+    },
+    'silicon-cn': {
       url: 'https://cloud.siliconflow.cn/expensebill'
     },
     aihubmix: {
@@ -344,6 +347,9 @@ export const providerBills = async (provider: string) => {
   const lang = await getLanguageCode()
   const billsUrlMap = {
     silicon: {
+      url: 'https://cloud.siliconflow.com/bills'
+    },
+    'silicon-cn': {
       url: 'https://cloud.siliconflow.cn/bills'
     },
     aihubmix: {

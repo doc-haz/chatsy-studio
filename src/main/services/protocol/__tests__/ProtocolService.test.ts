@@ -186,27 +186,29 @@ describe('ProtocolService', () => {
     vi.unstubAllEnvs()
   })
 
-  it('registers the packaged protocol handler without dev arguments', async () => {
+  it('registers only the CHATSY protocol handler without dev arguments', async () => {
     setDefaultApp(false)
-    process.argv = ['Cherry Studio.exe']
+    process.argv = ['CHATSY STUDIO.exe']
 
     await (service as any).onInit()
 
-    expect(protocolHandlers.get('cherrystudio')).toEqual({ executable: undefined, args: undefined })
+    expect(protocolHandlers.get('chatsy')).toEqual({ executable: undefined, args: undefined })
+    expect(protocolHandlers.has('cherrystudio')).toBe(false)
   })
 
   it('registers the stable launcher for packaged Windows portable builds', async () => {
     setDefaultApp(false)
     platformMock.isPortable = true
     platformMock.isWin = true
-    vi.stubEnv('PORTABLE_EXECUTABLE_FILE', 'D:\\Apps\\Cherry Studio Portable.exe')
+    vi.stubEnv('PORTABLE_EXECUTABLE_FILE', 'D:\\Apps\\CHATSY STUDIO Portable.exe')
 
     await (service as any).onInit()
 
-    expect(protocolHandlers.get('cherrystudio')).toEqual({
-      executable: 'D:\\Apps\\Cherry Studio Portable.exe',
+    expect(protocolHandlers.get('chatsy')).toEqual({
+      executable: 'D:\\Apps\\CHATSY STUDIO Portable.exe',
       args: []
     })
+    expect(protocolHandlers.has('cherrystudio')).toBe(false)
   })
 
   it('registers the dev protocol handler with an absolute app entry', async () => {
@@ -215,10 +217,11 @@ describe('ProtocolService', () => {
 
     await (service as any).onInit()
 
-    expect(protocolHandlers.get('cherrystudio')).toEqual({
+    expect(protocolHandlers.get('chatsy')).toEqual({
       executable: process.execPath,
       args: [path.resolve(process.cwd(), '.')]
     })
+    expect(protocolHandlers.has('cherrystudio')).toBe(false)
   })
 
   it.each([false, true])(
@@ -251,12 +254,12 @@ describe('ProtocolService', () => {
     })
   })
 
-  it('brings the main window forward after Cherry Cloud sign-in without broadcasting the URL', async () => {
+  it('ignores disabled Cherry Cloud sign-in callbacks without broadcasting or focusing', async () => {
     await markProtocolHandlingReady()
 
     ;(service as any).handleProtocolUrl('cherrystudio://cherry-cloud/login-complete?handoff_code=leak')
 
-    expect(mainWindowServiceMock.showMainWindow).toHaveBeenCalledTimes(1)
+    expect(mainWindowServiceMock.showMainWindow).not.toHaveBeenCalled()
     expect(ipcApiServiceMock.broadcast).not.toHaveBeenCalled()
   })
 

@@ -1,6 +1,7 @@
 export const AGENT_LANGUAGE_MAX_LENGTH = 50
 
 export const AGENT_LANGUAGE_PRESETS: readonly string[] = [
+  'Español de México',
   'English',
   '中文',
   '日本語',

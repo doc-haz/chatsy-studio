@@ -17,6 +17,7 @@ import { t } from '@main/i18n'
 import { regionService } from '@main/services/RegionService'
 import { CHINA_NPM_REGISTRY, OFFICIAL_NPM_REGISTRY } from '@main/utils/packageRegistry'
 import type { ClaudeCodeBinaryStatus } from '@shared/ai/claudeCodeBinary'
+import { CHATSY_AUTO_RUNTIME_PROVISIONING_ENABLED } from '@shared/utils/constants'
 
 import { claudeCodeBinaryManifest as manifest } from './binaryManifest'
 
@@ -255,6 +256,7 @@ export class ClaudeCodeBinaryService extends BaseService {
   }
 
   protected onAllReady(): void {
+    if (!CHATSY_AUTO_RUNTIME_PROVISIONING_ENABLED) return
     this.ensure()
   }
 

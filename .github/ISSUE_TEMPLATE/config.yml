@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability (private)
+    url: https://github.com/doc-haz/chatsy-studio/security/advisories/new
+    about: Report vulnerabilities privately through GitHub Security Advisories. Do not open public issues with exploit details or attach credentials.
+  - name: CHATSY STUDIO documentation
+    url: https://github.com/doc-haz/chatsy-studio#readme
+    about: Read README, FEATURES, ROADMAP, QUICKSTART and SECURITY before filing an issue.

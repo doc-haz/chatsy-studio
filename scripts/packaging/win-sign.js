@@ -1,7 +1,8 @@
-const { execSync } = require('child_process')
-const { createHash } = require('crypto')
-const { copyFile, mkdir, open, readFile, rename, stat } = require('fs/promises')
-const { extname, join } = require('path')
+const { execFileSync } = require('node:child_process')
+const { createHash } = require('node:crypto')
+const { copyFile, mkdir, mkdtemp, open, readFile, rename, rm, stat, writeFile } = require('node:fs/promises')
+const os = require('node:os')
+const { extname, join } = require('node:path')
 
 const DEFAULT_TIMESTAMP_URLS = [
   'http://timestamp.digicert.com',
@@ -16,7 +17,6 @@ const SIGN_RETRY_DELAYS_MS = [5000, 10000]
 async function shouldSignFile(file) {
   const extension = extname(file).toLowerCase()
   const isNativeLibrary = ['.node', '.dll', '.so', '.dylib'].includes(extension)
-  // Installer containers (e.g. MSI/AppX) use SignTool's own format validation.
   if (!isNativeLibrary && extension !== '.exe') return true
 
   const handle = await open(file, 'r')
@@ -49,10 +49,9 @@ async function shouldSignFile(file) {
 }
 
 function getTimestampUrls() {
-  const configuredUrls = process.env.WIN_SIGN_TIMESTAMP_URLS?.split(',')
+  const configuredUrls = process.env.CHATSY_WIN_SIGN_TIMESTAMP_URLS?.split(',')
     .map((url) => url.trim())
     .filter(Boolean)
-
   return configuredUrls?.length ? configuredUrls : DEFAULT_TIMESTAMP_URLS
 }
 
@@ -60,26 +59,134 @@ function sleep(ms) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
 }
 
-function signFile({ certPath, csp, keyContainer, path, timestampUrl }) {
-  const signCommand = `signtool sign /tr "${timestampUrl}" /td sha256 /fd sha256 /v /f "${certPath}" /csp "${csp}" /k "${keyContainer}" "${path}"`
-  execSync(signCommand, { stdio: 'inherit' })
+function readSigningConfig() {
+  if (process.env.CHATSY_SIGNING_ENABLED !== 'true') return null
+  const pfxBase64 = process.env.CHATSY_WIN_CERT_PFX_BASE64?.trim()
+  if (pfxBase64) {
+    if (process.env.CHATSY_WIN_CERT_PASSWORD === undefined) {
+      throw new Error('CHATSY_WIN_CERT_PASSWORD must be set when CHATSY_WIN_CERT_PFX_BASE64 is used')
+    }
+    return {
+      mode: 'pfx',
+      pfxBase64,
+      password: process.env.CHATSY_WIN_CERT_PASSWORD,
+      cacheIdentity: createHash('sha256')
+        .update('pfx')
+        .update('\0')
+        .update(pfxBase64)
+        .update('\0')
+        .update(process.env.CHATSY_WIN_CERT_PASSWORD)
+        .digest('hex')
+    }
+  }
+  const certPath = process.env.CHATSY_WIN_CERT_PATH?.trim()
+  const keyContainer = process.env.CHATSY_WIN_CERT_KEY?.trim()
+  const csp = process.env.CHATSY_WIN_CERT_CSP?.trim()
+  if (certPath && keyContainer && csp) {
+    return {
+      mode: 'hsm',
+      certPath,
+      keyContainer,
+      csp,
+      cacheIdentity: createHash('sha256')
+        .update('hsm')
+        .update('\0')
+        .update(certPath)
+        .update('\0')
+        .update(keyContainer)
+        .update('\0')
+        .update(csp)
+        .digest('hex')
+    }
+  }
+  throw new Error(
+    'CHATSY_SIGNING_ENABLED=true requires CHATSY_WIN_CERT_PFX_BASE64 + CHATSY_WIN_CERT_PASSWORD or CHATSY_WIN_CERT_PATH + CHATSY_WIN_CERT_KEY + CHATSY_WIN_CERT_CSP'
+  )
 }
 
-function signFileWithRetry(options) {
+async function signWithPfx({ file, config, timestampUrl, tempDir }) {
+  const pfxPath = join(tempDir, `signing-${process.pid}.pfx`)
+  await writeFile(pfxPath, Buffer.from(config.pfxBase64, 'base64'), { mode: 0o600 })
+  try {
+    execFileSync(
+      'signtool',
+      ['sign', '/fd', 'sha256', '/td', 'sha256', '/tr', timestampUrl, '/f', pfxPath, '/p', config.password, file],
+      { stdio: 'inherit', windowsHide: true, timeout: 5 * 60 * 1000 }
+    )
+  } finally {
+    await rm(pfxPath, { force: true })
+  }
+}
+
+function signWithHsm({ file, config, timestampUrl }) {
+  execFileSync(
+    'signtool',
+    [
+      'sign',
+      '/fd',
+      'sha256',
+      '/td',
+      'sha256',
+      '/tr',
+      timestampUrl,
+      '/f',
+      config.certPath,
+      '/csp',
+      config.csp,
+      '/k',
+      config.keyContainer,
+      file
+    ],
+    { stdio: 'inherit', windowsHide: true, timeout: 5 * 60 * 1000 }
+  )
+}
+
+function verifySignedFileWithPowerShell(file) {
+  const script =
+    '$sig = Get-AuthenticodeSignature -LiteralPath $env:CHATSY_AUTH_FILE; [pscustomobject]@{ status = [string]$sig.Status } | ConvertTo-Json -Compress'
+  let output
+  try {
+    output = execFileSync(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script],
+      {
+        env: { ...process.env, CHATSY_AUTH_FILE: file },
+        encoding: 'utf8',
+        timeout: 30_000,
+        windowsHide: true
+      }
+    )
+  } catch {
+    throw new Error('Authenticode verification command failed after signing')
+  }
+  let status = ''
+  try {
+    status = JSON.parse(output.trim()).status
+  } catch {
+    status = ''
+  }
+  if (status !== 'Valid') {
+    throw new Error(`Authenticode verification failed after signing (status: ${status || 'Unknown'})`)
+  }
+}
+
+async function signFileWithRetry(options) {
   const timestampUrls = getTimestampUrls()
   let lastError
-
   for (const timestampUrl of timestampUrls) {
-    for (let attempt = 1; attempt <= MAX_SIGN_ATTEMPTS_PER_TIMESTAMP; attempt++) {
+    for (let attempt = 1; attempt <= MAX_SIGN_ATTEMPTS_PER_TIMESTAMP; attempt += 1) {
       try {
         console.log(
           `Signing attempt ${attempt}/${MAX_SIGN_ATTEMPTS_PER_TIMESTAMP} with timestamp server: ${timestampUrl}`
         )
-        signFile({ ...options, timestampUrl })
+        if (options.config.mode === 'pfx') {
+          await signWithPfx({ ...options, timestampUrl })
+        } else {
+          signWithHsm({ ...options, timestampUrl })
+        }
         return
       } catch (error) {
         lastError = error
-
         if (attempt < MAX_SIGN_ATTEMPTS_PER_TIMESTAMP) {
           const delayMs = SIGN_RETRY_DELAYS_MS[attempt - 1] ?? SIGN_RETRY_DELAYS_MS[SIGN_RETRY_DELAYS_MS.length - 1]
           console.warn(`Code signing attempt failed. Retrying in ${delayMs / 1000}s...`)
@@ -90,8 +197,8 @@ function signFileWithRetry(options) {
       }
     }
   }
-
-  throw lastError
+  const status = lastError && typeof lastError.status === 'number' ? `status ${lastError.status}` : 'unknown error'
+  throw new Error(`signtool signing failed (${status}); details suppressed to avoid leaking credentials`)
 }
 
 const CACHEABLE_SIGN_EXTENSIONS = new Set(['.node', '.dll', '.exe'])
@@ -130,7 +237,6 @@ async function hasEmbeddedPeSignature(filePath) {
     if (!offsets || optBytesRead < offsets.requiredSize) return false
     if (optHeader.readUInt32LE(offsets.numRvaOffset) <= 4) return false
 
-    // IMAGE_DIRECTORY_ENTRY_SECURITY stores a file offset (not an RVA) and byte size.
     const securityOffset = optHeader.readUInt32LE(offsets.secDirOffset)
     const securitySize = optHeader.readUInt32LE(offsets.secDirOffset + 4)
     return securityOffset > 0 && securitySize > 0 && securityOffset + securitySize <= size
@@ -143,10 +249,8 @@ async function hasValidUpstreamSignature(filePath) {
   if (!UPSTREAM_SIGNED_SKIP_EXTENSIONS.has(extname(filePath).toLowerCase())) return false
   if (!filePath.split(/[\\/]/).includes('node_modules')) return false
   if (!(await hasEmbeddedPeSignature(filePath))) return false
-
   try {
-    // Verify trust locally via Windows Authenticode policy instead of trusting raw PE flags.
-    execSync(`signtool verify /pa /q "${filePath}"`, { stdio: 'pipe' })
+    execFileSync('signtool', ['verify', '/pa', '/q', filePath], { stdio: 'pipe', windowsHide: true })
     return true
   } catch {
     console.warn(`Existing Authenticode signature is untrusted or invalid, re-signing: ${filePath}`)
@@ -154,8 +258,8 @@ async function hasValidUpstreamSignature(filePath) {
   }
 }
 
-async function getSignedBinaryCachePath({ filePath, certPath, csp, keyContainer }) {
-  const cacheDir = process.env.CHERRY_WIN_SIGN_CACHE_DIR?.trim()
+async function getSignedBinaryCachePath({ filePath, config }) {
+  const cacheDir = process.env.CHATSY_WIN_SIGN_CACHE_DIR?.trim()
   if (!cacheDir) return null
   const extension = extname(filePath).toLowerCase()
   if (!CACHEABLE_SIGN_EXTENSIONS.has(extension)) return null
@@ -164,60 +268,58 @@ async function getSignedBinaryCachePath({ filePath, certPath, csp, keyContainer 
   const key = createHash('sha256')
     .update(content)
     .update('\0')
-    .update(certPath)
-    .update('\0')
-    .update(csp)
-    .update('\0')
-    .update(keyContainer)
+    .update(config.cacheIdentity)
     .update('\0sha256')
     .digest('hex')
   return join(cacheDir, `${key}${extension}`)
 }
 
 exports.default = async function (configuration) {
-  if (process.env.WIN_SIGN) {
-    const { path } = configuration
-    if (configuration.path) {
-      try {
-        if (!(await shouldSignFile(path))) return
-
-        const certPath = process.env.CHERRY_CERT_PATH
-        const keyContainer = process.env.CHERRY_CERT_KEY
-        const csp = process.env.CHERRY_CERT_CSP
-
-        if (!certPath || !keyContainer || !csp) {
-          throw new Error('CHERRY_CERT_PATH, CHERRY_CERT_KEY or CHERRY_CERT_CSP is not set')
-        }
-
-        if (await hasValidUpstreamSignature(path)) {
-          console.log('Skipping Windows signing for already-signed dependency:', path)
-          return
-        }
-
-        const cachedPath = await getSignedBinaryCachePath({ filePath: path, certPath, csp, keyContainer })
-        if (cachedPath) {
-          const cachedStat = await stat(cachedPath).catch(() => null)
-          if (cachedStat && cachedStat.size > 0) {
-            console.log('Restoring cached Windows signature for:', path)
-            await copyFile(cachedPath, path)
-            return
-          }
-        }
-
-        console.log('Start code signing...')
-        console.log('Signing file:', path)
-        signFileWithRetry({ certPath, csp, keyContainer, path })
-        if (cachedPath) {
-          await mkdir(process.env.CHERRY_WIN_SIGN_CACHE_DIR.trim(), { recursive: true })
-          const tempPath = `${cachedPath}.tmp.${process.pid}`
-          await copyFile(path, tempPath)
-          await rename(tempPath, cachedPath)
-        }
-        console.log('Code signing completed')
-      } catch (error) {
-        console.error('Code signing failed:', error)
-        throw error
+  const config = readSigningConfig()
+  if (!config) return
+  const { path } = configuration
+  if (!configuration.path) return
+  try {
+    if (!(await shouldSignFile(path))) return
+    if (await hasValidUpstreamSignature(path)) {
+      console.log('Skipping Windows signing for already-signed dependency:', path)
+      return
+    }
+    const cachedPath = await getSignedBinaryCachePath({ filePath: path, config })
+    if (cachedPath) {
+      const cachedStat = await stat(cachedPath).catch(() => null)
+      if (cachedStat && cachedStat.size > 0) {
+        console.log('Restoring cached Windows signature for:', path)
+        await copyFile(cachedPath, path)
+        verifySignedFileWithPowerShell(path)
+        return
       }
     }
+    console.log('Start CHATSY Windows signing for:', path)
+    let tempDir = null
+    try {
+      if (config.mode === 'pfx') tempDir = await mkdtemp(join(os.tmpdir(), 'chatsy-win-sign-'))
+      await signFileWithRetry({ file: path, config, tempDir })
+    } finally {
+      if (tempDir) await rm(tempDir, { recursive: true, force: true })
+    }
+    verifySignedFileWithPowerShell(path)
+    if (cachedPath) {
+      await mkdir(process.env.CHATSY_WIN_SIGN_CACHE_DIR.trim(), { recursive: true })
+      const tempPath = `${cachedPath}.tmp.${process.pid}`
+      await copyFile(path, tempPath)
+      await rename(tempPath, cachedPath)
+    }
+    console.log('CHATSY Windows signing verified (Authenticode Valid)')
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    console.error('CHATSY Windows signing failed:', message.replace(/(\/p\s+)\S+/gi, '$1[redacted]'))
+    throw new Error('CHATSY Windows signing failed; see sanitized log')
   }
+}
+
+exports.__test = {
+  readSigningConfig,
+  createHash,
+  verifySignedFileWithPowerShell
 }

@@ -4,8 +4,10 @@ import { useDeferredValue, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button, ScrollArea } from '@cherrystudio/ui'
+import { usePreference } from '@data/hooks/usePreference'
 import { ExtensionsAddMenu } from '@renderer/components/extensions/ExtensionsAddMenu'
 import { useOptionalExtensionsContext } from '@renderer/components/extensions/ExtensionsContext'
+import { RemoteCatalogConsentGate, RemoteCatalogLoadNotice } from '@renderer/components/extensions/RemoteCatalogConsent'
 import { McpLogo } from '@renderer/components/icons/SvgIcon'
 import { ResourceCatalogSearchInput } from '@renderer/components/resourceCatalog/ResourceCatalogSearchInput'
 import { SettingsContentBody } from '@renderer/components/SettingsPrimitives'
@@ -50,6 +52,8 @@ export default function MarketplacePage() {
     searchSource === undefined ? undefined : searchSource === 'curated' ? null : searchSource
   const [localSourceId, setLocalSourceId] = useState<string | null>(normalizedSearchSource ?? null)
   const sourceId = normalizedSearchSource !== undefined ? normalizedSearchSource : localSourceId
+  const [remoteCatalogsEnabled, setRemoteCatalogsEnabled] = usePreference('app.privacy.remote_catalogs.enabled')
+  const [remoteLoadRequested, setRemoteLoadRequested] = useState(false)
   const [queries, setQueries] = useState<Record<MarketplaceResourceType, string>>({
     skill: '',
     agent: '',
@@ -77,7 +81,10 @@ export default function MarketplacePage() {
   const deferredQuery = useDeferredValue(query)
   const skillSourceId = resourceType === 'skill' ? sourceId : null
   const registrySource = SKILL_REGISTRY_SOURCES.find((source) => source === skillSourceId) ?? null
-  const skills = useMarketplace(registrySource ? null : skillSourceId, !registrySource && resourceType === 'skill')
+  const remoteLoadActive = remoteCatalogsEnabled && remoteLoadRequested
+  const skills = useMarketplace(registrySource ? null : skillSourceId, !registrySource && resourceType === 'skill', {
+    fetchRemote: remoteLoadActive
+  })
   const agents = useAgentCatalogPresets({ enabled: resourceType === 'agent' })
   const skillCategories = useMemo(
     () =>
@@ -109,9 +116,32 @@ export default function MarketplacePage() {
     [templates]
   )
   const renderCatalog = (type: MarketplaceResourceType) => {
-    if (type === 'skill' && registrySource)
+    if (type === 'skill' && registrySource) {
+      if (!remoteCatalogsEnabled) {
+        return <RemoteCatalogConsentGate onAllowed={() => setRemoteLoadRequested(true)} />
+      }
+      if (!remoteLoadRequested) {
+        return (
+          <RemoteCatalogLoadNotice
+            onLoad={() => setRemoteLoadRequested(true)}
+            onDisable={() => void setRemoteCatalogsEnabled(false)}
+          />
+        )
+      }
       return <RegistrySkillsCatalog source={registrySource} query={deferredQuery} active />
-    if (type === 'skill')
+    }
+    if (type === 'skill') {
+      if (!skills.catalog.data?.length && !remoteCatalogsEnabled) {
+        return <RemoteCatalogConsentGate onAllowed={() => setRemoteLoadRequested(true)} />
+      }
+      if (!skills.catalog.data?.length && !remoteLoadRequested) {
+        return (
+          <RemoteCatalogLoadNotice
+            onLoad={() => setRemoteLoadRequested(true)}
+            onDisable={() => void setRemoteCatalogsEnabled(false)}
+          />
+        )
+      }
       return (
         <MarketplaceSkills
           market={skills}
@@ -122,6 +152,7 @@ export default function MarketplacePage() {
           active
         />
       )
+    }
     if (type === 'mcp')
       return (
         <MarketplaceMcp

@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { toast } from '@renderer/services/toast'
 import { DataApiErrorFactory } from '@shared/data/api/errors'
-import { ENDPOINT_TYPE } from '@shared/data/types/model'
+import { ENDPOINT_TYPE, MODALITY, MODEL_CAPABILITY } from '@shared/data/types/model'
 
 import { useProviderModelPullReconcile } from '../useProviderModelPullReconcile'
 
@@ -140,6 +140,34 @@ describe('useProviderModelPullReconcile', () => {
       await result.current.reloadModels()
     })
     expect(result.current.allModels).toEqual([discovered])
+  })
+
+  it('keeps saved manual capabilities and modalities while refreshing discovered endpoint types', async () => {
+    const saved = {
+      ...fetchedModel,
+      capabilities: [MODEL_CAPABILITY.REASONING],
+      inputModalities: [MODALITY.TEXT, MODALITY.IMAGE],
+      endpointTypes: [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]
+    }
+    const discovered = {
+      ...fetchedModel,
+      capabilities: [MODEL_CAPABILITY.FUNCTION_CALL],
+      inputModalities: [MODALITY.TEXT],
+      endpointTypes: [ENDPOINT_TYPE.OPENAI_RESPONSES]
+    }
+    useModelsMock.mockReturnValue({ models: [saved] })
+    fetchResolvedProviderModelsMock.mockResolvedValueOnce({ models: [discovered] })
+    const { result } = renderHook(() => useProviderModelPullReconcile('openai'))
+    await act(async () => {
+      await result.current.reloadModels()
+    })
+    expect(result.current.allModels).toEqual([
+      {
+        ...discovered,
+        capabilities: [MODEL_CAPABILITY.REASONING],
+        inputModalities: [MODALITY.TEXT, MODALITY.IMAGE]
+      }
+    ])
   })
 
   it('does not mark custom local models as stale when they are missing remotely', async () => {

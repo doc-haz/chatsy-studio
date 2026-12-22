@@ -394,11 +394,26 @@
       "targetKey": "ui.sidebar.favorites",
       "type": "PreferenceTypes.SidebarFavoriteItem[]",
       "defaultValue": [
-        { "id": "agents", "type": "app" },
-        { "id": "assistants", "type": "app" },
-        { "id": "translate", "type": "app" },
-        { "id": "paintings", "type": "app" },
-        { "id": "knowledge", "type": "app" }
+        {
+          "id": "agents",
+          "type": "app"
+        },
+        {
+          "id": "assistants",
+          "type": "app"
+        },
+        {
+          "id": "translate",
+          "type": "app"
+        },
+        {
+          "id": "paintings",
+          "type": "app"
+        },
+        {
+          "id": "knowledge",
+          "type": "app"
+        }
       ],
       "status": "classified",
       "description": "Legacy sidebar favorites, preserved as the source for shortcut migration"
@@ -409,42 +424,90 @@
       "defaultValue": [
         {
           "id": "sidebar-shortcut:core.app:agents",
-          "target": { "kind": "resource", "locator": { "providerId": "core.app", "resourceId": "agents" } },
+          "target": {
+            "kind": "resource",
+            "locator": {
+              "providerId": "core.app",
+              "resourceId": "agents"
+            }
+          },
           "type": "shortcut"
         },
         {
           "id": "sidebar-shortcut:core.app:assistants",
-          "target": { "kind": "resource", "locator": { "providerId": "core.app", "resourceId": "assistants" } },
+          "target": {
+            "kind": "resource",
+            "locator": {
+              "providerId": "core.app",
+              "resourceId": "assistants"
+            }
+          },
           "type": "shortcut"
         },
         {
           "id": "sidebar-shortcut:core.app:scheduled_tasks",
-          "target": { "kind": "resource", "locator": { "providerId": "core.app", "resourceId": "scheduled_tasks" } },
+          "target": {
+            "kind": "resource",
+            "locator": {
+              "providerId": "core.app",
+              "resourceId": "scheduled_tasks"
+            }
+          },
           "type": "shortcut"
         },
         {
           "id": "sidebar-shortcut:core.app:translate",
-          "target": { "kind": "resource", "locator": { "providerId": "core.app", "resourceId": "translate" } },
+          "target": {
+            "kind": "resource",
+            "locator": {
+              "providerId": "core.app",
+              "resourceId": "translate"
+            }
+          },
           "type": "shortcut"
         },
         {
           "id": "sidebar-shortcut:core.app:paintings",
-          "target": { "kind": "resource", "locator": { "providerId": "core.app", "resourceId": "paintings" } },
+          "target": {
+            "kind": "resource",
+            "locator": {
+              "providerId": "core.app",
+              "resourceId": "paintings"
+            }
+          },
           "type": "shortcut"
         },
         {
           "id": "sidebar-shortcut:core.app:knowledge",
-          "target": { "kind": "resource", "locator": { "providerId": "core.app", "resourceId": "knowledge" } },
+          "target": {
+            "kind": "resource",
+            "locator": {
+              "providerId": "core.app",
+              "resourceId": "knowledge"
+            }
+          },
           "type": "shortcut"
         },
         {
           "id": "sidebar-shortcut:core.app:marketplace",
-          "target": { "kind": "resource", "locator": { "providerId": "core.app", "resourceId": "marketplace" } },
+          "target": {
+            "kind": "resource",
+            "locator": {
+              "providerId": "core.app",
+              "resourceId": "marketplace"
+            }
+          },
           "type": "shortcut"
         },
         {
           "id": "sidebar-shortcut:core.app:phone_remote",
-          "target": { "kind": "resource", "locator": { "providerId": "core.app", "resourceId": "phone_remote" } },
+          "target": {
+            "kind": "resource",
+            "locator": {
+              "providerId": "core.app",
+              "resourceId": "phone_remote"
+            }
+          },
           "type": "shortcut"
         }
       ],
@@ -629,7 +692,7 @@
     {
       "targetKey": "feature.translate.action.preferred_lang",
       "type": "PreferenceTypes.TranslateLangCode",
-      "defaultValue": "zh-cn",
+      "defaultValue": "es-mx",
       "status": "classified",
       "description": "ActionTranslate preferred language"
     },
@@ -643,7 +706,7 @@
     {
       "targetKey": "feature.translate.mini_window.target_lang",
       "type": "PreferenceTypes.TranslateLangCode",
-      "defaultValue": "zh-cn",
+      "defaultValue": "es-mx",
       "status": "classified",
       "description": "TranslateWindow target language"
     },
@@ -651,7 +714,7 @@
       "targetKey": "feature.translate.page.bidirectional_pair",
       "type": "PreferenceTypes.TranslateBidirectionalPair",
       "defaultValue": [
-        "zh-cn",
+        "es-mx",
         "en-us"
       ],
       "status": "classified",
@@ -667,7 +730,7 @@
     {
       "targetKey": "feature.translate.page.target_language",
       "type": "PreferenceTypes.TranslateLangCode",
-      "defaultValue": "zh-cn",
+      "defaultValue": "es-mx",
       "status": "classified",
       "description": "Translate page target language (from complex migration)"
     },
@@ -940,7 +1003,10 @@
       "targetKey": "shortcut.chat.input.focus",
       "type": "PreferenceTypes.PreferenceShortcutType",
       "defaultValue": {
-        "binding": ["CommandOrControl", "I"],
+        "binding": [
+          "CommandOrControl",
+          "I"
+        ],
         "enabled": true
       },
       "status": "classified",
@@ -977,7 +1043,11 @@
       "targetKey": "shortcut.chat.message.quote_selection",
       "type": "PreferenceTypes.PreferenceShortcutType",
       "defaultValue": {
-        "binding": ["CommandOrControl", "Shift", "Y"],
+        "binding": [
+          "CommandOrControl",
+          "Shift",
+          "Y"
+        ],
         "enabled": true
       },
       "status": "classified",
@@ -1291,7 +1361,8 @@
     {
       "targetKey": "agent.language",
       "type": "PreferenceTypes.AgentLanguagePreference",
-      "defaultValue": null,
+      "defaultValue": "Español de México",
+      "nullable": true,
       "status": "classified",
       "description": "Global default Agent reply language independent of UI (app.language). Human-readable label via AgentLanguageSchema (e.g. \"English\"); null means no language constraint is injected; per-Agent configuration.language overrides with undefined=inherit, null=explicit no constraint"
     },
@@ -1305,7 +1376,10 @@
     {
       "targetKey": "feature.plugins.disabled_ids",
       "type": "string[]",
-      "defaultValue": ["builtin.github", "builtin.vcs"],
+      "defaultValue": [
+        "builtin.github",
+        "builtin.vcs"
+      ],
       "status": "classified",
       "description": "Disabled built-in plugin IDs, with Git and GitHub disabled by default (v2 new feature, no v1 source)"
     },
@@ -1515,7 +1589,7 @@
     {
       "targetKey": "app.notification.center.official.enabled",
       "type": "boolean",
-      "defaultValue": true,
+      "defaultValue": false,
       "status": "classified",
       "description": "Save new release announcements in the notification center"
     },
@@ -1806,7 +1880,13 @@
       "targetKey": "agent.workbench.config",
       "type": "PreferenceTypes.AgentWorkbenchConfig",
       "defaultValue": {
-        "order": ["files", "changes", "browser", "terminal", "trace"],
+        "order": [
+          "files",
+          "changes",
+          "browser",
+          "terminal",
+          "trace"
+        ],
         "pinnedIds": [],
         "hiddenIds": [],
         "dockPosition": "right"
@@ -1840,14 +1920,18 @@
     {
       "targetKey": "agent.session.hidden_filters",
       "type": "PreferenceTypes.AgentSessionFilter[]",
-      "defaultValue": ["scheduled"],
+      "defaultValue": [
+        "scheduled"
+      ],
       "status": "classified",
       "description": "Hidden session categories in the main list"
     },
     {
       "targetKey": "agent.session.panel_hidden_filters",
       "type": "PreferenceTypes.AgentSessionFilter[]",
-      "defaultValue": ["scheduled"],
+      "defaultValue": [
+        "scheduled"
+      ],
       "status": "classified",
       "description": "Hidden session categories in the single-agent list"
     },
@@ -1894,6 +1978,139 @@
       },
       "status": "classified",
       "description": "Visible metadata fields and plugin badge slots on Agent session sidebar rows"
+    },
+    {
+      "targetKey": "chat.input.translate.target_language",
+      "type": "PreferenceTypes.TranslateLangCode",
+      "defaultValue": "es-mx",
+      "status": "classified",
+      "description": "Chat input translate target language; es-MX is the CHATSY default"
+    },
+    {
+      "targetKey": "feature.reasoning.model_id",
+      "type": "string",
+      "defaultValue": null,
+      "status": "classified",
+      "description": "Default reasoning model UniqueModelId (provider::modelId)"
+    },
+    {
+      "targetKey": "feature.code.model_id",
+      "type": "string",
+      "defaultValue": null,
+      "status": "classified",
+      "description": "Default coding model UniqueModelId (provider::modelId)"
+    },
+    {
+      "targetKey": "feature.vision.model_id",
+      "type": "string",
+      "defaultValue": null,
+      "status": "classified",
+      "description": "Default vision model UniqueModelId (provider::modelId)"
+    },
+    {
+      "targetKey": "feature.embedding.model_id",
+      "type": "string",
+      "defaultValue": null,
+      "status": "classified",
+      "description": "Default embedding model UniqueModelId (provider::modelId)"
+    },
+    {
+      "targetKey": "app.user.last_name",
+      "type": "string",
+      "defaultValue": "",
+      "status": "classified",
+      "description": "User last name for the personal profile"
+    },
+    {
+      "targetKey": "app.user.nickname",
+      "type": "string",
+      "defaultValue": "",
+      "status": "classified",
+      "description": "User nickname for the personal profile"
+    },
+    {
+      "targetKey": "app.user.username",
+      "type": "string",
+      "defaultValue": "",
+      "status": "classified",
+      "description": "User handle/username for the personal profile"
+    },
+    {
+      "targetKey": "app.user.profession",
+      "type": "string",
+      "defaultValue": "",
+      "status": "classified",
+      "description": "User profession for the personal profile"
+    },
+    {
+      "targetKey": "app.user.about",
+      "type": "string",
+      "defaultValue": "",
+      "status": "classified",
+      "description": "Short personal biography for the personal profile"
+    },
+    {
+      "targetKey": "app.user.personal_preferences",
+      "type": "string",
+      "defaultValue": "",
+      "status": "classified",
+      "description": "Personal preferences for AI context"
+    },
+    {
+      "targetKey": "app.user.custom_instructions",
+      "type": "string",
+      "defaultValue": "",
+      "status": "classified",
+      "description": "Custom instructions for AI responses"
+    },
+    {
+      "targetKey": "app.user.timezone",
+      "type": "string",
+      "defaultValue": "",
+      "status": "classified",
+      "description": "Preferred time zone (IANA identifier) for the personal profile"
+    },
+    {
+      "targetKey": "app.user.regional_format",
+      "type": "string",
+      "defaultValue": "",
+      "status": "classified",
+      "description": "Preferred regional format (locale) for the personal profile"
+    },
+    {
+      "targetKey": "app.user.response_tone",
+      "type": "string",
+      "defaultValue": "",
+      "status": "classified",
+      "description": "Preferred response tone (free-form)"
+    },
+    {
+      "targetKey": "app.user.response_length",
+      "type": "string",
+      "defaultValue": "",
+      "status": "classified",
+      "description": "Preferred response length/style (free-form)"
+    },
+    {
+      "targetKey": "app.user.response_style",
+      "type": "string",
+      "defaultValue": "",
+      "status": "classified",
+      "description": "Preferred response style (free-form)"
+    },
+    {
+      "targetKey": "app.user.profile_context_enabled",
+      "type": "boolean",
+      "defaultValue": false,
+      "status": "classified",
+      "description": "Whether the personal profile and response preferences may be sent as AI context"
+    },
+    {
+      "targetKey": "app.privacy.remote_catalogs.enabled",
+      "type": "boolean",
+      "defaultValue": false,
+      "status": "classified",
+      "description": "Explicit consent to query optional remote extension/skill catalogs and their third-party destinations"
     }
   ]
 }

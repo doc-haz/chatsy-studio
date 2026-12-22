@@ -8,7 +8,7 @@ function syncReleaseHistory({ builderPath, historyPath, version }) {
   const { releaseNotes } = readBuilderReleaseNotes(fs.readFileSync(builderPath, 'utf8'))
   const history = JSON.parse(fs.readFileSync(historyPath, 'utf8')).filter((entry) => entry.version !== version)
   history.unshift({ version, releaseNotes })
-  fs.writeFileSync(historyPath, `${JSON.stringify(history, null, 2)}\n`)
+  fs.writeFileSync(historyPath, `${JSON.stringify(history, null, 2)}\n`, 'utf8')
 
   return releaseNotes
 }

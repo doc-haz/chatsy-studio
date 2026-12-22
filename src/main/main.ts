@@ -23,7 +23,13 @@ import { prepareBackupRestoreSession, runBackupRestoreGate } from '@main/core/pr
 import { configureChromiumFlags } from '@main/core/preboot/chromiumFlags'
 import { initCrashTelemetry } from '@main/core/preboot/crashTelemetry'
 import { runLegacyUpgradeGate } from '@main/core/preboot/legacyUpgradeGate'
+import { assertPortableStorageReady, showPortableStorageFatalError } from '@main/core/preboot/portableStorage'
 import { requireSingleInstance } from '@main/core/preboot/singleInstance'
+import {
+  completeUpdaterStartupHealth,
+  reportUpdaterStartupFailure,
+  runUpdaterPrebootGate
+} from '@main/core/preboot/updaterGate'
 import { resolveUserDataLocation } from '@main/core/preboot/userDataLocation'
 import { MINI_APP_SCHEME_DECLARATION } from '@main/features/miniApp/runtime/protocol'
 import { watchDatabaseUpgradeWindow } from '@main/services/databaseUpgradeWindow'
@@ -33,9 +39,22 @@ import { CHERRY_MEDIA_SCHEME_DECLARATION } from '@main/services/mediaProtocol'
 import { configureRemoteDebugging } from '@main/services/remoteDebugging'
 import { runUserDataRelocation } from '@main/services/userDataRelocation'
 import { getApplicationId } from '@main/utils/appEdition'
+import { APP_NAME } from '@shared/utils/constants'
 
 import { registerIpc } from './ipc'
 import { versionService } from './services/VersionService'
+
+app.setName(APP_NAME)
+
+// Fail before any service opens files when the portable storage is unusable.
+try {
+  assertPortableStorageReady()
+} catch (error) {
+  showPortableStorageFatalError(error)
+  // oxlint-disable-next-line lifecycle/no-direct-quit -- Fatal preboot error must exit before the Application lifecycle starts.
+  app.exit(1)
+  throw error
+}
 
 // should be the first to resolveUserDataLocation()
 resolveUserDataLocation()
@@ -58,6 +77,11 @@ protocol.registerSchemesAsPrivileged([
 const logger = loggerService.withContext('MainEntry')
 
 const startApp = async () => {
+  // Pending native update transactions are reconciled before any data reset,
+  // restore promotion, migration or service opens user files.
+  const updaterResult = await runUpdaterPrebootGate()
+  if (updaterResult === 'handled') return
+
   // Reset before backup, migration, or services open user data.
   runDataReset()
 
@@ -96,12 +120,17 @@ const startApp = async () => {
   // bootstrap and IPC readiness. TODO(v2): decompose into per-service
   // ipcHandle/ipcOn inside lifecycle services.
   await registerIpc()
+
+  // Only after services, migrations and IPC are healthy may a pending update
+  // be committed; failures reach this catch and leave rollback enabled.
+  await completeUpdaterStartupHealth()
 }
 
 // Top-level safety net: bootstrap() handles known fatal errors internally
 // (ServiceInitError → dialog → exit/relaunch), so this catch only fires
 // for unexpected errors that escape the normal handling path.
-startApp().catch((error) => {
+startApp().catch(async (error) => {
+  await reportUpdaterStartupFailure(error)
   logger.error('Fatal startup error:', error)
   application.forceExit(1)
 })

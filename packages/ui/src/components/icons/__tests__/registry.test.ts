@@ -12,6 +12,11 @@ describe('resolveProviderIconRef', () => {
     expect(resolveProviderIconRef('claude')).toEqual(expect.objectContaining({ kind: 'model', key: 'claude' }))
   })
 
+  it('shares the SiliconFlow icon with the China regional preset', () => {
+    expect(resolveProviderIconRef('silicon')).toEqual(expect.objectContaining({ kind: 'provider', key: 'silicon' }))
+    expect(resolveProviderIconRef('silicon-cn')).toEqual(expect.objectContaining({ kind: 'provider', key: 'silicon' }))
+  })
+
   it('returns undefined for unknown provider IDs', () => {
     expect(resolveProviderIconRef('definitely-not-a-provider')).toBeUndefined()
     expect(resolveProviderIconRef('')).toBeUndefined()

@@ -10,11 +10,11 @@ describe('resolveUsageFreeQuota & createAiUsageCaptureContext', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.spyOn(application, 'get').mockImplementation((name: string) => {
+    vi.spyOn(application, 'getExisting').mockImplementation((name: string) => {
       if (name === 'CherryCloudService') {
         return { getAccountReceipt } as never
       }
-      throw new Error(`Unexpected application.get(${name})`)
+      return undefined
     })
   })
 

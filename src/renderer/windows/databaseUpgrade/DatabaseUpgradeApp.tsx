@@ -38,7 +38,7 @@ export default function DatabaseUpgradeApp({ message, usedDatabaseBytes, complet
         aria-valuenow={percent}
         style={{ '--charge-x': `${percent}vw` } as CSSProperties}>
         <DigitalPercentage value={percent} />
-        <div className="upgrade-cherries" aria-hidden="true" />
+        <div className="upgrade-mark" aria-hidden="true" />
         <Progress aria-hidden="true" max={100} value={percent} className="upgrade-charge" />
       </div>
       <div className="grid place-items-center px-6">

@@ -1,81 +1,76 @@
-<!-- Template from https://github.com/kubevirt/kubevirt/blob/main/.github/PULL_REQUEST_TEMPLATE.md?-->
-<!--  Thanks for sending a pull request!  Here are some tips for you:
-1. Consider creating this PR as draft: https://github.com/CherryHQ/cherry-studio/blob/main/CONTRIBUTING.md
--->
+<!-- CHATSY STUDIO pull request template.
+     Use this template for every PR. Do not include credentials, personal data or sensitive profile content. -->
 
-### What this PR does
+## Summary
 
-Before this PR:
+Before:
 
-After this PR:
-
-<!-- (optional, in `fixes #<issue number>(, fixes #<issue_number>, ...)` format, will close the issue(s) when PR gets merged)*: -->
+After:
 
 Fixes #
 
-### Why we need it and why it was done in this way
+## Why this change
 
-The following tradeoffs were made:
+What problem does it solve? What tradeoffs or alternatives were considered?
 
-The following alternatives were considered:
+## Type of change
 
-Links to places where the discussion took place: <!-- optional: slack, other GH issue, mailinglist, ... -->
+- [ ] Bug fix
+- [ ] Documentation or templates
+- [ ] CI/CD, build or packaging
+- [ ] Security or privacy fix
+- [ ] Refactor or test-only change
+- [ ] Feature explicitly approved for the current scope (do not add features to frozen v1.0.0 scope without owner authorization)
 
-### Agent Note / Spec
+## Scope, principles and attribution
 
-<!-- Link the note and Spec PR, or write `N/A — <reason>` for a local/mechanical change. -->
+- [ ] The change respects the frozen v1.0.0 scope in `ROADMAP.md` (or has explicit owner authorization).
+- [ ] ALWAYS PORTABLE, LOCAL FIRST, PRIVACY FIRST, MULTI-MODEL and NO VENDOR LOCK-IN are preserved.
+- [ ] No telemetry, silent network calls, managed commercial fallbacks, auto-updates, installer/Registry writes or mandatory subscriptions were added.
+- [ ] Upstream licenses, copyright notices and attributions are preserved; no Cherry branding or screenshots are used as CHATSY identity.
+- [ ] If this change comes from Cherry Studio upstream: I followed `docs/UPSTREAM_POLICY.md`, classified it (ADOPT / ADAPT / DEFER / REJECT), assessed impact on branding/portability/Native Updater/Profile Manager/Linux and documented integration instructions.
 
-Agent Note:
+## Verification (actual evidence only)
 
-Spec PR:
+List only commands/checks you actually ran and their observed result. Do not claim unrun tests.
 
-Acceptance criteria:
+- Commands and results:
 
-### Verification
+```text
+<paste concise command summaries and results>
+```
 
-<!-- List only evidence actually run. Map Spec work to AC IDs; use Regression/N/A for direct fixes or process changes. -->
-<!--
-Summarize results and gaps here. Link the verification PR Artifact for the tested head, including for text-only checks.
-Publish after draft creation and refresh after head changes. See .agents/skills/verification/SKILL.md.
-In the report, for each material claim, identify what was checked, the revision, replay steps, and the observed result.
-For every user-visible change, include labeled before/after screenshots or a video that shows both states. Use the same scenario and relevant settings on the baseline and PR revisions. Use video when still images cannot show the behavior.
-For every performance optimization, provide measured baseline and PR results for the claimed improvement under the same workload and environment. Include the revisions, scenario, measurement method, metric and units, before/after values, and delta. Include sample count and statistic for repeated measurements.
-If both apply, include both kinds of evidence. Evidence links must be accessible to reviewers.
--->
+- [ ] `pnpm typecheck:node` (if applicable)
+- [ ] `pnpm typecheck:web` (if applicable)
+- [ ] `pnpm build` (if applicable)
+- [ ] `pnpm exec oxlint --deny-warnings` and `pnpm exec oxfmt --check .`
+- [ ] `git diff --check`
+- [ ] Targeted tests / `pnpm test` (run on bash-capable environment where required)
+- [ ] `pnpm chatsy:branding:check` (if branding/assets touched)
+- [ ] `pnpm chatsy:i18n:check` (if strings/locales touched)
+- [ ] `pnpm chatsy:providers:check` (if providers touched)
+- [ ] `pnpm docs:check` (if docs touched)
+- [ ] `pnpm chatsy:artifacts:check` / portable build check (if packaging touched)
 
--
+Screenshots/recordings: only from a real CHATSY STUDIO build with sanitized test data; otherwise write `N/A`.
 
-### Breaking changes
+## Security and privacy impact
 
-<!-- optional -->
+Describe any new permissions, IPC, network destinations, credential handling, file access or data exposure. Write `None` if not applicable.
 
-If this PR introduces breaking changes, please describe the changes and the impact on users.
+## Breaking changes and release note
 
-### Special notes for your reviewer
-
-<!-- optional -->
-
-### Checklist
-
-This checklist is not enforcing, but it's a reminder of items that could be relevant to every PR.
-Approvers are expected to review this list.
-
-- [ ] Branch: This PR targets `main`
-- [ ] PR: The PR description is expressive enough and will help future contributors
-- [ ] Code: [Write code that humans can understand](https://en.wikiquote.org/wiki/Martin_Fowler#code-for-humans) and [Keep it simple](https://en.wikipedia.org/wiki/KISS_principle)
-- [ ] Refactor: You have [left the code cleaner than you found it (Boy Scout Rule)](https://learning.oreilly.com/library/view/97-things-every/9780596809515/ch08.html)
-- [ ] Upgrade: Impact of this change on upgrade flows was considered and addressed if required
-- [ ] Documentation: A [user-guide update](https://cherryai.com/docs) was considered and is present (link) or not required. Check this only when the PR introduces or changes a user-facing feature or behavior.
-- [ ] Self-review: I have reviewed my own code (e.g., via [`/gh-pr-review`](/.claude/skills/gh-pr-review/SKILL.md), `gh pr diff`, or GitHub UI) before requesting review from others
-
-### Release note
-
-<!--  Write your release note:
-1. Enter your extended release note in the below block. If the PR requires additional action from users switching to the new release, include the string "action required".
-2. If no release note is required, just write "NONE".
-3. Only include user-facing changes (new features, bug fixes visible to users, UI changes, behavior changes). For CI, maintenance, internal refactoring, build tooling, or other non-user-facing work, write "NONE".
--->
+If this PR introduces breaking changes or requires user action, describe them and the migration path.
 
 ```release-note
 
 ```
+
+## Checklist
+
+- [ ] PR targets `chatsy-development` unless this is an owner-approved promotion to `main`.
+- [ ] Commits are signed off (`git commit -s`, DCO `Signed-off-by:`).
+- [ ] No credentials, API keys, tokens, personal data, unreviewed logs or `chatsy-data` were included.
+- [ ] Documentation links are valid and updated where behavior changed.
+- [ ] Self-review completed; code follows existing repository conventions.
+- [ ] I did not force-push shared branches, publish releases, push tags or activate workflows without authorization.

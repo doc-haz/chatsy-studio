@@ -33,6 +33,8 @@ const {
     removeListener: vi.fn(),
     setPermissionCheckHandler: vi.fn(),
     setPermissionRequestHandler: vi.fn(),
+    setSpellCheckerEnabled: vi.fn(),
+    setSpellCheckerLanguages: vi.fn(),
     setUserAgent: vi.fn(),
     webRequest: {
       onBeforeRequest: vi.fn()
@@ -449,11 +451,11 @@ describe('MainWindowService', () => {
     })
 
     it.each([
-      ['cn', 'en-US', 'https://cherryai.com.cn/download'],
-      ['cn', 'zh-CN', 'https://cherryai.com.cn/download'],
-      ['global', 'zh-CN', 'https://cherryai.com/download'],
-      ['global', 'en-US', 'https://cherryai.com/download']
-    ] as const)('opens the %s download page with %s UI only after confirmation', async (edition, language, url) => {
+      ['cn', 'en-US'],
+      ['cn', 'zh-CN'],
+      ['global', 'zh-CN'],
+      ['global', 'en-US']
+    ] as const)('opens the CHATSY releases page for %s / %s only after confirmation', async (edition, language) => {
       getEdition.mockReturnValue(edition)
       prefValues['app.language'] = language
       vi.mocked(dialog.showMessageBox).mockResolvedValue({ response: 0, checkboxChecked: false })
@@ -462,7 +464,9 @@ describe('MainWindowService', () => {
       expect(shell.openExternal).not.toHaveBeenCalled()
       win.emit('show')
 
-      await vi.waitFor(() => expect(shell.openExternal).toHaveBeenCalledWith(url))
+      await vi.waitFor(() =>
+        expect(shell.openExternal).toHaveBeenCalledWith('https://github.com/doc-haz/chatsy-studio/releases')
+      )
       expect(dialog.showMessageBox).toHaveBeenCalledWith(
         win,
         expect.objectContaining({ type: 'warning', cancelId: 1, detail: expect.stringContaining('Apple') })
@@ -733,7 +737,7 @@ describe('MainWindowService', () => {
       ;(svc as any).setupSpellCheck()
 
       expect(defaultSessionMock.setSpellCheckerEnabled).toHaveBeenCalledWith(false)
-      expect(defaultSessionMock.setSpellCheckerLanguages).not.toHaveBeenCalled()
+      expect(defaultSessionMock.setSpellCheckerLanguages).toHaveBeenCalledWith([])
     })
 
     it('restores the saved languages when spell check is enabled', () => {
@@ -768,6 +772,19 @@ describe('MainWindowService', () => {
       expect(() => (svc as any).setupSpellCheck()).not.toThrow()
       expect(defaultSessionMock.setSpellCheckerEnabled).toHaveBeenCalledWith(true)
     })
+
+    it('applies the spell check preference to restricted webview partitions before they load content', () => {
+      ;(svc as any).setupHtmlArtifactPreviewSession()
+      expect(previewSessionMock.setSpellCheckerEnabled).toHaveBeenCalledWith(false)
+      expect(previewSessionMock.setSpellCheckerLanguages).toHaveBeenCalledWith([])
+
+      prefValues['app.spell_check.enabled'] = true
+      prefValues['app.spell_check.languages'] = ['es-MX']
+      ;(svc as any).setupSpellCheck()
+
+      expect(previewSessionMock.setSpellCheckerEnabled).toHaveBeenLastCalledWith(true)
+      expect(previewSessionMock.setSpellCheckerLanguages).toHaveBeenLastCalledWith(['es-MX'])
+    })
   })
 
   describe('WebView security profiles', () => {
@@ -800,6 +817,7 @@ describe('MainWindowService', () => {
         nodeIntegrationInSubFrames: false,
         safeDialogs: true,
         sandbox: true,
+        spellcheck: false,
         webSecurity: true
       })
     })
@@ -858,6 +876,7 @@ describe('MainWindowService', () => {
           preload: '/mock/feature.webview.preload_file',
           safeDialogs: true,
           sandbox: true,
+          spellcheck: false,
           webSecurity: true
         })
       }
@@ -2165,7 +2184,8 @@ describe('MainWindowService', () => {
           nodeIntegration: false,
           contextIsolation: true,
           preload: undefined,
-          webviewTag: false
+          webviewTag: false,
+          spellcheck: false
         }
       }
     })
@@ -2181,6 +2201,20 @@ describe('MainWindowService', () => {
     ;(svc as any).setupWebContentsHandlers(win)
     const handler = win.webContents.setWindowOpenHandler.mock.calls[0]?.[0]
     expect(handler({ url })).toEqual({ action: 'deny' })
+  })
+
+  it.each([
+    'https://cloud.siliconflow.com/bills',
+    'https://cloud.siliconflow.com/expensebill',
+    'https://cloud.siliconflow.cn/bills',
+    'https://cloud.siliconflow.cn/expensebill'
+  ])('keeps SiliconFlow billing popups sandboxed for %s', (url) => {
+    ;(svc as any).setupWebContentsHandlers(win)
+    const handler = win.webContents.setWindowOpenHandler.mock.calls[0]?.[0]
+    expect(handler({ url })).toMatchObject({
+      action: 'allow',
+      overrideBrowserWindowOptions: { webPreferences: { sandbox: true } }
+    })
   })
 
   it('keeps billing popups sandboxed', () => {

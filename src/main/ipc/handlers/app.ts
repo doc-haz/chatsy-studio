@@ -5,7 +5,6 @@ import { app, BrowserWindow } from 'electron'
 
 import { application } from '@application'
 import { loggerService } from '@logger'
-import { isWin } from '@main/core/platform'
 import { cacheCleanupService } from '@main/services/cacheCleanup'
 import { requestDataReset } from '@main/services/dataReset'
 import { desktopRegionService } from '@main/services/DesktopRegionService'
@@ -37,7 +36,7 @@ export const appHandlers: IpcHandlersFor<typeof appRequestSchemas> = {
     resourcesPath: application.getPath('app.root.resources'),
     logsPath: loggerService.getLogsDir(),
     arch: arch(),
-    isPortable: isWin && 'PORTABLE_EXECUTABLE_DIR' in process.env,
+    isPortable: Boolean(application.getPath('app.portable.root')),
     installPath: application.getPath('app.install')
   }),
   // The request face of userData relocation IPC: the running app validates a
@@ -70,5 +69,18 @@ export const appHandlers: IpcHandlersFor<typeof appRequestSchemas> = {
     application.get('AppUpdaterService').getUpgradeReleaseNotes(targetVersion),
   'app.updater.quit_and_install': async () => {
     application.get('AppUpdaterService').quitAndInstall()
+  },
+  'app.updater.native.state': async () => application.get('PortableUpdateService').getState(),
+  'app.updater.native.check': async () => application.get('PortableUpdateService').checkForUpdates(),
+  'app.updater.native.channel.set': async ({ channel, confirm }) =>
+    application.get('PortableUpdateService').setChannel(channel, confirm),
+  'app.updater.native.auto_check.set': async ({ enabled }) =>
+    application.get('PortableUpdateService').setAutoCheck(enabled),
+  'app.updater.native.download': async ({ version }) =>
+    application.get('PortableUpdateService').downloadUpdate(version),
+  'app.updater.native.cancel_download': async () => application.get('PortableUpdateService').cancelDownload(),
+  'app.updater.native.discard': async () => application.get('PortableUpdateService').discardStaged(),
+  'app.updater.native.install': async () => {
+    await application.get('PortableUpdateService').installUpdate()
   }
 }

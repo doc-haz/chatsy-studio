@@ -2,8 +2,10 @@ import type { ComponentPropsWithoutRef, CSSProperties, ReactNode } from 'react'
 
 import { Avatar, AvatarFallback, AvatarImage, EmojiIcon } from '@cherrystudio/ui'
 import { cn } from '@cherrystudio/ui/lib/utils'
+import { ChatsyAvatar } from '@renderer/components/Avatar/ChatsyAvatar'
 import { CherryIpAvatar, type CherryIpState } from '@renderer/components/Avatar/CherryIpAvatar'
 import { isEmoji } from '@renderer/utils/naming'
+import { parseChatsyAvatarToken } from '@shared/utils/chatsyAvatar'
 import { parseCherryIpAvatarSpec } from '@shared/utils/cherryIpAvatar'
 
 export const MESSAGE_AVATAR_SIZE = 36
@@ -39,13 +41,17 @@ const MessageAvatar = ({
   const clickable = !!onClick
   const fallbackCherrySpec = typeof fallback === 'string' ? parseCherryIpAvatarSpec(fallback) : undefined
   const cherrySpec = avatar ? parseCherryIpAvatarSpec(avatar) : fallbackCherrySpec
+  const fallbackChatsyId = typeof fallback === 'string' ? parseChatsyAvatarToken(fallback) : undefined
+  const chatsyId = parseChatsyAvatarToken(avatar) ?? fallbackChatsyId
 
   return (
     <MessageAvatarFrame
       className={cn(clickable && 'cursor-pointer', cherrySpec && 'overflow-visible rounded-none', className)}
       onClick={onClick}
       {...props}>
-      {cherrySpec ? (
+      {chatsyId ? (
+        <ChatsyAvatar id={chatsyId} size={MESSAGE_AVATAR_SIZE} />
+      ) : cherrySpec ? (
         <CherryIpAvatar
           outfit={cherrySpec.outfit}
           color={cherrySpec.color}

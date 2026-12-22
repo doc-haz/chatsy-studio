@@ -13,7 +13,6 @@ const { mocks, updateState } = vi.hoisted(() => ({
     showSearchPopup: vi.fn(),
     showUpdatePopup: vi.fn(),
     hasUnread: false,
-    subscribe: false,
     isMac: true
   },
   updateState: {
@@ -78,7 +77,6 @@ vi.mock('../../WindowControls', () => ({
   WindowControls: () => null
 }))
 vi.mock('../../NotificationCenter', () => ({ useNotificationCenter: () => ({ hasUnread: mocks.hasUnread }) }))
-vi.mock('@renderer/hooks/useCherryCloudPlans', () => ({ useCherryCloudSubscribeReminder: () => mocks.subscribe }))
 
 vi.mock('../../UserAccountPanel', () => ({ UserAccountPanel: () => <div>Account actions</div> }))
 vi.mock('../HelpMenu', () => ({ HelpMenu: () => null }))
@@ -91,7 +89,6 @@ afterEach(() => {
   MockCacheUtils.resetMocks()
   mocks.isMac = true
   mocks.hasUnread = false
-  mocks.subscribe = false
   updateState.available = false
   updateState.downloaded = false
   updateState.info = null
@@ -164,16 +161,13 @@ describe('ShellTabBarActions', () => {
     expect(trigger).toHaveFocus()
   })
 
-  it('announces outstanding reminders on the tab bar account button until each is cleared', () => {
+  it('announces unread notifications on the tab bar account button without commercial reminders', () => {
     cacheService.setPersist('ui.sidebar.width', 0)
-    mocks.hasUnread = mocks.subscribe = true
+    mocks.hasUnread = true
     const { rerender } = render(<ShellTabBarActions />)
     const trigger = screen.getByRole('button', { name: 'Account menu' })
-    expect(trigger).toHaveAccessibleDescription('notification.center.unread · settings.subscription.go_to_subscribe')
+    expect(trigger).toHaveAccessibleDescription('notification.center.unread')
     mocks.hasUnread = false
-    rerender(<ShellTabBarActions />)
-    expect(trigger).toHaveAccessibleDescription('settings.subscription.go_to_subscribe')
-    mocks.subscribe = false
     rerender(<ShellTabBarActions />)
     expect(trigger).not.toHaveAccessibleDescription()
   })

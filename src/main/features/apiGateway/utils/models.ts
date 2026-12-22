@@ -50,6 +50,8 @@ function gatewayModelError(message: string, status: number): Error & { status: n
 }
 
 async function getGatewayCherryCloudModelIds(): Promise<Set<UniqueModelId>> {
+  const service = application.getExisting('CherryCloudService')
+  if (!service) return new Set()
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
     const sync = application.get('CherryCloudService').syncEntitledModelsIfStale()

@@ -51,7 +51,8 @@ export function resolveUsageFreeQuota(input: {
 
   if (isManagedCherryCloudModel(input.providerId)) {
     try {
-      const modelsFact = application.get('CherryCloudService').getAccountReceipt().models
+      const cloud = application.getExisting('CherryCloudService')
+      const modelsFact = cloud?.getAccountReceipt().models
       if (modelsFact && modelsFact.freshness !== 'unknown') {
         const uniqueModelId = createUniqueModelId(CHERRY_CLOUD_PROVIDER_ID, input.modelId)
         if (modelsFact.value.freeModelIds.includes(uniqueModelId)) {

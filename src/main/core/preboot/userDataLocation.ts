@@ -4,7 +4,12 @@ import path from 'node:path'
 import { app } from 'electron'
 
 import { loggerService } from '@logger'
-import { DEV_PROFILE_ROOT, resolveDevUserDataPath } from '@main/core/paths/constants'
+import {
+  DEV_PROFILE_ROOT,
+  PORTABLE_PATHS,
+  resolveDefaultUserDataPath,
+  resolveDevUserDataPath
+} from '@main/core/paths/constants'
 import { isLinux, isPortable, isWin } from '@main/core/platform'
 import { bootConfigService } from '@main/data/bootConfig'
 
@@ -18,6 +23,10 @@ const logger = loggerService.withContext('Preboot')
  */
 
 export function getNormalizedExecutablePath(): string {
+  if (PORTABLE_PATHS) {
+    // Portable mode never persists or consumes this value; keep it drive-independent.
+    return 'chatsy-portable'
+  }
   if (isLinux && process.env.APPIMAGE) {
     return path.join(path.dirname(process.env.APPIMAGE), 'cherry-studio.appimage')
   }
@@ -62,6 +71,20 @@ export function resolveUserDataLocation(): void {
     return
   }
 
+  // Official distribution: a portable ZIP with a marker keeps every mutable
+  // path inside its own tree and ignores absolute userData mappings/relocation.
+  if (PORTABLE_PATHS) {
+    app.setPath('userData', PORTABLE_PATHS.userData)
+    app.setPath('sessionData', PORTABLE_PATHS.userData)
+    app.setPath('temp', PORTABLE_PATHS.temp)
+    app.setPath('crashDumps', PORTABLE_PATHS.crashDumps)
+    logger.info('userData set for CHATSY portable layout', {
+      root: PORTABLE_PATHS.root,
+      userData: PORTABLE_PATHS.userData
+    })
+    return
+  }
+
   const exe = getNormalizedExecutablePath()
   const resolved = bootConfigService.get('app.user_data_path')?.[exe]
   if (resolved && isUsableDataDir(resolved)) {
@@ -75,7 +98,12 @@ export function resolveUserDataLocation(): void {
     const portablePath = path.join(portableDir || app.getPath('exe'), 'data')
     app.setPath('userData', portablePath)
     logger.info('userData set for portable build', { portablePath })
+    return
   }
+
+  const defaultPath = resolveDefaultUserDataPath()
+  app.setPath('userData', defaultPath)
+  logger.info('userData set to CHATSY default', { defaultPath })
 }
 
 /**
