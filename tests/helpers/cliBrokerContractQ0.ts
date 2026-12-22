@@ -130,8 +130,40 @@ export interface CliLeaseRegistryContract {
   ): { ok: true; slot: CliLeaseSlotHandle } | Exclude<CliLeaseDecision, { ok: true }>
   revoke(leaseId: string, reason: string): boolean
   revokeAll(reason: string): number
-  hasRawTokenInMemory?(token: string): boolean
+  hasRawTokenInMemory(token: string): boolean
   getStatus(leaseId: string): CliLeaseStatus | undefined
+}
+
+export interface CliBrokerIssuedLease extends CliLeaseHandle {
+  readonly baseUrl: string
+  readonly apiKey: string
+}
+
+export interface CliBrokerServiceContract {
+  issueCliLease(input: CliLeaseIssueInput): Promise<CliBrokerIssuedLease>
+  isCliBrokerRequest(headers: Headers): boolean
+  getCredentialScope(headers: Headers): unknown
+  acquireCliLeaseBudget(headers: Headers, requestMeta: CliLeaseRequestMeta, signal: AbortSignal): Promise<() => void>
+  revokeCliLease(leaseId: string, reason: string): boolean
+  revokeAllCliLeases(reason: string): number
+}
+
+export function requireRealCliBrokerService(service: unknown): CliBrokerServiceContract {
+  const candidate = service as Record<string, unknown> | null | undefined
+  const requiredMethods = [
+    'issueCliLease',
+    'isCliBrokerRequest',
+    'getCredentialScope',
+    'acquireCliLeaseBudget',
+    'revokeCliLease',
+    'revokeAllCliLeases'
+  ] as const
+  const missing = requiredMethods.filter((name) => typeof candidate?.[name] !== 'function')
+  expect(
+    missing,
+    `Real ApiGatewayService is missing required CLI broker methods (Q1–Q3): ${missing.join(', ')}`
+  ).toEqual([])
+  return candidate as unknown as CliBrokerServiceContract
 }
 
 export interface CliBrokerFetchOptions {

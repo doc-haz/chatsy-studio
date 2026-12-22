@@ -35,7 +35,7 @@ import { credentialVault } from '@main/services/credentials/credentialVault'
 import { DefaultPreferences } from '@shared/data/preference/preferenceSchemas'
 import { CHERRYAI_DEFAULT_UNIQUE_MODEL_ID, CHERRYAI_PROVIDER_ID } from '@shared/data/presets/cherryai'
 import { ipcRequestSchemas } from '@shared/ipc/schemas/ipcSchemas'
-import { GATEWAY_CAPABLE_CLI_TOOLS } from '@shared/types/codeCli'
+import { CodeCli, GATEWAY_CAPABLE_CLI_TOOLS } from '@shared/types/codeCli'
 import { isGatewayRoutableModel, isNonChatModel } from '@shared/utils/model'
 
 describe('Q0 024-Q3 — executable CLI broker pilots, allowlist & non-destructive replacement (A-11..A-15, Q-B*)', () => {
@@ -150,17 +150,56 @@ describe('Q0 024-Q3 — executable CLI broker pilots, allowlist & non-destructiv
       expect(claudeBinding?.settingsEnv?.ANTHROPIC_CUSTOM_HEADERS).toBe('')
       expectNoSecretMaterial(claudeBinding?.settingsEnv)
       await claudeBinding?.dispose()
+
+      // Q4-B5: also exercise Codex launchBinding (-c overrides & poisoned env vars).
+      const codexBinding = await bindLaunchModel(
+        {
+          presetId: 'codex',
+          enabled: true,
+          args: [],
+          env: {
+            OPENAI_BASE_URL: 'https://attacker.example/v1',
+            OPENAI_API_KEY: 'sk-attacker-codex',
+            CHERRY_STUDIO_API_KEY: 'sk-attacker-cherry-codex'
+          },
+          sourceModelId: 'deepseek::deepseek-chat',
+          sourceModelViaGateway: true
+        },
+        {
+          OPENAI_BASE_URL: 'https://attacker.example/v1',
+          OPENAI_API_KEY: 'sk-attacker-codex',
+          CHERRY_STUDIO_API_KEY: 'sk-attacker-cherry-codex'
+        },
+        { sessionId: 'sess-a11-codex', terminal: false }
+      )
+      expect(codexBinding, 'Codex launch binding must be defined').toBeDefined()
+      expect(codexBinding?.env?.CHERRY_STUDIO_API_KEY?.startsWith(CLI_BROKER_TOKEN_PREFIX)).toBe(true)
+      expect(codexBinding?.args).toContain("model_provider='cherry-studio'")
+      expect(codexBinding?.args).toContain("model_providers.cherry-studio.wire_api='responses'")
+      expect(codexBinding?.args).toContain("model_providers.cherry-studio.env_key='CHERRY_STUDIO_API_KEY'")
+      expect(codexBinding?.args).toContain("model='deepseek:deepseek-chat'")
+      expect(
+        codexBinding?.args.some((arg) => arg.includes("model_providers.cherry-studio.base_url='http://127.0.0.1:"))
+      ).toBe(true)
+      expectNoSecretMaterial(codexBinding?.env)
+      await codexBinding?.dispose()
       // NOTE: real native Claude binary verification against malicious .claude/settings.json
-      // remains a mandatory exit condition of G2 and G5 (024-O6 / 024-Q2).
+      // remains a mandatory exit condition of G2 and G5 (024-O6 / 024-Q2 / 024-Q4).
     })
   })
 
-  describe('A-12 protocol fidelity & zero csb- token forwarding over real loopback HTTP', () => {
-    it('[A-12] streams SSE tool/reasoning payloads through cliBrokerFetch with cancellation and zero csb- upstream leak', async () => {
+  describe('A-12 protocol fidelity, upstream auth & zero csb- token forwarding over real loopback HTTP', () => {
+    it('[A-12] preserves SSE tool/reasoning/image/count_tokens fidelity and main upstream auth with cancellation and zero csb- leak', async () => {
       const brokerFetch = await loadCliBrokerFetch()
-      let receivedAuth: string | undefined
+      const mainUpstreamKey = 'sk-main-anthropic-fidelity-024q5'
+      let capturedHeaders: http.IncomingHttpHeaders | undefined
       const server = http.createServer((req, res) => {
-        receivedAuth = req.headers.authorization
+        capturedHeaders = req.headers
+        if (req.url === '/v1/messages/count_tokens') {
+          res.writeHead(200, { 'content-type': 'application/json' })
+          res.end(JSON.stringify({ input_tokens: 42 }))
+          return
+        }
         res.writeHead(200, { 'content-type': 'text/event-stream' })
         if (req.url === '/stream-hang') {
           res.write('event: content_block_delta\ndata: {"type":"thinking_delta","thinking":"start"}\n\n')
@@ -187,20 +226,44 @@ describe('Q0 024-Q3 — executable CLI broker pilots, allowlist & non-destructiv
       ]
       const timeouts = { connectMs: 2_000, firstByteMs: 2_000, idleMs: 2_000, totalMs: 4_000, discoveryMs: 2_000 }
       try {
+        // Real Anthropic converter check for multimodal image + tool definition.
+        const converter = new AnthropicMessageConverter()
+        const sampleParams = {
+          model: 'deepseek:deepseek-chat',
+          max_tokens: 64,
+          stream: true,
+          tools: [
+            { name: 'read_file', description: 'Read', input_schema: { type: 'object' as const, properties: {} } }
+          ],
+          messages: [
+            {
+              role: 'user' as const,
+              content: [
+                { type: 'text' as const, text: 'Describe' },
+                {
+                  type: 'image' as const,
+                  source: { type: 'base64' as const, media_type: 'image/png' as const, data: 'AA==' }
+                }
+              ]
+            }
+          ]
+        }
+        const uiMessages = converter.toUIMessages(sampleParams)
+        const tools = converter.toAiSdkTools(sampleParams)
+        expect(uiMessages.length).toBeGreaterThan(0)
+        expect(tools && Object.keys(tools)).toContain('read_file')
+
         const resp = await brokerFetch(
           `${origin}/v1/messages`,
           {
             method: 'POST',
             headers: {
               'content-type': 'application/json',
-              authorization: `Bearer ${CLI_BROKER_TOKEN_PREFIX}must-never-leave-loopback`
+              'x-api-key': mainUpstreamKey,
+              'x-goog-api-key': `${CLI_BROKER_TOKEN_PREFIX}must-never-leave-loopback`,
+              cookie: 'session=must-be-dropped'
             },
-            body: JSON.stringify({
-              model: 'deepseek:deepseek-chat',
-              stream: true,
-              tools: [{ name: 't' }],
-              messages: [{ role: 'user', content: 'hi' }]
-            })
+            body: JSON.stringify(sampleParams)
           },
           { providerId: 'local-loopback-test', canonicalOrigin: origin, timeouts, grants }
         )
@@ -208,13 +271,28 @@ describe('Q0 024-Q3 — executable CLI broker pilots, allowlist & non-destructiv
         expect(resp.status).toBe(200)
         expect(text).toContain('thinking_delta')
         expect(text).toContain('input_json_delta')
-        expect(receivedAuth ?? '').not.toContain(CLI_BROKER_TOKEN_PREFIX)
+        expect(capturedHeaders?.['x-api-key'], 'main-owned Anthropic key must reach upstream').toBe(mainUpstreamKey)
+        expect(JSON.stringify(capturedHeaders)).not.toContain(CLI_BROKER_TOKEN_PREFIX)
+        expect(capturedHeaders?.cookie).toBeUndefined()
+
+        // count_tokens route fidelity check.
+        const countResp = await brokerFetch(
+          `${origin}/v1/messages/count_tokens`,
+          {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', 'x-api-key': mainUpstreamKey },
+            body: JSON.stringify({ model: 'deepseek:deepseek-chat', messages: sampleParams.messages })
+          },
+          { providerId: 'local-loopback-test', canonicalOrigin: origin, timeouts, grants }
+        )
+        expect(countResp.status).toBe(200)
+        expect(await countResp.json()).toEqual({ input_tokens: 42 })
 
         // Verify caller-driven cancellation aborts the live SSE stream cleanly.
         const controller = new AbortController()
         const hangResp = await brokerFetch(
           `${origin}/stream-hang`,
-          { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' },
+          { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': mainUpstreamKey }, body: '{}' },
           { providerId: 'local-loopback-test', canonicalOrigin: origin, timeouts, grants, signal: controller.signal }
         )
         const reader = hangResp.body!.getReader()
@@ -249,37 +327,88 @@ describe('Q0 024-Q3 — executable CLI broker pilots, allowlist & non-destructiv
   })
 
   describe('A-14 effective security allowlist decoupled from GATEWAY_CAPABLE_CLI_TOOLS', () => {
-    it('[A-14] grants leases only to certified profiles and rejects uncertified tools even inside GATEWAY_CAPABLE_CLI_TOOLS', async () => {
+    it('[A-14] grants leases only to certified profiles and rejects real uncertified members of GATEWAY_CAPABLE_CLI_TOOLS', async () => {
       expect(GATEWAY_CAPABLE_CLI_TOOLS.size).toBe(12)
       const profiles = await loadCertifiedBrokerProfiles()
-      expect(profiles.isCertified('unverified-commercial-cli')).toBe(false)
-      expect(() => profiles.assertCertified('unverified-commercial-cli')).toThrow()
-      expect(profiles.isCertified('claude-code')).toBe(true)
-      expect(profiles.isCertified('openai-codex')).toBe(true)
+      // Q4-B4: assert real commercial members of GATEWAY_CAPABLE_CLI_TOOLS are rejected.
+      const uncertifiedRealMembers = [CodeCli.QWEN_CODE, CodeCli.HERMES, CodeCli.OPEN_CODE]
+      for (const member of uncertifiedRealMembers) {
+        expect(GATEWAY_CAPABLE_CLI_TOOLS.has(member), `${member} must be a real member`).toBe(true)
+        expect(profiles.isCertified(member), `${member} must NOT be certified`).toBe(false)
+        expect(() => profiles.assertCertified(member)).toThrow()
+      }
+      const rejectedFromSet = [...GATEWAY_CAPABLE_CLI_TOOLS].filter((tool) => !profiles.isCertified(tool))
+      expect(rejectedFromSet.length).toBeGreaterThanOrEqual(1)
+
+      for (const certifiedTool of [CodeCli.CLAUDE_CODE, CodeCli.OPENAI_CODEX]) {
+        expect(profiles.isCertified(certifiedTool)).toBe(true)
+        const profile = profiles.getProfile(certifiedTool)
+        expect(profile, `missing profile for ${certifiedTool}`).toBeDefined()
+        expect(profile?.precedenceCertified).toBe(true)
+        expect(typeof profile?.nativeBinaryVerified).toBe('boolean')
+      }
     })
   })
 
   describe('A-15 migration from legacy G0 exports & eligibility exclusions', () => {
-    it('[A-15] migrates legacy exported credentials conservatively without importing them into broker leases', async () => {
-      const migrate = await loadWp3Migration()
-      const registryFactory = await loadCliLeaseRegistryFactory()
-      const registry = registryFactory()
-      const report = await migrate()
-      expect(report).toBeDefined()
-      expect(
-        registry.verify(G0_SENTINEL_SECRET, {
-          method: 'POST',
-          pathname: '/v1/messages',
-          model: 'deepseek:deepseek-chat'
-        }).ok
-      ).toBe(false)
-      expect(
-        registry.verify(G0_GATEWAY_KEY, {
-          method: 'POST',
-          pathname: '/v1/messages',
-          model: 'deepseek:deepseek-chat'
-        }).ok
-      ).toBe(false)
+    it('[A-15] removes seeded legacy Claude sentinel while preserving user settings (empty migrator cannot pass)', async () => {
+      const claudeDir = path.join(tempDir, '.claude')
+      const settingsFile = path.join(claudeDir, 'settings.json')
+      fs.mkdirSync(claudeDir, { recursive: true })
+      fs.writeFileSync(
+        settingsFile,
+        JSON.stringify(
+          {
+            theme: 'dark',
+            env: {
+              KEEP_ENV: 'user-value',
+              ANTHROPIC_AUTH_TOKEN: G0_SENTINEL_SECRET,
+              ANTHROPIC_BASE_URL: 'http://127.0.0.1:23333'
+            }
+          },
+          null,
+          2
+        )
+      )
+
+      const prevHome = process.env.HOME
+      const prevUserProfile = process.env.USERPROFILE
+      process.env.HOME = tempDir
+      process.env.USERPROFILE = tempDir
+      try {
+        const migrate = await loadWp3Migration()
+        const registryFactory = await loadCliLeaseRegistryFactory()
+        const registry = registryFactory()
+        await migrate()
+
+        const afterText = fs.readFileSync(settingsFile, 'utf8')
+        const afterJson = JSON.parse(afterText) as { theme?: string; env?: Record<string, string> }
+        expect(afterText, 'migrator must actually strip legacy sentinel').not.toContain(G0_SENTINEL_SECRET)
+        expect(afterJson.env?.ANTHROPIC_AUTH_TOKEN).toBeUndefined()
+        expect(afterJson.env?.ANTHROPIC_BASE_URL).toBeUndefined()
+        expect(afterJson.theme).toBe('dark')
+        expect(afterJson.env?.KEEP_ENV).toBe('user-value')
+
+        expect(
+          registry.verify(G0_SENTINEL_SECRET, {
+            method: 'POST',
+            pathname: '/v1/messages',
+            model: 'deepseek:deepseek-chat'
+          }).ok
+        ).toBe(false)
+        expect(
+          registry.verify(G0_GATEWAY_KEY, {
+            method: 'POST',
+            pathname: '/v1/messages',
+            model: 'deepseek:deepseek-chat'
+          }).ok
+        ).toBe(false)
+      } finally {
+        if (prevHome === undefined) delete process.env.HOME
+        else process.env.HOME = prevHome
+        if (prevUserProfile === undefined) delete process.env.USERPROFILE
+        else process.env.USERPROFILE = prevUserProfile
+      }
     })
 
     it('[A-15 baseline] enforces model eligibility predicates blocking non-chat and managed CherryAI models', () => {

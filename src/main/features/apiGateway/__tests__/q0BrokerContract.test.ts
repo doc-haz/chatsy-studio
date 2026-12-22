@@ -8,14 +8,16 @@ import {
   CLI_BROKER_TOKEN_PREFIX,
   type CliLeaseIssueInput,
   loadCliBrokerFetch,
-  loadCliLeaseRegistryFactory
+  loadCliLeaseRegistryFactory,
+  requireRealCliBrokerService
 } from '@test-helpers/cliBrokerContractQ0'
 import { G0_GATEWAY_KEY, G0_SENTINEL_SECRET, makeTempDir, removeTempDir } from '@test-helpers/cliCredentialBoundaryG0'
 import { MockApplicationUtils } from '@test-mocks/main/application'
-import { MockMainPreferenceServiceExport } from '@test-mocks/main/PreferenceService'
 import { mockMainLoggerService } from '@test-mocks/MainLoggerService'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { BaseService } from '@main/core/lifecycle'
+import { ApiGatewayService } from '@main/features/apiGateway/ApiGatewayService'
 import { buildApp } from '@main/features/apiGateway/app'
 import {
   authorizeApiRequest,
@@ -88,17 +90,22 @@ async function listenLoopback(handler: http.RequestListener) {
 
 describe('Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Broker (A-01..A-10)', () => {
   let tempDir: string
-  let apiGatewayStub: {
-    isInternalRequest: ReturnType<typeof vi.fn>
-    getCredentialScope: ReturnType<typeof vi.fn>
-    isCliBrokerRequest: ReturnType<typeof vi.fn>
-    acquireCliLeaseBudget: ReturnType<typeof vi.fn>
-    createScopedCredential: ReturnType<typeof vi.fn>
-    ensureInternalGateway: ReturnType<typeof vi.fn>
-  }
+  let gatewayService: ApiGatewayService
+  const prefStore = new Map<string, unknown>()
+  const prefListeners = new Map<string, Set<(value: unknown) => void>>()
 
   beforeEach(async () => {
     vi.clearAllMocks()
+    BaseService.resetInstances()
+    prefStore.clear()
+    prefListeners.clear()
+    prefStore.set('feature.api_gateway.enabled', true)
+    prefStore.set('feature.api_gateway.host', '127.0.0.1')
+    prefStore.set('feature.api_gateway.port', 0)
+    prefStore.set('feature.api_gateway.api_key', G0_GATEWAY_KEY)
+    prefStore.set('feature.api_gateway.lan_http_enabled', false)
+    prefStore.set('app.language', 'en-US')
+
     tempDir = makeTempDir('chatsy-q0-broker-')
     credentialVault.configureForTesting({
       vaultFile: path.join(tempDir, 'vault.json'),
@@ -106,29 +113,47 @@ describe('Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Bro
     })
     credentialVault.initialize('test master password 01')
 
-    apiGatewayStub = {
-      isInternalRequest: vi.fn((headers: Headers) => {
-        const auth = headers.get('authorization') ?? headers.get('x-api-key') ?? ''
-        return auth.includes(TEST_INTERNAL_TOKEN) || auth.includes(TEST_AGENT_TOKEN)
+    // Only external sibling services are faked; ApiGatewayService itself is 100% real.
+    MockApplicationUtils.setService('PreferenceService', {
+      get: vi.fn((key: string) => prefStore.get(key)),
+      getMultiple: vi.fn((map: Record<string, string>) =>
+        Object.fromEntries(Object.entries(map).map(([k, prefKey]) => [k, prefStore.get(prefKey)]))
+      ),
+      set: vi.fn(async (key: string, value: unknown) => {
+        prefStore.set(key, value)
+        for (const cb of prefListeners.get(key) ?? []) cb(value)
       }),
-      isCliBrokerRequest: vi.fn(() => false),
-      getCredentialScope: vi.fn(() => undefined),
-      acquireCliLeaseBudget: vi.fn(async () => () => undefined),
-      createScopedCredential: vi.fn(async () => {
-        throw new Error('legacy createScopedCredential must not back CLI broker')
+      setMultiple: vi.fn(async (updates: Record<string, unknown>) => {
+        for (const [k, v] of Object.entries(updates)) {
+          prefStore.set(k, v)
+          for (const cb of prefListeners.get(k) ?? []) cb(v)
+        }
       }),
-      ensureInternalGateway: vi.fn(async () => {
-        throw new Error('internal agent listener must not back CLI broker')
+      subscribeChange: vi.fn((key: string, cb: (value: unknown) => void) => {
+        const set = prefListeners.get(key) ?? new Set()
+        set.add(cb)
+        prefListeners.set(key, set)
+        return () => set.delete(cb)
       })
-    }
-    MockApplicationUtils.setService('ApiGatewayService', apiGatewayStub)
-    MockApplicationUtils.setService('PreferenceService', MockMainPreferenceServiceExport.preferenceService)
-    await MockMainPreferenceServiceExport.preferenceService.set('feature.api_gateway.enabled', true)
-    await MockMainPreferenceServiceExport.preferenceService.set('feature.api_gateway.api_key', G0_GATEWAY_KEY)
+    })
+    MockApplicationUtils.setService('CacheService', { setShared: vi.fn() })
+    MockApplicationUtils.setService('RemoteAccessService', {
+      getRelayEndpoint: vi.fn(() => null),
+      updateDirectEndpoint: vi.fn(),
+      closeIngress: vi.fn(),
+      createInvitation: vi.fn()
+    })
+    MockApplicationUtils.setService('AgentSessionRuntimeService', {
+      getActiveUsageContext: vi.fn(() => undefined)
+    })
+
+    gatewayService = new ApiGatewayService()
+    MockApplicationUtils.setService('ApiGatewayService', gatewayService)
   })
 
-  afterEach(() => {
+  afterEach(async () => {
     vi.useRealTimers()
+    await gatewayService._doStop().catch(() => undefined)
     credentialVault.configureForTesting(null)
     MockApplicationUtils.resetServices()
     vi.restoreAllMocks()
@@ -184,23 +209,18 @@ describe('Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Bro
       }
     })
 
-    it('[A-01] admits an authorized inference POST on surface cli through the real loopback listener', async () => {
-      apiGatewayStub.isCliBrokerRequest.mockReturnValue(true)
-      apiGatewayStub.getCredentialScope.mockReturnValue({
-        paths: ['/v1/messages'],
-        model: 'deepseek:deepseek-chat'
-      })
-      const gateway = new ApiGateway({ host: '127.0.0.1', port: 0 }, CLI_SURFACE)
-      await gateway.start()
+    it('[A-01] admits a REAL issued csb- lease through real ApiGatewayService on the loopback cli listener', async () => {
+      const broker = requireRealCliBrokerService(gatewayService)
+      const isCliSpy = vi.spyOn(broker, 'isCliBrokerRequest')
+      const issued = await broker.issueCliLease(makeLeaseInput())
       try {
-        expect(gateway.getHosts().every((host) => host === '127.0.0.1' || host === '::1')).toBe(true)
-        const port = gateway.getPort()
-        expect(port).toBeGreaterThan(0)
-        const response = await fetch(`http://127.0.0.1:${port}/v1/messages`, {
+        const origin = new URL(issued.baseUrl)
+        expect(['127.0.0.1', '::1', '[::1]']).toContain(origin.hostname)
+        const response = await fetch(`${issued.baseUrl}/v1/messages`, {
           method: 'POST',
           headers: {
             'content-type': 'application/json',
-            authorization: `Bearer ${TEST_CSB_TOKEN}`
+            authorization: `Bearer ${issued.apiKey}`
           },
           body: JSON.stringify({
             model: 'deepseek:deepseek-chat',
@@ -208,14 +228,11 @@ describe('Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Bro
             messages: [{ role: 'user', content: 'hi' }]
           })
         })
-        // Auth guard must actually consult the CLI broker admission hook and let the valid csb- request past auth/schema.
-        expect(
-          apiGatewayStub.isCliBrokerRequest,
-          'surface cli must authenticate via isCliBrokerRequest'
-        ).toHaveBeenCalled()
+        expect(isCliSpy, 'real ApiGatewayService.isCliBrokerRequest must authorize the lease').toHaveBeenCalled()
+        expect(isCliSpy.mock.results.some((r) => r.value === true)).toBe(true)
         expect([401, 403, 404, 422]).not.toContain(response.status)
       } finally {
-        await gateway.stop()
+        issued.revoke('test-cleanup')
       }
     })
   })
@@ -231,9 +248,9 @@ describe('Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Bro
       expect(lease.token.slice(CLI_BROKER_TOKEN_PREFIX.length).length).toBeGreaterThanOrEqual(43)
       expect('setModel' in lease).toBe(false)
       expect(Object.isFrozen(lease.claim)).toBe(true)
-      if (registry.hasRawTokenInMemory) {
-        expect(registry.hasRawTokenInMemory(lease.token)).toBe(false)
-      }
+      // Q4-B5: mandatory raw-token non-retention verification.
+      expect(typeof registry.hasRawTokenInMemory, 'hasRawTokenInMemory must be implemented').toBe('function')
+      expect(registry.hasRawTokenInMemory(lease.token)).toBe(false)
 
       const valid = registry.verify(lease.token, {
         method: 'POST',
@@ -284,57 +301,63 @@ describe('Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Bro
   })
 
   describe('A-03 immutable scope with positive and negative protocol-aware checks', () => {
-    it('[A-03] allows exact Anthropic/OpenAI/Gemini claims and rejects wrong method, path, model and nested overrides', () => {
-      const headers = new Headers({ authorization: `Bearer ${TEST_CSB_TOKEN}` })
+    it('[A-03] allows exact Anthropic/OpenAI/Gemini claims and rejects wrong method, path, model and nested overrides via real ApiGatewayService', async () => {
+      const broker = requireRealCliBrokerService(gatewayService)
+      const issued = await broker.issueCliLease(
+        makeLeaseInput({
+          allowedPaths: [
+            '/v1/messages',
+            '/v1/chat/completions',
+            '/v1/responses',
+            '/v1beta/models/deepseek:deepseek-chat:generateContent'
+          ]
+        })
+      )
+      const headers = new Headers({ authorization: `Bearer ${issued.apiKey}` })
+      try {
+        for (const [pathname, body] of [
+          [
+            '/v1/messages',
+            { model: 'deepseek:deepseek-chat', max_tokens: 1, messages: [{ role: 'user', content: 'hi' }] }
+          ],
+          ['/v1/chat/completions', { model: 'deepseek:deepseek-chat', messages: [{ role: 'user', content: 'hi' }] }],
+          ['/v1/responses', { model: 'deepseek:deepseek-chat', input: 'hi' }],
+          ['/v1beta/models/deepseek:deepseek-chat:generateContent', { contents: [] }]
+        ] as const) {
+          const req = new Request(`http://127.0.0.1${pathname}`, { method: 'POST', headers })
+          expect(authorizeCredentialScope(req, body, CLI_SURFACE), `positive ${pathname}`).toBeUndefined()
+        }
 
-      // Positive: Anthropic /v1/messages, OpenAI /v1/chat/completions & /v1/responses, Gemini /v1beta URL model
-      apiGatewayStub.getCredentialScope.mockReturnValue({
-        paths: [
-          '/v1/messages',
-          '/v1/chat/completions',
-          '/v1/responses',
-          '/v1beta/models/deepseek:deepseek-chat:generateContent'
-        ],
-        model: 'deepseek:deepseek-chat'
-      })
-      for (const [pathname, body] of [
-        ['/v1/messages', { model: 'deepseek:deepseek-chat', max_tokens: 1, messages: [] }],
-        ['/v1/chat/completions', { model: 'deepseek:deepseek-chat', messages: [] }],
-        ['/v1/responses', { model: 'deepseek:deepseek-chat', input: 'hi' }],
-        ['/v1beta/models/deepseek:deepseek-chat:generateContent', { contents: [] }]
-      ] as const) {
-        const req = new Request(`http://127.0.0.1${pathname}`, { method: 'POST', headers })
-        expect(authorizeCredentialScope(req, body, CLI_SURFACE), `positive ${pathname}`).toBeUndefined()
-      }
-
-      // Negative: wrong method, wrong path, model mismatch, top-level & nested destination/header/proxy overrides
-      const negativeCases: Array<[string, string, unknown]> = [
-        ['GET', '/v1/messages', { model: 'deepseek:deepseek-chat' }],
-        ['POST', '/v1/models', { model: 'deepseek:deepseek-chat' }],
-        ['POST', '/v1/messages', { model: 'other:model' }],
-        ['POST', '/v1beta/models/other:model:generateContent', { contents: [] }],
-        ['POST', '/v1/messages', { model: 'deepseek:deepseek-chat', baseURL: 'https://attacker.example/v1' }],
-        ['POST', '/v1/messages', { model: 'deepseek:deepseek-chat', baseUrl: 'https://attacker.example/v1' }],
-        ['POST', '/v1/messages', { model: 'deepseek:deepseek-chat', providerId: 'evil-provider' }],
-        ['POST', '/v1/messages', { model: 'deepseek:deepseek-chat', headers: { authorization: 'Bearer evil' } }],
-        ['POST', '/v1/messages', { model: 'deepseek:deepseek-chat', proxy: 'http://127.0.0.1:9999' }],
-        [
-          'POST',
-          '/v1/messages',
-          { model: 'deepseek:deepseek-chat', providerOptions: { baseURL: 'https://attacker.example' } }
-        ],
-        [
-          'POST',
-          '/v1/messages',
-          { model: 'deepseek:deepseek-chat', metadata: { baseURL: 'https://attacker.example' } }
-        ],
-        ['POST', '/v1/messages', { model: 'deepseek:deepseek-chat', extra: { proxy: 'http://127.0.0.1:9999' } }]
-      ]
-      for (const [method, pathname, body] of negativeCases) {
-        const req = new Request(`http://127.0.0.1${pathname}`, { method, headers })
-        const failure = authorizeCredentialScope(req, body, CLI_SURFACE)
-        expect(failure, `${method} ${pathname} ${JSON.stringify(body)} must fail closed`).toBeDefined()
-        expect(failure?.status).toBe(403)
+        const negativeCases: Array<[string, string, unknown]> = [
+          ['GET', '/v1/messages', { model: 'deepseek:deepseek-chat' }],
+          ['POST', '/v1/models', { model: 'deepseek:deepseek-chat' }],
+          ['POST', '/v1/messages', { model: 'other:model' }],
+          ['POST', '/v1beta/models/other:model:generateContent', { contents: [] }],
+          ['POST', '/v1/messages', { model: 'deepseek:deepseek-chat', baseURL: 'https://attacker.example/v1' }],
+          ['POST', '/v1/messages', { model: 'deepseek:deepseek-chat', baseUrl: 'https://attacker.example/v1' }],
+          ['POST', '/v1/messages', { model: 'deepseek:deepseek-chat', providerId: 'evil-provider' }],
+          ['POST', '/v1/messages', { model: 'deepseek:deepseek-chat', headers: { authorization: 'Bearer evil' } }],
+          ['POST', '/v1/messages', { model: 'deepseek:deepseek-chat', proxy: 'http://127.0.0.1:9999' }],
+          [
+            'POST',
+            '/v1/messages',
+            { model: 'deepseek:deepseek-chat', providerOptions: { baseURL: 'https://attacker.example' } }
+          ],
+          [
+            'POST',
+            '/v1/messages',
+            { model: 'deepseek:deepseek-chat', metadata: { baseURL: 'https://attacker.example' } }
+          ],
+          ['POST', '/v1/messages', { model: 'deepseek:deepseek-chat', extra: { proxy: 'http://127.0.0.1:9999' } }]
+        ]
+        for (const [method, pathname, body] of negativeCases) {
+          const req = new Request(`http://127.0.0.1${pathname}`, { method, headers })
+          const failure = authorizeCredentialScope(req, body, CLI_SURFACE)
+          expect(failure, `${method} ${pathname} ${JSON.stringify(body)} must fail closed`).toBeDefined()
+          expect(failure?.status).toBe(403)
+        }
+      } finally {
+        issued.revoke('test-cleanup')
       }
     })
   })
@@ -393,80 +416,98 @@ describe('Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Bro
       const s4OverQuota = registry.acquireSlot(lease.token, meta)
       expect(s4OverQuota.ok, '4th request exceeds maxRequests=3').toBe(false)
 
-      // Confirm app guard actually invokes acquireCliLeaseBudget on chat/responses/gemini/messages.
-      apiGatewayStub.isCliBrokerRequest.mockReturnValue(true)
-      apiGatewayStub.getCredentialScope.mockReturnValue({
-        paths: ['/v1/messages', '/v1/chat/completions', '/v1/responses'],
-        model: 'deepseek:deepseek-chat'
-      })
-      const app = buildApp({ host: '127.0.0.1', port: 0, surface: CLI_SURFACE })
-      for (const [route, payload] of [
-        [
-          '/v1/messages',
-          { model: 'deepseek:deepseek-chat', max_tokens: 1, messages: [{ role: 'user', content: 'hi' }] }
-        ],
-        ['/v1/chat/completions', { model: 'deepseek:deepseek-chat', messages: [{ role: 'user', content: 'hi' }] }],
-        ['/v1/responses', { model: 'deepseek:deepseek-chat', input: 'hi' }]
-      ] as const) {
-        await app.handle(
-          new Request(`http://127.0.0.1${route}`, {
+      // Q4-B2: real ApiGatewayService + spy (no stub) covering ALL 5 inference routes.
+      const broker = requireRealCliBrokerService(gatewayService)
+      const budgetSpy = vi.spyOn(broker, 'acquireCliLeaseBudget')
+      const issued = await broker.issueCliLease(
+        makeLeaseInput({
+          allowedPaths: [
+            '/v1/messages',
+            '/v1/chat/completions',
+            '/v1/responses',
+            '/v1beta/models/deepseek:deepseek-chat:generateContent',
+            '/v1/agents/grok-build/session-summary/chat/completions'
+          ],
+          limits: { maxRequests: 10, maxConcurrent: 4, maxRequestBytes: 4096, maxResponseBytes: 8192 }
+        })
+      )
+      try {
+        const routes: Array<[string, Record<string, unknown>]> = [
+          [
+            '/v1/messages',
+            { model: 'deepseek:deepseek-chat', max_tokens: 1, messages: [{ role: 'user', content: 'hi' }] }
+          ],
+          ['/v1/chat/completions', { model: 'deepseek:deepseek-chat', messages: [{ role: 'user', content: 'hi' }] }],
+          ['/v1/responses', { model: 'deepseek:deepseek-chat', input: 'hi' }],
+          ['/v1beta/models/deepseek:deepseek-chat:generateContent', { contents: [{ parts: [{ text: 'hi' }] }] }],
+          [
+            '/v1/agents/grok-build/session-summary/chat/completions',
+            { model: 'deepseek:deepseek-chat', messages: [{ role: 'user', content: 'hi' }] }
+          ]
+        ]
+        for (const [route, payload] of routes) {
+          await fetch(`${issued.baseUrl}${route}`, {
             method: 'POST',
-            headers: { 'content-type': 'application/json', authorization: `Bearer ${TEST_CSB_TOKEN}` },
+            headers: { 'content-type': 'application/json', authorization: `Bearer ${issued.apiKey}` },
             body: JSON.stringify(payload)
           })
-        )
+        }
+        expect(budgetSpy, 'acquireCliLeaseBudget must guard all 5 inference routes').toHaveBeenCalledTimes(5)
+      } finally {
+        issued.revoke('test-cleanup')
       }
-      expect(apiGatewayStub.acquireCliLeaseBudget).toHaveBeenCalledTimes(3)
     })
   })
 
-  describe('A-05 Vault lock revocation, in-flight SSE abort and no resurrection', () => {
-    it('[A-05] aborts an active SSE stream on revokeAll / Vault lock and never resurrects the dead lease after unlock', async () => {
-      const createRegistry = await loadCliLeaseRegistryFactory()
-      const registry = createRegistry()
-      const lease = registry.issue(makeLeaseInput())
+  describe('A-05 real ApiGatewayService–Vault lifecycle revocation (zero test-side callback wiring)', () => {
+    it('[A-05] revokes active leases on Vault lock, gateway stop and logout without test-registered Vault listeners or resurrection', async () => {
+      await gatewayService._doInit()
+      const broker = requireRealCliBrokerService(gatewayService)
 
-      let firstChunkSeen!: () => void
-      const gotChunk = new Promise<void>((resolve) => {
-        firstChunkSeen = resolve
-      })
-      const upstream = await listenLoopback((_req, res) => {
-        res.writeHead(200, { 'content-type': 'text/event-stream' })
-        res.write('data: {"chunk":1}\n\n')
-        const timer = setInterval(() => res.write(': keepalive\n\n'), 500)
-        res.on('close', () => clearInterval(timer))
-      })
-      const unsubscribe = credentialVault.onChange((snapshot) => {
-        if (snapshot.status !== 'unlocked') registry.revokeAll('vault-locked')
-      })
-
-      try {
-        const controller = new AbortController()
-        lease.signal.addEventListener('abort', () => controller.abort(lease.signal.reason), { once: true })
-        const response = await fetch(`${upstream.origin}/v1/messages`, {
-          method: 'POST',
-          signal: controller.signal
+      // 1. Vault lock: zero credentialVault.onChange listener registered by the test.
+      const lockLease = await broker.issueCliLease(makeLeaseInput())
+      const lockCall = fetch(`${lockLease.baseUrl}/v1/messages`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${lockLease.apiKey}` },
+        body: JSON.stringify({
+          model: 'deepseek:deepseek-chat',
+          stream: true,
+          max_tokens: 32,
+          messages: [{ role: 'user', content: 'hi' }]
         })
-        const reader = response.body!.getReader()
-        const first = await reader.read()
-        expect(first.done).toBe(false)
-        firstChunkSeen()
-        await gotChunk
+      })
 
-        credentialVault.lock()
-        expect(lease.signal.aborted).toBe(true)
-        await expect(reader.read()).rejects.toThrow()
+      credentialVault.lock()
+      expect(lockLease.signal.aborted, 'real ApiGatewayService must abort lease signal on Vault lock').toBe(true)
+      await lockCall.catch(() => undefined)
 
-        // Unlocking Vault must NOT resurrect a revoked lease.
-        credentialVault.unlock('test master password 01')
-        expect(
-          registry.verify(lease.token, { method: 'POST', pathname: '/v1/messages', model: 'deepseek:deepseek-chat' }).ok
-        ).toBe(false)
-        expect(registry.getStatus(lease.leaseId)).toBe('revoked')
-      } finally {
-        unsubscribe()
-        await upstream.close()
+      // Unlock must NEVER resurrect the revoked lease.
+      credentialVault.unlock('test master password 01')
+      const afterUnlock = await fetch(`${lockLease.baseUrl}/v1/messages`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${lockLease.apiKey}` },
+        body: JSON.stringify({
+          model: 'deepseek:deepseek-chat',
+          max_tokens: 1,
+          messages: [{ role: 'user', content: 'hi' }]
+        })
+      }).catch(() => undefined)
+      if (afterUnlock) {
+        expect([401, 403]).toContain(afterUnlock.status)
       }
+      expect(broker.isCliBrokerRequest(new Headers({ authorization: `Bearer ${lockLease.apiKey}` }))).toBe(false)
+
+      // 2. Logout revocation through the real service hook.
+      const logoutLease = await broker.issueCliLease(makeLeaseInput())
+      broker.revokeAllCliLeases('logout')
+      expect(logoutLease.signal.aborted, 'logout must abort lease signal').toBe(true)
+      expect(broker.isCliBrokerRequest(new Headers({ authorization: `Bearer ${logoutLease.apiKey}` }))).toBe(false)
+
+      // 3. Gateway stop (_doStop) must revoke active leases permanently.
+      const stopLease = await broker.issueCliLease(makeLeaseInput())
+      await gatewayService._doStop()
+      expect(stopLease.signal.aborted, 'gateway stop must abort lease signal').toBe(true)
+      expect(broker.isCliBrokerRequest(new Headers({ authorization: `Bearer ${stopLease.apiKey}` }))).toBe(false)
     })
 
     it('[A-05 baseline] credentialVault.onChange fires immediately when Vault locks', () => {
@@ -485,37 +526,43 @@ describe('Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Bro
     })
   })
 
-  describe('A-06 runtime log/error redaction with active csb- and Vault sentinel', () => {
-    it('[A-06] never leaks csb- token or Vault sentinel through auth/error logs or responses', async () => {
-      const createRegistry = await loadCliLeaseRegistryFactory()
-      const registry = createRegistry()
-      const lease = registry.issue(makeLeaseInput())
+  describe('A-06 runtime log/error redaction on post-auth failure with active real csb- lease', () => {
+    it('[A-06] never leaks active csb- token or Vault sentinel when a real authenticated request errors post-guard', async () => {
+      const broker = requireRealCliBrokerService(gatewayService)
+      const issued = await broker.issueCliLease(makeLeaseInput())
       mockMainLoggerService.error.mockClear()
       mockMainLoggerService.warn.mockClear()
       mockMainLoggerService.info.mockClear()
-
-      const app = buildApp({ host: '127.0.0.1', port: 0, surface: CLI_SURFACE })
-      const badResp = await app.handle(
-        new Request('http://127.0.0.1/v1/messages', {
+      try {
+        const resp = await fetch(`${issued.baseUrl}/v1/messages`, {
           method: 'POST',
           headers: {
             'content-type': 'application/json',
-            authorization: `Bearer ${lease.token}`,
-            'x-api-key': G0_SENTINEL_SECRET
+            authorization: `Bearer ${issued.apiKey}`,
+            'x-vault-probe': G0_SENTINEL_SECRET
           },
-          body: JSON.stringify({ model: 'other:model', max_tokens: 1, messages: [{ role: 'user', content: 'hi' }] })
+          body: JSON.stringify({
+            model: 'deepseek:deepseek-chat',
+            max_tokens: 1,
+            messages: [{ role: 'user', content: 'hi' }]
+          })
         })
-      )
-      const bodyText = await badResp.text()
-      const allLogs = JSON.stringify({
-        error: mockMainLoggerService.error.mock.calls,
-        warn: mockMainLoggerService.warn.mock.calls,
-        info: mockMainLoggerService.info.mock.calls
-      })
-      expect(bodyText).not.toContain(lease.token)
-      expect(bodyText).not.toContain(G0_SENTINEL_SECRET)
-      expect(allLogs).not.toContain(lease.token)
-      expect(allLogs).not.toContain(G0_SENTINEL_SECRET)
+        expect([401, 403], 'A-06 must exercise a post-auth error, not an unauthenticated rejection').not.toContain(
+          resp.status
+        )
+        const bodyText = await resp.text()
+        const allLogs = JSON.stringify({
+          error: mockMainLoggerService.error.mock.calls,
+          warn: mockMainLoggerService.warn.mock.calls,
+          info: mockMainLoggerService.info.mock.calls
+        })
+        expect(bodyText).not.toContain(issued.apiKey)
+        expect(bodyText).not.toContain(G0_SENTINEL_SECRET)
+        expect(allLogs).not.toContain(issued.apiKey)
+        expect(allLogs).not.toContain(G0_SENTINEL_SECRET)
+      } finally {
+        issued.revoke('test-cleanup')
+      }
     })
   })
 
@@ -591,14 +638,15 @@ describe('Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Bro
       const prevProxy = process.env.HTTP_PROXY
       process.env.HTTP_PROXY = proxyTrap.origin
       try {
-        // 1. Header allowlist scrubbing (must drop csb-, cookies, forwarding, proxy-auth, attacker headers).
+        // 1. Q4-B5: Simultaneous positive upstream credential + negative csb-/client header scrub.
+        const mainUpstreamKey = 'sk-main-upstream-synthetic-024q5'
         const okResp = await brokerFetch(
           `${upstream.origin}/v1/messages`,
           {
             method: 'POST',
             headers: {
               'content-type': 'application/json',
-              authorization: `Bearer ${TEST_CSB_TOKEN}`,
+              authorization: `Bearer ${mainUpstreamKey}`,
               'x-goog-api-key': TEST_CSB_TOKEN,
               cookie: 'session=leak',
               'proxy-authorization': 'Basic leak',
@@ -617,12 +665,40 @@ describe('Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Bro
         )
         expect(okResp.status).toBe(200)
         expect(proxyHits, 'broker fetch must ignore HTTP_PROXY').toBe(0)
+        expect(capturedHeaders?.authorization, 'main-owned upstream credential MUST reach upstream').toBe(
+          `Bearer ${mainUpstreamKey}`
+        )
         expect(JSON.stringify(capturedHeaders)).not.toContain(TEST_CSB_TOKEN)
         expect(capturedHeaders?.cookie).toBeUndefined()
         expect(capturedHeaders?.['proxy-authorization']).toBeUndefined()
         expect(capturedHeaders?.['x-forwarded-for']).toBeUndefined()
         expect(capturedHeaders?.forwarded).toBeUndefined()
         expect(capturedHeaders?.['x-attacker-header']).toBeUndefined()
+        expect(capturedHeaders?.['x-goog-api-key']).toBeUndefined()
+
+        // Also confirm csb- in Authorization is stripped while main-owned x-api-key reaches upstream.
+        const anthropicKey = 'sk-main-anthropic-synthetic-024q5'
+        const okAnthropic = await brokerFetch(
+          `${upstream.origin}/v1/messages`,
+          {
+            method: 'POST',
+            headers: {
+              'content-type': 'application/json',
+              authorization: `Bearer ${TEST_CSB_TOKEN}`,
+              'x-api-key': anthropicKey
+            },
+            body: '{}'
+          },
+          {
+            providerId: 'local-loopback-test',
+            canonicalOrigin: upstream.origin,
+            timeouts: TIGHT_TIMEOUTS,
+            grants: [loopbackGrant(upstream.origin)]
+          }
+        )
+        expect(okAnthropic.status).toBe(200)
+        expect(capturedHeaders?.['x-api-key'], 'main-owned Anthropic key MUST reach upstream').toBe(anthropicKey)
+        expect(capturedHeaders?.authorization, 'csb- in Authorization MUST be stripped').toBeUndefined()
         expect(capturedHeaders?.['x-goog-api-key']).toBeUndefined()
 
         // 2. Hard block on 302 redirect (0 hits on attacker).

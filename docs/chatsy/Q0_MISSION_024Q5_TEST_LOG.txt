@@ -1,0 +1,727 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (electron.vite.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/checkChunkExports.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/main/services/remoteAccess/localAgentAvatarAssets.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/claudeCodeBinaryManifest.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/uiContract/vitePlugin.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (packages/ui/scripts/build-theme-css.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/uiContract/semanticId.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/uiContract/scan.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/uiContract/transform.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (packages/ui/scripts/theme-contract.ts:12:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/shared/utils/cliIconArtwork.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/shared/data/presets/localAgents.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/shared/types/codeCli.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+(node:38504) Warning: Accessing non-existent property 'replaceRouteChunk' of module exports inside circular dependency
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:38504) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/__tests__/code.test.tsx" does not export a Route. This file will not be included in the route tree.
+
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\__tests__\-code.test.tsx" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/app/__tests__/agent-entry-normalization.test.tsx" does not export a Route. This file will not be included in the route tree.
+
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\app\__tests__\-agent-entry-normalization.test.tsx" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/app/__tests__/conversation-entry.test.ts" does not export a Route. This file will not be included in the route tree.
+
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\app\__tests__\-conversation-entry.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/mcp.test.tsx" does not export a Route. This file will not be included in the route tree.
+
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-mcp.test.tsx" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/scheduled-tasks.test.ts" does not export a Route. This file will not be included in the route tree.
+
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-scheduled-tasks.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/about.test.ts" does not export a Route. This file will not be included in the route tree.
+
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-about.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/skills.test.ts" does not export a Route. This file will not be included in the route tree.
+
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-skills.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/search.test.ts" does not export a Route. This file will not be included in the route tree.
+
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-search.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+
+ RUN  v5.1.2 C:/Azuara/Chatsy Studio-mission022
+
+ × |main| src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts > Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Broker (A-01..A-10) > A-01 dedicated loopback cli listener isolated from public/internal routes > [A-01] rejects non-inference routes, keyless requests and wildcard CORS, and refuses non-loopback bind on surface cli 92ms
+   → surface cli must not mount non-inference routes: expected [ 'GET /health -> 200', …(5) ] to deeply equal []
+ × |main| src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts > Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Broker (A-01..A-10) > A-01 dedicated loopback cli listener isolated from public/internal routes > [A-01] admits a REAL issued csb- lease through real ApiGatewayService on the loopback cli listener 68ms
+   → Real ApiGatewayService is missing required CLI broker methods (Q1–Q3): issueCliLease, isCliBrokerRequest, acquireCliLeaseBudget, revokeCliLease, revokeAllCliLeases: expected [ 'issueCliLease', …(4) ] to deeply equal []
+ × |main| src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts > Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Broker (A-01..A-10) > A-02 distinct csb- namespace, hashed storage, timing-safe check and cross-surface isolation > [A-02] issues immutable >=256-bit csb- leases stored only as hashes and rejects tampered or foreign tokens 68ms
+   → Missing required Q1–Q3 module (CliLeaseRegistry): src/main/features/apiGateway/cliLeaseRegistry.ts: expected false to be true // Object.is equality
+ × |main| src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts > Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Broker (A-01..A-10) > A-02 distinct csb- namespace, hashed storage, timing-safe check and cross-surface isolation > [A-02] enforces cross-surface token isolation in authorizeApiRequest 68ms
+   → surface cli must reject cs-sk-024N-G: expected undefined to be 403 // Object.is equality
+ × |main| src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts > Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Broker (A-01..A-10) > A-03 immutable scope with positive and negative protocol-aware checks > [A-03] allows exact Anthropic/OpenAI/Gemini claims and rejects wrong method, path, model and nested overrides via real ApiGatewayService 68ms
+   → Real ApiGatewayService is missing required CLI broker methods (Q1–Q3): issueCliLease, isCliBrokerRequest, acquireCliLeaseBudget, revokeCliLease, revokeAllCliLeases: expected [ 'issueCliLease', …(4) ] to deeply equal []
+ × |main| src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts > Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Broker (A-01..A-10) > A-04 controlled-clock TTL and concurrent per-lease quotas across every route > [A-04] enforces hard TTL caps (<=45m detached, <=8h child) and expires strictly via controlled clock 70ms
+   → Missing required Q1–Q3 module (CliLeaseRegistry): src/main/features/apiGateway/cliLeaseRegistry.ts: expected false to be true // Object.is equality
+ × |main| src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts > Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Broker (A-01..A-10) > A-04 controlled-clock TTL and concurrent per-lease quotas across every route > [A-04] enforces maxConcurrent, maxRequests and maxRequestBytes under concurrency and invokes budget guard uniformly 71ms
+   → Missing required Q1–Q3 module (CliLeaseRegistry): src/main/features/apiGateway/cliLeaseRegistry.ts: expected false to be true // Object.is equality
+ × |main| src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts > Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Broker (A-01..A-10) > A-05 real ApiGatewayService–Vault lifecycle revocation (zero test-side callback wiring) > [A-05] revokes active leases on Vault lock, gateway stop and logout without test-registered Vault listeners or resurrection 78ms
+   → Real ApiGatewayService is missing required CLI broker methods (Q1–Q3): issueCliLease, isCliBrokerRequest, acquireCliLeaseBudget, revokeCliLease, revokeAllCliLeases: expected [ 'issueCliLease', …(4) ] to deeply equal []
+ ✓ |main| src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts > Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Broker (A-01..A-10) > A-05 real ApiGatewayService–Vault lifecycle revocation (zero test-side callback wiring) > [A-05 baseline] credentialVault.onChange fires immediately when Vault locks 66ms
+ × |main| src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts > Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Broker (A-01..A-10) > A-06 runtime log/error redaction on post-auth failure with active real csb- lease > [A-06] never leaks active csb- token or Vault sentinel when a real authenticated request errors post-guard 65ms
+   → Real ApiGatewayService is missing required CLI broker methods (Q1–Q3): issueCliLease, isCliBrokerRequest, acquireCliLeaseBudget, revokeCliLease, revokeAllCliLeases: expected [ 'issueCliLease', …(4) ] to deeply equal []
+ × |main| src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts > Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Broker (A-01..A-10) > A-07 frozen canonical upstream origin (no silent repointing or cloud fallback) > [A-07] rejects and revokes when provider origin changes or provider/model is disabled mid-lease 67ms
+   → Missing required Q1–Q3 module (CliLeaseRegistry): src/main/features/apiGateway/cliLeaseRegistry.ts: expected false to be true // Object.is equality
+ × |main| src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts > Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Broker (A-01..A-10) > A-08 / A-09 / A-10 real cliBrokerFetch wrapper behavior & localAiFetch reuse baselines > [A-08/A-09/A-10] enforces header allowlist, zero redirects, no env proxy, DNS rebinding block and canonical origin lock 65ms
+   → Missing required Q1–Q3 module (cliBrokerFetch): src/main/features/apiGateway/cliBrokerFetch.ts: expected false to be true // Object.is equality
+ ✓ |main| src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts > Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Broker (A-01..A-10) > A-08 / A-09 / A-10 real cliBrokerFetch wrapper behavior & localAiFetch reuse baselines > [A-09 baseline] proves localAiFetch with maxRedirects:0 blocks 302 redirects without forwarding credentials 78ms
+ ✓ |main| src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts > Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Broker (A-01..A-10) > A-08 / A-09 / A-10 real cliBrokerFetch wrapper behavior & localAiFetch reuse baselines > [A-08 baseline] proves localAiFetch blocks metadata IPs and mixed DNS rebinding answers 74ms
+ × |main| src/main/services/cliHost/__tests__/q0CliBrokerPilots.test.ts > Q0 024-Q3 — executable CLI broker pilots, allowlist & non-destructive replacement (A-11..A-15, Q-B*) > A-11 native precedence pilots (Claude Code & Codex — real Claude binary mandatory in G2/G5) > [A-11] certifies Claude Code & Codex bindings override malicious env/settings without leaking Vault secrets 71ms
+   → Missing required Q1–Q3 module (certifiedCliBrokerProfiles): src/main/features/apiGateway/certifiedCliBrokerProfiles.ts: expected false to be true // Object.is equality
+ × |main| src/main/services/cliHost/__tests__/q0CliBrokerPilots.test.ts > Q0 024-Q3 — executable CLI broker pilots, allowlist & non-destructive replacement (A-11..A-15, Q-B*) > A-12 protocol fidelity, upstream auth & zero csb- token forwarding over real loopback HTTP > [A-12] preserves SSE tool/reasoning/image/count_tokens fidelity and main upstream auth with cancellation and zero csb- leak 65ms
+   → Missing required Q1–Q3 module (cliBrokerFetch): src/main/features/apiGateway/cliBrokerFetch.ts: expected false to be true // Object.is equality
+ × |main| src/main/services/cliHost/__tests__/q0CliBrokerPilots.test.ts > Q0 024-Q3 — executable CLI broker pilots, allowlist & non-destructive replacement (A-11..A-15, Q-B*) > A-13 fail-closed when broker is unavailable, Vault locked or override executable supplied > [A-13] refuses managed launch with zero fallback to Vault key, persistent gateway key or legacy createScopedCredential 68ms
+   → promise resolved "{ env: {}, args: [], files: {}, …(3) }" instead of rejecting
+ × |main| src/main/services/cliHost/__tests__/q0CliBrokerPilots.test.ts > Q0 024-Q3 — executable CLI broker pilots, allowlist & non-destructive replacement (A-11..A-15, Q-B*) > A-14 effective security allowlist decoupled from GATEWAY_CAPABLE_CLI_TOOLS > [A-14] grants leases only to certified profiles and rejects real uncertified members of GATEWAY_CAPABLE_CLI_TOOLS 64ms
+   → Missing required Q1–Q3 module (certifiedCliBrokerProfiles): src/main/features/apiGateway/certifiedCliBrokerProfiles.ts: expected false to be true // Object.is equality
+ × |main| src/main/services/cliHost/__tests__/q0CliBrokerPilots.test.ts > Q0 024-Q3 — executable CLI broker pilots, allowlist & non-destructive replacement (A-11..A-15, Q-B*) > A-15 migration from legacy G0 exports & eligibility exclusions > [A-15] removes seeded legacy Claude sentinel while preserving user settings (empty migrator cannot pass) 69ms
+   → Missing required Q1–Q3 module (retireManagedCliCredentials): src/main/services/cliHost/retireManagedCliCredentials.ts: expected false to be true // Object.is equality
+ ✓ |main| src/main/services/cliHost/__tests__/q0CliBrokerPilots.test.ts > Q0 024-Q3 — executable CLI broker pilots, allowlist & non-destructive replacement (A-11..A-15, Q-B*) > A-15 migration from legacy G0 exports & eligibility exclusions > [A-15 baseline] enforces model eligibility predicates blocking non-chat and managed CherryAI models 77ms
+ × |main| src/main/services/cliHost/__tests__/q0CliBrokerPilots.test.ts > Q0 024-Q3 — executable CLI broker pilots, allowlist & non-destructive replacement (A-11..A-15, Q-B*) > Q-B04 / Q-B11 / Q-B18 positive-preservation + security replacement contract > [Q-B04/Q-B11] preserves automatic Cherry model binding using csb- lease and NEVER calls legacy createScopedCredential 65ms
+   → expected false to be true // Object.is equality
+ × |main| src/main/services/cliHost/__tests__/q0CliBrokerPilots.test.ts > Q0 024-Q3 — executable CLI broker pilots, allowlist & non-destructive replacement (A-11..A-15, Q-B*) > Q-B04 / Q-B11 / Q-B18 positive-preservation + security replacement contract > [Q-B18] retires legacy hydration modules while preserving working ApiGateway message converters 65ms
+   → expected [ …(5) ] to deeply equal []
+ ✓ |main| src/main/services/cliHost/__tests__/q0CliBrokerPilots.test.ts > Q0 024-Q3 — executable CLI broker pilots, allowlist & non-destructive replacement (A-11..A-15, Q-B*) > Q-B15 / Q-B16 behavioral baselines (public gateway & strict TLS transport) > [Q-B15 baseline] preserves public API Gateway routes and preference defaults for non-CLI consumers 65ms
+ ✓ |main| src/main/services/cliHost/__tests__/q0CliBrokerPilots.test.ts > Q0 024-Q3 — executable CLI broker pilots, allowlist & non-destructive replacement (A-11..A-15, Q-B*) > Q-B15 / Q-B16 behavioral baselines (public gateway & strict TLS transport) > [Q-B16 baseline] localAiFetch enforces valid URL scheme and blocks unsupported file: scheme 66ms
+ × |main| src/main/services/cliHost/__tests__/g0Mission024o1Migration.test.ts > G0 024-O1 — legacy managed CLI credential retirement (WP3 contract) > B-07 migration of legacy managed entries > [B-07] removes exactly managed entries while preserving user settings, comments and native validity 102ms
+   → WP3 main-owned migration module is not implemented: src\main\services\cliHost\retireManagedCliCredentials.ts: expected false to be true // Object.is equality
+ × |main| src/main/services/cliHost/__tests__/g0Mission024o1Migration.test.ts > G0 024-O1 — legacy managed CLI credential retirement (WP3 contract) > B-08 conservative handling and atomicity > [B-08] marks invalid, duplicate and partial configurations for manual cleanup without rewriting 64ms
+   → WP3 main-owned migration module is not implemented: src\main\services\cliHost\retireManagedCliCredentials.ts: expected false to be true // Object.is equality
+ × |main| src/main/services/cliHost/__tests__/g0Mission024o1Migration.test.ts > G0 024-O1 — legacy managed CLI credential retirement (WP3 contract) > B-08 conservative handling and atomicity > [B-08] refuses to follow a symlinked config file outside the allowed root 66ms
+   → WP3 main-owned migration module is not implemented: src\main\services\cliHost\retireManagedCliCredentials.ts: expected false to be true // Object.is equality
+ × |main| src/main/services/cliHost/__tests__/g0Mission024o1Migration.test.ts > G0 024-O1 — legacy managed CLI credential retirement (WP3 contract) > B-08 conservative handling and atomicity > [B-08] rolls back both files atomically when a deterministic rename failure is injected 66ms
+   → WP3 main-owned migration module is not implemented: src\main\services\cliHost\retireManagedCliCredentials.ts: expected false to be true // Object.is equality
+ × |main| src/main/services/cliHost/__tests__/g0Mission024o1Migration.test.ts > G0 024-O1 — legacy managed CLI credential retirement (WP3 contract) > B-09 idempotence and preferences > [B-09] is a no-op on the second run, resets managed states to native/unavailable and preserves unrelated prefs 65ms
+   → WP3 main-owned migration module is not implemented: src\main\services\cliHost\retireManagedCliCredentials.ts: expected false to be true // Object.is equality
+ × |main| src/main/services/cliHost/__tests__/g0Mission024o1Migration.test.ts > G0 024-O1 — legacy managed CLI credential retirement (WP3 contract) > B-13 exposure warning and no secret leaks outside the original file > [B-13] never leaks legacy keys into logs, temp, backups or preferences and records rotation notice 64ms
+   → WP3 main-owned migration module is not implemented: src\main\services\cliHost\retireManagedCliCredentials.ts: expected false to be true // Object.is equality
+ × |main| src/main/services/cliHost/__tests__/g0Mission024o1Migration.test.ts > G0 024-O1 — legacy managed CLI credential retirement (WP3 contract) > B-14 concurrency and native launch serialization during migration > [B-14] pauses migration at a deterministic barrier so concurrent native launch and second migrator never observe half-migrated state 65ms
+   → WP3 main-owned migration module is not implemented: src\main\services\cliHost\retireManagedCliCredentials.ts: expected false to be true // Object.is equality
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 25 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |main| src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts > Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Broker (A-01..A-10) > A-01 dedicated loopback cli listener isolated from public/internal routes > [A-01] rejects non-inference routes, keyless requests and wildcard CORS, and refuses non-loopback bind on surface cli
+AssertionError: surface cli must not mount non-inference routes: expected [ 'GET /health -> 200', …(5) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "GET /health -> 200",
++   "GET / -> 200",
++   "GET /v1/knowledge-bases -> 403",
++   "POST /v1/knowledge-bases/search -> 422",
++   "GET /v1/mcps -> 403",
++   "GET /v1/models -> 403",
++ ]
+
+ ❯ src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts:188:74
+    186|         }
+    187|       }
+    188|       expect(exposed, 'surface cli must not mount non-inference routes…
+       |                                                                          ^
+    189|
+    190|       const keyless = await app.handle(
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/25]⎯
+
+ FAIL  |main| src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts > Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Broker (A-01..A-10) > A-01 dedicated loopback cli listener isolated from public/internal routes > [A-01] admits a REAL issued csb- lease through real ApiGatewayService on the loopback cli listener
+AssertionError: Real ApiGatewayService is missing required CLI broker methods (Q1–Q3): issueCliLease, isCliBrokerRequest, acquireCliLeaseBudget, revokeCliLease, revokeAllCliLeases: expected [ 'issueCliLease', …(4) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "issueCliLease",
++   "isCliBrokerRequest",
++   "acquireCliLeaseBudget",
++   "revokeCliLease",
++   "revokeAllCliLeases",
++ ]
+
+ ❯ requireRealCliBrokerService tests/helpers/cliBrokerContractQ0.ts:165:5
+    163|     missing,
+    164|     `Real ApiGatewayService is missing required CLI broker methods (Q1…
+    165|   ).toEqual([])
+       |     ^
+    166|   return candidate as unknown as CliBrokerServiceContract
+    167| }
+ ❯ src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts:213:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/25]⎯
+
+ FAIL  |main| src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts > Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Broker (A-01..A-10) > A-02 distinct csb- namespace, hashed storage, timing-safe check and cross-surface isolation > [A-02] issues immutable >=256-bit csb- leases stored only as hashes and rejects tampered or foreign tokens
+AssertionError: Missing required Q1–Q3 module (CliLeaseRegistry): src/main/features/apiGateway/cliLeaseRegistry.ts: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ importContractModule tests/helpers/cliBrokerContractQ0.ts:203:5
+    201|     fs.existsSync(filePath),
+    202|     `Missing required Q1–Q3 module (${label}): ${path.relative(G0_REPO…
+    203|   ).toBe(true)
+       |     ^
+    204|   return (await import(/* @vite-ignore */ pathToFileURL(filePath).href…
+    205| }
+ ❯ loadCliLeaseRegistryFactory tests/helpers/cliBrokerContractQ0.ts:210:21
+ ❯ src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts:242:36
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/25]⎯
+
+ FAIL  |main| src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts > Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Broker (A-01..A-10) > A-02 distinct csb- namespace, hashed storage, timing-safe check and cross-surface isolation > [A-02] enforces cross-surface token isolation in authorizeApiRequest
+AssertionError: surface cli must reject cs-sk-024N-G: expected undefined to be 403 // Object.is equality
+
+- Expected:
+403
+
++ Received:
+undefined
+
+ ❯ src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts:295:84
+    293|           CLI_SURFACE
+    294|         )
+    295|         expect(failure?.status, `surface cli must reject ${foreign.sli…
+       |                                                                                    ^
+    296|       }
+    297|       const csbHeaders = new Headers({ authorization: `Bearer ${TEST_C…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/25]⎯
+
+ FAIL  |main| src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts > Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Broker (A-01..A-10) > A-03 immutable scope with positive and negative protocol-aware checks > [A-03] allows exact Anthropic/OpenAI/Gemini claims and rejects wrong method, path, model and nested overrides via real ApiGatewayService
+AssertionError: Real ApiGatewayService is missing required CLI broker methods (Q1–Q3): issueCliLease, isCliBrokerRequest, acquireCliLeaseBudget, revokeCliLease, revokeAllCliLeases: expected [ 'issueCliLease', …(4) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "issueCliLease",
++   "isCliBrokerRequest",
++   "acquireCliLeaseBudget",
++   "revokeCliLease",
++   "revokeAllCliLeases",
++ ]
+
+ ❯ requireRealCliBrokerService tests/helpers/cliBrokerContractQ0.ts:165:5
+    163|     missing,
+    164|     `Real ApiGatewayService is missing required CLI broker methods (Q1…
+    165|   ).toEqual([])
+       |     ^
+    166|   return candidate as unknown as CliBrokerServiceContract
+    167| }
+ ❯ src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts:305:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/25]⎯
+
+ FAIL  |main| src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts > Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Broker (A-01..A-10) > A-04 controlled-clock TTL and concurrent per-lease quotas across every route > [A-04] enforces hard TTL caps (<=45m detached, <=8h child) and expires strictly via controlled clock
+AssertionError: Missing required Q1–Q3 module (CliLeaseRegistry): src/main/features/apiGateway/cliLeaseRegistry.ts: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ importContractModule tests/helpers/cliBrokerContractQ0.ts:203:5
+    201|     fs.existsSync(filePath),
+    202|     `Missing required Q1–Q3 module (${label}): ${path.relative(G0_REPO…
+    203|   ).toBe(true)
+       |     ^
+    204|   return (await import(/* @vite-ignore */ pathToFileURL(filePath).href…
+    205| }
+ ❯ loadCliLeaseRegistryFactory tests/helpers/cliBrokerContractQ0.ts:210:21
+ ❯ src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts:368:36
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/25]⎯
+
+ FAIL  |main| src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts > Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Broker (A-01..A-10) > A-04 controlled-clock TTL and concurrent per-lease quotas across every route > [A-04] enforces maxConcurrent, maxRequests and maxRequestBytes under concurrency and invokes budget guard uniformly
+AssertionError: Missing required Q1–Q3 module (CliLeaseRegistry): src/main/features/apiGateway/cliLeaseRegistry.ts: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ importContractModule tests/helpers/cliBrokerContractQ0.ts:203:5
+    201|     fs.existsSync(filePath),
+    202|     `Missing required Q1–Q3 module (${label}): ${path.relative(G0_REPO…
+    203|   ).toBe(true)
+       |     ^
+    204|   return (await import(/* @vite-ignore */ pathToFileURL(filePath).href…
+    205| }
+ ❯ loadCliLeaseRegistryFactory tests/helpers/cliBrokerContractQ0.ts:210:21
+ ❯ src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts:392:36
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/25]⎯
+
+ FAIL  |main| src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts > Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Broker (A-01..A-10) > A-05 real ApiGatewayService–Vault lifecycle revocation (zero test-side callback wiring) > [A-05] revokes active leases on Vault lock, gateway stop and logout without test-registered Vault listeners or resurrection
+AssertionError: Real ApiGatewayService is missing required CLI broker methods (Q1–Q3): issueCliLease, isCliBrokerRequest, acquireCliLeaseBudget, revokeCliLease, revokeAllCliLeases: expected [ 'issueCliLease', …(4) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "issueCliLease",
++   "isCliBrokerRequest",
++   "acquireCliLeaseBudget",
++   "revokeCliLease",
++   "revokeAllCliLeases",
++ ]
+
+ ❯ requireRealCliBrokerService tests/helpers/cliBrokerContractQ0.ts:165:5
+    163|     missing,
+    164|     `Real ApiGatewayService is missing required CLI broker methods (Q1…
+    165|   ).toEqual([])
+       |     ^
+    166|   return candidate as unknown as CliBrokerServiceContract
+    167| }
+ ❯ src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts:465:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/25]⎯
+
+ FAIL  |main| src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts > Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Broker (A-01..A-10) > A-06 runtime log/error redaction on post-auth failure with active real csb- lease > [A-06] never leaks active csb- token or Vault sentinel when a real authenticated request errors post-guard
+AssertionError: Real ApiGatewayService is missing required CLI broker methods (Q1–Q3): issueCliLease, isCliBrokerRequest, acquireCliLeaseBudget, revokeCliLease, revokeAllCliLeases: expected [ 'issueCliLease', …(4) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "issueCliLease",
++   "isCliBrokerRequest",
++   "acquireCliLeaseBudget",
++   "revokeCliLease",
++   "revokeAllCliLeases",
++ ]
+
+ ❯ requireRealCliBrokerService tests/helpers/cliBrokerContractQ0.ts:165:5
+    163|     missing,
+    164|     `Real ApiGatewayService is missing required CLI broker methods (Q1…
+    165|   ).toEqual([])
+       |     ^
+    166|   return candidate as unknown as CliBrokerServiceContract
+    167| }
+ ❯ src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts:531:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/25]⎯
+
+ FAIL  |main| src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts > Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Broker (A-01..A-10) > A-07 frozen canonical upstream origin (no silent repointing or cloud fallback) > [A-07] rejects and revokes when provider origin changes or provider/model is disabled mid-lease
+AssertionError: Missing required Q1–Q3 module (CliLeaseRegistry): src/main/features/apiGateway/cliLeaseRegistry.ts: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ importContractModule tests/helpers/cliBrokerContractQ0.ts:203:5
+    201|     fs.existsSync(filePath),
+    202|     `Missing required Q1–Q3 module (${label}): ${path.relative(G0_REPO…
+    203|   ).toBe(true)
+       |     ^
+    204|   return (await import(/* @vite-ignore */ pathToFileURL(filePath).href…
+    205| }
+ ❯ loadCliLeaseRegistryFactory tests/helpers/cliBrokerContractQ0.ts:210:21
+ ❯ src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts:571:36
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/25]⎯
+
+ FAIL  |main| src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts > Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Broker (A-01..A-10) > A-08 / A-09 / A-10 real cliBrokerFetch wrapper behavior & localAiFetch reuse baselines > [A-08/A-09/A-10] enforces header allowlist, zero redirects, no env proxy, DNS rebinding block and canonical origin lock
+AssertionError: Missing required Q1–Q3 module (cliBrokerFetch): src/main/features/apiGateway/cliBrokerFetch.ts: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ importContractModule tests/helpers/cliBrokerContractQ0.ts:203:5
+    201|     fs.existsSync(filePath),
+    202|     `Missing required Q1–Q3 module (${label}): ${path.relative(G0_REPO…
+    203|   ).toBe(true)
+       |     ^
+    204|   return (await import(/* @vite-ignore */ pathToFileURL(filePath).href…
+    205| }
+ ❯ loadCliBrokerFetch tests/helpers/cliBrokerContractQ0.ts:223:21
+ ❯ src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts:612:33
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/25]⎯
+
+ FAIL  |main| src/main/services/cliHost/__tests__/g0Mission024o1Migration.test.ts > G0 024-O1 — legacy managed CLI credential retirement (WP3 contract) > B-07 migration of legacy managed entries > [B-07] removes exactly managed entries while preserving user settings, comments and native validity
+AssertionError: WP3 main-owned migration module is not implemented: src\main\services\cliHost\retireManagedCliCredentials.ts: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ requireMigrationModule src/main/services/cliHost/__tests__/g0Mission024o1Migration.test.ts:42:5
+     40|     fs.existsSync(MIGRATION_MODULE),
+     41|     `WP3 main-owned migration module is not implemented: ${path.relati…
+     42|   ).toBe(true)
+       |     ^
+     43|   if (!fs.existsSync(MIGRATION_MODULE)) return undefined
+     44|   let loaded: Record<string, unknown>
+ ❯ src/main/services/cliHost/__tests__/g0Mission024o1Migration.test.ts:648:29
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/25]⎯
+
+ FAIL  |main| src/main/services/cliHost/__tests__/g0Mission024o1Migration.test.ts > G0 024-O1 — legacy managed CLI credential retirement (WP3 contract) > B-08 conservative handling and atomicity > [B-08] marks invalid, duplicate and partial configurations for manual cleanup without rewriting
+AssertionError: WP3 main-owned migration module is not implemented: src\main\services\cliHost\retireManagedCliCredentials.ts: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ requireMigrationModule src/main/services/cliHost/__tests__/g0Mission024o1Migration.test.ts:42:5
+     40|     fs.existsSync(MIGRATION_MODULE),
+     41|     `WP3 main-owned migration module is not implemented: ${path.relati…
+     42|   ).toBe(true)
+       |     ^
+     43|   if (!fs.existsSync(MIGRATION_MODULE)) return undefined
+     44|   let loaded: Record<string, unknown>
+ ❯ src/main/services/cliHost/__tests__/g0Mission024o1Migration.test.ts:789:29
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/25]⎯
+
+ FAIL  |main| src/main/services/cliHost/__tests__/g0Mission024o1Migration.test.ts > G0 024-O1 — legacy managed CLI credential retirement (WP3 contract) > B-08 conservative handling and atomicity > [B-08] refuses to follow a symlinked config file outside the allowed root
+AssertionError: WP3 main-owned migration module is not implemented: src\main\services\cliHost\retireManagedCliCredentials.ts: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ requireMigrationModule src/main/services/cliHost/__tests__/g0Mission024o1Migration.test.ts:42:5
+     40|     fs.existsSync(MIGRATION_MODULE),
+     41|     `WP3 main-owned migration module is not implemented: ${path.relati…
+     42|   ).toBe(true)
+       |     ^
+     43|   if (!fs.existsSync(MIGRATION_MODULE)) return undefined
+     44|   let loaded: Record<string, unknown>
+ ❯ src/main/services/cliHost/__tests__/g0Mission024o1Migration.test.ts:813:29
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/25]⎯
+
+ FAIL  |main| src/main/services/cliHost/__tests__/g0Mission024o1Migration.test.ts > G0 024-O1 — legacy managed CLI credential retirement (WP3 contract) > B-08 conservative handling and atomicity > [B-08] rolls back both files atomically when a deterministic rename failure is injected
+AssertionError: WP3 main-owned migration module is not implemented: src\main\services\cliHost\retireManagedCliCredentials.ts: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ requireMigrationModule src/main/services/cliHost/__tests__/g0Mission024o1Migration.test.ts:42:5
+     40|     fs.existsSync(MIGRATION_MODULE),
+     41|     `WP3 main-owned migration module is not implemented: ${path.relati…
+     42|   ).toBe(true)
+       |     ^
+     43|   if (!fs.existsSync(MIGRATION_MODULE)) return undefined
+     44|   let loaded: Record<string, unknown>
+ ❯ src/main/services/cliHost/__tests__/g0Mission024o1Migration.test.ts:836:29
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/25]⎯
+
+ FAIL  |main| src/main/services/cliHost/__tests__/g0Mission024o1Migration.test.ts > G0 024-O1 — legacy managed CLI credential retirement (WP3 contract) > B-09 idempotence and preferences > [B-09] is a no-op on the second run, resets managed states to native/unavailable and preserves unrelated prefs
+AssertionError: WP3 main-owned migration module is not implemented: src\main\services\cliHost\retireManagedCliCredentials.ts: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ requireMigrationModule src/main/services/cliHost/__tests__/g0Mission024o1Migration.test.ts:42:5
+     40|     fs.existsSync(MIGRATION_MODULE),
+     41|     `WP3 main-owned migration module is not implemented: ${path.relati…
+     42|   ).toBe(true)
+       |     ^
+     43|   if (!fs.existsSync(MIGRATION_MODULE)) return undefined
+     44|   let loaded: Record<string, unknown>
+ ❯ src/main/services/cliHost/__tests__/g0Mission024o1Migration.test.ts:877:29
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/25]⎯
+
+ FAIL  |main| src/main/services/cliHost/__tests__/g0Mission024o1Migration.test.ts > G0 024-O1 — legacy managed CLI credential retirement (WP3 contract) > B-13 exposure warning and no secret leaks outside the original file > [B-13] never leaks legacy keys into logs, temp, backups or preferences and records rotation notice
+AssertionError: WP3 main-owned migration module is not implemented: src\main\services\cliHost\retireManagedCliCredentials.ts: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ requireMigrationModule src/main/services/cliHost/__tests__/g0Mission024o1Migration.test.ts:42:5
+     40|     fs.existsSync(MIGRATION_MODULE),
+     41|     `WP3 main-owned migration module is not implemented: ${path.relati…
+     42|   ).toBe(true)
+       |     ^
+     43|   if (!fs.existsSync(MIGRATION_MODULE)) return undefined
+     44|   let loaded: Record<string, unknown>
+ ❯ src/main/services/cliHost/__tests__/g0Mission024o1Migration.test.ts:945:29
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[17/25]⎯
+
+ FAIL  |main| src/main/services/cliHost/__tests__/g0Mission024o1Migration.test.ts > G0 024-O1 — legacy managed CLI credential retirement (WP3 contract) > B-14 concurrency and native launch serialization during migration > [B-14] pauses migration at a deterministic barrier so concurrent native launch and second migrator never observe half-migrated state
+AssertionError: WP3 main-owned migration module is not implemented: src\main\services\cliHost\retireManagedCliCredentials.ts: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ requireMigrationModule src/main/services/cliHost/__tests__/g0Mission024o1Migration.test.ts:42:5
+     40|     fs.existsSync(MIGRATION_MODULE),
+     41|     `WP3 main-owned migration module is not implemented: ${path.relati…
+     42|   ).toBe(true)
+       |     ^
+     43|   if (!fs.existsSync(MIGRATION_MODULE)) return undefined
+     44|   let loaded: Record<string, unknown>
+ ❯ src/main/services/cliHost/__tests__/g0Mission024o1Migration.test.ts:977:29
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[18/25]⎯
+
+ FAIL  |main| src/main/services/cliHost/__tests__/q0CliBrokerPilots.test.ts > Q0 024-Q3 — executable CLI broker pilots, allowlist & non-destructive replacement (A-11..A-15, Q-B*) > A-11 native precedence pilots (Claude Code & Codex — real Claude binary mandatory in G2/G5) > [A-11] certifies Claude Code & Codex bindings override malicious env/settings without leaking Vault secrets
+AssertionError: Missing required Q1–Q3 module (certifiedCliBrokerProfiles): src/main/features/apiGateway/certifiedCliBrokerProfiles.ts: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ importContractModule tests/helpers/cliBrokerContractQ0.ts:203:5
+    201|     fs.existsSync(filePath),
+    202|     `Missing required Q1–Q3 module (${label}): ${path.relative(G0_REPO…
+    203|   ).toBe(true)
+       |     ^
+    204|   return (await import(/* @vite-ignore */ pathToFileURL(filePath).href…
+    205| }
+ ❯ loadCertifiedBrokerProfiles tests/helpers/cliBrokerContractQ0.ts:230:21
+ ❯ src/main/services/cliHost/__tests__/q0CliBrokerPilots.test.ts:121:30
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[19/25]⎯
+
+ FAIL  |main| src/main/services/cliHost/__tests__/q0CliBrokerPilots.test.ts > Q0 024-Q3 — executable CLI broker pilots, allowlist & non-destructive replacement (A-11..A-15, Q-B*) > A-12 protocol fidelity, upstream auth & zero csb- token forwarding over real loopback HTTP > [A-12] preserves SSE tool/reasoning/image/count_tokens fidelity and main upstream auth with cancellation and zero csb- leak
+AssertionError: Missing required Q1–Q3 module (cliBrokerFetch): src/main/features/apiGateway/cliBrokerFetch.ts: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ importContractModule tests/helpers/cliBrokerContractQ0.ts:203:5
+    201|     fs.existsSync(filePath),
+    202|     `Missing required Q1–Q3 module (${label}): ${path.relative(G0_REPO…
+    203|   ).toBe(true)
+       |     ^
+    204|   return (await import(/* @vite-ignore */ pathToFileURL(filePath).href…
+    205| }
+ ❯ loadCliBrokerFetch tests/helpers/cliBrokerContractQ0.ts:223:21
+ ❯ src/main/services/cliHost/__tests__/q0CliBrokerPilots.test.ts:193:33
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[20/25]⎯
+
+ FAIL  |main| src/main/services/cliHost/__tests__/q0CliBrokerPilots.test.ts > Q0 024-Q3 — executable CLI broker pilots, allowlist & non-destructive replacement (A-11..A-15, Q-B*) > A-13 fail-closed when broker is unavailable, Vault locked or override executable supplied > [A-13] refuses managed launch with zero fallback to Vault key, persistent gateway key or legacy createScopedCredential
+AssertionError: promise resolved "{ env: {}, args: [], files: {}, …(3) }" instead of rejecting
+
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ {
++   "args": [],
++   "dispose": [Function dispose],
++   "env": {},
++   "files": {},
++   "model": "deepseek:deepseek-chat",
++   "settingsEnv": {
++     "ANTHROPIC_API_KEY": "",
++     "ANTHROPIC_AUTH_TOKEN": "cs-internal-legacy-forbidden",
++     "ANTHROPIC_BASE_URL": "http://127.0.0.1:49999",
++     "ANTHROPIC_CUSTOM_HEADERS": "",
++     "ANTHROPIC_DEFAULT_FABLE_MODEL": "deepseek:deepseek-chat",
++     "ANTHROPIC_DEFAULT_HAIKU_MODEL": "deepseek:deepseek-chat",
++     "ANTHROPIC_DEFAULT_OPUS_MODEL": "deepseek:deepseek-chat",
++     "ANTHROPIC_DEFAULT_SONNET_MODEL": "deepseek:deepseek-chat",
++     "ANTHROPIC_MODEL": "deepseek:deepseek-chat",
++     "CLAUDE_CODE_AUTO_MODE_MODEL": "deepseek:deepseek-chat",
++     "CLAUDE_CODE_SUBAGENT_MODEL": "deepseek:deepseek-chat",
++     "CLAUDE_CODE_USE_BEDROCK": "",
++     "CLAUDE_CODE_USE_FOUNDRY": "",
++     "CLAUDE_CODE_USE_VERTEX": "",
++     "CLAUDE_CODE_WORKFLOW_SUBAGENT_MODEL": "deepseek:deepseek-chat",
++   },
+  }
+
+ ❯ src/main/services/cliHost/__tests__/q0CliBrokerPilots.test.ts:324:8
+    322|           { sessionId: 'sess-a13', terminal: false }
+    323|         )
+    324|       ).rejects.toThrow()
+       |        ^
+    325|       expect(apiGatewayStub.createScopedCredential).not.toHaveBeenCall…
+    326|     })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[21/25]⎯
+
+ FAIL  |main| src/main/services/cliHost/__tests__/q0CliBrokerPilots.test.ts > Q0 024-Q3 — executable CLI broker pilots, allowlist & non-destructive replacement (A-11..A-15, Q-B*) > A-14 effective security allowlist decoupled from GATEWAY_CAPABLE_CLI_TOOLS > [A-14] grants leases only to certified profiles and rejects real uncertified members of GATEWAY_CAPABLE_CLI_TOOLS
+AssertionError: Missing required Q1–Q3 module (certifiedCliBrokerProfiles): src/main/features/apiGateway/certifiedCliBrokerProfiles.ts: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ importContractModule tests/helpers/cliBrokerContractQ0.ts:203:5
+    201|     fs.existsSync(filePath),
+    202|     `Missing required Q1–Q3 module (${label}): ${path.relative(G0_REPO…
+    203|   ).toBe(true)
+       |     ^
+    204|   return (await import(/* @vite-ignore */ pathToFileURL(filePath).href…
+    205| }
+ ❯ loadCertifiedBrokerProfiles tests/helpers/cliBrokerContractQ0.ts:230:21
+ ❯ src/main/services/cliHost/__tests__/q0CliBrokerPilots.test.ts:332:30
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22/25]⎯
+
+ FAIL  |main| src/main/services/cliHost/__tests__/q0CliBrokerPilots.test.ts > Q0 024-Q3 — executable CLI broker pilots, allowlist & non-destructive replacement (A-11..A-15, Q-B*) > A-15 migration from legacy G0 exports & eligibility exclusions > [A-15] removes seeded legacy Claude sentinel while preserving user settings (empty migrator cannot pass)
+AssertionError: Missing required Q1–Q3 module (retireManagedCliCredentials): src/main/services/cliHost/retireManagedCliCredentials.ts: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ importContractModule tests/helpers/cliBrokerContractQ0.ts:203:5
+    201|     fs.existsSync(filePath),
+    202|     `Missing required Q1–Q3 module (${label}): ${path.relative(G0_REPO…
+    203|   ).toBe(true)
+       |     ^
+    204|   return (await import(/* @vite-ignore */ pathToFileURL(filePath).href…
+    205| }
+ ❯ loadWp3Migration tests/helpers/cliBrokerContractQ0.ts:248:21
+ ❯ src/main/services/cliHost/__tests__/q0CliBrokerPilots.test.ts:379:31
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[23/25]⎯
+
+ FAIL  |main| src/main/services/cliHost/__tests__/q0CliBrokerPilots.test.ts > Q0 024-Q3 — executable CLI broker pilots, allowlist & non-destructive replacement (A-11..A-15, Q-B*) > Q-B04 / Q-B11 / Q-B18 positive-preservation + security replacement contract > [Q-B04/Q-B11] preserves automatic Cherry model binding using csb- lease and NEVER calls legacy createScopedCredential
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ src/main/services/cliHost/__tests__/q0CliBrokerPilots.test.ts:442:95
+    440|       // Positive assertion: deleting the integration fails this test!
+    441|       expect(binding, 'automatic Cherry model integration must remain …
+    442|       expect(binding?.settingsEnv?.ANTHROPIC_AUTH_TOKEN?.startsWith(CL…
+       |                                                                                               ^
+    443|       expect(apiGatewayStub.createScopedCredential).not.toHaveBeenCall…
+    444|       expectNoSecretMaterial(binding?.settingsEnv)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[24/25]⎯
+
+ FAIL  |main| src/main/services/cliHost/__tests__/q0CliBrokerPilots.test.ts > Q0 024-Q3 — executable CLI broker pilots, allowlist & non-destructive replacement (A-11..A-15, Q-B*) > Q-B04 / Q-B11 / Q-B18 positive-preservation + security replacement contract > [Q-B18] retires legacy hydration modules while preserving working ApiGateway message converters
+AssertionError: expected [ …(5) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "src/main/services/cliHost/configSecrets.ts",
++   "src/main/services/cliHost/effectiveDestinations.ts",
++   "src/main/services/cliHost/cliConfigParser.ts",
++   "src/main/services/cliHost/originPolicy.ts",
++   "src/main/services/cliHost/managedConfig.ts",
++ ]
+
+ ❯ src/main/services/cliHost/__tests__/q0CliBrokerPilots.test.ts:456:23
+    454|         'src/main/services/cliHost/managedConfig.ts'
+    455|       ].filter((file) => fs.existsSync(path.join(G0_REPO_ROOT, file)))
+    456|       expect(retired).toEqual([])
+       |                       ^
+    457|       expect(typeof AnthropicMessageConverter).toBe('function')
+    458|       expect(typeof OpenAiMessageConverter).toBe('function')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[25/25]⎯
+
+
+ Test Files  3 failed (3)
+      Tests  25 failed | 6 passed (31)
+   Start at  08:52:42
+   Duration  11.38s (import 54%, transform 25%, tests 21%)
+
+     Import  |main| 1754 modules were evaluated 2606 times · 5.55s total, 54% of tracked time
+             ~1.82s faster with isolate: false — shared modules are evaluated once per worker instead of once per file
+             learn more: https://vitest.dev/guide/improving-performance#test-isolation
