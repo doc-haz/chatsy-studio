@@ -9,7 +9,14 @@ import {
 import type { UpdaterStateRecord } from '@shared/updater/types'
 import { compareReleaseVersions } from '@shared/updater/versions'
 
-import { ROOT_SIGNATURE_THRESHOLD } from './config'
+import {
+  CHANNEL_AUTHENTICODE_POLICIES,
+  PINNED_RELEASE_KEY_ROLES,
+  PINNED_RELEASE_PUBLIC_KEYS,
+  PINNED_ROOT_KEYS,
+  REVOKED_RELEASE_KEY_IDS,
+  ROOT_SIGNATURE_THRESHOLD
+} from './config'
 import { UpdaterError } from './errors'
 import { atomicWriteFileDurable, ensureSafeDirectory, hashFileHex, lstatOrNull, validateRelativePath } from './fs'
 import { verifyInstalledReleaseAnchor, type HelperAuthority } from './helper'
@@ -346,4 +353,160 @@ export function enrollInstalledRelease(input: EnrollInstalledReleaseInput): Enro
     alreadyEnrolled: false,
     state: writtenState
   }
+}
+
+export function hasLocalBootstrapBundle(root: string): boolean {
+  const stats = lstatOrNull(getUpdaterPaths(root).bootstrapDir)
+  return Boolean(stats && stats.isDirectory() && !stats.isSymbolicLink())
+}
+
+function productionEnrollmentAuthority(): HelperAuthority {
+  return {
+    publicKeys: PINNED_RELEASE_PUBLIC_KEYS,
+    keyRoles: PINNED_RELEASE_KEY_ROLES,
+    rootKeys: PINNED_ROOT_KEYS,
+    rootThreshold: ROOT_SIGNATURE_THRESHOLD,
+    revokedKeyIds: [...REVOKED_RELEASE_KEY_IDS],
+    channelPolicies: CHANNEL_AUTHENTICODE_POLICIES
+  }
+}
+
+const BOOTSTRAP_MAX_BYTES = 1024 * 1024
+
+function readSafeBootstrapFile(bootstrapDir: string, fileName: string, maxBytes = BOOTSTRAP_MAX_BYTES): Buffer {
+  const safeName = validateRelativePath(fileName)
+  if (safeName.includes('/')) {
+    throw new UpdaterError('HELPER_ANCHOR_INVALID', `Bootstrap file must be a single name: ${fileName}`)
+  }
+  const filePath = path.join(bootstrapDir, safeName)
+  const stats = assertSafeRegularFile(filePath, `Bootstrap file ${safeName}`)
+  if (stats.size <= 0 || stats.size > maxBytes) {
+    throw new UpdaterError('HELPER_ANCHOR_INVALID', `Bootstrap file size is invalid: ${safeName}`)
+  }
+  return fs.readFileSync(filePath)
+}
+
+export interface EnrollFromLocalBootstrapInput {
+  readonly root: string
+  readonly currentVersion: string
+  readonly executablePath?: string
+  /** Optional explicit authority for isolated lab verification; defaults to compiled production authority. */
+  readonly authority?: HelperAuthority
+  readonly now?: Date
+}
+
+/**
+ * Production enrollment entrypoint wired into preboot and PortableUpdateService (G24-01).
+ *
+ * Reads the non-circular sibling `<portable-root>/updater-bootstrap/` directory
+ * produced by the official distribution pipeline and validates every artifact
+ * (2-of-3 root policy, delegated key/role, signed manifest v2 matching
+ * `currentVersion`, signed `installed-release.json`, optional `SHA256SUMS.txt`
+ * and ZIP signatures, full installed tree integrity, and running executable
+ * SHA-256) before calling `enrollInstalledRelease()`.
+ */
+export function enrollFromLocalBootstrap(input: EnrollFromLocalBootstrapInput): EnrollInstalledReleaseResult {
+  const root = path.resolve(input.root)
+  const paths = getUpdaterPaths(root)
+  const dirStats = lstatOrNull(paths.bootstrapDir)
+  if (!dirStats || dirStats.isSymbolicLink() || !dirStats.isDirectory()) {
+    throw new UpdaterError('HELPER_ANCHOR_INVALID', 'updater-bootstrap directory is missing or unsafe')
+  }
+
+  const authority = input.authority ?? productionEnrollmentAuthority()
+  const now = input.now ?? new Date()
+  const rootPolicyBytes = readSafeBootstrapFile(paths.bootstrapDir, 'root-policy.json', 256 * 1024)
+  const rootPolicySignatureBytes = readSafeBootstrapFile(paths.bootstrapDir, 'root-policy.json.sig.json', 64 * 1024)
+  const anchorBytes = readSafeBootstrapFile(paths.bootstrapDir, 'installed-release.json', 256 * 1024)
+  const anchorSignatureBytes = readSafeBootstrapFile(paths.bootstrapDir, 'installed-release.json.sig.json', 64 * 1024)
+  const manifestFile = `chatsy-update-manifest-${input.currentVersion}.json`
+  const manifestBytes = readSafeBootstrapFile(paths.bootstrapDir, manifestFile, 1024 * 1024)
+  const manifestSignatureBytes = readSafeBootstrapFile(paths.bootstrapDir, `${manifestFile}.sig.json`, 64 * 1024)
+
+  // Verify anchor schema & version match the running application version before enrolling
+  // (blocks deploying an older/different release bootstrap alongside this binary).
+  let parsedAnchor: ReturnType<typeof installedReleaseAnchorSchema.safeParse>
+  try {
+    parsedAnchor = installedReleaseAnchorSchema.safeParse(JSON.parse(anchorBytes.toString('utf8')))
+  } catch (error) {
+    throw new UpdaterError('HELPER_ANCHOR_INVALID', 'Bootstrap installed-release.json is not valid JSON', {
+      cause: error
+    })
+  }
+  if (!parsedAnchor.success) {
+    throw new UpdaterError('HELPER_ANCHOR_INVALID', 'Bootstrap installed-release.json does not match anchor schema')
+  }
+  if (parsedAnchor.data.version !== input.currentVersion) {
+    throw new UpdaterError(
+      'HELPER_ANCHOR_INVALID',
+      `Bootstrap anchor version (${parsedAnchor.data.version}) does not match running version (${input.currentVersion})`
+    )
+  }
+
+  // Optional extra verification if SHA256SUMS.txt.sig.json is shipped in bootstrap.
+  const checksumsSigPath = path.join(paths.bootstrapDir, 'SHA256SUMS.txt.sig.json')
+  if (lstatOrNull(checksumsSigPath)) {
+    const checksumsSigBytes = readSafeBootstrapFile(paths.bootstrapDir, 'SHA256SUMS.txt.sig.json', 64 * 1024)
+    const checksumsPath = path.join(root, 'SHA256SUMS.txt')
+    assertSafeRegularFile(checksumsPath, 'Installed SHA256SUMS.txt')
+    const checksumsBytes = fs.readFileSync(checksumsPath)
+    const existingStateRead = readUpdaterState(root)
+    const existingState = existingStateRead.status === 'ok' ? existingStateRead.state : null
+    const verifiedRoot = verifyRootPolicy({
+      policyBytes: rootPolicyBytes,
+      signatureBytes: rootPolicySignatureBytes,
+      pinnedRootKeys: authority.rootKeys,
+      requiredThreshold: Math.max(ROOT_SIGNATURE_THRESHOLD, authority.rootThreshold),
+      currentRootVersion: existingState?.rootVersion,
+      now,
+      expectedFileName: 'root-policy.json'
+    })
+    const delegated = extractDelegatedReleaseAuthority({
+      rootPolicy: verifiedRoot.policy,
+      persistedRevokedKeyIds: existingState?.revokedKeyIds,
+      compiledRevokedKeyIds: authority.revokedKeyIds,
+      now
+    })
+    const csVerify = verifyDetachedEd25519Signature({
+      fileBytes: checksumsBytes,
+      expectedFileName: 'SHA256SUMS.txt',
+      signatureBytes: checksumsSigBytes,
+      publicKeys: delegated.publicKeys,
+      revokedKeyIds: delegated.revokedKeyIds
+    })
+    const channel = parsedAnchor.data.channel
+    assertKeyAuthorizedForRoleAndChannel({
+      keyId: csVerify.keyId,
+      expectedRole: channel === 'dev' ? 'dev-internal' : 'prod-primary',
+      channel,
+      keyRoles: delegated.keyRoles
+    })
+  }
+
+  // Optional extra binding if the release ZIP and its detached signature are shipped in bootstrap.
+  const zipName = `CHATSY-STUDIO-${input.currentVersion}-win-x64-portable.zip`
+  const zipPath = path.join(paths.bootstrapDir, zipName)
+  const zipSigPath = path.join(paths.bootstrapDir, `${zipName}.sig.json`)
+  const hasZip = Boolean(lstatOrNull(zipPath))
+  const hasZipSig = Boolean(lstatOrNull(zipSigPath))
+  if (hasZip !== hasZipSig) {
+    throw new UpdaterError('SIGNATURE_INVALID', 'Bootstrap release ZIP and its detached signature must both be present')
+  }
+  const artifactSignatureBytes = hasZipSig
+    ? readSafeBootstrapFile(paths.bootstrapDir, `${zipName}.sig.json`, 64 * 1024)
+    : undefined
+
+  return enrollInstalledRelease({
+    root,
+    executablePath: input.executablePath ?? process.execPath,
+    rootPolicyBytes,
+    rootPolicySignatureBytes,
+    anchorBytes,
+    anchorSignatureBytes,
+    manifestBytes,
+    manifestSignatureBytes,
+    ...(hasZip ? { artifactPath: zipPath, artifactSignatureBytes } : {}),
+    authority,
+    now
+  })
 }

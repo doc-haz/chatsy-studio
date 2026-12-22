@@ -3,6 +3,7 @@ import path from 'node:path'
 export interface UpdaterPaths {
   readonly root: string
   readonly dataRoot: string
+  readonly bootstrapDir: string
   readonly updatesDir: string
   readonly stagingDir: string
   readonly rollbackDir: string
@@ -31,6 +32,7 @@ export function getUpdaterPaths(root: string): UpdaterPaths {
   return {
     root: resolvedRoot,
     dataRoot,
+    bootstrapDir: path.join(resolvedRoot, 'updater-bootstrap'),
     updatesDir,
     stagingDir: path.join(updatesDir, 'staging'),
     rollbackDir: path.join(updatesDir, 'rollback'),
