@@ -14,12 +14,17 @@ import { providerRegistryService } from '@data/services/ProviderRegistryService'
 import { providerService } from '@data/services/ProviderService'
 import { generateOrderKeyBetween } from '@data/services/utils/orderKey'
 import { credentialVault } from '@main/services/credentials/credentialVault'
-import { migrateLegacyCredentialStorage } from '@main/services/credentials/credentialVaultService'
+import {
+  exportEncryptedCredentialBackup,
+  importEncryptedCredentialBackup,
+  migrateLegacyCredentialStorage
+} from '@main/services/credentials/credentialVaultService'
 import {
   decodePreferenceValue,
   encodePreferenceValue,
   isSealedPreferenceValue
 } from '@main/services/credentials/preferenceSecrets'
+import type { OsSecretProtector } from '@main/services/credentials/trustedDeviceStorage'
 
 vi.mock('@main/utils/appEdition', () => ({ getAppEdition: () => 'global' }))
 
@@ -102,5 +107,49 @@ describe('credential vault integration', () => {
     expect(() => encodePreferenceValue('data.backup.webdav.pass', 'another-secret')).toThrow(/bloqueado/)
     credentialVault.unlock(password)
     expect(decodePreferenceValue('data.backup.webdav.pass', stored, '')).toBe('super-secret-pass')
+  })
+
+  it('exports and restores encrypted backups without including trusted-device authorizations', async () => {
+    const testOnlyProtectedStorage: OsSecretProtector = {
+      status: () => ({ available: true, backend: 'dpapi' }),
+      protect: (plain) => Buffer.from(plain.map((byte) => byte ^ 0x5a)),
+      unprotect: (data) => Buffer.from(data.map((byte) => byte ^ 0x5a))
+    }
+    const trustedDeviceDir = path.join(tempDir, 'trusted-devices')
+    credentialVault.configureForTesting({
+      vaultFile: path.join(tempDir, 'vault.json'),
+      backupDir: path.join(tempDir, 'backups'),
+      trustedDeviceDir,
+      protector: testOnlyProtectedStorage
+    })
+    await dbh.db.insert(userProviderTable).values({
+      providerId: 'openai',
+      name: 'OpenAI',
+      orderKey: generateOrderKeyBetween(null, null)
+    })
+    credentialVault.initialize(password)
+    providerService.addApiKey('openai', 'synthetic-provider-secret-020', 'Synthetic')
+    credentialVault.lock()
+    credentialVault.unlock(password, 'until_revoked')
+    expect(fs.readdirSync(trustedDeviceDir).filter((name) => name.endsWith('.json'))).toHaveLength(1)
+
+    const backupPassword = 'backup password synthetic 020'
+    const exported = await exportEncryptedCredentialBackup(backupPassword)
+    const backupPath = path.join(tempDir, 'backups', exported.fileName)
+    const backupRaw = fs.readFileSync(backupPath, 'utf8')
+    expect(backupRaw).not.toContain('synthetic-provider-secret-020')
+    expect(backupRaw).not.toContain(password)
+    expect(backupRaw).not.toContain('chatsy-trusted-device')
+    expect(backupRaw).not.toContain(trustedDeviceDir)
+
+    providerService.replaceApiKeys('openai', [
+      { id: 'changed-key', key: 'synthetic-changed-secret-020', label: 'Changed', isEnabled: true }
+    ])
+    expect(providerService.resolveApiKey('openai').value).toBe('synthetic-changed-secret-020')
+
+    const restored = await importEncryptedCredentialBackup(exported.fileName, backupPassword)
+    expect(restored.counts.providers).toBe(1)
+    expect(providerService.resolveApiKey('openai').value).toBe('synthetic-provider-secret-020')
+    expect(fs.readdirSync(trustedDeviceDir).filter((name) => name.endsWith('.json'))).toHaveLength(1)
   })
 })

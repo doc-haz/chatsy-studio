@@ -7,18 +7,16 @@ import { fileURLToPath } from 'node:url'
 
 import { ZipArchive } from 'archiver'
 
-import { collectCriticalFiles, produceSignedReleaseAnchor } from './produce-release-anchor.mjs'
 import { PACKAGED_CHATSY_DOCS } from './release-hygiene-rules.mjs'
-import { assertValidReleaseVersion, channelForReleaseVersion } from './release-version.mjs'
+import { assertValidReleaseVersion } from './release-version.mjs'
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const require = createRequire(path.join(projectRoot, 'package.json'))
 
 const packageJson = JSON.parse(fs.readFileSync(path.join(projectRoot, 'package.json'), 'utf8'))
 const version = assertValidReleaseVersion(packageJson.version, 'package.json version')
-const marker = { format: 1, product: 'CHATSY STUDIO', distribution: 'portable-zip' }
 
-export function parseCandidateArgs(argv) {
+function parseCandidateArgs(argv) {
   let candidateLabel = null
   let outputDir = null
   for (let index = 0; index < argv.length; index += 1) {
@@ -50,6 +48,19 @@ export function parseCandidateArgs(argv) {
   }
   return { candidateLabel: null, outputDir: path.join(projectRoot, 'dist') }
 }
+
+const candidateArgs = parseCandidateArgs(process.argv.slice(2))
+const candidateSuffix = candidateArgs.candidateLabel ? `-${candidateArgs.candidateLabel}-INTERNAL-CANDIDATE` : ''
+const buildDir = candidateArgs.candidateLabel
+  ? path.join(projectRoot, `.portable-build-${candidateArgs.candidateLabel}`)
+  : path.join(projectRoot, '.portable-build')
+const unpackedDir = path.join(buildDir, 'win-unpacked')
+const outputDir = candidateArgs.outputDir
+const zipName = `CHATSY-STUDIO-${version}${candidateSuffix}-win-x64-portable.zip`
+const zipPath = path.join(outputDir, zipName)
+const externalSha256Path = path.join(outputDir, `SHA256SUMS-${version}${candidateSuffix}.txt`)
+const externalSha512Path = path.join(outputDir, `SHA512SUMS-${version}${candidateSuffix}.txt`)
+const marker = { format: 1, product: 'CHATSY STUDIO', distribution: 'portable-zip' }
 
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, { cwd: projectRoot, stdio: 'inherit', ...options })
@@ -92,20 +103,13 @@ function sha512File(filePath) {
   return hashFile(filePath, 'sha512')
 }
 
-function atomicWriteBuffer(filePath, data) {
-  fs.mkdirSync(path.dirname(filePath), { recursive: true })
-  const tempPath = `${filePath}.${process.pid}.${Date.now()}.tmp`
-  const fd = fs.openSync(tempPath, 'w', 0o600)
-  try {
-    fs.writeFileSync(fd, data)
-    fs.fsyncSync(fd)
-  } finally {
-    fs.closeSync(fd)
+function cleanupCurrentVersionOutputs() {
+  for (const output of [zipPath, externalSha256Path, externalSha512Path]) {
+    fs.rmSync(output, { force: true })
   }
-  fs.renameSync(tempPath, filePath)
 }
 
-function stagePortableFiles(unpackedDir) {
+function stagePortableFiles() {
   const required = ['CHATSY STUDIO.exe', 'resources/app.asar', 'LICENSE.electron.txt', 'LICENSES.chromium.html']
   for (const relative of required) {
     const filePath = path.join(unpackedDir, relative)
@@ -115,7 +119,6 @@ function stagePortableFiles(unpackedDir) {
   }
   for (const forbidden of [
     'chatsy-data',
-    'updater-bootstrap',
     'resources/app-update.yml',
     'resources/cherry-studio',
     'resources/release-history.json'
@@ -144,7 +147,7 @@ function stagePortableFiles(unpackedDir) {
   }
 }
 
-function writeInternalChecksums(unpackedDir) {
+function writeInternalChecksums() {
   const files = listFiles(unpackedDir)
     .map((filePath) => path.relative(unpackedDir, filePath).replaceAll('\\', '/'))
     .filter((relative) => relative !== 'SHA256SUMS.txt')
@@ -154,9 +157,9 @@ function writeInternalChecksums(unpackedDir) {
   return files.length
 }
 
-function createZip(sourceDir, destinationZip) {
+function createZip() {
   return new Promise((resolve, reject) => {
-    const output = fs.createWriteStream(destinationZip)
+    const output = fs.createWriteStream(zipPath)
     const archive = new ZipArchive({ zlib: { level: 6 }, statConcurrency: 4 })
     output.on('close', resolve)
     output.on('error', reject)
@@ -166,188 +169,20 @@ function createZip(sourceDir, destinationZip) {
     })
     archive.on('error', reject)
     archive.pipe(output)
-    archive.directory(sourceDir, false)
+    archive.directory(unpackedDir, false)
     void archive.finalize()
   })
 }
 
-function writeExternalChecksums(targetZip, targetZipName, outDir, targetVersion, candidateSuffix = '') {
-  const sha256Path = path.join(outDir, `SHA256SUMS-${targetVersion}${candidateSuffix}.txt`)
-  const sha512Path = path.join(outDir, `SHA512SUMS-${targetVersion}${candidateSuffix}.txt`)
-  const sha256 = sha256File(targetZip)
-  const sha512 = sha512File(targetZip)
-  fs.writeFileSync(sha256Path, `${sha256}  ${targetZipName}\n`, 'utf8')
-  fs.writeFileSync(sha512Path, `${sha512}  ${targetZipName}\n`, 'utf8')
-  return { sha256, sha512, size: fs.statSync(targetZip).size, sha256Path, sha512Path }
-}
-
-/**
- * Write the non-circular `updater-bootstrap/` directory placed alongside the
- * extracted portable application tree in the outer distribution bundle
- * (G24-01). Excluded from the inner ZIP and `SHA256SUMS.txt` so
- * `installed-release.json` can bind `artifactSha256` without a hash cycle.
- */
-export function materializeUpdaterBootstrapBundle({
-  bootstrapDir,
-  version: releaseVersion,
-  rootPolicyBytes,
-  rootPolicySignatureBytes,
-  manifestBytes,
-  manifestSignatureBytes,
-  anchorBytes,
-  anchorSignatureBytes,
-  checksumsSignatureBytes,
-  artifactZipPath,
-  artifactSignatureBytes
-}) {
-  const validVersion = assertValidReleaseVersion(releaseVersion, 'bootstrap release version')
-  const manifestFile = `chatsy-update-manifest-${validVersion}.json`
-  const zipName = `CHATSY-STUDIO-${validVersion}-win-x64-portable.zip`
-  fs.rmSync(bootstrapDir, { recursive: true, force: true })
-  fs.mkdirSync(bootstrapDir, { recursive: true })
-  atomicWriteBuffer(path.join(bootstrapDir, 'root-policy.json'), rootPolicyBytes)
-  atomicWriteBuffer(path.join(bootstrapDir, 'root-policy.json.sig.json'), rootPolicySignatureBytes)
-  atomicWriteBuffer(path.join(bootstrapDir, 'installed-release.json'), anchorBytes)
-  atomicWriteBuffer(path.join(bootstrapDir, 'installed-release.json.sig.json'), anchorSignatureBytes)
-  if (manifestBytes && manifestSignatureBytes) {
-    atomicWriteBuffer(path.join(bootstrapDir, manifestFile), manifestBytes)
-    atomicWriteBuffer(path.join(bootstrapDir, `${manifestFile}.sig.json`), manifestSignatureBytes)
-  }
-  if (checksumsSignatureBytes) {
-    atomicWriteBuffer(path.join(bootstrapDir, 'SHA256SUMS.txt.sig.json'), checksumsSignatureBytes)
-  }
-  if (artifactZipPath && artifactSignatureBytes) {
-    fs.copyFileSync(artifactZipPath, path.join(bootstrapDir, zipName))
-    atomicWriteBuffer(path.join(bootstrapDir, `${zipName}.sig.json`), artifactSignatureBytes)
-  }
-  return bootstrapDir
-}
-
-/**
- * Reusable real packaging + signed distribution pipeline (020-B hygiene +
- * 024-F/024-H3 signed anchor and non-circular bootstrap bundle).
- */
-export async function packagePortableDistribution({
-  releaseVersion,
-  sourceUnpackedDir,
-  outputDir,
-  channel = channelForReleaseVersion(releaseVersion),
-  candidateLabel = null,
-  signing
-}) {
-  const validVersion = assertValidReleaseVersion(releaseVersion, 'release version')
-  if (channelForReleaseVersion(validVersion) !== channel) {
-    throw new Error(`Version ${validVersion} does not match channel ${channel}`)
-  }
-  const candidateSuffix = candidateLabel ? `-${candidateLabel}-INTERNAL-CANDIDATE` : ''
-  fs.mkdirSync(outputDir, { recursive: true })
-
-  // Internal checksums cover every packaged app file except SHA256SUMS.txt itself.
-  const checksummedFiles = writeInternalChecksums(sourceUnpackedDir)
-
-  const targetZipName = `CHATSY-STUDIO-${validVersion}${candidateSuffix}-win-x64-portable.zip`
-  const targetZipPath = path.join(outputDir, targetZipName)
-  fs.rmSync(targetZipPath, { force: true })
-  await createZip(sourceUnpackedDir, targetZipPath)
-
-  const digest = writeExternalChecksums(targetZipPath, targetZipName, outputDir, validVersion, candidateSuffix)
-  const criticalFiles = collectCriticalFiles(sourceUnpackedDir)
-  fs.writeFileSync(path.join(outputDir, 'critical-files.json'), `${JSON.stringify(criticalFiles, null, 2)}\n`, 'utf8')
-  fs.copyFileSync(path.join(sourceUnpackedDir, 'SHA256SUMS.txt'), path.join(outputDir, 'SHA256SUMS.txt'))
-
-  if (candidateLabel) {
-    const metadataPath = path.join(outputDir, `CANDIDATE-${candidateLabel}-INFO.json`)
-    fs.writeFileSync(
-      metadataPath,
-      `${JSON.stringify(
-        {
-          internalCandidate: true,
-          distributable: false,
-          candidateLabel,
-          version: validVersion,
-          builtAt: new Date().toISOString(),
-          zipName: targetZipName,
-          sha256: digest.sha256,
-          sha512: digest.sha512,
-          size: digest.size
-        },
-        null,
-        2
-      )}\n`,
-      'utf8'
-    )
-  }
-
-  let anchorResult = null
-  let bootstrapDir = null
-  if (signing) {
-    const manifestBytes = signing.manifestBytes
-    if (!manifestBytes) {
-      throw new Error('signing.manifestBytes is required to produce installed-release.json')
-    }
-    anchorResult = produceSignedReleaseAnchor({
-      version: validVersion,
-      channel,
-      zipPath: targetZipPath,
-      manifestBytes,
-      unpackedDir: sourceUnpackedDir,
-      rootPolicyBytes: signing.rootPolicyBytes,
-      rootPolicySignatureBytes: signing.rootPolicySignatureBytes,
-      rootKeys: signing.rootKeys,
-      rootThreshold: signing.rootThreshold ?? 2,
-      privateKeyPem: signing.privateKeyPem,
-      keyId: signing.keyId,
-      ...(signing.installedAt ? { installedAt: signing.installedAt } : {}),
-      ...(signing.now ? { now: signing.now } : {}),
-      outDir: outputDir
-    })
-    if (signing.includeBootstrapDir !== false) {
-      bootstrapDir = materializeUpdaterBootstrapBundle({
-        bootstrapDir: signing.bootstrapDir ?? path.join(outputDir, 'updater-bootstrap'),
-        version: validVersion,
-        rootPolicyBytes: signing.rootPolicyBytes,
-        rootPolicySignatureBytes: signing.rootPolicySignatureBytes,
-        manifestBytes: signing.manifestBytes,
-        manifestSignatureBytes: signing.manifestSignatureBytes,
-        anchorBytes: anchorResult.anchorBytes,
-        anchorSignatureBytes: anchorResult.anchorSigBytes,
-        checksumsSignatureBytes: signing.checksumsSignatureBytes
-      })
-    }
-  }
-  return {
-    version: validVersion,
-    channel,
-    candidateLabel,
-    checksummedFiles,
-    zipName: targetZipName,
-    zipPath: targetZipPath,
-    digest,
-    criticalFiles,
-    anchorResult,
-    bootstrapDir
-  }
+function writeExternalChecksums() {
+  const sha256 = sha256File(zipPath)
+  const sha512 = sha512File(zipPath)
+  fs.writeFileSync(externalSha256Path, `${sha256}  ${zipName}\n`, 'utf8')
+  fs.writeFileSync(externalSha512Path, `${sha512}  ${zipName}\n`, 'utf8')
+  return { sha256, sha512, size: fs.statSync(zipPath).size }
 }
 
 async function main() {
-  const candidateArgs = parseCandidateArgs(process.argv.slice(2))
-  const candidateSuffix = candidateArgs.candidateLabel ? `-${candidateArgs.candidateLabel}-INTERNAL-CANDIDATE` : ''
-  const buildDir = candidateArgs.candidateLabel
-    ? path.join(projectRoot, `.portable-build-${candidateArgs.candidateLabel}`)
-    : path.join(projectRoot, '.portable-build')
-  const unpackedDir = path.join(buildDir, 'win-unpacked')
-  const outputDir = candidateArgs.outputDir
-  const zipName = `CHATSY-STUDIO-${version}${candidateSuffix}-win-x64-portable.zip`
-  const zipPath = path.join(outputDir, zipName)
-  const externalSha256Path = path.join(outputDir, `SHA256SUMS-${version}${candidateSuffix}.txt`)
-  const externalSha512Path = path.join(outputDir, `SHA512SUMS-${version}${candidateSuffix}.txt`)
-
-  const cleanupCurrentVersionOutputs = () => {
-    for (const output of [zipPath, externalSha256Path, externalSha512Path]) {
-      fs.rmSync(output, { force: true })
-    }
-  }
-
   console.log(
     `[portable-zip] Building CHATSY STUDIO ${version}${candidateSuffix} Windows x64 portable ZIP` +
       (candidateArgs.candidateLabel ? ' (INTERNAL CANDIDATE — NOT FOR DISTRIBUTION)' : '')
@@ -373,14 +208,15 @@ async function main() {
     throw new Error(`electron-builder did not create ${unpackedDir}`)
   }
 
-  stagePortableFiles(unpackedDir)
-  // Release hygiene (M-03 / 020-B): block private paths, usernames, secrets,
-  // work files and stale docs before checksums or the ZIP are written.
+  stagePortableFiles()
+  // Release hygiene (M-03): block private paths, usernames, secrets, work files
+  // and stale docs before checksums or the ZIP are written to dist/.
   run(process.execPath, [path.join(projectRoot, 'scripts/chatsy/check-release-hygiene.mjs'), '--unpacked', unpackedDir])
-  const checksummedFiles = writeInternalChecksums(unpackedDir)
+  const checksummedFiles = writeInternalChecksums()
 
-  // Validate the complete staging tree (including internal checksums) before
-  // writing any ZIP or external checksum. Failed checks leave prior outputs untouched.
+  // Validate the complete staging tree (including internal checksums) before writing
+  // any ZIP or external checksum into dist/. A failed check leaves historical and
+  // previously published outputs untouched.
   run(process.execPath, [
     path.join(projectRoot, 'scripts/chatsy/check-chatsy-artifacts.mjs'),
     '--unpacked',
@@ -390,11 +226,8 @@ async function main() {
   cleanupCurrentVersionOutputs()
   let digest
   try {
-    await createZip(unpackedDir, zipPath)
-    digest = writeExternalChecksums(zipPath, zipName, outputDir, version, candidateSuffix)
-    const criticalFiles = collectCriticalFiles(unpackedDir)
-    fs.writeFileSync(path.join(outputDir, 'critical-files.json'), `${JSON.stringify(criticalFiles, null, 2)}\n`, 'utf8')
-    fs.copyFileSync(path.join(unpackedDir, 'SHA256SUMS.txt'), path.join(outputDir, 'SHA256SUMS.txt'))
+    await createZip()
+    digest = writeExternalChecksums()
     if (candidateArgs.candidateLabel) {
       const metadataPath = path.join(outputDir, `CANDIDATE-${candidateArgs.candidateLabel}-INFO.json`)
       fs.writeFileSync(
@@ -432,9 +265,7 @@ async function main() {
   )
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
-  main().catch((error) => {
-    console.error(`[portable-zip] FAILED: ${error instanceof Error ? error.message : String(error)}`)
-    process.exit(1)
-  })
-}
+main().catch((error) => {
+  console.error(`[portable-zip] FAILED: ${error instanceof Error ? error.message : String(error)}`)
+  process.exit(1)
+})
