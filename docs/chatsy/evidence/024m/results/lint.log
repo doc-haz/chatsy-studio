@@ -1,0 +1,6 @@
+$ oxlint --deny-warnings && pnpm check:case-collisions
+[@shadcn/lint] components.json sets tailwind.css to src/styles/theme.css, which does not import Tailwind. Using stories/tailwind.css to read the classes Tailwind knows until the path is fixed.
+Found 0 warnings and 0 errors.
+Finished in 116.8s on 11651 files with 226 rules using 20 threads.
+$ tsx scripts/check-case-sensitive-collisions.ts
+check:case-collisions passed (16668 tracked files)

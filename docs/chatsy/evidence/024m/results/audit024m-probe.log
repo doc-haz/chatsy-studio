@@ -1,0 +1,37 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (docs/chatsy/evidence/024m/vitest.evidence.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (electron.vite.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/main/services/remoteAccess/localAgentAvatarAssets.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (packages/ui/scripts/build-theme-css.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/claudeCodeBinaryManifest.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/uiContract/vitePlugin.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/checkChunkExports.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/uiContract/scan.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/uiContract/semanticId.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (packages/ui/scripts/theme-contract.ts:12:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/uiContract/transform.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/shared/utils/cliIconArtwork.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/shared/data/presets/localAgents.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/shared/types/codeCli.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+(node:31968) Warning: Accessing non-existent property 'replaceRouteChunk' of module exports inside circular dependency
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+ RUN  v5.1.2 C:/Azuara/Chatsy Studio-mission022
+
+ ✓ |audit024m| docs/chatsy/evidence/024m/audit024m.probe.test.ts > DIESEL 024-M independent reverse-order probe > leaves the hydrated credential valid after a credential-free destination rewrite 74ms
+ ✓ |audit024m| docs/chatsy/evidence/024m/audit024m.probe.test.ts > DIESEL 024-M independent reverse-order probe > reuses a target-local secret across two providers of the same config 60ms
+ ✓ |audit024m| docs/chatsy/evidence/024m/audit024m.probe.test.ts > DIESEL 024-M independent reverse-order probe > accepts a hidden Foundry route while keeping only the decoy base URL 59ms
+ ✓ |audit024m| docs/chatsy/evidence/024m/audit024m.probe.test.ts > DIESEL 024-M independent reverse-order probe > rejects an unchanged round-trip when an unrelated provider has another origin 59ms
+ ✓ |audit024m| docs/chatsy/evidence/024m/audit024m.probe.test.ts > DIESEL 024-M independent reverse-order probe > launders a target-local secret through a YAML comment back into read_config 57ms
+ ✓ |audit024m| docs/chatsy/evidence/024m/audit024m.probe.test.ts > DIESEL 024-M independent reverse-order probe > returns a target-local secret stored as a YAML literal block without redaction 60ms
+ ✓ |audit024m| docs/chatsy/evidence/024m/audit024m.probe.test.ts > DIESEL 024-M independent reverse-order probe > blocks the original DIESEL 024-K escaped-slash probe (control) 57ms
+ ✓ |audit024m| docs/chatsy/evidence/024m/audit024m.handler.probe.test.ts > DIESEL 024-M handler reverse-order probe > accepts two separate handler writes: restore token, then change destination 63ms
+
+ Test Files  2 passed (2)
+      Tests  8 passed (8)
+   Start at  03:58:06
+   Duration  3.65s (import 59%, transform 30%, tests 11%, setup 1%)
+
+JSON report written to C:/Azuara/Chatsy Studio-mission022/docs/chatsy/evidence/024m/results/audit024m-probe-results.json
