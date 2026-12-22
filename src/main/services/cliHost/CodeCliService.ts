@@ -46,6 +46,7 @@ import { REDACTED } from '@shared/utils/redaction'
 
 import { type CliConfigReadFile, readCliConfigFiles, writeCliConfigFiles } from './configWriter'
 import { writeLaunchScript } from './launchScript'
+import { assertCliCredentialMigrationNotInProgress, retireManagedCliCredentials } from './retireManagedCliCredentials'
 import { isShellSafeModelId, posixQuote } from './shellQuote'
 import {
   MACOS_TERMINALS,
@@ -76,8 +77,21 @@ export class CodeCliService extends BaseService {
   } | null = null
   private readonly TERMINALS_CACHE_DURATION = 1000 * 60 * 5 // 5 minutes cache for terminals
   private loginQuery: { controller: AbortController; promise: Promise<boolean>; users: number } | null = null
+  private legacyMigrationPromise: Promise<void> | null = null
+
+  /** R04: ensure legacy CLI credentials are retired before launching managed CLI processes. */
+  public async ensureLegacyCredentialsRetired(): Promise<void> {
+    this.legacyMigrationPromise ??= retireManagedCliCredentials()
+      .then(() => undefined)
+      .catch((error) => {
+        logger.warn('Legacy CLI credential retirement reported an error', { error })
+        this.legacyMigrationPromise = null
+      })
+    await this.legacyMigrationPromise
+  }
 
   protected async onInit(): Promise<void> {
+    void this.ensureLegacyCredentialsRetired()
     if (isMac || isWin) {
       void this.preloadTerminals()
     }
@@ -522,6 +536,8 @@ export class CodeCliService extends BaseService {
   }
 
   async run(input: CodeCliRunInput): Promise<OperationResult> {
+    await this.ensureLegacyCredentialsRetired()
+    assertCliCredentialMigrationNotInProgress()
     const { cliTool, directory } = input
     logger.info(`Starting CLI tool launch: ${cliTool} in directory: ${directory}`)
     logger.debug(`Launch mode: ${input.mode}`)

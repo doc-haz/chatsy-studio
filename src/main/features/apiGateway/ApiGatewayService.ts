@@ -8,6 +8,8 @@ import { v4 as uuidv4 } from 'uuid'
 
 import { application } from '@application'
 import { advertisedEndpointSchema } from '@cherrystudio/remote-protocol'
+import { modelService } from '@data/services/ModelService'
+import { providerService } from '@data/services/ProviderService'
 import { loggerService } from '@logger'
 import type { RecoverableModelTransportFailure } from '@main/ai/runtime/aiSdk'
 import type { InProcessUsageContext } from '@main/ai/types'
@@ -24,6 +26,7 @@ import { REDACTED } from '@shared/utils/redaction'
 
 import { isGatewayBindPermissionError, mapGatewayBindError } from './bindError'
 import {
+  type CliLeaseClaim,
   type CliLeaseHandle,
   type CliLeaseIssueInput,
   type CliLeaseRequestMeta,
@@ -84,6 +87,8 @@ export class ApiGatewayService extends BaseService implements Activatable {
   private readonly cliLeaseRegistry = createCliLeaseRegistry()
   private cliGateway: Promise<ApiGateway> | null = null
   private cliOrigin: string | undefined
+  private cliLifecycleGeneration = 0
+  private cliStopping = false
   /** Latest persistent desired state. Its only source is the `enabled` preference. */
   private desiredEnabled = false
   /**
@@ -126,6 +131,7 @@ export class ApiGatewayService extends BaseService implements Activatable {
   })
 
   protected async onInit(): Promise<void> {
+    this.cliStopping = false
     // The reconciler holds no OS resources (only closures + flags), so it is not disposed on stop:
     // it is a construct-once field that is NOT recreated on restart (`start()` re-runs `onInit`), and
     // disposing it would permanently no-op `request()` after a stop→restart. After stop, the pref
@@ -202,6 +208,8 @@ export class ApiGatewayService extends BaseService implements Activatable {
   protected async onStop(): Promise<void> {
     for (const request of this.pendingInternalRequests) request.cancel(E_CANCELED)
     this.pendingInternalRequests.clear()
+    this.cliStopping = true
+    this.cliLifecycleGeneration += 1
     this.cliLeaseRegistry.revokeAll('gateway-stopped')
     const cliGateway = this.cliGateway
     this.cliGateway = null
@@ -614,20 +622,32 @@ export class ApiGatewayService extends BaseService implements Activatable {
     return { paths: claim.allowedPaths, model: claim.modelAddress, agentSessionId: claim.sessionId }
   }
 
-  /** Issue an ephemeral `csb-` lease backed by the dedicated loopback `cli` listener. */
+  /** Issue an ephemeral `csb-` lease backed by the dedicated loopback `cli` listener (serialized against lock/stop). */
   async issueCliLease(
     input: CliLeaseIssueInput
   ): Promise<CliLeaseHandle & { readonly baseUrl: string; readonly apiKey: string }> {
+    if (this.cliStopping) {
+      throw new Error('CLI broker gateway is stopping')
+    }
     if (!credentialVault.isUnlocked()) {
       throw new Error('Credential Vault must be unlocked to issue a CLI broker lease')
     }
+    const generation = this.cliLifecycleGeneration
     const baseUrl = await this.ensureCliListener()
+    // Revalidate after async listener startup so concurrent Vault lock or stop never issues a live lease.
+    if (this.cliStopping || this.cliLifecycleGeneration !== generation || !credentialVault.isUnlocked()) {
+      throw new Error('CLI broker lifecycle changed during lease issuance (Vault locked or gateway stopped)')
+    }
     const handle = this.cliLeaseRegistry.issue(input)
     return Object.freeze({
       ...handle,
       baseUrl,
       apiKey: handle.token
     })
+  }
+
+  attachChildProcessToCliLease(leaseId: string, child: Parameters<CliLeaseHandle['attachChildProcess']>[0]): boolean {
+    return this.cliLeaseRegistry.attachChildProcess(leaseId, child)
   }
 
   isCliBrokerRequest(headers: Headers): boolean {
@@ -642,21 +662,102 @@ export class ApiGatewayService extends BaseService implements Activatable {
     return this.cliLeaseRegistry.getActiveRecordByToken(token)?.signal
   }
 
+  getCliLeaseClaim(headers: Headers): CliLeaseClaim | undefined {
+    const token = presentedToken(headers)
+    if (!token) return undefined
+    return this.cliLeaseRegistry.verifyTokenActive(token)
+  }
+
+  private resolveLiveLeaseTarget(claim: CliLeaseClaim): {
+    providerEnabled: boolean
+    modelEnabled: boolean
+    currentCanonicalOrigin?: string
+  } {
+    let provider: ReturnType<typeof providerService.getByProviderId> | undefined
+    try {
+      provider = providerService.getByProviderId(claim.providerId)
+    } catch {
+      return { providerEnabled: false, modelEnabled: false }
+    }
+    if (!provider || !provider.isEnabled) {
+      return { providerEnabled: false, modelEnabled: false }
+    }
+    const endpointCfg = provider.endpointConfigs?.[claim.endpointType]
+    let currentCanonicalOrigin: string | undefined
+    if (endpointCfg?.baseUrl) {
+      try {
+        currentCanonicalOrigin = new URL(endpointCfg.baseUrl).origin
+      } catch {
+        return { providerEnabled: false, modelEnabled: false }
+      }
+    }
+    let modelEnabled = true
+    try {
+      const models = modelService.list({ providerId: claim.providerId, enabled: true })
+      const matched = models.find((m) => m.id === claim.uniqueModelId)
+      if (!matched || !matched.isEnabled) modelEnabled = false
+    } catch {
+      modelEnabled = false
+    }
+    return { providerEnabled: true, modelEnabled, currentCanonicalOrigin }
+  }
+
   async acquireCliLeaseBudget(
     headers: Headers,
     requestMeta: CliLeaseRequestMeta,
     signal: AbortSignal
-  ): Promise<() => void> {
+  ): Promise<
+    (() => void) & {
+      readonly recordResponseBytes?: (bytes: number) => boolean
+      readonly claim?: CliLeaseClaim
+      readonly signal?: AbortSignal
+    }
+  > {
+    const acquired = await this.acquireCliLeaseSlot(headers, requestMeta, signal)
+    return Object.assign(acquired.release, {
+      recordResponseBytes: acquired.recordResponseBytes,
+      claim: acquired.claim,
+      signal: acquired.signal
+    })
+  }
+
+  async acquireCliLeaseSlot(
+    headers: Headers,
+    requestMeta: CliLeaseRequestMeta,
+    signal: AbortSignal
+  ): Promise<{
+    release: () => void
+    recordResponseBytes: (bytes: number) => boolean
+    claim: CliLeaseClaim
+    signal: AbortSignal
+  }> {
     signal.throwIfAborted()
     const token = presentedToken(headers)
     if (!token) {
       throw Object.assign(new Error('Missing CLI broker lease token'), { status: 401 })
     }
-    const result = this.cliLeaseRegistry.acquireSlot(token, requestMeta)
+    const active = this.cliLeaseRegistry.getActiveRecordByToken(token)
+    if (!active) {
+      throw Object.assign(new Error('Invalid or inactive CLI broker lease token'), { status: 403 })
+    }
+    // R03: resolve live provider/model/origin in main on every request before acquiring slot (no TOCTOU).
+    const live = this.resolveLiveLeaseTarget(active.claim)
+    const enrichedMeta: CliLeaseRequestMeta = {
+      ...requestMeta,
+      providerEnabled: requestMeta.providerEnabled ?? live.providerEnabled,
+      modelEnabled: requestMeta.modelEnabled ?? live.modelEnabled,
+      currentCanonicalOrigin: requestMeta.currentCanonicalOrigin ?? live.currentCanonicalOrigin
+    }
+    const result = this.cliLeaseRegistry.acquireSlot(token, enrichedMeta)
     if (!result.ok) {
       throw Object.assign(new Error(result.reason), { status: result.status })
     }
-    return () => result.slot.release()
+    return {
+      release: () => result.slot.release(),
+      recordResponseBytes: (bytes: number) => result.slot.recordResponseBytes(bytes),
+      claim: active.claim,
+      signal: result.slot.signal
+    }
   }
 
   revokeCliLease(leaseId: string, reason: string): boolean {
@@ -664,16 +765,23 @@ export class ApiGatewayService extends BaseService implements Activatable {
   }
 
   revokeAllCliLeases(reason: string): number {
+    this.cliLifecycleGeneration += 1
     return this.cliLeaseRegistry.revokeAll(reason)
   }
 
   private async ensureCliListener(): Promise<string> {
+    if (this.cliStopping) {
+      throw new Error('CLI broker gateway is stopping')
+    }
     this.cliGateway ??= this.startCliGateway().catch((error: unknown) => {
       this.cliGateway = null
       throw error
     })
     await this.cliGateway
-    return this.cliOrigin!
+    if (this.cliStopping || !this.cliOrigin) {
+      throw new Error('CLI broker gateway stopped before listener became ready')
+    }
+    return this.cliOrigin
   }
 
   private async startCliGateway(): Promise<ApiGateway> {

@@ -10,6 +10,8 @@ import { application } from '@application'
 import { formatPrivateKey, hasProviderConfig, type StringKeys } from '@cherrystudio/ai-core/provider'
 import type { CherryInProviderSettings } from '@cherrystudio/ai-sdk-provider'
 import { providerService, type ResolvedProviderApiKey } from '@main/data/services/ProviderService'
+import { cliBrokerFetch } from '@main/features/apiGateway/cliBrokerFetch'
+import { getActiveCliBrokerTransport } from '@main/features/apiGateway/cliBrokerTransportContext'
 import { stripAuthLikeHeaders } from '@main/features/localAi/auth'
 import { resolveLocalAiProviderAuth } from '@main/features/localAi/providerAuth'
 import { createLocalAiFetch } from '@main/features/localAi/security/localAiFetch'
@@ -512,6 +514,48 @@ export async function resolveProviderAiSdkConfig(
         providerId: provider.id,
         timeouts: resolveEffectiveLocalAiTimeouts(provider.settings),
         grants: provider.settings.localAi.networkGrants ?? []
+      })
+    }
+  }
+  // R02/R03: enforce frozen claim identity & hardened cliBrokerFetch for every broker request.
+  const cliBrokerScope = getActiveCliBrokerTransport()
+  if (cliBrokerScope) {
+    if (provider.id !== cliBrokerScope.providerId) {
+      throw new Error(
+        `CLI broker provider drift rejected: expected "${cliBrokerScope.providerId}", got "${provider.id}"`
+      )
+    }
+    if (endpointType !== undefined && endpointType !== cliBrokerScope.endpointType) {
+      throw new Error(
+        `CLI broker endpoint drift rejected: expected "${cliBrokerScope.endpointType}", got "${endpointType}"`
+      )
+    }
+    const settingsBaseUrl =
+      'baseURL' in config.providerSettings && typeof config.providerSettings.baseURL === 'string'
+        ? config.providerSettings.baseURL
+        : undefined
+    const resolvedBaseUrl = settingsBaseUrl ?? (typeof config.endpoint === 'string' ? config.endpoint : undefined)
+    if (resolvedBaseUrl) {
+      const actualOrigin = new URL(resolvedBaseUrl).origin
+      if (actualOrigin !== cliBrokerScope.canonicalOrigin) {
+        throw new Error(
+          `CLI broker origin drift rejected: expected "${cliBrokerScope.canonicalOrigin}", got "${actualOrigin}"`
+        )
+      }
+    }
+    config.providerSettings.fetch = (input, init) => {
+      const url = typeof input === 'string' || input instanceof URL ? input : input.url
+      return cliBrokerFetch(url, init, {
+        providerId: cliBrokerScope.providerId,
+        canonicalOrigin: cliBrokerScope.canonicalOrigin,
+        timeouts: {
+          connectMs: 15_000,
+          firstByteMs: 120_000,
+          idleMs: 120_000,
+          totalMs: 10 * 60_000,
+          discoveryMs: 15_000
+        },
+        signal: cliBrokerScope.signal
       })
     }
   }

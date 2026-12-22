@@ -96,8 +96,25 @@ const buildCliV1Routes = () =>
             { method: request.method, pathname, body, requestBytes },
             request.signal
           )
-          const leaseSignal = gateway.getCliLeaseSignal?.(request.headers)
-          attachCliRequestContext(request, { release, signal: leaseSignal ?? request.signal })
+          const leaseSignal = release.signal ?? gateway.getCliLeaseSignal?.(request.headers) ?? request.signal
+          const claim = release.claim ?? gateway.getCliLeaseClaim?.(request.headers)
+          attachCliRequestContext(request, {
+            release,
+            signal: leaseSignal,
+            recordResponseBytes: release.recordResponseBytes,
+            ...(claim && {
+              transportScope: {
+                leaseId: claim.leaseId,
+                providerId: claim.providerId,
+                uniqueModelId: claim.uniqueModelId,
+                modelAddress: claim.modelAddress,
+                endpointType: claim.endpointType,
+                canonicalOrigin: claim.canonicalOrigin,
+                signal: AbortSignal.any([request.signal, leaseSignal]),
+                onResponseBytes: release.recordResponseBytes
+              }
+            })
+          })
           return undefined
         } catch (error) {
           const status = (error as { status?: number })?.status

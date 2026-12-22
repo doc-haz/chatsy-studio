@@ -125,6 +125,12 @@ export const GATEWAY_CAPABLE_CLI_TOOLS: ReadonlySet<CodeCli> = new Set([
   CodeCli.MINIMAX_CODE
 ])
 
+/**
+ * Security allowlist of CLI tools certified for the CHATSY Credential Broker UI & launches.
+ * Intentionally narrower than `GATEWAY_CAPABLE_CLI_TOOLS` (R07 / A-14).
+ */
+export const CERTIFIED_CLI_BROKER_TOOLS: ReadonlySet<CodeCli> = new Set([CodeCli.CLAUDE_CODE, CodeCli.OPENAI_CODEX])
+
 export enum TerminalApp {
   SYSTEM_DEFAULT = 'Terminal',
   ITERM2 = 'iTerm2',

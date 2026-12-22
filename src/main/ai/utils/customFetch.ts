@@ -1,6 +1,8 @@
 import type { FetchFunction } from '@ai-sdk/provider-utils'
 import { net, session } from 'electron'
 
+import { cliBrokerFetch } from '@main/features/apiGateway/cliBrokerFetch'
+import { getActiveCliBrokerTransport } from '@main/features/apiGateway/cliBrokerTransportContext'
 import { classifyErrorCategory } from '@shared/utils/errorCategory'
 
 /** A transport failure identified at Electron's provider network boundary. */
@@ -156,6 +158,35 @@ async function fetchFollowingRedirects(
  * call to this one.
  */
 export const customFetch: FetchFunction = (input: RequestInfo | URL, init?: RequestInit) => {
+  const cliBrokerScope = getActiveCliBrokerTransport()
+  if (cliBrokerScope) {
+    const url = typeof input === 'string' || input instanceof URL ? input : input.url
+    const baseInit: RequestInit | undefined =
+      input instanceof Request
+        ? {
+            method: init?.method ?? input.method,
+            headers: init?.headers ?? input.headers,
+            body: init?.body ?? undefined,
+            signal: init?.signal ?? input.signal
+          }
+        : init
+    return cliBrokerFetch(url, baseInit, {
+      providerId: cliBrokerScope.providerId,
+      canonicalOrigin: cliBrokerScope.canonicalOrigin,
+      timeouts: {
+        connectMs: 15_000,
+        firstByteMs: 120_000,
+        idleMs: 120_000,
+        totalMs: 10 * 60_000,
+        discoveryMs: 15_000
+      },
+      signal: cliBrokerScope.signal
+    })
+  }
+  return performCustomFetch(input, init)
+}
+
+const performCustomFetch: FetchFunction = (input: RequestInfo | URL, init?: RequestInit) => {
   // `net.fetch` accepts only `string | Request`; FetchFunction may hand us a URL.
   const target = input instanceof URL ? input.href : input
 

@@ -1,4 +1,4 @@
-import { CodeCli } from '@shared/types/codeCli'
+import { CERTIFIED_CLI_BROKER_TOOLS, CodeCli } from '@shared/types/codeCli'
 
 export interface CertifiedCliBrokerProfile {
   readonly cliTool: string
@@ -10,21 +10,22 @@ export interface CertifiedCliBrokerProfile {
 
 /**
  * Security allowlist of CLI tools certified to receive `csb-` Credential Broker leases.
- * Deliberately decoupled from `GATEWAY_CAPABLE_CLI_TOOLS` (12 entries).
+ * Deliberately decoupled from `GATEWAY_CAPABLE_CLI_TOOLS` (12 entries) and aligned with
+ * `CERTIFIED_CLI_BROKER_TOOLS` exposed to the UI.
  * `nativeBinaryVerified` stays `false` until real native binary testing passes in G2/G5.
  */
 export const CERTIFIED_BROKER_CLI_PROFILES: readonly CertifiedCliBrokerProfile[] = Object.freeze([
   Object.freeze({
     cliTool: CodeCli.CLAUDE_CODE,
     protocol: 'anthropic-messages',
-    precedenceCertified: true,
+    precedenceCertified: CERTIFIED_CLI_BROKER_TOOLS.has(CodeCli.CLAUDE_CODE),
     nativeBinaryVerified: false,
     allowedPaths: Object.freeze(['/v1/messages', '/v1/messages/count_tokens'])
   }),
   Object.freeze({
     cliTool: CodeCli.OPENAI_CODEX,
     protocol: 'openai-responses',
-    precedenceCertified: true,
+    precedenceCertified: CERTIFIED_CLI_BROKER_TOOLS.has(CodeCli.OPENAI_CODEX),
     nativeBinaryVerified: false,
     allowedPaths: Object.freeze(['/v1/responses'])
   })

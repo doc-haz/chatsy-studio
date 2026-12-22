@@ -348,6 +348,27 @@ describe('Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Bro
     })
 
     it('[A-01] admits a REAL issued csb- lease through real ApiGatewayService on the loopback cli listener', async () => {
+      vi.spyOn(providerService, 'getByProviderId').mockReturnValue({
+        id: 'deepseek',
+        name: 'DeepSeek',
+        isEnabled: true,
+        authType: 'api-key',
+        endpointConfigs: { 'anthropic-messages': { baseUrl: 'https://api.deepseek.com' } },
+        defaultChatEndpoint: 'anthropic-messages',
+        settings: {},
+        apiKeys: [{ id: 'k1', isEnabled: true }]
+      } as never)
+      vi.spyOn(modelService, 'list').mockReturnValue([
+        {
+          id: 'deepseek::deepseek-chat',
+          providerId: 'deepseek',
+          apiModelId: 'deepseek-chat',
+          name: 'DeepSeek Chat',
+          isEnabled: true,
+          capabilities: ['chat'],
+          endpointTypes: ['anthropic-messages']
+        } as never
+      ])
       const broker = requireRealCliBrokerService(gatewayService)
       const isCliSpy = vi.spyOn(broker, 'isCliBrokerRequest')
       const issued = await broker.issueCliLease(makeLeaseInput())
@@ -555,6 +576,27 @@ describe('Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Bro
       expect(s4OverQuota.ok, '4th request exceeds maxRequests=3').toBe(false)
 
       // Q4-B2: real ApiGatewayService + spy (no stub) covering ALL 5 inference routes.
+      vi.spyOn(providerService, 'getByProviderId').mockReturnValue({
+        id: 'deepseek',
+        name: 'DeepSeek',
+        isEnabled: true,
+        authType: 'api-key',
+        endpointConfigs: { 'anthropic-messages': { baseUrl: 'https://api.deepseek.com' } },
+        defaultChatEndpoint: 'anthropic-messages',
+        settings: {},
+        apiKeys: [{ id: 'k1', isEnabled: true }]
+      } as never)
+      vi.spyOn(modelService, 'list').mockReturnValue([
+        {
+          id: 'deepseek::deepseek-chat',
+          providerId: 'deepseek',
+          apiModelId: 'deepseek-chat',
+          name: 'DeepSeek Chat',
+          isEnabled: true,
+          capabilities: ['chat'],
+          endpointTypes: ['anthropic-messages']
+        } as never
+      ])
       const broker = requireRealCliBrokerService(gatewayService)
       const budgetSpy = vi.spyOn(broker, 'acquireCliLeaseBudget')
       const issued = await broker.issueCliLease(
@@ -603,13 +645,14 @@ describe('Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Bro
       upstreamOrigin: string,
       leaseOverrides: Partial<CliLeaseIssueInput> = {}
     ) {
-      const issued = await broker.issueCliLease(makeLeaseInput(leaseOverrides))
+      const modelAddress = leaseOverrides.modelAddress ?? 'deepseek:deepseek-chat'
+      const issued = await broker.issueCliLease(makeLeaseInput({ canonicalOrigin: upstreamOrigin, ...leaseOverrides }))
       const response = await withTimeout(
         fetch(`${issued.baseUrl}/v1/messages`, {
           method: 'POST',
           headers: { 'content-type': 'application/json', authorization: `Bearer ${issued.apiKey}` },
           body: JSON.stringify({
-            model: 'deepseek:deepseek-chat',
+            model: modelAddress,
             stream: true,
             max_tokens: 32,
             messages: [{ role: 'user', content: 'hi' }]
@@ -747,7 +790,9 @@ describe('Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Bro
         vi.spyOn(tokenStore, 'clear').mockResolvedValueOnce(undefined)
 
         const { issued, reader } = await openVerifiedActiveSse(broker, upstream.origin, {
-          providerId: OPENAI_CODEX_PROVIDER_ID
+          providerId: OPENAI_CODEX_PROVIDER_ID,
+          uniqueModelId: `${OPENAI_CODEX_PROVIDER_ID}::deepseek-chat`,
+          modelAddress: `${OPENAI_CODEX_PROVIDER_ID}:deepseek-chat`
         })
         expect(upstream.isOpen(), 'upstream must remain open before provider logout').toBe(true)
 
@@ -804,6 +849,27 @@ describe('Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Bro
 
   describe('A-06 runtime log/error redaction on post-auth failure with active real csb- lease', () => {
     it('[A-06] never leaks active csb- token or Vault sentinel when a real authenticated request errors post-guard', async () => {
+      vi.spyOn(providerService, 'getByProviderId').mockReturnValue({
+        id: 'deepseek',
+        name: 'DeepSeek',
+        isEnabled: true,
+        authType: 'api-key',
+        endpointConfigs: { 'anthropic-messages': { baseUrl: 'https://api.deepseek.com' } },
+        defaultChatEndpoint: 'anthropic-messages',
+        settings: {},
+        apiKeys: [{ id: 'k1', isEnabled: true }]
+      } as never)
+      vi.spyOn(modelService, 'list').mockReturnValue([
+        {
+          id: 'deepseek::deepseek-chat',
+          providerId: 'deepseek',
+          apiModelId: 'deepseek-chat',
+          name: 'DeepSeek Chat',
+          isEnabled: true,
+          capabilities: ['chat'],
+          endpointTypes: ['anthropic-messages']
+        } as never
+      ])
       const broker = requireRealCliBrokerService(gatewayService)
       const issued = await broker.issueCliLease(makeLeaseInput())
       mockMainLoggerService.error.mockClear()

@@ -1,3 +1,4 @@
+import type { ChildProcess } from 'node:child_process'
 import path from 'node:path'
 
 import { parse as parseJsonc } from 'jsonc-parser'
@@ -26,12 +27,10 @@ import {
 } from '@shared/cliConfig'
 import { parseUniqueModelId, type UniqueModelId } from '@shared/data/types/model'
 import { CodeCli } from '@shared/types/codeCli'
-import { formatGatewayModelId, GROK_SESSION_SUMMARY_PATH } from '@shared/utils/apiGateway'
+import { formatGatewayModelId } from '@shared/utils/apiGateway'
 import { isGatewayRoutableModel } from '@shared/utils/model'
 import { isAgentOnlyProvider } from '@shared/utils/provider'
 
-const GATEWAY_PATHS = ['/v1/chat/completions', '/v1/responses', '/v1/messages']
-const GROK_SUMMARY_PATH = `/v1${GROK_SESSION_SUMMARY_PATH}/chat/completions`
 export const CODEX_PROVIDER = 'cherry-studio'
 const CODEX_KEY_VARIABLE = 'CHERRY_STUDIO_API_KEY'
 // Blanked so the user's own settings cannot route a bound launch to another provider or add its headers.
@@ -62,6 +61,8 @@ export interface LaunchModelBinding {
   files: Partial<Record<CliConfigTarget, string>>
   /** Claude Code flag settings; they outrank the user's settings files. */
   settingsEnv?: Record<string, string>
+  /** Attaches the spawned managed child process so exit immediately revokes the lease (R06). */
+  attachChildProcess?(child: Pick<ChildProcess, 'pid' | 'once' | 'off' | 'exitCode' | 'signalCode'>): void
   dispose(): Promise<void>
 }
 
@@ -298,8 +299,8 @@ export async function bindLaunchModel(
       : config.presetId === 'codex'
         ? CodeCli.OPENAI_CODEX
         : (config.presetId ?? ''))
-  assertCertifiedBrokerCliProfile(cliTool)
-  const allowedPaths = config.presetId === 'grok-build' ? [...GATEWAY_PATHS, GROK_SUMMARY_PATH] : GATEWAY_PATHS
+  const profile = assertCertifiedBrokerCliProfile(cliTool)
+  const allowedPaths = [...profile.allowedPaths]
   const gateway = application.get('ApiGatewayService')
   if (typeof gateway.issueCliLease !== 'function') {
     throw new Error('CHATSY Credential Broker is unavailable (fail-closed)')
@@ -320,7 +321,14 @@ export async function bindLaunchModel(
       maxRequestBytes: 8 * 1024 * 1024,
       maxResponseBytes: 32 * 1024 * 1024
     }
-  })) as { baseUrl: string; apiKey: string; dispose?: () => void; revoke?: (reason: string) => void }
+  })) as {
+    leaseId?: string
+    baseUrl: string
+    apiKey: string
+    dispose?: () => void
+    revoke?: (reason: string) => void
+    attachChildProcess?: (child: Pick<ChildProcess, 'pid' | 'once' | 'off' | 'exitCode' | 'signalCode'>) => void
+  }
   if (!lease || typeof lease.apiKey !== 'string' || !lease.apiKey.startsWith(CLI_BROKER_TOKEN_PREFIX)) {
     lease?.revoke?.('invalid-issued-token')
     lease?.dispose?.()
@@ -345,6 +353,13 @@ export async function bindLaunchModel(
       ...applied,
       model: address,
       ...(model.contextWindow && { contextWindow: model.contextWindow }),
+      attachChildProcess(child) {
+        if (typeof lease.attachChildProcess === 'function') {
+          lease.attachChildProcess(child)
+        } else if (lease.leaseId && typeof gateway.attachChildProcessToCliLease === 'function') {
+          gateway.attachChildProcessToCliLease(lease.leaseId, child)
+        }
+      },
       async dispose() {
         releaseLease()
         await applied.dispose()

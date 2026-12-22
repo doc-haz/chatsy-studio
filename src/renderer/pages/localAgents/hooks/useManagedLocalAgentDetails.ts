@@ -11,7 +11,7 @@ import { loggerService } from '@renderer/services/LoggerService'
 import { toast } from '@renderer/services/toast'
 import { getProviderDisplayName, getProviderDisplayNameById } from '@renderer/utils/naming'
 import { isManagedCherryCloudModel } from '@shared/data/presets/cherryai'
-import { CodeCli, GATEWAY_CAPABLE_CLI_TOOLS, isApiGatewayProviderId } from '@shared/types/codeCli'
+import { CERTIFIED_CLI_BROKER_TOOLS, CodeCli, isApiGatewayProviderId } from '@shared/types/codeCli'
 
 import { useConfigMetadata } from './useConfigMetadata'
 import { useConfigPanelController } from './useConfigPanelController'
@@ -47,7 +47,7 @@ export function useManagedLocalAgentDetails(selectedCliTool: CodeCli.OPENCLAW | 
     isGatewayModelsLoading
   } = useConfigMetadata(selectedCliTool, providers, isProvidersLoading)
 
-  const showGatewayCard = GATEWAY_CAPABLE_CLI_TOOLS.has(selectedCliTool) && !!apiGatewayBundle
+  const showGatewayCard = CERTIFIED_CLI_BROKER_TOOLS.has(selectedCliTool) && !!apiGatewayBundle
   const prependedProviders = useMemo(
     () => (showGatewayCard && apiGatewayBundle ? [apiGatewayBundle.provider] : []),
     [showGatewayCard, apiGatewayBundle]

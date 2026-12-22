@@ -1,3 +1,4 @@
+import type { ChildProcess } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 
 import type { ModelInfo, Options } from '@anthropic-ai/claude-agent-sdk'
@@ -116,7 +117,10 @@ export class LocalClaudeConnection extends ClaudeSdkConnection<LocalRuntimeConne
     return this.permissionModeSource ? selectedPermissionMode(this.localSessionInfo.mode) : undefined
   }
   private browserLease?: LocalAgentBrowserLease
-  private modelBinding?: { dispose(): Promise<void> }
+  private modelBinding?: {
+    attachChildProcess?(child: Pick<ChildProcess, 'pid' | 'once' | 'off' | 'exitCode' | 'signalCode'>): void
+    dispose(): Promise<void>
+  }
   private readonly sessionAllowedTools = new Set<string>()
   private unattendedDenial = false
   private permissionModeSource?: 'native' | 'selection'
@@ -259,8 +263,28 @@ export class LocalClaudeConnection extends ClaudeSdkConnection<LocalRuntimeConne
     this.promptSuggestionsEnabled = promptSuggestions
     const taskRunResult = agentTaskRunService.isRunSession(sessionId)
     this.taskRunResult = taskRunResult
+    const rawSpawn = createSpawnClaudeCodeProcess(this.processDiagnostics)
+    const boundSpawn: typeof rawSpawn = (spawnOptions) => {
+      let spawned: ReturnType<typeof rawSpawn>
+      try {
+        spawned = rawSpawn(spawnOptions)
+      } catch (error) {
+        void this.releaseModelBinding()
+        throw error
+      }
+      // R06: bind the spawned managed child process directly to the lease lifecycle.
+      const attachable = spawned as unknown as Pick<ChildProcess, 'pid' | 'once' | 'off' | 'exitCode' | 'signalCode'>
+      if (this.modelBinding?.attachChildProcess && typeof attachable.once === 'function') {
+        this.modelBinding.attachChildProcess(attachable)
+      } else if (typeof attachable.once === 'function') {
+        attachable.once('exit', () => {
+          void this.releaseModelBinding()
+        })
+      }
+      return spawned
+    }
     const options: Options = {
-      ...localClaudeOptions(launch, this.abortController, createSpawnClaudeCodeProcess(this.processDiagnostics)),
+      ...localClaudeOptions(launch, this.abortController, boundSpawn),
       model,
       promptSuggestions,
       settingSources: headless ? [] : ['user', 'project', 'local'],

@@ -1,6 +1,7 @@
 import { Elysia } from 'elysia'
 
-import { takeCliRequestContext } from '../cliRequestContext'
+import { runWithCliBrokerTransport } from '../cliBrokerTransportContext'
+import { enforceCliResponseByteLimit, takeCliRequestContext } from '../cliRequestContext'
 import { DOC_DESCRIPTIONS, DOC_TAGS } from '../openapiDocs'
 import { processMessage } from '../proxyStream'
 import { ResponsesBodySchema } from './schemas'
@@ -16,18 +17,21 @@ import { ResponsesBodySchema } from './schemas'
  */
 export const responsesRoutes = new Elysia({ prefix: '/responses' }).post(
   '/',
-  ({ body, request }) => {
+  async ({ body, request }) => {
     const cliCtx = takeCliRequestContext(request)
-    return processMessage(
-      {
-        params: body,
-        inputFormat: 'openai-responses',
-        outputFormat: 'openai-responses',
-        signal: cliCtx.signal,
-        requestHeaders: request.headers
-      },
-      cliCtx.release
+    const response = await runWithCliBrokerTransport(cliCtx.transportScope, () =>
+      processMessage(
+        {
+          params: body,
+          inputFormat: 'openai-responses',
+          outputFormat: 'openai-responses',
+          signal: cliCtx.signal,
+          requestHeaders: request.headers
+        },
+        cliCtx.recordResponseBytes ? undefined : cliCtx.release
+      )
     )
+    return enforceCliResponseByteLimit(response, cliCtx.recordResponseBytes, cliCtx.release)
   },
   {
     body: ResponsesBodySchema,

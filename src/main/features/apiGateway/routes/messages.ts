@@ -4,7 +4,8 @@ import { Elysia } from 'elysia'
 import { application } from '@application'
 import { CHERRY_FAST_MODE_HEADER } from '@main/ai/constants'
 
-import { takeCliRequestContext } from '../cliRequestContext'
+import { runWithCliBrokerTransport } from '../cliBrokerTransportContext'
+import { enforceCliResponseByteLimit, takeCliRequestContext } from '../cliRequestContext'
 import { DOC_DESCRIPTIONS, DOC_TAGS } from '../openapiDocs'
 import { processMessage } from '../proxyStream'
 import { estimateAnthropicRequestTokens } from '../tokens/estimateAnthropicRequestTokens'
@@ -37,17 +38,20 @@ export const messagesRoutes = new Elysia({ prefix: '/messages' })
         (gateway.getAgentSessionId(request.headers)
           ? await gateway.acquireInternalRequestBudget(request.headers, request.signal)
           : undefined)
-      return processMessage(
-        {
-          params: body,
-          inputFormat: 'anthropic',
-          outputFormat: 'anthropic',
-          fastMode: isInternalRequest && headers[CHERRY_FAST_MODE_HEADER.toLowerCase()] === 'true',
-          signal: cliCtx.signal,
-          requestHeaders: request.headers
-        },
-        release
+      const response = await runWithCliBrokerTransport(cliCtx.transportScope, () =>
+        processMessage(
+          {
+            params: body,
+            inputFormat: 'anthropic',
+            outputFormat: 'anthropic',
+            fastMode: isInternalRequest && headers[CHERRY_FAST_MODE_HEADER.toLowerCase()] === 'true',
+            signal: cliCtx.signal,
+            requestHeaders: request.headers
+          },
+          cliCtx.recordResponseBytes ? undefined : release
+        )
       )
+      return enforceCliResponseByteLimit(response, cliCtx.recordResponseBytes, release)
     },
     {
       body: MessagesBodySchema,
@@ -68,10 +72,8 @@ export const messagesRoutes = new Elysia({ prefix: '/messages' })
           : undefined)
       try {
         return {
-          input_tokens: await estimateAnthropicRequestTokens(
-            body as unknown as MessageCreateParams,
-            cliCtx.signal,
-            isInternalRequest
+          input_tokens: await runWithCliBrokerTransport(cliCtx.transportScope, () =>
+            estimateAnthropicRequestTokens(body as unknown as MessageCreateParams, cliCtx.signal, isInternalRequest)
           )
         }
       } finally {

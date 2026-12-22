@@ -3,7 +3,8 @@ import * as z from 'zod'
 
 import { GROK_SESSION_SUMMARY_PATH } from '@shared/utils/apiGateway'
 
-import { takeCliRequestContext } from '../cliRequestContext'
+import { runWithCliBrokerTransport } from '../cliBrokerTransportContext'
+import { enforceCliResponseByteLimit, takeCliRequestContext } from '../cliRequestContext'
 import { processMessage } from '../proxyStream'
 import { ChatCompletionBodySchema } from './schemas'
 
@@ -11,19 +12,22 @@ const titleChoice = z.object({ type: z.literal('function'), function: z.object({
 
 export const grokBuildRoutes = new Elysia({ prefix: GROK_SESSION_SUMMARY_PATH }).post(
   '/chat/completions',
-  ({ body, request }) => {
+  async ({ body, request }) => {
     const cliCtx = takeCliRequestContext(request)
-    return processMessage(
-      {
-        params: body,
-        inputFormat: 'openai',
-        outputFormat: 'openai',
-        signal: cliCtx.signal,
-        requestHeaders: request.headers,
-        defaultReasoningEffort: titleChoice.safeParse(body.tool_choice).success ? 'none' : undefined
-      },
-      cliCtx.release
+    const response = await runWithCliBrokerTransport(cliCtx.transportScope, () =>
+      processMessage(
+        {
+          params: body,
+          inputFormat: 'openai',
+          outputFormat: 'openai',
+          signal: cliCtx.signal,
+          requestHeaders: request.headers,
+          defaultReasoningEffort: titleChoice.safeParse(body.tool_choice).success ? 'none' : undefined
+        },
+        cliCtx.recordResponseBytes ? undefined : cliCtx.release
+      )
     )
+    return enforceCliResponseByteLimit(response, cliCtx.recordResponseBytes, cliCtx.release)
   },
   { body: ChatCompletionBodySchema, detail: { hide: true } }
 )

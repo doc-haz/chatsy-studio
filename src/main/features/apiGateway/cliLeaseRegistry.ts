@@ -94,6 +94,7 @@ export type CliLeaseDecision =
 
 export interface CliLeaseSlotHandle {
   readonly release: (responseBytes?: number) => void
+  readonly recordResponseBytes: (bytes: number) => boolean
   readonly signal: AbortSignal
 }
 
@@ -104,6 +105,7 @@ export interface CliLeaseHandle {
   readonly claim: CliLeaseClaim
   readonly signal: AbortSignal
   readonly revoke: (reason: string) => void
+  readonly attachChildProcess: (child: Pick<ChildProcess, 'pid' | 'once' | 'off' | 'exitCode' | 'signalCode'>) => void
 }
 
 interface StoredLeaseRecord {
@@ -117,6 +119,7 @@ interface StoredLeaseRecord {
   requestsUsed: number
   activeConcurrent: number
   responseBytesUsed: number
+  expiryTimer?: ReturnType<typeof setTimeout>
   cleanupChildListener?: () => void
 }
 
@@ -239,18 +242,15 @@ export class CliLeaseRegistry {
       responseBytesUsed: 0
     }
 
+    // R08: active TTL expiration timer aborts in-flight streams even with zero new requests.
+    const expiryTimer = setTimeout(() => {
+      this.refreshExpiry(record)
+    }, effectiveTtl)
+    expiryTimer.unref?.()
+    record.expiryTimer = expiryTimer
+
     if (input.childProcess) {
-      const child = input.childProcess
-      const onExit = () => {
-        this.revokeRecord(record, 'child-process-exited')
-      }
-      child.once('exit', onExit)
-      record.cleanupChildListener = () => {
-        child.off('exit', onExit)
-      }
-      if (child.exitCode !== null || child.signalCode !== null) {
-        this.revokeRecord(record, 'child-process-already-exited')
-      }
+      this.attachChildToRecord(record, input.childProcess)
     }
 
     this.byHash.set(tokenHashHex, record)
@@ -264,8 +264,40 @@ export class CliLeaseRegistry {
       signal: record.abortController.signal,
       revoke: (reason: string) => {
         this.revokeRecord(record, reason)
+      },
+      attachChildProcess: (child: Pick<ChildProcess, 'pid' | 'once' | 'off' | 'exitCode' | 'signalCode'>) => {
+        this.attachChildToRecord(record, child)
       }
     })
+  }
+
+  private attachChildToRecord(
+    record: StoredLeaseRecord,
+    child: Pick<ChildProcess, 'pid' | 'once' | 'off' | 'exitCode' | 'signalCode'>
+  ): void {
+    record.cleanupChildListener?.()
+    if (record.status !== 'active') return
+    if (child.exitCode !== null || child.signalCode !== null) {
+      this.revokeRecord(record, 'child-process-already-exited')
+      return
+    }
+    const onExit = () => {
+      this.revokeRecord(record, 'child-process-exited')
+    }
+    child.once('exit', onExit)
+    record.cleanupChildListener = () => {
+      child.off('exit', onExit)
+    }
+  }
+
+  attachChildProcess(
+    leaseId: string,
+    child: Pick<ChildProcess, 'pid' | 'once' | 'off' | 'exitCode' | 'signalCode'>
+  ): boolean {
+    const record = this.byId.get(leaseId)
+    if (!record) return false
+    this.attachChildToRecord(record, child)
+    return record.status === 'active'
   }
 
   private lookupByToken(token: string): StoredLeaseRecord | undefined {
@@ -280,12 +312,20 @@ export class CliLeaseRegistry {
     return matched
   }
 
+  private clearRecordTimers(record: StoredLeaseRecord): void {
+    if (record.expiryTimer !== undefined) {
+      clearTimeout(record.expiryTimer)
+      record.expiryTimer = undefined
+    }
+    record.cleanupChildListener?.()
+    record.cleanupChildListener = undefined
+  }
+
   private refreshExpiry(record: StoredLeaseRecord): void {
     if (record.status === 'active' && this.now() >= record.claim.expiresAt) {
       record.status = 'expired'
       record.revokeReason = 'ttl-expired'
-      record.cleanupChildListener?.()
-      record.cleanupChildListener = undefined
+      this.clearRecordTimers(record)
       if (!record.abortController.signal.aborted) {
         record.abortController.abort(new Error('CLI lease expired'))
       }
@@ -296,8 +336,7 @@ export class CliLeaseRegistry {
     if (record.status === 'revoked') return false
     record.status = 'revoked'
     record.revokeReason = reason
-    record.cleanupChildListener?.()
-    record.cleanupChildListener = undefined
+    this.clearRecordTimers(record)
     if (!record.abortController.signal.aborted) {
       record.abortController.abort(new Error(`CLI lease revoked: ${reason}`))
     }
@@ -373,6 +412,15 @@ export class CliLeaseRegistry {
       ok: true,
       slot: {
         signal: record.abortController.signal,
+        recordResponseBytes: (bytes: number) => {
+          if (bytes <= 0) return true
+          record.responseBytesUsed += bytes
+          if (record.responseBytesUsed > record.claim.limits.maxResponseBytes) {
+            this.revokeRecord(record, 'response-bytes-limit-exceeded')
+            return false
+          }
+          return true
+        },
         release: (responseBytes = 0) => {
           if (released) return
           released = true

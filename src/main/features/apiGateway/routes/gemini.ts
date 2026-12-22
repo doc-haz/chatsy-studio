@@ -5,7 +5,8 @@ import { application } from '@application'
 import { normalizeAntigravityModelPath } from '@cherrystudio/agent-runtime-antigravity-acp/terminal'
 import { isReservedGeminiGatewayModelId, stripGeminiGatewayModelSuffix } from '@shared/utils/apiGateway'
 
-import { attachCliRequestContext, takeCliRequestContext } from '../cliRequestContext'
+import { runWithCliBrokerTransport } from '../cliBrokerTransportContext'
+import { attachCliRequestContext, enforceCliResponseByteLimit, takeCliRequestContext } from '../cliRequestContext'
 import { googleEnvelope } from '../errors'
 import { allowsKeylessModelRequest } from '../lanGuard'
 import { authorizeApiRequest, authorizeCredentialScope, type GatewaySurface } from '../middleware/auth'
@@ -87,8 +88,25 @@ export const createGeminiRoutes = (surface: GatewaySurface) =>
               { method: request.method, pathname, body, requestBytes },
               request.signal
             )
-            const leaseSignal = gateway.getCliLeaseSignal?.(request.headers)
-            attachCliRequestContext(request, { release, signal: leaseSignal ?? request.signal })
+            const leaseSignal = release.signal ?? gateway.getCliLeaseSignal?.(request.headers) ?? request.signal
+            const claim = release.claim ?? gateway.getCliLeaseClaim?.(request.headers)
+            attachCliRequestContext(request, {
+              release,
+              signal: leaseSignal,
+              recordResponseBytes: release.recordResponseBytes,
+              ...(claim && {
+                transportScope: {
+                  leaseId: claim.leaseId,
+                  providerId: claim.providerId,
+                  uniqueModelId: claim.uniqueModelId,
+                  modelAddress: claim.modelAddress,
+                  endpointType: claim.endpointType,
+                  canonicalOrigin: claim.canonicalOrigin,
+                  signal: AbortSignal.any([request.signal, leaseSignal]),
+                  onResponseBytes: release.recordResponseBytes
+                }
+              })
+            })
           } catch (error) {
             const status = (error as { status?: number })?.status
             const httpStatus = status === 429 || status === 401 ? status : 403
@@ -132,18 +150,21 @@ export const createGeminiRoutes = (surface: GatewaySurface) =>
         }
 
         const cliCtx = takeCliRequestContext(request)
-        return processMessage(
-          {
-            params: body,
-            modelString: model,
-            streaming: method === 'streamGenerateContent',
-            inputFormat: 'gemini',
-            outputFormat: 'gemini',
-            signal: cliCtx.signal,
-            requestHeaders: request.headers
-          },
-          cliCtx.release
+        const response = await runWithCliBrokerTransport(cliCtx.transportScope, () =>
+          processMessage(
+            {
+              params: body,
+              modelString: model,
+              streaming: method === 'streamGenerateContent',
+              inputFormat: 'gemini',
+              outputFormat: 'gemini',
+              signal: cliCtx.signal,
+              requestHeaders: request.headers
+            },
+            cliCtx.recordResponseBytes ? undefined : cliCtx.release
+          )
         )
+        return enforceCliResponseByteLimit(response, cliCtx.recordResponseBytes, cliCtx.release)
       },
       {
         body: GeminiGenerateContentBodySchema,
