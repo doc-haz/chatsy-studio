@@ -44,6 +44,7 @@
     "chatsy:artifacts:check": "node scripts/chatsy/check-chatsy-artifacts.mjs",
     "chatsy:branding:check": "node scripts/chatsy/generate-branding-assets.mjs --check",
     "chatsy:branding:generate": "node scripts/chatsy/generate-branding-assets.mjs",
+    "chatsy:hygiene:check": "node scripts/chatsy/check-release-hygiene.mjs",
     "chatsy:i18n:check": "node scripts/chatsy/check-es-mx-i18n.mjs",
     "chatsy:portable:build": "node scripts/chatsy/check-version-consistency.mjs && pnpm build && node scripts/chatsy/build-portable-zip.mjs",
     "chatsy:providers:check": "node scripts/chatsy/check-providers.mjs",

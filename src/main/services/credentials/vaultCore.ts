@@ -56,6 +56,13 @@ export interface AeadPayload {
   readonly data: string
 }
 
+export interface VaultTrustStateV1 {
+  readonly version: 1
+  readonly token: string
+  /** Persisted strict-portable policy: blocks persistent host authorizations. */
+  readonly strictMode?: boolean
+}
+
 export interface VaultFileV1 {
   readonly version: typeof VAULT_FILE_VERSION
   readonly cipher: typeof VAULT_CIPHER
@@ -64,6 +71,13 @@ export interface VaultFileV1 {
   readonly createdAt: string
   readonly updatedAt: string
   readonly generation: number
+  /**
+   * Optional host-trust binding token (v0.3.2+). It is not a secret: it only
+   * invalidates previous trusted-device authorizations when the vault is
+   * rotated (manual lock, password change or global revocation). Older vault
+   * files without it remain valid and are upgraded lazily.
+   */
+  readonly trust?: VaultTrustStateV1
 }
 
 export interface SealedValueV1 extends AeadPayload {
@@ -77,6 +91,13 @@ export type VaultErrorCode =
   | 'VAULT_MALFORMED_FILE'
   | 'VAULT_MALFORMED_SECRET'
   | 'VAULT_WEAK_PASSWORD'
+  | 'TRUSTED_DEVICE_UNAVAILABLE'
+  | 'TRUSTED_DEVICE_INVALID'
+  | 'TRUSTED_DEVICE_CORRUPT'
+  | 'TRUSTED_DEVICE_PERSISTENCE_FAILED'
+  | 'TRUSTED_DEVICE_STORE_UNREADABLE'
+  | 'TRUSTED_DEVICE_CLOCK_INCONSISTENT'
+  | 'TRUSTED_DEVICE_STRICT_MODE'
 
 export class CredentialVaultError extends Error {
   constructor(
@@ -140,11 +161,27 @@ function decryptAead(key: Buffer, payload: AeadPayload, aad: string): Buffer {
 }
 
 const SCRYPT_MAX_MEMORY_BYTES = 64 * 1024 * 1024
+const BASE64_PATTERN = /^[A-Za-z0-9+/]+={0,2}$/
 
 function isValidScryptSalt(value: unknown): value is string {
-  if (typeof value !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(value)) return false
+  if (typeof value !== 'string' || !BASE64_PATTERN.test(value)) return false
   const decoded = Buffer.from(value, 'base64')
   return decoded.length >= 16 && decoded.length <= 64
+}
+
+export function createVaultTrustToken(): VaultTrustStateV1 {
+  return {
+    version: 1,
+    token: randomBytes(32).toString('base64')
+  }
+}
+
+export function isValidVaultTrustState(value: unknown): value is VaultTrustStateV1 {
+  if (!value || typeof value !== 'object') return false
+  const state = value as Partial<VaultTrustStateV1>
+  if (state.version !== 1 || typeof state.token !== 'string' || !BASE64_PATTERN.test(state.token)) return false
+  if (state.strictMode !== undefined && typeof state.strictMode !== 'boolean') return false
+  return Buffer.from(state.token, 'base64').length === 32
 }
 
 function isValidScryptParams(kdf: unknown): kdf is ScryptParams {
@@ -188,6 +225,7 @@ export function isValidVaultFile(value: unknown): value is VaultFileV1 {
   ) {
     return false
   }
+  if (file.trust !== undefined && !isValidVaultTrustState(file.trust)) return false
   return typeof file.createdAt === 'string' && typeof file.updatedAt === 'string' && Number.isInteger(file.generation)
 }
 
@@ -212,7 +250,8 @@ export function createVaultFile(password: string, now: Date = new Date()): { fil
         wrappedKey,
         createdAt: timestamp,
         updatedAt: timestamp,
-        generation: 1
+        generation: 1,
+        trust: createVaultTrustToken()
       },
       dek
     }
@@ -266,7 +305,14 @@ export function rewrapVaultFile(
       kdf,
       wrappedKey: encryptAead(kek, dek, VAULT_AAD_WRAP),
       updatedAt: now.toISOString(),
-      generation: file.generation + 1
+      generation: file.generation + 1,
+      // A master-password change invalidates every previous trusted-device
+      // authorization (new wrappedKey/salt and rotated trust token) while
+      // preserving an explicit strict-portable policy.
+      trust: {
+        ...createVaultTrustToken(),
+        ...(file.trust?.strictMode ? { strictMode: true } : {})
+      }
     }
   } finally {
     kek.fill(0)
