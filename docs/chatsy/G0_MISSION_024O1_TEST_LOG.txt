@@ -1,0 +1,93 @@
+# G0 024-O1 - archived red-run result (2026-12-21, Windows, synthetic data)
+# Candidate: 3f1b6cbd9934ffdd325a225f2feaed182c432f7f (mission024n-diesel-code-cli-boundary)
+# Command: node_modules/.bin/vitest.cmd run --project main <5 G0 test files> --maxWorkers=1 --reporter=json
+# Summary: 26 failed, 5 passed, 31 total
+
+FAILED [B-01] rejects retired routes through the real IpcRouter before touching provider or file services
+       file: src/main/ipc/handlers/__tests__/g0Mission024o1RetiredSurface.test.ts
+       first failure: AssertionError: code_cli.read_config must not execute a live handler: expected true to be false // Object.is equality
+FAILED [B-01] removes read_config, write_config and apply_model_config from schemas and handlers
+       file: src/main/ipc/handlers/__tests__/g0Mission024o1RetiredSurface.test.ts
+       first failure: AssertionError: expected { liveSchemaRoutes: [ …(3) ], …(2) } to deeply equal { liveSchemaRoutes: [], …(2) }
+FAILED [B-02] rejects every legacy injection arm at the code_cli.run schema
+       file: src/main/ipc/handlers/__tests__/g0Mission024o1RetiredSurface.test.ts
+       first failure: AssertionError: {"cliTool":"claude-code","directory":"<repo>","mode":"normal","providerId":"deepseek","model":"deepseek-chat"}: expected true to be false // Object.is equality
+FAILED [B-02] rejects legacy launches before the service or terminal and never falls back to own-login
+       file: src/main/ipc/handlers/__tests__/g0Mission024o1RetiredSurface.test.ts
+       first failure: AssertionError: legacy code_cli.run payload must not reach a handler: expected true to be false // Object.is equality
+FAILED [B-03] leaves legacy CLI sync, gateway and terminal APIs unreachable without any gateway lease
+       file: src/main/services/cliHost/__tests__/g0Mission024o1SecretBoundary.test.ts
+       first failure: AssertionError: openclaw.sync_config must be retired or fail closed: expected true to be false // Object.is equality
+FAILED [B-03] never returns the sentinel or an opaque CLI reference over read_config
+       file: src/main/services/cliHost/__tests__/g0Mission024o1SecretBoundary.test.ts
+       first failure: AssertionError: expected true to be false // Object.is equality
+FAILED [B-03] never writes the Vault sentinel through apply_model_config or raw write_config
+       file: src/main/services/cliHost/__tests__/g0Mission024o1SecretBoundary.test.ts
+       first failure: AssertionError: expected true to be false // Object.is equality
+FAILED [B-04] rejects gateway-backed CLI runs, syncs and launches before touching services
+       file: src/main/services/cliHost/__tests__/g0Mission024o1SecretBoundary.test.ts
+       first failure: AssertionError: code_cli.run accepted a gateway-backed CLI input: expected true to be false // Object.is equality
+FAILED [B-04] removes createScopedCredential from external CLI launch and service paths
+       file: src/main/services/cliHost/__tests__/g0Mission024o1SecretBoundary.test.ts
+       first failure: AssertionError: external CLI flows must not request scoped gateway leases: expected [ { …(3) }, { …(3) }, { …(3) }, …(1) ] to deeply equal []
+FAILED [B-05] rejects renderer-supplied API keys, env credentials and fake authenticated state
+       file: src/main/services/localRuntime/__tests__/g0Mission024o1NativeAuth.test.ts
+       first failure: AssertionError: {"requestId":"00000000-0000-4000-8000-000000000011","methodId":"claude-console","config":{"presetId":"claude","enabled":false,"args":[],"env":{"ANTHROPIC_API_KEY":"sk-024N-SENTINEL-7f3c9a2e1b6d"}}}: expected true to be false // Object.is equality
+PASSED [B-05] runs a native simulated binary with no CHATSY credential in argv/env
+       file: src/main/services/localRuntime/__tests__/g0Mission024o1NativeAuth.test.ts
+PASSED [B-06] does not expose a CHATSY provider credential to a manual terminal launch
+       file: src/main/services/localRuntime/__tests__/g0Mission024o1NativeAuth.test.ts
+FAILED [B-06] rejects Cherry model and gateway configuration for Hermes, OpenClaw, DSH, Junie and Factory
+       file: src/main/services/localRuntime/__tests__/g0Mission024o1NativeAuth.test.ts
+       first failure: AssertionError: code_cli.apply_model_config must not configure a Cherry model for a non-native CLI: expected { success: true } to match object { success: false }
+FAILED [B-07] removes exactly managed entries while preserving user settings, comments and native validity
+       file: src/main/services/cliHost/__tests__/g0Mission024o1Migration.test.ts
+       first failure: AssertionError: WP3 main-owned migration module is not implemented: src\main\services\cliHost\retireManagedCliCredentials.ts: expected false to be true // Object.is equality
+FAILED [B-08] leaves valid files and no truncated output when one write fails
+       file: src/main/services/cliHost/__tests__/g0Mission024o1Migration.test.ts
+       first failure: AssertionError: WP3 main-owned migration module is not implemented: src\main\services\cliHost\retireManagedCliCredentials.ts: expected false to be true // Object.is equality
+FAILED [B-08] marks invalid, duplicate, partial and symlinked configurations for manual cleanup without rewriting
+       file: src/main/services/cliHost/__tests__/g0Mission024o1Migration.test.ts
+       first failure: AssertionError: WP3 main-owned migration module is not implemented: src\main\services\cliHost\retireManagedCliCredentials.ts: expected false to be true // Object.is equality
+FAILED [B-09] is a no-op on the second run and preserves unrelated preferences
+       file: src/main/services/cliHost/__tests__/g0Mission024o1Migration.test.ts
+       first failure: AssertionError: WP3 main-owned migration module is not implemented: src\main\services\cliHost\retireManagedCliCredentials.ts: expected false to be true // Object.is equality
+FAILED [B-10] does not leave a feature flag or hidden handler re-enabling CLI secret routes
+       file: src/main/ipc/handlers/__tests__/g0Mission024o1RetiredSurface.test.ts
+       first failure: AssertionError: expected [ { …(3) }, { …(3) }, { …(3) } ] to deeply equal []
+FAILED [B-10] keeps retired routes out of the live IPC registry and production renderer/preload
+       file: src/main/ipc/handlers/__tests__/g0Mission024o1RetiredSurface.test.ts
+       first failure: AssertionError: expected [ 'code_cli.read_config', …(2) ] to deeply equal []
+FAILED [B-11] leaves bindLaunchModel, DSH projection and OpenClaw sync unreachable from IPC handlers
+       file: src/main/services/cliHost/__tests__/g0Mission024o1SecretBoundary.test.ts
+       first failure: AssertionError: expected [ { …(3) }, { …(3) }, { …(3) }, …(17) ] to deeply equal []
+FAILED [B-11] removes direct provider key sync routes and gateway model selection from IPC
+       file: src/main/services/cliHost/__tests__/g0Mission024o1SecretBoundary.test.ts
+       first failure: AssertionError: expected { liveRoutes: [ …(6) ], …(1) } to deeply equal { liveRoutes: [], liveHandlers: [] }
+FAILED [B-12] never sends a CHATSY Vault credential to a project redirect endpoint
+       file: src/main/services/localRuntime/__tests__/g0Mission024o1NativeAuth.test.ts
+       first failure: AssertionError: expected '[{"url":"/v1/messages","headers":{"co…' not to contain 'sk-024N-SENTINEL-7f3c9a2e1b6d'
+FAILED [B-13] never leaks legacy keys into logs, temp, backups or preferences and records rotation notice
+       file: src/main/services/cliHost/__tests__/g0Mission024o1Migration.test.ts
+       first failure: AssertionError: WP3 main-owned migration module is not implemented: src\main\services\cliHost\retireManagedCliCredentials.ts: expected false to be true // Object.is equality
+FAILED [B-14] serializes migration, keeps launches off half-migrated state and never serves credentials
+       file: src/main/services/cliHost/__tests__/g0Mission024o1Migration.test.ts
+       first failure: AssertionError: WP3 main-owned migration module is not implemented: src\main\services\cliHost\retireManagedCliCredentials.ts: expected false to be true // Object.is equality
+PASSED [B-15] keeps native terminal and local-agent account surfaces available
+       file: src/main/services/cliHost/__tests__/g0Mission024o1RegressionBaseline.test.ts
+PASSED [B-15] preserves public API Gateway IPC and preference surfaces for non-CLI consumers
+       file: src/main/services/cliHost/__tests__/g0Mission024o1RegressionBaseline.test.ts
+PASSED [B-16] launches the native fixture with temp-only paths, no admin/listener and no insecure TLS env
+       file: src/main/services/localRuntime/__tests__/g0Mission024o1NativeAuth.test.ts
+FAILED [B-17] rejects renderer-supplied env keys, secrets and malformed URLs in local native auth
+       file: src/main/ipc/handlers/__tests__/g0Mission024o1RetiredSurface.test.ts
+       first failure: AssertionError: {"requestId":"00000000-0000-4000-8000-000000000001","methodId":"claude-console","config":{"presetId":"claude","enabled":false,"args":[],"env":{"ANTHROPIC_API_KEY":"sk-024N-SENTINEL-7f3c9a2e1b6d"}}}: expected true to be false // Object.is equality
+FAILED [B-17] rejects retired IPC fuzz payloads with stable generic errors and no secret/path leaks
+       file: src/main/ipc/handlers/__tests__/g0Mission024o1RetiredSurface.test.ts
+       first failure: AssertionError: code_cli.write_config accepted a legacy fuzz payload: expected true to be false // Object.is equality
+FAILED [B-18] removes CLI gateway constants and legacy hydration test coverage
+       file: src/main/services/cliHost/__tests__/g0Mission024o1SecretBoundary.test.ts
+       first failure: AssertionError: expected [ { …(3) }, { …(3) }, { …(3) }, …(45) ] to deeply equal []
+FAILED [B-18] removes retired hydration modules, exports and live production imports
+       file: src/main/services/cliHost/__tests__/g0Mission024o1SecretBoundary.test.ts
+       first failure: AssertionError: expected [ …(5) ] to deeply equal []
