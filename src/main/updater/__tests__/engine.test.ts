@@ -12,7 +12,6 @@ import { getUpdaterPaths, transactionStagingDir } from '../paths'
 import { writeUpdaterState } from '../state'
 import {
   TEST_BASE_URL,
-  TEST_KEY_ID,
   createTestRelease,
   packageFiles,
   sha256Hex,
@@ -69,7 +68,10 @@ function makeClient(fixture: TestReleaseFixture, override?: (url: string, init: 
 function configFor(fixture: TestReleaseFixture): UpdaterFeedConfig {
   return {
     baseUrl: TEST_BASE_URL,
-    publicKeys: { [TEST_KEY_ID]: fixture.keys.publicKeyPem },
+    publicKeys: { [fixture.keyId]: fixture.keys.publicKeyPem },
+    keyRoles: fixture.keyRoles,
+    rootKeys: fixture.rootAuthority.rootKeys,
+    rootThreshold: fixture.rootAuthority.rootThreshold,
     revokedKeyIds: new Set<string>()
   }
 }
@@ -143,7 +145,10 @@ describe('PortableUpdaterEngine end-to-end state machine', () => {
     const install = await engine.installUpdate()
     expect(install.started).toBe(true)
     expect(prepareHelperBundle).toHaveBeenCalledWith(root, transaction!.transactionId, {
-      publicKeys: { [TEST_KEY_ID]: fixture.keys.publicKeyPem },
+      publicKeys: { [fixture.keyId]: fixture.keys.publicKeyPem },
+      keyRoles: fixture.keyRoles,
+      rootKeys: fixture.rootAuthority.rootKeys,
+      rootThreshold: fixture.rootAuthority.rootThreshold,
       revokedKeyIds: []
     })
     expect(readTransaction(root)?.phase).toBe('awaiting-restart')
@@ -151,7 +156,18 @@ describe('PortableUpdaterEngine end-to-end state machine', () => {
     expect(states).toContain('checking')
     expect(states).toContain('downloading')
     const authorityDir = path.join(transactionStagingDir(root, transaction!.transactionId), 'authority')
-    for (const name of ['descriptor.json', 'descriptor.sig.json', 'manifest.json', 'manifest.sig.json']) {
+    for (const name of [
+      'root-policy.json',
+      'root-policy.json.sig.json',
+      'descriptor.json',
+      'descriptor.sig.json',
+      'manifest.json',
+      'manifest.sig.json',
+      'artifact.sig.json',
+      'checksums.sig.json',
+      'installed-release.json',
+      'installed-release.json.sig.json'
+    ]) {
       expect(fs.existsSync(path.join(authorityDir, name))).toBe(true)
     }
   })

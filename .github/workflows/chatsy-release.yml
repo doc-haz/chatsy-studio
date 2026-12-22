@@ -53,6 +53,16 @@ on:
         required: false
         default: ""
         type: string
+      descriptor_sequence:
+        description: "Monotonic integer sequence for chatsy-channel-<channel>.json (v2 TUF-lite)."
+        required: true
+        default: "1"
+        type: string
+      descriptor_ttl_days:
+        description: "Descriptor expiration TTL in days (30 stable, 14 beta, 7 dev)."
+        required: false
+        default: "30"
+        type: string
 
 permissions:
   contents: read
@@ -163,8 +173,10 @@ jobs:
           }
           if (channel === 'stable') {
             if (prerelease) errors.push('Stable channel requires a version without pre-release suffix.')
-            if (process.env.SIGNING_ENABLED !== 'true') errors.push('Stable channel blocked: Authenticode signing A-02 is not enabled (CHATSY_SIGNING_ENABLED != true).')
-            if (process.env.STABLE_READY !== 'true') errors.push('Stable channel blocked: v1.0.0 gates have not been approved (CHATSY_STABLE_RELEASE_READY != true).')
+            if (process.env.STABLE_READY !== 'true') errors.push('Stable channel blocked: v1.0.0/G7 gates have not been approved (CHATSY_STABLE_RELEASE_READY != true).')
+            // Zero-cost policy (MISSION 024-D / A-02): commercial Authenticode is not mandatory
+            // when the owner approves compiled policy ed25519-only-stable-v1. Signing remains optional
+            // for SignPath Foundation OSS ($0) if configured via CHATSY_SIGNING_ENABLED=true.
           } else if (channel === 'beta') {
             if (!/-(beta|rc)\.[0-9]+$/.test(version)) errors.push('Beta channel requires a version ending in -beta.N or -rc.N.')
           } else if (channel === 'dev') {
@@ -297,6 +309,28 @@ jobs:
             ls -l "$file"
           done
 
+      - name: Record normative critical files metadata (ZCU-10)
+        shell: bash
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs')
+          const path = require('node:path')
+          const crypto = require('node:crypto')
+          const base = '.portable-build/win-unpacked'
+          const files = ['CHATSY STUDIO.exe', 'resources/app.asar', 'chatsy-portable.json', 'SHA256SUMS.txt']
+          const criticalFiles = files.map((rel) => {
+            const full = path.join(base, ...rel.split('/'))
+            const bytes = fs.readFileSync(full)
+            return {
+              path: rel,
+              sha256: crypto.createHash('sha256').update(bytes).digest('hex'),
+              size: bytes.length
+            }
+          })
+          fs.writeFileSync('dist/critical-files.json', `${JSON.stringify(criticalFiles, null, 2)}\n`, 'utf8')
+          fs.copyFileSync(path.join(base, 'SHA256SUMS.txt'), 'dist/SHA256SUMS.txt')
+          NODE
+
       - name: Upload Windows release build artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -305,6 +339,8 @@ jobs:
             dist/CHATSY-STUDIO-${{ needs.preflight.outputs.version }}-win-x64-portable.zip
             dist/SHA256SUMS-${{ needs.preflight.outputs.version }}.txt
             dist/SHA512SUMS-${{ needs.preflight.outputs.version }}.txt
+            dist/SHA256SUMS.txt
+            dist/critical-files.json
           if-no-files-found: error
           retention-days: 7
 
@@ -350,7 +386,7 @@ jobs:
           sha256sum -c "SHA256SUMS-${VERSION}.txt"
           sha512sum -c "SHA512SUMS-${VERSION}.txt"
 
-      - name: Generate draft update manifest
+      - name: Generate v2 update manifest, channel descriptor and Ed25519 detached signatures
         shell: bash
         env:
           VERSION: ${{ needs.preflight.outputs.version }}
@@ -360,7 +396,16 @@ jobs:
           SIGNED: ${{ needs.build-windows.outputs.signed }}
           REQUIRES_DATA_BACKUP: ${{ inputs.requires_data_backup }}
           DOWNLOAD_BASE_URL_INPUT: ${{ inputs.download_base_url }}
+          DESCRIPTOR_SEQUENCE: ${{ inputs.descriptor_sequence }}
+          DESCRIPTOR_TTL_DAYS: ${{ inputs.descriptor_ttl_days }}
+          MANIFEST_KEY_ID: ${{ vars.CHATSY_MANIFEST_KEY_ID }}
+          MANIFEST_SIGNING_KEY_PEM_BASE64: ${{ secrets.CHATSY_MANIFEST_SIGNING_KEY_PEM_BASE64 }}
         run: |
+          set -euo pipefail
+          if [[ -z "$MANIFEST_KEY_ID" || -z "$MANIFEST_SIGNING_KEY_PEM_BASE64" ]]; then
+            echo "::error::CHATSY_MANIFEST_KEY_ID and CHATSY_MANIFEST_SIGNING_KEY_PEM_BASE64 are required"
+            exit 1
+          fi
           node <<'NODE'
           const fs = require('node:fs')
           const path = require('node:path')
@@ -376,26 +421,62 @@ jobs:
             })
           }
 
+          function signDetached(fileBytes, fileName, privateKey, keyId) {
+            const signature = crypto.sign(null, fileBytes, privateKey).toString('base64')
+            const sha256 = crypto.createHash('sha256').update(fileBytes).digest('hex')
+            return Buffer.from(
+              `${JSON.stringify({ schemaVersion: 1, algorithm: 'ed25519', keyId, file: fileName, sha256, signature }, null, 2)}\n`,
+              'utf8'
+            )
+          }
+
           async function main() {
             const version = process.env.VERSION
             const channel = process.env.CHANNEL
             const signed = process.env.SIGNED === 'true'
             const requiresDataBackup = process.env.REQUIRES_DATA_BACKUP === 'true'
             const tag = process.env.RELEASE_TAG
+            const keyId = process.env.MANIFEST_KEY_ID
+            const sequence = Number(process.env.DESCRIPTOR_SEQUENCE || '1')
+            const ttlDays = Number(process.env.DESCRIPTOR_TTL_DAYS || (channel === 'stable' ? '30' : channel === 'beta' ? '14' : '7'))
+            if (!Number.isSafeInteger(sequence) || sequence <= 0) throw new Error('descriptor_sequence must be a positive integer')
+            if (!Number.isFinite(ttlDays) || ttlDays <= 0 || ttlDays > 90) throw new Error('descriptor_ttl_days must be between 1 and 90')
             let downloadBase = (process.env.DOWNLOAD_BASE_URL_INPUT || '').trim()
             if (!downloadBase) downloadBase = `https://github.com/${process.env.REPOSITORY}/releases/download/${tag}`
             downloadBase = downloadBase.replace(/\/+$/, '')
+
+            const privateKey = crypto.createPrivateKey(Buffer.from(process.env.MANIFEST_SIGNING_KEY_PEM_BASE64, 'base64').toString('utf8'))
+            if (privateKey.asymmetricKeyType !== 'ed25519') throw new Error('Release signing key must be Ed25519')
+            const publicKey = crypto.createPublicKey(fs.readFileSync('docs/release/chatsy-release-public-key.pem', 'utf8'))
+
             const zipName = `CHATSY-STUDIO-${version}-win-x64-portable.zip`
             const zipPath = path.join('release-assets', zipName)
             if (!fs.existsSync(zipPath)) throw new Error(`Missing ZIP: ${zipPath}`)
+            const zipBytes = fs.readFileSync(zipPath)
+            const zipSigName = `${zipName}.sig.json`
+            const zipSigBytes = signDetached(zipBytes, zipName, privateKey, keyId)
+            fs.writeFileSync(path.join('release-assets', zipSigName), zipSigBytes)
+
+            const criticalFiles = JSON.parse(fs.readFileSync(path.join('release-assets', 'critical-files.json'), 'utf8'))
+            const checksumsBytes = fs.readFileSync(path.join('release-assets', 'SHA256SUMS.txt'))
+            const checksumsSigBytes = signDetached(checksumsBytes, 'SHA256SUMS.txt', privateKey, keyId)
+            fs.writeFileSync(path.join('release-assets', 'SHA256SUMS.txt.sig.json'), checksumsSigBytes)
+
+            const now = new Date()
+            const expires = new Date(now.getTime() + ttlDays * 24 * 60 * 60 * 1000)
+            const manifestFile = `chatsy-update-manifest-${version}.json`
             const manifest = {
-              schemaVersion: 1,
+              schemaVersion: 2,
               product: 'CHATSY STUDIO',
               channel,
               version,
-              releasedAt: new Date().toISOString(),
+              releasedAt: now.toISOString(),
               requiresDataBackup,
               notesUrl: `https://github.com/${process.env.REPOSITORY}/releases/tag/${tag}`,
+              criticalFiles,
+              checksumsSignatureUrl: `${downloadBase}/SHA256SUMS.txt.sig.json`,
+              installedReleaseUrl: `${downloadBase}/installed-release.json`,
+              installedReleaseSignatureUrl: `${downloadBase}/installed-release.json.sig.json`,
               assets: [
                 {
                   platform: 'windows',
@@ -406,15 +487,57 @@ jobs:
                   size: fs.statSync(zipPath).size,
                   sha256: await hashFile(zipPath, 'sha256'),
                   sha512: await hashFile(zipPath, 'sha512'),
-                  signature: signed
-                    ? { type: 'authenticode', status: 'valid' }
-                    : { type: 'none', status: 'unsigned' }
+                  signature: {
+                    type: 'ed25519-artifact',
+                    status: 'valid',
+                    authenticodeStatus: signed ? 'valid' : 'unsigned',
+                    artifactSignatureUrl: `${downloadBase}/${zipSigName}`,
+                    keyId
+                  }
                 }
               ]
             }
-            const outPath = path.join('release-assets', `chatsy-update-manifest-${version}.json`)
-            fs.writeFileSync(outPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8')
-            console.log(`Wrote ${outPath}`)
+            const manifestPath = path.join('release-assets', manifestFile)
+            const manifestBytes = Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`, 'utf8')
+            fs.writeFileSync(manifestPath, manifestBytes)
+            const manifestSigBytes = signDetached(manifestBytes, manifestFile, privateKey, keyId)
+            fs.writeFileSync(path.join('release-assets', `${manifestFile}.sig.json`), manifestSigBytes)
+
+            const descriptorFile = `chatsy-channel-${channel}.json`
+            const descriptor = {
+              schemaVersion: 2,
+              product: 'CHATSY STUDIO',
+              channel,
+              sequence,
+              publishedAt: now.toISOString(),
+              expires: expires.toISOString(),
+              latestVersion: version,
+              releaseTag: tag,
+              manifestFile,
+              manifestSha256: crypto.createHash('sha256').update(manifestBytes).digest('hex'),
+              manifestUrl: `${downloadBase}/${manifestFile}`,
+              manifestSignatureUrl: `${downloadBase}/${manifestFile}.sig.json`,
+              minimumUpdaterVersion: version
+            }
+            const descriptorPath = path.join('release-assets', descriptorFile)
+            const descriptorBytes = Buffer.from(`${JSON.stringify(descriptor, null, 2)}\n`, 'utf8')
+            fs.writeFileSync(descriptorPath, descriptorBytes)
+            const descriptorSigBytes = signDetached(descriptorBytes, descriptorFile, privateKey, keyId)
+            fs.writeFileSync(path.join('release-assets', `${descriptorFile}.sig.json`), descriptorSigBytes)
+
+            // Verify every generated signature against the repo public key.
+            for (const [label, data, sigRaw] of [
+              [zipName, zipBytes, zipSigBytes],
+              ['SHA256SUMS.txt', checksumsBytes, checksumsSigBytes],
+              [manifestFile, manifestBytes, manifestSigBytes],
+              [descriptorFile, descriptorBytes, descriptorSigBytes]
+            ]) {
+              const envObj = JSON.parse(sigRaw.toString('utf8'))
+              if (!crypto.verify(null, data, publicKey, Buffer.from(envObj.signature, 'base64'))) {
+                throw new Error(`Detached Ed25519 signature verification failed for ${label}`)
+              }
+            }
+            console.log(`Signed and verified v2 descriptor, manifest and ZIP (${channel} seq=${sequence}, keyId=${keyId})`)
           }
 
           main().catch((error) => {
@@ -423,46 +546,30 @@ jobs:
           })
           NODE
 
-      - name: Sign update manifest with Ed25519 and verify against pinned public key
-        shell: bash
-        env:
-          VERSION: ${{ needs.preflight.outputs.version }}
-          MANIFEST_KEY_ID: ${{ vars.CHATSY_MANIFEST_KEY_ID }}
-          MANIFEST_SIGNING_KEY_PEM_BASE64: ${{ secrets.CHATSY_MANIFEST_SIGNING_KEY_PEM_BASE64 }}
-        run: |
-          set -euo pipefail
-          if [[ -z "$MANIFEST_KEY_ID" || -z "$MANIFEST_SIGNING_KEY_PEM_BASE64" ]]; then
-            echo "::error::CHATSY_MANIFEST_KEY_ID and CHATSY_MANIFEST_SIGNING_KEY_PEM_BASE64 are required"
-            exit 1
-          fi
-          export VERSION MANIFEST_KEY_ID MANIFEST_SIGNING_KEY_PEM_BASE64
-          node <<'NODE'
-          const fs = require('node:fs')
-          const path = require('node:path')
-          const crypto = require('node:crypto')
-          const version = process.env.VERSION
-          const manifestPath = path.join('release-assets', `chatsy-update-manifest-${version}.json`)
-          const manifestBytes = fs.readFileSync(manifestPath)
-          const privateKey = crypto.createPrivateKey(Buffer.from(process.env.MANIFEST_SIGNING_KEY_PEM_BASE64, 'base64').toString('utf8'))
-          if (privateKey.asymmetricKeyType !== 'ed25519') throw new Error('Manifest signing key must be Ed25519')
-          const signature = crypto.sign(null, manifestBytes, privateKey).toString('base64')
-          const sha256 = crypto.createHash('sha256').update(manifestBytes).digest('hex')
-          const signatureObject = {
-            schemaVersion: 1,
-            algorithm: 'ed25519',
-            keyId: process.env.MANIFEST_KEY_ID,
-            file: path.basename(manifestPath),
-            sha256,
-            signature
-          }
-          const signaturePath = path.join('release-assets', `${path.basename(manifestPath)}.sig.json`)
-          fs.writeFileSync(signaturePath, `${JSON.stringify(signatureObject, null, 2)}\n`, 'utf8')
-          const publicKey = crypto.createPublicKey(fs.readFileSync('docs/release/chatsy-release-public-key.pem', 'utf8'))
-          if (!crypto.verify(null, manifestBytes, publicKey, Buffer.from(signature, 'base64'))) {
-            throw new Error('Manifest signature does not verify against docs/release/chatsy-release-public-key.pem')
-          }
-          console.log(`Signed and verified ${path.basename(signaturePath)} (keyId=${process.env.MANIFEST_KEY_ID})`)
-          NODE
+          # Produce and self-verify installed-release.json + .sig.json, materialize
+          # non-circular updater-bootstrap/, and build the single self-contained
+          # CHATSY-STUDIO-${VERSION}-win-x64-distribution.zip (G24-01 / F24-01).
+          # Requires owner-provisioned 2-of-3 root policy and pinned root keys
+          # before workflow activation.
+          rm -rf extracted-layer1
+          mkdir -p extracted-layer1
+          unzip -q "release-assets/CHATSY-STUDIO-${VERSION}-win-x64-portable.zip" -d extracted-layer1
+          node scripts/chatsy/produce-release-anchor.mjs \
+            --version "$VERSION" \
+            --channel "$CHANNEL" \
+            --zip "release-assets/CHATSY-STUDIO-${VERSION}-win-x64-portable.zip" \
+            --manifest "release-assets/chatsy-update-manifest-${VERSION}.json" \
+            --manifest-sig "release-assets/chatsy-update-manifest-${VERSION}.json.sig.json" \
+            --checksums-sig "release-assets/SHA256SUMS.txt.sig.json" \
+            --unpacked "extracted-layer1" \
+            --root-policy "docs/release/root-policy.json" \
+            --root-policy-sig "docs/release/root-policy.json.sig.json" \
+            --root-keys "docs/release/chatsy-root-keys.json" \
+            --key-id "$MANIFEST_KEY_ID" \
+            --out-dir "release-assets" \
+            --bootstrap-dir "release-assets/updater-bootstrap" \
+            --distribution-zip "release-assets/CHATSY-STUDIO-${VERSION}-win-x64-distribution.zip"
+          rm -rf extracted-layer1
 
       - name: Verify manifest, signature metadata and checksum consistency
         shell: bash
@@ -495,15 +602,71 @@ jobs:
           }
           if (!/^https:\/\//.test(asset.url || '')) throw new Error('Manifest asset URL must be HTTPS')
           if (asset.sha256 !== sha256 || asset.sha512 !== sha512) throw new Error('Manifest hashes do not match checksum files')
-          const expectedSigStatus = process.env.SIGNED === 'true' ? 'valid' : 'unsigned'
-          if (asset.signature?.status !== expectedSigStatus) throw new Error('Manifest signature status does not match build signing state')
+          const expectedAuthStatus = process.env.SIGNED === 'true' ? 'valid' : 'unsigned'
+          if (asset.signature?.type !== 'ed25519-artifact' || asset.signature?.status !== 'valid') {
+            throw new Error('Manifest v2 Windows asset must carry verified ed25519-artifact signature')
+          }
+          if (asset.signature?.authenticodeStatus !== expectedAuthStatus) {
+            throw new Error('Manifest authenticodeStatus does not match build signing state')
+          }
           if (sig.algorithm !== 'ed25519' || sig.keyId !== process.env.MANIFEST_KEY_ID || sig.file !== `chatsy-update-manifest-${version}.json`) {
             throw new Error('Detached signature metadata is invalid')
           }
           if (sig.sha256 !== crypto.createHash('sha256').update(manifestBytes).digest('hex')) {
             throw new Error('Detached signature sha256 does not match manifest bytes')
           }
-          console.log('Manifest, checksums and signature metadata are consistent')
+          const anchorPath = 'release-assets/installed-release.json'
+          const anchorSigPath = 'release-assets/installed-release.json.sig.json'
+          if (!fs.existsSync(anchorPath) || !fs.existsSync(anchorSigPath)) {
+            throw new Error('Missing installed-release.json or installed-release.json.sig.json')
+          }
+          const anchor = JSON.parse(fs.readFileSync(anchorPath, 'utf8'))
+          if (anchor.version !== version || anchor.channel !== process.env.CHANNEL || anchor.artifactSha256 !== sha256) {
+            throw new Error('installed-release.json does not bind to the verified Layer 1 release ZIP')
+          }
+          if (anchor.manifestSha256 !== crypto.createHash('sha256').update(manifestBytes).digest('hex')) {
+            throw new Error('installed-release.json manifestSha256 does not match manifest bytes')
+          }
+          for (const entry of [
+            'root-policy.json',
+            'root-policy.json.sig.json',
+            'installed-release.json',
+            'installed-release.json.sig.json',
+            `chatsy-update-manifest-${version}.json`,
+            `chatsy-update-manifest-${version}.json.sig.json`,
+            'SHA256SUMS.txt.sig.json'
+          ]) {
+            if (!fs.existsSync(`release-assets/updater-bootstrap/${entry}`)) {
+              throw new Error(`Missing updater-bootstrap artifact: ${entry}`)
+            }
+          }
+          const distZip = `release-assets/CHATSY-STUDIO-${version}-win-x64-distribution.zip`
+          const distSha256File = `release-assets/SHA256SUMS-distribution-${version}.txt`
+          const distSha512File = `release-assets/SHA512SUMS-distribution-${version}.txt`
+          if (!fs.existsSync(distZip) || !fs.existsSync(distSha256File) || !fs.existsSync(distSha512File)) {
+            throw new Error('Missing self-contained Layer 3 distribution ZIP or its external checksum files')
+          }
+          const distExpected256 = fs.readFileSync(distSha256File, 'utf8').trim().split(/\s+/)[0]
+          const distExpected512 = fs.readFileSync(distSha512File, 'utf8').trim().split(/\s+/)[0]
+          const hashStream = (filePath, algorithm) =>
+            new Promise((resolve, reject) => {
+              const hash = crypto.createHash(algorithm)
+              const stream = fs.createReadStream(filePath)
+              stream.on('data', (chunk) => hash.update(chunk))
+              stream.on('end', () => resolve(hash.digest('hex')))
+              stream.on('error', reject)
+            })
+          Promise.all([hashStream(distZip, 'sha256'), hashStream(distZip, 'sha512')])
+            .then(([actual256, actual512]) => {
+              if (actual256 !== distExpected256 || actual512 !== distExpected512) {
+                throw new Error('Layer 3 distribution ZIP hashes do not match external checksum files')
+              }
+              console.log('Manifest, anchor, updater-bootstrap, Layer 1/3 ZIPs, checksums and signature metadata are consistent')
+            })
+            .catch((error) => {
+              console.error(error)
+              process.exit(1)
+            })
           NODE
 
       - name: Prepare release notes
@@ -536,8 +699,11 @@ jobs:
             '',
             '## Release assets',
             '',
-            `- \`CHATSY-STUDIO-${version}-win-x64-portable.zip\``,
+            `- \`CHATSY-STUDIO-${version}-win-x64-distribution.zip\` (self-contained portable distribution including \`updater-bootstrap/\`)`,
+            `- \`SHA256SUMS-distribution-${version}.txt\` / \`SHA512SUMS-distribution-${version}.txt\``,
+            `- \`CHATSY-STUDIO-${version}-win-x64-portable.zip\` (Layer 1 app payload verified by \`installed-release.json\`)`,
             `- \`SHA256SUMS-${version}.txt\` / \`SHA512SUMS-${version}.txt\``,
+            `- \`installed-release.json\` + \`installed-release.json.sig.json\``,
             `- \`chatsy-update-manifest-${version}.json\` + \`chatsy-update-manifest-${version}.json.sig.json\` (Ed25519, keyId \`${keyId}\`; draft contract for the future Native Updater — **not consumed by the app today**)`,
             '',
             '## Integrity / Nota de integridad',
@@ -571,7 +737,12 @@ jobs:
           if [[ "$CHANNEL" != "stable" ]]; then
             args+=(--prerelease)
           fi
-          gh release create "$RELEASE_TAG" release-assets/* "${args[@]}"
+          mapfile -t release_files < <(find release-assets -maxdepth 1 -type f | sort)
+          if [[ "${#release_files[@]}" -eq 0 ]]; then
+            echo "::error::No release files found in release-assets"
+            exit 1
+          fi
+          gh release create "$RELEASE_TAG" "${release_files[@]}" "${args[@]}"
           echo "Draft release created; final publication is manual by the owner."
 
       - name: Write workflow summary

@@ -2,6 +2,8 @@ import { app, dialog } from 'electron'
 
 import { loggerService } from '@logger'
 import { PORTABLE_PATHS } from '@main/core/paths/constants'
+import { isNativeUpdaterRuntimeEnabled } from '@main/updater/config'
+import { enrollFromLocalBootstrap, hasLocalBootstrapBundle } from '@main/updater/enrollment'
 import {
   cleanupCommittedArtifacts,
   completeUpdaterHealthCheck,
@@ -9,7 +11,8 @@ import {
   pendingHealthTransactionId
 } from '@main/updater/health'
 import { spawnUpdaterHelperDetached } from '@main/updater/helper'
-import { confirmHealthyInstallation } from '@main/updater/state'
+import { confirmHealthyInstallation, readUpdaterState } from '@main/updater/state'
+import { CHATSY_APP_UPDATES_ENABLED } from '@shared/utils/constants'
 
 const logger = loggerService.withContext('UpdaterPrebootGate')
 let pendingHealthTransaction: string | null = null
@@ -100,6 +103,28 @@ export async function completeUpdaterStartupHealth(): Promise<void> {
         action: confirmation.action,
         reason: confirmation.reason
       })
+    } else if (
+      isNativeUpdaterRuntimeEnabled(CHATSY_APP_UPDATES_ENABLED) &&
+      hasLocalBootstrapBundle(PORTABLE_PATHS.root)
+    ) {
+      const stateRead = readUpdaterState(PORTABLE_PATHS.root)
+      if (stateRead.status === 'ok' && stateRead.state.lastHealthyRelease === null) {
+        try {
+          const enrolled = enrollFromLocalBootstrap({
+            root: PORTABLE_PATHS.root,
+            currentVersion: app.getVersion()
+          })
+          logger.info('Native Updater initial bootstrap enrolled', {
+            version: enrolled.version,
+            channel: enrolled.channel,
+            rootVersion: enrolled.rootVersion
+          })
+        } catch (error) {
+          logger.warn('Native Updater bootstrap enrollment rejected; updates stay fail-closed', {
+            message: error instanceof Error ? error.message : String(error)
+          })
+        }
+      }
     }
   } catch (error) {
     logger.error('Failed to reconcile Native Updater healthy state', error as Error)

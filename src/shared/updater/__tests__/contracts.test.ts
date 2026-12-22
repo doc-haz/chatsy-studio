@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
 import { createTestRelease } from '../../../main/updater/__tests__/fixtures'
-import { channelDescriptorSchema, signatureEnvelopeSchema, updateManifestSchema } from '../contracts'
+import {
+  channelDescriptorSchema,
+  channelDescriptorV2Schema,
+  rootPolicySchema,
+  signatureEnvelopeSchema,
+  updateManifestSchema,
+  updateManifestV2Schema
+} from '../contracts'
 
 function validManifest(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   const version = (overrides.version as string | undefined) ?? '0.3.0'
@@ -139,9 +146,14 @@ describe('channel descriptor and signature envelope', () => {
     expect(signatureEnvelopeSchema.safeParse({ ...valid, extra: true }).success).toBe(false)
   })
 
-  it('builds fixtures that satisfy both schemas', () => {
-    const fixture = createTestRelease({ version: '0.3.0', channel: 'stable' })
-    expect(updateManifestSchema.safeParse(JSON.parse(fixture.manifestBytes.toString('utf8'))).success).toBe(true)
-    expect(channelDescriptorSchema.safeParse(JSON.parse(fixture.descriptorBytes.toString('utf8'))).success).toBe(true)
+  it('builds fixtures that satisfy v2 + root schemas (and v1 when requested for downgrade tests)', () => {
+    const v2 = createTestRelease({ version: '0.3.0', channel: 'stable' })
+    expect(updateManifestV2Schema.safeParse(JSON.parse(v2.manifestBytes.toString('utf8'))).success).toBe(true)
+    expect(channelDescriptorV2Schema.safeParse(JSON.parse(v2.descriptorBytes.toString('utf8'))).success).toBe(true)
+    expect(rootPolicySchema.safeParse(JSON.parse(v2.rootPolicyBytes.toString('utf8'))).success).toBe(true)
+
+    const v1 = createTestRelease({ version: '0.3.0', channel: 'stable', schemaVersion: 1 })
+    expect(updateManifestSchema.safeParse(JSON.parse(v1.manifestBytes.toString('utf8'))).success).toBe(true)
+    expect(channelDescriptorSchema.safeParse(JSON.parse(v1.descriptorBytes.toString('utf8'))).success).toBe(true)
   })
 })
