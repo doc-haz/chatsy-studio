@@ -200,24 +200,50 @@ function findForbiddenExportKey(value: unknown): string | null {
   return null
 }
 
-export const TasteExportEnvelopeV1Schema = z
+const TasteSealedPayloadSchema = z.strictObject({
+  v: z.literal(1),
+  iv: z.string().min(1),
+  tag: z.string().min(1),
+  data: z.string().min(1)
+})
+
+export const TasteExportPayloadV1Schema = z
   .strictObject({
-    format: z.literal('chatsy-taste'),
-    version: z.literal(TASTE_CONTRACT_VERSION),
     exportedAt: z.iso.datetime(),
-    spaceId: z.string().min(1),
-    payload: z.strictObject({
-      preferences: z.array(TastePreferenceRecordV1Schema),
-      history: z.array(TasteHistoryEntryV1Schema),
-      conflicts: z.array(TasteConflictV1Schema),
-      revocations: z.array(TasteRevocationV1Schema)
-    })
+    preferences: z.array(TastePreferenceRecordV1Schema),
+    history: z.array(TasteHistoryEntryV1Schema),
+    conflicts: z.array(TasteConflictV1Schema),
+    revocations: z.array(TasteRevocationV1Schema)
   })
-  .superRefine((envelope, context) => {
-    const forbidden = findForbiddenExportKey(envelope)
+  .superRefine((payload, context) => {
+    const forbidden = findForbiddenExportKey(payload)
     if (forbidden) {
       context.addIssue({ code: 'custom', message: `forbidden export key: ${forbidden}` })
     }
   })
 
-export type TasteExportEnvelopeV1 = z.infer<typeof TasteExportEnvelopeV1Schema>
+export type TasteExportPayloadV1 = z.infer<typeof TasteExportPayloadV1Schema>
+
+export const TasteTransferKdfSchema = z.strictObject({
+  algorithm: z.literal('scrypt'),
+  version: z.literal(1),
+  n: z.number().int().positive(),
+  r: z.number().int().positive(),
+  p: z.number().int().positive(),
+  keylen: z.number().int().positive(),
+  salt: z.string().min(1)
+})
+
+export const TastePortableEnvelopeV1Schema = z.strictObject({
+  format: z.literal('chatsy-taste-portable'),
+  version: z.literal(2),
+  spaceId: z.string().min(1),
+  keyEpoch: z.number().int().positive(),
+  objectId: z.string().min(1),
+  tskFingerprint: z.string().min(1),
+  kdf: TasteTransferKdfSchema,
+  keybox: TasteSealedPayloadSchema,
+  sealed: TasteSealedPayloadSchema
+})
+
+export type TastePortableEnvelopeV1 = z.infer<typeof TastePortableEnvelopeV1Schema>
