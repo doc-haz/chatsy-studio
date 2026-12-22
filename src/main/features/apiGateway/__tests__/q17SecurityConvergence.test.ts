@@ -7,10 +7,11 @@ import { MockApplicationUtils } from '@test-mocks/main/application'
 import { MockMainPreferenceServiceExport } from '@test-mocks/main/PreferenceService'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-const fsHooks = vi.hoisted(() => ({ failWriteSync: false }))
+const fsHooks = vi.hoisted(() => ({ failWriteSync: false, writeSyncCalls: 0 }))
 vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof fs>()
   const patchedWriteSync = (...args: unknown[]) => {
+    fsHooks.writeSyncCalls += 1
     if (fsHooks.failWriteSync) {
       throw Object.assign(new Error('EIO: injected rollback writeSync failure'), { code: 'EIO' })
     }
@@ -52,6 +53,7 @@ function sha256(filePath: string): string {
 
 afterEach(() => {
   fsHooks.failWriteSync = false
+  fsHooks.writeSyncCalls = 0
   vi.restoreAllMocks()
   MockApplicationUtils.resetServices()
   while (tempDirs.length > 0) {
@@ -355,6 +357,7 @@ describe('Q1 024-Q17 — final security convergence (NOVA Q16-N2 blockers)', () 
           return realRename(oldPath, newPath)
         })
         fsHooks.failWriteSync = true
+        fsHooks.writeSyncCalls = 0
 
         let beforeRenameCount = 0
         await expect(
@@ -369,8 +372,11 @@ describe('Q1 024-Q17 — final security convergence (NOVA Q16-N2 blockers)', () 
         ).rejects.toThrow('forced-second-failure')
         fsHooks.failWriteSync = false
 
-        // Critical B-08-N12 invariant: f1 must NEVER be truncated to 0 bytes, and no rollback tmp may remain.
+        // Critical B-08-N12 invariant: NO in-place writeSync fallback may run, f1 is never truncated
+        // or partially overwritten, and no rollback tmp may remain.
+        expect(fsHooks.writeSyncCalls).toBe(0)
         expect(fs.statSync(f1).size).toBeGreaterThan(0)
+        expect(JSON.parse(fs.readFileSync(f1, 'utf8'))).toEqual({ env: {} })
         expect(fs.readdirSync(claudeDir).filter((n) => n.includes('.chatsy-'))).toEqual([])
         expect(fs.readdirSync(opencodeDir).filter((n) => n.includes('.chatsy-'))).toEqual([])
 
@@ -383,6 +389,39 @@ describe('Q1 024-Q17 — final security convergence (NOVA Q16-N2 blockers)', () 
           }
         }).catch(() => undefined)
         expect(fs.existsSync(orphan)).toBe(false)
+      } finally {
+        process.env.HOME = prevHome
+        process.env.USERPROFILE = prevUserProfile
+      }
+    })
+
+    it('[B-08-N11] refuses to mutate hardlinked credential files in retireManagedCliCredentials', async () => {
+      const home = makeTmp('q17-b08-hl-home-')
+      const outside = makeTmp('q17-b08-hl-outside-')
+      const claudeDir = path.join(home, '.claude')
+      fs.mkdirSync(claudeDir, { recursive: true })
+      const outsideFile = path.join(outside, 'shared.json')
+      fs.writeFileSync(outsideFile, JSON.stringify({ env: { ANTHROPIC_AUTH_TOKEN: 'sk-hl-secret-123456' } }), 'utf8')
+      const hashBefore = sha256(outsideFile)
+      const linkedSettings = path.join(claudeDir, 'settings.json')
+      fs.linkSync(outsideFile, linkedSettings)
+
+      vi.spyOn(shellEnvModule, 'getRawShellEnv').mockResolvedValue({
+        HOME: home,
+        USERPROFILE: home,
+        CLAUDE_CONFIG_DIR: claudeDir
+      })
+      const prevHome = process.env.HOME
+      const prevUserProfile = process.env.USERPROFILE
+      process.env.HOME = home
+      process.env.USERPROFILE = home
+      try {
+        const report = await retireManagedCliCredentials()
+        expect(report.cleanedFiles).toEqual([])
+        expect(report.manualCleanupRequired).toEqual(
+          expect.arrayContaining([expect.objectContaining({ reason: 'hardlink_manual_cleanup_required' })])
+        )
+        expect(sha256(outsideFile)).toBe(hashBefore)
       } finally {
         process.env.HOME = prevHome
         process.env.USERPROFILE = prevUserProfile

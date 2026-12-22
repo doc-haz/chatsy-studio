@@ -73,7 +73,7 @@ function collectTrustedOsBases(): string[] {
  */
 export function assertNoReparseInPathChain(
   targetPath: string,
-  options: { requireFile?: boolean; authorizedRoot?: string } = {}
+  options: { requireFile?: boolean; authorizedRoot?: string; rejectHardlinks?: boolean } = {}
 ): SafePathCheckResult {
   if (!targetPath || !path.isAbsolute(targetPath) || targetPath.includes('\0')) {
     return { ok: false, reason: 'path_boundary_invalid' }
@@ -152,6 +152,9 @@ export function assertNoReparseInPathChain(
   if (options.requireFile) {
     if (!finalStat || !finalStat.isFile()) {
       return { ok: false, missing: true, reason: 'not_regular_file' }
+    }
+    if (options.rejectHardlinks && finalStat.nlink > 1) {
+      return { ok: false, reason: 'hardlink_manual_cleanup_required' }
     }
   }
   return { ok: true, realBase, ...(finalStat ? { stat: finalStat } : {}) }

@@ -642,7 +642,11 @@ export async function retireManagedCliCredentials(
     sweepOrphanedTempFiles(candidates)
 
     for (const { filePath, root } of candidates) {
-      const check = assertNoReparseInPathChain(filePath, { requireFile: true, authorizedRoot: root })
+      const check = assertNoReparseInPathChain(filePath, {
+        requireFile: true,
+        authorizedRoot: root,
+        rejectHardlinks: true
+      })
       if (!check.ok || !check.stat) {
         if (!check.ok && !check.missing) {
           manualCleanupRequired.push({ file: filePath, reason: check.reason })
@@ -740,65 +744,38 @@ export async function retireManagedCliCredentials(
     }
   } catch (error) {
     // Full atomic rollback from in-memory original via exclusive 0o600 temp + re-verified atomic rename.
-    // B-08-N12: never truncate the destination in place — if atomic rename fails, unlink the temp
-    // and fail closed so no file is ever left truncated to 0 bytes.
+    // B-08-N12: never perform a non-atomic in-place write/truncate fallback. If atomic rename fails
+    // (e.g. EIO), unlink the temp file, leave the destination untouched, log the failure and rethrow
+    // the original error so the caller stops fail-closed without risking partial corruption/truncation.
     for (const item of renamed.reverse()) {
-      const targetCheck = assertNoReparseInPathChain(item.target, { requireFile: true, authorizedRoot: item.root })
+      const targetCheck = assertNoReparseInPathChain(item.target, {
+        requireFile: true,
+        authorizedRoot: item.root,
+        rejectHardlinks: true
+      })
       if (!targetCheck.ok || !targetCheck.stat) continue
       const rollbackTmp = `${item.target}.chatsy-rollback-${crypto.randomBytes(8).toString('hex')}.tmp`
       let restored = false
       try {
         await fs.promises.writeFile(rollbackTmp, item.original, { encoding: 'utf8', flag: 'wx', mode: 0o600 })
-        const recheck = assertNoReparseInPathChain(item.target, { requireFile: true, authorizedRoot: item.root })
+        const recheck = assertNoReparseInPathChain(item.target, {
+          requireFile: true,
+          authorizedRoot: item.root,
+          rejectHardlinks: true
+        })
         const tmpCheck = assertNoReparseInPathChain(rollbackTmp, { requireFile: true, authorizedRoot: item.root })
         if (recheck.ok && tmpCheck.ok) {
           await fs.promises.rename(rollbackTmp, item.target)
           restored = true
         }
       } catch (rollbackError) {
-        logger.error('Atomic rollback rename failed; attempting non-truncating pinned-fd restore', {
+        logger.error('Atomic rollback rename failed; destination left untouched (no in-place fallback)', {
           target: item.target,
           error: rollbackError instanceof Error ? rollbackError.message : String(rollbackError)
         })
       } finally {
         if (!restored) {
           await fs.promises.unlink(rollbackTmp).catch(() => undefined)
-        }
-      }
-      if (restored) continue
-      // Non-truncating fallback: write the full Buffer before calling ftruncateSync(buf.length) + fsyncSync,
-      // so a failing writeSync never leaves the destination truncated to 0 bytes (B-08-N12).
-      const recheck = assertNoReparseInPathChain(item.target, { requireFile: true, authorizedRoot: item.root })
-      if (!recheck.ok || !recheck.stat) continue
-      const noFollow = typeof fs.constants.O_NOFOLLOW === 'number' ? fs.constants.O_NOFOLLOW : 0
-      const buf = Buffer.from(item.original, 'utf8')
-      let fd: number | undefined
-      try {
-        fd = fs.openSync(item.target, fs.constants.O_WRONLY | noFollow)
-        const openedStat = fs.fstatSync(fd)
-        if (!openedStat.isFile() || openedStat.ino !== recheck.stat.ino || openedStat.dev !== recheck.stat.dev) {
-          continue
-        }
-        let offset = 0
-        while (offset < buf.length) {
-          const written = fs.writeSync(fd, buf, offset, buf.length - offset, offset)
-          if (written <= 0) throw new Error('Short write during rollback')
-          offset += written
-        }
-        fs.ftruncateSync(fd, buf.length)
-        fs.fsyncSync(fd)
-      } catch (fallbackError) {
-        logger.error('Pinned-fd rollback fallback failed; original error will still be thrown', {
-          target: item.target,
-          error: fallbackError instanceof Error ? fallbackError.message : String(fallbackError)
-        })
-      } finally {
-        if (fd !== undefined) {
-          try {
-            fs.closeSync(fd)
-          } catch {
-            // Ignore close failure during rollback.
-          }
         }
       }
     }
