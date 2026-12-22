@@ -1,0 +1,116 @@
+AUDITORÍA INDEPENDIENTE Q1 — MISIÓN 024-Q14
+Checkpoint auditado: c51ba6e667b4f7d8d151885d54108ac1134e54f6
+Base previa: a850505430b516c95c4d54a1e3d73e496f811d31
+Worktree: C:\Azuara\Chatsy Studio-mission022
+Rama: mission024q-diesel-credential-broker
+Fecha de auditoría: 2026-12-22 (America/Mexico_City)
+Node: v24.24.0; Vitest: 5.1.2
+
+INTEGRIDAD
+HEAD = c51ba6e667b4f7d8d151885d54108ac1134e54f6; git status limpio.
+Q12 y Q11 son ancestros de Q13 (git merge-base --is-ancestor = 0).
+git diff --check a850505430b516c95c4d54a1e3d73e496f811d31..c51ba6e667b4f7d8d151885d54108ac1134e54f6 -> exit 0.
+SHA-256 Q1_MISSION_024Q13_MAGNA_REPORT.md = 86df6734b643c848be840527d5be4801267d72eec0abaa10deeefe32558e43d2 (coincide).
+SHA-256 Q1_MISSION_024Q13_TEST_LOG.txt = 25cac0b1482588f15e688f715ddf3c9d23f35bc84b5db579a7fb230614f86bd1 (coincide).
+SHA-256 q13AdversarialPreAudit.test.ts = b47179d160ba5d7d938a3b52cebfece6f172345efaa68c684b8bec87cdf81195 (coincide).
+SHA-256 DICTAMEN_Q1_MISSION_024Q12_DIESEL.md = b6cf5f1acbebcc9b54cf662046a762556dd7da33b269c5ead11f2e1d04356696 (coincide).
+SHA-256 DICTAMEN_Q1_MISSION_024Q14_DIESEL.md = cce65439c71c8d4a3f862c9acb80e1a3df6de094cd1dfcaf0402faaaea068733
+No hay cambios en package.json/pnpm-lock.yaml en el diff Q12..Q13; no se añadieron dependencias Cherry.
+
+SUITES EJECUTADAS (secuencial, --project main --maxWorkers=1; JSON reporter)
+
+1) Gate Q0 + Q11 + Q13 + launchBinding
+Comando:
+vitest run --project main --maxWorkers=1 --reporter=json
+  src/main/features/apiGateway/__tests__/q0BrokerContract.test.ts
+  src/main/services/cliHost/__tests__/q0CliBrokerPilots.test.ts
+  src/main/services/cliHost/__tests__/g0Mission024o1Migration.test.ts
+  src/main/features/apiGateway/__tests__/q1ProductionRemediation.test.ts
+  src/main/features/apiGateway/__tests__/q13AdversarialPreAudit.test.ts
+  src/main/ai/runtime/cli/__tests__/launchBinding.test.ts
+Resultado: exit 0; Test Files 6 passed (6); Tests 70 passed | 1 skipped (71); 0 failed.
+  q0BrokerContract.test.ts               17 passed / 0 failed / 0 skipped
+  q0CliBrokerPilots.test.ts              10 passed / 0 failed / 0 skipped
+  g0Mission024o1Migration.test.ts         6 passed / 0 failed / 1 skipped
+  q1ProductionRemediation.test.ts         9 passed / 0 failed / 0 skipped
+  q13AdversarialPreAudit.test.ts         12 passed / 0 failed / 0 skipped
+  launchBinding.test.ts                  16 passed / 0 failed / 0 skipped
+Omitida: [B-08] refuses to follow a symlinked config file outside the allowed root (EPERM).
+
+2) 109 regresiones obligatorias
+Archivos: PdfTranslationService.test.ts, ApiGatewayService.test.ts, middleware/__tests__/auth.test.ts
+Resultado: exit 0; Test Files 3 passed; Tests 109 passed / 0 failed / 0 skipped.
+  PdfTranslationService 39; ApiGatewayService 47; auth 23.
+
+3) OAuthRuntimeService
+Archivo: src/main/services/oauth/runtime/__tests__/OAuthRuntimeService.test.ts
+Resultado: exit 0; Tests 27 passed / 0 failed / 0 skipped.
+
+4) AiStreamManager (3 archivos) + pipeStreamLoop + cherryCloudIsolation
+Resultado: exit 0; Test Files 5 passed; Tests 235 passed / 0 failed / 1 skipped (236).
+  AiStreamManager.dispatch 4; AiStreamManager.pause 18; AiStreamManager 194;
+  pipeStreamLoop 11; cherryCloudIsolation 8 pass / 1 skip (salida compilada).
+
+5) G0 B-03
+vitest run --project main --maxWorkers=1 src/main/services/cliHost/__tests__/g0Mission024o1SecretBoundary.test.ts -t B-03
+Resultado: exit 1; 2 passed / 1 failed / 6 skipped (9).
+  PASS #1 never writes the Vault sentinel...
+  PASS #2 never returns the sentinel or an opaque CLI reference...
+  FAIL #3 leaves legacy CLI sync, gateway and terminal APIs unreachable...
+    Falla en openclaw.sync_config sin viaGateway: devuelve {success:false} en vez de lanzar IpcError.
+    El test aborta en el primer intento y no ejecuta los intentos posteriores.
+
+6) Typechecks y estáticos
+pnpm typecheck:node -> exit 0
+pnpm typecheck:web -> exit 0
+pnpm exec oxfmt --threads=4 --check (24 archivos TS del diff) -> exit 0; All matched files use correct format.
+pnpm exec oxlint --threads=4 --deny-warnings (24 archivos TS del diff) -> exit 0; 0 warnings, 0 errors.
+
+SONDAS ADVERSARIALES INDEPENDIENTES (temporales, no versionadas; retiradas)
+Config: docs/chatsy/evidence/024m/vitest.evidence.config.ts; --maxWorkers=1.
+
+7) q14-redaction-probe.test.ts -> exit 1; 6 failed / 6.
+  FAIL write: top-level JSON array credential: [{token:"probeArbitraryTokenValue123456"}] no lanza.
+  FAIL read: YAML block scalar bajo token: -> el valor queda en la línea de continuación.
+  FAIL read: TOML multiline string bajo token = -> el valor queda en el contenido.
+  FAIL read: dotenv multilínea bajo TOKEN= -> el valor queda en la línea de continuación.
+  FAIL read: token arbitrario en comentario YAML '#' -> permanece literal.
+  FAIL read: clave 'tok\u200ben' (zero-width) con valor sintético -> permanece.
+  Sólo se usaron secretos sintéticos; funciones productivas reales.
+
+8) q14-response-release-probe.test.ts -> exit 0; 1 passed / 1.
+  Error inmediato de Response.body con maxConcurrent:1 -> el siguiente acquireSlot es ok=true.
+
+9) q14-openclaw-via-gateway-probe.test.ts -> exit 0; 1 passed / 1.
+  OpenClawService.syncConfig(...,viaGateway=true) -> success=true; getApiKeys no llamado;
+  writeValidatedConfig recibió JSON sin clave sintética de proveedor (sólo token local gateway).
+
+10) q14-junction-probe.test.ts -> exit 1; 1 failed / 1.
+  Windows directory junction: home\.claude -> directorio sintético exterior.
+  fs.symlinkSync(...,'junction') sin elevación; lstatSync del hijo isSymbolicLink=false.
+  retireManagedCliCredentials() modificó outside\settings.json:
+    antes: {"theme":"dark","env":{"ANTHROPIC_AUTH_TOKEN":"sk-probe-junction-123456"}}
+    después: {"theme":"dark","env":{}}
+  El fixture estaba aislado en %TEMP% y se limpió; no se tocaron archivos reales.
+  El caso file-symlink original sigue NOT TESTED por EPERM.
+
+CLASIFICACIÓN B-03
+Expectativa histórica incompatible (C) bajo el contrato Q0: el fallo cerrado
+estructurado {success:false} es el comportamiento autorizado. Sonda #9 acredita
+que la rama viaGateway no lee ni persiste claves reales de proveedor.
+La regresión de allowlist R05 (leases a perfiles no certificados) se registra
+aparte y no se oculta con esta clasificación.
+
+HASHES DE EVIDENCIA AUDITADA
+Q13 report / test log / q13 test / Q12 dictamen: ver bloque INTEGRIDAD.
+cliConfigRedaction.ts = 6c2d47cf06a062caec184903d6a7a23078356804e69f3e8e0ca061b491418027
+cliRequestContext.ts = 2780a0d647410e806d640fb67b9f144468712a99cb03f0dfb7e983bc578b9695
+cliLeaseRegistry.ts = 31a55c13f84985515b0d53d4c9cbb5a41cbc63a7185e2dcb58393b8a273c312e
+cliBrokerTransportContext.ts = 5d0bfec8c662a8f407e67717e89c8a4af5abeb0c75c86c501471b24b48403b57
+provider/config.ts = 7b0ccb3dc7cc5d41f6e84572f82615a9578a81cb0c5a6753dd6db5289e630acd
+OpenClawService.ts = 64ccef9a6733d3998e99361db8169cd385a0ccddef8567caa6f66636a48dacb7
+DeepSeekHarnessService.ts = 12f6a4f833e57bd7add2140d3f54cb93fed98e91c1d790be1d247d3b8737bb23
+acpLaunch.ts = 53c01b5e84b0f4ac41fd176043dfc2e478603a4dfbc879efd8cc49de11e177f5
+
+DICTAMEN: Q1 REJECTED. G2/G5 no aprobados; G7 bloqueado; deuda PRE-v1.0.0 y
+CHATSY UPSTREAM GUARD pendientes. No se modificó código productivo ni pruebas.
