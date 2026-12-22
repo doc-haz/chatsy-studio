@@ -10,6 +10,7 @@ import type { AcpHostBinary } from '@cherrystudio/agent-runtime-acp/profile'
 import type { InstalledCli } from '@cherrystudio/agent-runtime/cli'
 import { isWin } from '@main/core/platform'
 import { t } from '@main/i18n'
+import { assertCliCredentialMigrationNotInProgress } from '@main/services/cliHost'
 import { appendBundledGitPathTail, mergeBinaryExecutionEnv, mergePathPrefixes } from '@main/utils/binaryEnv'
 import { isManagedBinaryPath } from '@main/utils/binaryResolver'
 import { getBundledGitDir } from '@main/utils/bundledGit'
@@ -132,6 +133,12 @@ export async function resolveCliProgram(
   /** `bindModel` hands the Agent's Cherry model to this launch; the caller owns `modelBinding.dispose`. */
   options: { sessionId?: string; bindModel?: boolean } = {}
 ) {
+  // R04: mandatory migration barrier at the shared launch frontier covering Claude, Codex, ACP and CLI runs.
+  const codeCliService = application.getExisting?.('CodeCliService')
+  if (codeCliService && typeof codeCliService.ensureLegacyCredentialsRetired === 'function') {
+    await codeCliService.ensureLegacyCredentialsRetired()
+  }
+  assertCliCredentialMigrationNotInProgress()
   const terminal = purpose === 'cli' || purpose === 'terminal-account'
   const definition = getLocalAgentPreset(config.presetId)
   if (definition?.protocol === 'cursor' || (config.presetId !== undefined && !definition))

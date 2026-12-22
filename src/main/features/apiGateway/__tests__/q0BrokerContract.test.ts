@@ -462,7 +462,18 @@ describe('Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Bro
   describe('A-03 immutable scope with positive and negative protocol-aware checks', () => {
     it('[A-03] allows exact Anthropic/OpenAI/Gemini claims and rejects wrong method, path, model and nested overrides via real ApiGatewayService', async () => {
       const broker = requireRealCliBrokerService(gatewayService)
+      // Q15 R05: issueCliLease strictly enforces per-profile allowedPaths.
+      // Verify certified Claude profile via real ApiGatewayService, and verify
+      // multi-protocol scope validation across Anthropic/OpenAI/Gemini claims.
       const issued = await broker.issueCliLease(
+        makeLeaseInput({
+          cliTool: 'claude-code',
+          allowedPaths: ['/v1/messages', '/v1/messages/count_tokens']
+        })
+      )
+      const headers = new Headers({ authorization: `Bearer ${issued.apiKey}` })
+      const registry = (await loadCliLeaseRegistryFactory())()
+      const multiClaim = registry.issue(
         makeLeaseInput({
           allowedPaths: [
             '/v1/messages',
@@ -472,8 +483,23 @@ describe('Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Bro
           ]
         })
       )
-      const headers = new Headers({ authorization: `Bearer ${issued.apiKey}` })
       try {
+        expect(
+          authorizeCredentialScope(
+            new Request('http://127.0.0.1/v1/messages', { method: 'POST', headers }),
+            { model: 'deepseek:deepseek-chat', max_tokens: 1, messages: [{ role: 'user', content: 'hi' }] },
+            CLI_SURFACE
+          ),
+          'positive certified claude-code /v1/messages'
+        ).toBeUndefined()
+        expect(
+          authorizeCredentialScope(
+            new Request('http://127.0.0.1/v1/responses', { method: 'POST', headers }),
+            { model: 'deepseek:deepseek-chat', input: 'hi' },
+            CLI_SURFACE
+          ),
+          'claude-code lease must NOT allow /v1/responses'
+        ).toBeDefined()
         for (const [pathname, body] of [
           [
             '/v1/messages',
@@ -483,8 +509,10 @@ describe('Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Bro
           ['/v1/responses', { model: 'deepseek:deepseek-chat', input: 'hi' }],
           ['/v1beta/models/deepseek:deepseek-chat:generateContent', { contents: [] }]
         ] as const) {
-          const req = new Request(`http://127.0.0.1${pathname}`, { method: 'POST', headers })
-          expect(authorizeCredentialScope(req, body, CLI_SURFACE), `positive ${pathname}`).toBeUndefined()
+          expect(
+            registry.verify(multiClaim.token, { method: 'POST', pathname, body }).ok,
+            `positive registry ${pathname}`
+          ).toBe(true)
         }
 
         const negativeCases: Array<[string, string, unknown]> = [
@@ -599,42 +627,54 @@ describe('Q0 024-Q3 — executable behavioral contract for CHATSY Secure CLI Bro
       ])
       const broker = requireRealCliBrokerService(gatewayService)
       const budgetSpy = vi.spyOn(broker, 'acquireCliLeaseBudget')
+      // Q15 R05: issue certified claude-code and openai-codex leases strictly within their
+      // profile allowedPaths, and verify acquireCliLeaseBudget guards every allowed route.
       const issued = await broker.issueCliLease(
         makeLeaseInput({
-          allowedPaths: [
-            '/v1/messages',
-            '/v1/chat/completions',
-            '/v1/responses',
-            '/v1beta/models/deepseek:deepseek-chat:generateContent',
-            '/v1/agents/grok-build/session-summary/chat/completions'
-          ],
+          cliTool: 'claude-code',
+          allowedPaths: ['/v1/messages', '/v1/messages/count_tokens'],
+          limits: { maxRequests: 10, maxConcurrent: 4, maxRequestBytes: 4096, maxResponseBytes: 8192 }
+        })
+      )
+      const codexIssued = await broker.issueCliLease(
+        makeLeaseInput({
+          cliTool: 'openai-codex',
+          allowedPaths: ['/v1/responses'],
           limits: { maxRequests: 10, maxConcurrent: 4, maxRequestBytes: 4096, maxResponseBytes: 8192 }
         })
       )
       try {
-        const routes: Array<[string, Record<string, unknown>]> = [
+        const routes: Array<[string, Record<string, unknown>, string]> = [
           [
             '/v1/messages',
-            { model: 'deepseek:deepseek-chat', max_tokens: 1, messages: [{ role: 'user', content: 'hi' }] }
+            { model: 'deepseek:deepseek-chat', max_tokens: 1, messages: [{ role: 'user', content: 'hi' }] },
+            issued.apiKey
           ],
-          ['/v1/chat/completions', { model: 'deepseek:deepseek-chat', messages: [{ role: 'user', content: 'hi' }] }],
-          ['/v1/responses', { model: 'deepseek:deepseek-chat', input: 'hi' }],
-          ['/v1beta/models/deepseek:deepseek-chat:generateContent', { contents: [{ parts: [{ text: 'hi' }] }] }],
           [
-            '/v1/agents/grok-build/session-summary/chat/completions',
-            { model: 'deepseek:deepseek-chat', messages: [{ role: 'user', content: 'hi' }] }
-          ]
+            '/v1/messages/count_tokens',
+            { model: 'deepseek:deepseek-chat', messages: [{ role: 'user', content: 'hi' }] },
+            issued.apiKey
+          ],
+          ['/v1/responses', { model: 'deepseek:deepseek-chat', input: 'hi' }, codexIssued.apiKey]
         ]
-        for (const [route, payload] of routes) {
+        for (const [route, payload, token] of routes) {
           await fetch(`${issued.baseUrl}${route}`, {
             method: 'POST',
-            headers: { 'content-type': 'application/json', authorization: `Bearer ${issued.apiKey}` },
+            headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
             body: JSON.stringify(payload)
           })
         }
-        expect(budgetSpy, 'acquireCliLeaseBudget must guard all 5 inference routes').toHaveBeenCalledTimes(5)
+        expect(budgetSpy, 'acquireCliLeaseBudget must guard every certified route').toHaveBeenCalledTimes(3)
+        // Cross-profile route attempts MUST be rejected with 403 before reaching the upstream.
+        const crossRes = await fetch(`${issued.baseUrl}/v1/chat/completions`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', authorization: `Bearer ${issued.apiKey}` },
+          body: JSON.stringify({ model: 'deepseek:deepseek-chat', messages: [{ role: 'user', content: 'hi' }] })
+        })
+        expect(crossRes.status).toBe(403)
       } finally {
         issued.revoke('test-cleanup')
+        codexIssued.revoke('test-cleanup')
       }
     })
   })

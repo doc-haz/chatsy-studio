@@ -25,6 +25,7 @@ import { gatewayClientOrigin, INTERNAL_CREDENTIAL_PREFIX } from '@shared/utils/a
 import { REDACTED } from '@shared/utils/redaction'
 
 import { isGatewayBindPermissionError, mapGatewayBindError } from './bindError'
+import { assertCertifiedBrokerCliProfile } from './certifiedCliBrokerProfiles'
 import {
   type CliLeaseClaim,
   type CliLeaseHandle,
@@ -626,6 +627,15 @@ export class ApiGatewayService extends BaseService implements Activatable {
   async issueCliLease(
     input: CliLeaseIssueInput
   ): Promise<CliLeaseHandle & { readonly baseUrl: string; readonly apiKey: string }> {
+    // R05: enforce certified CLI profile allowlist and exact per-profile allowedPaths inside the issuer itself.
+    const profile = assertCertifiedBrokerCliProfile(input.cliTool)
+    if (
+      !Array.isArray(input.allowedPaths) ||
+      input.allowedPaths.length === 0 ||
+      input.allowedPaths.some((p) => !profile.allowedPaths.includes(p))
+    ) {
+      throw new Error(`Requested paths are not permitted by certified profile "${profile.cliTool}"`)
+    }
     if (this.cliStopping) {
       throw new Error('CLI broker gateway is stopping')
     }

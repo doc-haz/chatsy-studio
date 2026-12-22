@@ -676,6 +676,10 @@ export class AcpConnection extends LocalConnection {
       (error) => {
         this.finish(error)
         this.dispose()
+      },
+      // R06: bind the real spawned ACP child process handle to AcpChatGateway's lease lifecycle.
+      (child) => {
+        this.gatewayLease?.attachChildProcess?.(child)
       }
     )
     this.shutdownRuntime = client.shutdown

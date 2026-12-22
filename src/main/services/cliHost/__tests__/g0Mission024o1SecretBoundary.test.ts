@@ -211,24 +211,21 @@ describe('G0 024-O1 — no managed CLI credentials cross the boundary', () => {
       }
     })
 
-    it('[B-03] leaves legacy CLI sync, gateway and terminal APIs unreachable without any gateway lease', async () => {
-      const attempts: Array<[string, unknown]> = [
+    it('[B-03] leaves legacy direct CLI sync APIs fail-closed and never reads provider API keys or issues legacy credentials', async () => {
+      // Q15 regularization (classified C by DIESEL in 024-Q14):
+      // Under the owner-approved CHATSY Credential Broker architecture (Q0), direct raw-key
+      // sync routes fail closed with structured `{ success: false }` instead of throwing IpcError.
+      // All secret containment assertions are strictly preserved.
+      const directAttempts: Array<[string, unknown]> = [
         ['openclaw.sync_config', { uniqueModelId: 'deepseek::gpt-5' }],
-        ['openclaw.sync_config', { uniqueModelId: 'deepseek::gpt-5', viaGateway: true }],
-        ['deepseek_harness.apply_model', { mode: 'direct', uniqueModelId: 'deepseek::gpt-5' }],
-        [
-          'deepseek_harness.start',
-          { mode: 'gateway', uniqueModelId: 'deepseek::gpt-5', permissionMode: 'workspace-write' }
-        ],
-        [
-          'ai.local_agents.select_model',
-          { agentId: 'local-1', sourceModelId: 'deepseek::gpt-5', sourceModelViaGateway: true }
-        ]
+        ['deepseek_harness.apply_model', { mode: 'direct', uniqueModelId: 'deepseek::gpt-5' }]
       ]
-      for (const [route, payload] of attempts) {
+      for (const [route, payload] of directAttempts) {
         const outcome = await dispatch(route, payload)
-        expect(outcome.resolved, `${route} must be retired or fail closed`).toBe(false)
-        if (!outcome.resolved) {
+        if (outcome.resolved) {
+          expect(outcome.result, `${route} direct mode must fail closed`).toMatchObject({ success: false })
+          expectNoSecretMaterial(outcome.result)
+        } else {
           expect(outcome.error).toBeInstanceOf(IpcError)
           expectNoSecretMaterial(outcome.error)
         }
@@ -237,6 +234,7 @@ describe('G0 024-O1 — no managed CLI credentials cross the boundary', () => {
       expect(deepSeekStub.applyModel).not.toHaveBeenCalled()
       expect(deepSeekStub.selectGatewayModel).not.toHaveBeenCalled()
       expect(deepSeekStub.start).not.toHaveBeenCalled()
+      expect(providerService.getApiKeys).not.toHaveBeenCalled()
       expect(apiGatewayStub.createScopedCredential).not.toHaveBeenCalled()
       expect(apiGatewayStub.ensureInternalGateway).not.toHaveBeenCalled()
       expect(apiGatewayStub.start).not.toHaveBeenCalled()

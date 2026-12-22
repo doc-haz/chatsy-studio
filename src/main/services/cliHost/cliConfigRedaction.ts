@@ -1,5 +1,5 @@
-import { parse as parseToml } from 'smol-toml'
-import { parse as parseYaml } from 'yaml'
+import { parse as parseToml, stringify as stringifyToml } from 'smol-toml'
+import { parseDocument as parseYamlDocument, stringify as stringifyYaml } from 'yaml'
 
 import type { CliConfigReadFile } from './configWriter'
 
@@ -11,6 +11,30 @@ interface CliConfigWriteEntry {
 
 const REDACTED_VALUE = '[REDACTED]'
 const REDACTED_UNPARSEABLE = '[REDACTED_UNPARSEABLE_CONFIG]'
+
+// Zero-width, bidi, format, combining-invisible and control characters that can spoof key names.
+const FORMAT_CHAR_RE = /\p{Cf}/u
+
+function isInvisibleChar(ch: string): boolean {
+  const cp = ch.codePointAt(0)
+  if (cp === undefined) return false
+  if (cp <= 0x1f || cp === 0x7f) return true
+  if (
+    cp === 0x00ad ||
+    cp === 0x034f ||
+    cp === 0x061c ||
+    cp === 0x180e ||
+    cp === 0x3164 ||
+    cp === 0xfeff ||
+    cp === 0xffa0
+  ) {
+    return true
+  }
+  if ((cp >= 0x200b && cp <= 0x200f) || (cp >= 0x202a && cp <= 0x202e) || (cp >= 0x2060 && cp <= 0x206f)) {
+    return true
+  }
+  return FORMAT_CHAR_RE.test(ch)
+}
 
 const BENIGN_TOKEN_KEYS = new Set([
   'max_tokens',
@@ -62,13 +86,34 @@ const SECRET_KEY_SEGMENTS = new Set([
 const SECRET_KEY_PATTERNS =
   /(?:api_key|access_key|secret_key|private_key|encryption_key|master_key|signing_key|client_secret|webhook_secret|signing_secret|auth_token|access_token|refresh_token|id_token|api_token|bearer_token|session_token|bot_token|oauth_token|proxy_authorization|set_cookie|x_api_key|x_goog_api_key|x_auth_token|service_account_key)/
 
+// Secondary defense-in-depth value scanner (never relied upon as primary structural boundary).
 const SECRET_VALUE_RE =
   /(?:sk-[A-Za-z0-9_-]{6,}|pk_live_[A-Za-z0-9_-]{8,}|rk_live_[A-Za-z0-9_-]{8,}|cs-sk-[A-Za-z0-9_-]+|cs-internal-[A-Za-z0-9_-]+|cs-agent-[A-Za-z0-9_-]+|csb-[A-Za-z0-9_-]+|CV1:[A-Za-z0-9+/=_-]+|gh[pousr]_[A-Za-z0-9]{12,}|github_pat_[A-Za-z0-9_]{12,}|AKIA[0-9A-Z]{16}|AIza[A-Za-z0-9_-]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}|Bearer\s+[A-Za-z0-9._~+/=-]{8,}|Basic\s+[A-Za-z0-9+/=]{8,})/gi
 
 const AUTH_FILE_TARGET_RE = /(?:^|[-_])(?:auth|credentials|secrets?)(?:$|[-_])/i
 
+function hasInvisibleUnicode(value: string): boolean {
+  for (const ch of value) {
+    if (isInvisibleChar(ch)) return true
+  }
+  return false
+}
+
+function stripInvisibleUnicode(value: string): string {
+  let out = ''
+  for (const ch of value) {
+    if (!isInvisibleChar(ch)) out += ch
+  }
+  return out
+}
+
+function canonicalDuplicateKey(rawKey: string): string {
+  return stripInvisibleUnicode(rawKey).normalize('NFKC').trim()
+}
+
 function normalizeKeyForClassification(key: string): string {
-  return key
+  return stripInvisibleUnicode(key)
+    .normalize('NFKC')
     .trim()
     .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
     .replace(/[^A-Za-z0-9]+/g, '_')
@@ -77,8 +122,12 @@ function normalizeKeyForClassification(key: string): string {
 }
 
 function isSecretKey(key: string): boolean {
+  const hasInvisible = hasInvisibleUnicode(key)
+  // Any key containing invisible/zero-width/bidi/format Unicode is treated as suspicious (fail-closed).
+  if (hasInvisible) return true
   const normalized = normalizeKeyForClassification(key)
-  if (!normalized || BENIGN_TOKEN_KEYS.has(normalized)) return false
+  if (!normalized) return false
+  if (BENIGN_TOKEN_KEYS.has(normalized)) return false
   if (SECRET_KEY_PATTERNS.test(normalized)) return true
   const segments = normalized.split('_')
   return segments.some((segment) => SECRET_KEY_SEGMENTS.has(segment))
@@ -155,10 +204,10 @@ function hasDuplicateJsonKeys(text: string): boolean {
       let k = j + 1
       while (k < text.length && /\s/.test(text[k])) k += 1
       if (expectKey && stack.length > 0 && text[k] === ':') {
-        const decoded = decodeJsonStringLiteral(raw)
+        const canonical = canonicalDuplicateKey(decodeJsonStringLiteral(raw))
         const current = stack[stack.length - 1]
-        if (current.has(decoded)) return true
-        current.add(decoded)
+        if (current.has(canonical)) return true
+        current.add(canonical)
         expectKey = false
       }
       i = j + 1
@@ -171,9 +220,9 @@ function hasDuplicateJsonKeys(text: string): boolean {
 }
 
 /**
- * String-aware JSONC comment stripper. Removes both `//` line comments and `/* *\/`
- * block comments outside JSON string literals without altering URLs like `https://...`.
- * Always fails closed if a block comment is unterminated.
+ * String-aware JSONC comment stripper. Removes `//` and `/* *\/` comments outside
+ * JSON string literals without mutating URLs like `https://...`. Fails closed on
+ * unterminated block comments.
  */
 function stripJsoncComments(text: string): string {
   let out = ''
@@ -225,6 +274,17 @@ function stripJsoncComments(text: string): string {
   return out
 }
 
+function redactSecretContainer(value: unknown): unknown {
+  if (typeof value === 'string') return value === '' ? value : REDACTED_VALUE
+  if (Array.isArray(value)) return value.map(redactSecretContainer)
+  if (!value || typeof value !== 'object') return value
+  const out: Record<string, unknown> = {}
+  for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+    out[key] = redactSecretContainer(entry)
+  }
+  return out
+}
+
 function redactObject(value: unknown): unknown {
   if (typeof value === 'string') {
     return hasSecretValue(value) ? scrubRawString(value) : value
@@ -249,79 +309,178 @@ function redactObject(value: unknown): unknown {
   return out
 }
 
-function redactSecretContainer(value: unknown): unknown {
-  if (typeof value === 'string') return value === '' ? value : REDACTED_VALUE
-  if (Array.isArray(value)) return value.map(redactSecretContainer)
-  if (!value || typeof value !== 'object') return value
-  const out: Record<string, unknown> = {}
+function hasDuplicateKeysInObject(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(hasDuplicateKeysInObject)
+  if (!value || typeof value !== 'object') return false
+  const seen = new Set<string>()
   for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
-    out[key] = redactSecretContainer(entry)
+    const canonical = canonicalDuplicateKey(key)
+    if (seen.has(canonical)) return true
+    seen.add(canonical)
+    if (hasDuplicateKeysInObject(entry)) return true
   }
-  return out
+  return false
+}
+
+function hasUnquotedHashComment(text: string): boolean {
+  let quote: '"' | "'" | '`' | null = null
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]
+    if (quote) {
+      if (ch === '\\' && quote !== "'") {
+        i += 1
+        continue
+      }
+      if (ch === quote) quote = null
+      continue
+    }
+    if (ch === '"' || ch === "'" || ch === '`') {
+      quote = ch
+      continue
+    }
+    if (ch === '#') return true
+  }
+  return false
+}
+
+interface DotenvEntry {
+  readonly key: string
+  readonly value: string
+  readonly multiline: boolean
+}
+
+/**
+ * Strict multiline dotenv parser. Supports `export`, single/double/backtick quotes
+ * spanning multiple lines, and strips all `#` comment lines. Throws on unterminated
+ * quotes, malformed lines or normalized duplicate keys.
+ */
+function parseDotenvEntries(text: string): DotenvEntry[] {
+  const entries: DotenvEntry[] = []
+  const seen = new Set<string>()
+  let i = 0
+
+  while (i < text.length) {
+    while (i < text.length && (text[i] === ' ' || text[i] === '\t' || text[i] === '\r' || text[i] === '\n')) i += 1
+    if (i >= text.length) break
+    if (text[i] === '#') {
+      while (i < text.length && text[i] !== '\n') i += 1
+      continue
+    }
+    if (text.startsWith('export', i) && (text[i + 6] === ' ' || text[i + 6] === '\t')) {
+      i += 6
+      while (i < text.length && (text[i] === ' ' || text[i] === '\t')) i += 1
+    }
+    const keyStart = i
+    while (i < text.length && text[i] !== '=' && text[i] !== '\r' && text[i] !== '\n') i += 1
+    if (text[i] !== '=') {
+      throw new Error('Malformed dotenv entry')
+    }
+    const key = text.slice(keyStart, i).trim()
+    if (!key) throw new Error('Empty dotenv key')
+    const canonical = canonicalDuplicateKey(key)
+    if (seen.has(canonical)) throw new Error('Duplicate dotenv key')
+    seen.add(canonical)
+    i += 1 // skip '='
+
+    while (i < text.length && (text[i] === ' ' || text[i] === '\t')) i += 1
+    const first = text[i]
+    let value = ''
+    let multiline = false
+    if (first === '"' || first === "'" || first === '`') {
+      const quote = first
+      i += 1
+      let closed = false
+      while (i < text.length) {
+        const ch = text[i]
+        if (ch === '\\' && quote === '"' && i + 1 < text.length) {
+          value += text[i + 1]
+          i += 2
+          continue
+        }
+        if (ch === quote) {
+          closed = true
+          i += 1
+          break
+        }
+        if (ch === '\n' || ch === '\r') multiline = true
+        value += ch
+        i += 1
+      }
+      if (!closed) throw new Error('Unterminated quoted dotenv value')
+      while (i < text.length && (text[i] === ' ' || text[i] === '\t')) i += 1
+      if (i < text.length && text[i] === '#') {
+        while (i < text.length && text[i] !== '\n') i += 1
+      }
+      if (i < text.length && text[i] !== '\r' && text[i] !== '\n') {
+        throw new Error('Unexpected trailing characters in dotenv value')
+      }
+    } else {
+      const valStart = i
+      while (i < text.length && text[i] !== '\r' && text[i] !== '\n') {
+        if (text[i] === '#') {
+          const prev = text[i - 1]
+          if (i === valStart || prev === ' ' || prev === '\t') break
+        }
+        i += 1
+      }
+      value = text.slice(valStart, i).trim()
+      if (text[i] === '#') {
+        while (i < text.length && text[i] !== '\n') i += 1
+      }
+    }
+    entries.push({ key, value, multiline })
+  }
+  return entries
 }
 
 function redactTomlText(text: string): string {
   try {
-    parseToml(text)
+    const parsed = parseToml(text)
+    if (hasDuplicateKeysInObject(parsed)) return REDACTED_UNPARSEABLE
+    const redacted = redactObject(parsed) as Record<string, unknown>
+    return stringifyToml(redacted)
   } catch {
-    return hasSecretValue(text) ? REDACTED_UNPARSEABLE : scrubRawString(text)
+    return REDACTED_UNPARSEABLE
   }
-  return text
-    .split(/\r?\n/)
-    .map((line) => {
-      const trimmed = line.trimStart()
-      if (trimmed.startsWith('#'))
-        return hasSecretValue(line) ? `${line.slice(0, line.indexOf('#'))}# ${REDACTED_VALUE}` : line
-      const m = /^(\s*([A-Za-z0-9_.-]+|"[^"]+"|'[^']+')\s*=\s*)(.+)$/.exec(line)
-      if (!m) return hasSecretValue(line) ? scrubRawString(line) : line
-      const key = m[2].replace(/^["']|["']$/g, '')
-      if (isSecretKey(key) && m[3].trim() !== '""' && m[3].trim() !== "''") {
-        return `${m[1]}"${REDACTED_VALUE}"`
-      }
-      return hasSecretValue(m[3]) ? `${m[1]}${scrubRawString(m[3])}` : line
-    })
-    .join('\n')
 }
 
 function redactYamlText(text: string): string {
   try {
-    parseYaml(text)
+    const doc = parseYamlDocument(text, { strict: true, uniqueKeys: true })
+    if (doc.errors.length > 0) return REDACTED_UNPARSEABLE
+    const parsed = doc.toJS({ maxAliasCount: 50 })
+    if (hasDuplicateKeysInObject(parsed)) return REDACTED_UNPARSEABLE
+    const redacted = redactObject(parsed)
+    return stringifyYaml(redacted)
   } catch {
-    return hasSecretValue(text) ? REDACTED_UNPARSEABLE : scrubRawString(text)
+    return REDACTED_UNPARSEABLE
   }
-  return text
-    .split(/\r?\n/)
-    .map((line) => {
-      const trimmed = line.trimStart()
-      if (trimmed.startsWith('#'))
-        return hasSecretValue(line) ? `${line.slice(0, line.indexOf('#'))}# ${REDACTED_VALUE}` : line
-      const m = /^(\s*([A-Za-z0-9_.-]+|"[^"]+"|'[^']+')\s*:\s*)(.+)$/.exec(line)
-      if (!m) return hasSecretValue(line) ? scrubRawString(line) : line
-      const key = m[2].replace(/^["']|["']$/g, '')
-      const val = m[3].trim()
-      if (isSecretKey(key) && val !== '' && val !== '""' && val !== "''" && val !== 'null' && val !== '~') {
-        return `${m[1]}"${REDACTED_VALUE}"`
-      }
-      return hasSecretValue(m[3]) ? `${m[1]}${scrubRawString(m[3])}` : line
-    })
-    .join('\n')
 }
 
 function redactEnvText(text: string): string {
-  return text
-    .split(/\r?\n/)
-    .map((line) => {
-      const trimmed = line.trimStart()
-      if (trimmed.startsWith('#'))
-        return hasSecretValue(line) ? `${line.slice(0, line.indexOf('#'))}# ${REDACTED_VALUE}` : line
-      const m = /^(\s*(?:export\s+)?([A-Za-z0-9_]+)\s*=\s*)(.+)$/.exec(line)
-      if (!m) return hasSecretValue(line) ? scrubRawString(line) : line
-      if (isSecretKey(m[2]) && m[3].trim() !== '') {
-        return `${m[1]}${REDACTED_VALUE}`
-      }
-      return hasSecretValue(m[3]) ? `${m[1]}${scrubRawString(m[3])}` : line
-    })
-    .join('\n')
+  try {
+    const entries = parseDotenvEntries(text)
+    return entries
+      .map(({ key, value, multiline }) => {
+        if (isSecretKey(key) && value !== '') return `${key}=${REDACTED_VALUE}`
+        const safe = hasSecretValue(value) ? scrubRawString(value) : value
+        return multiline ? `${key}=${JSON.stringify(safe)}` : `${key}=${safe}`
+      })
+      .join('\n')
+  } catch {
+    return REDACTED_UNPARSEABLE
+  }
+}
+
+function isJsonLike(filePath: string, trimmed: string): boolean {
+  return (
+    filePath.endsWith('.json') ||
+    filePath.endsWith('.jsonc') ||
+    trimmed.startsWith('{') ||
+    trimmed.startsWith('[') ||
+    trimmed.startsWith('//') ||
+    trimmed.startsWith('/*')
+  )
 }
 
 function redactFileContent(file: CliConfigReadFile): string | null {
@@ -330,19 +489,18 @@ function redactFileContent(file: CliConfigReadFile): string | null {
   const filePath = (file.path ?? '').toLowerCase()
   const trimmed = text.trimStart()
 
-  if (
-    filePath.endsWith('.json') ||
-    filePath.endsWith('.jsonc') ||
-    trimmed.startsWith('{') ||
-    trimmed.startsWith('//') ||
-    trimmed.startsWith('/*')
-  ) {
+  if (AUTH_FILE_TARGET_RE.test(file.target) && !isJsonLike(filePath, trimmed)) {
+    return REDACTED_VALUE
+  }
+
+  if (isJsonLike(filePath, trimmed)) {
     if (hasDuplicateJsonKeys(text)) return REDACTED_UNPARSEABLE
     try {
       const stripped = stripJsoncComments(text)
       const parsed = JSON.parse(stripped)
+      if (hasDuplicateKeysInObject(parsed)) return REDACTED_UNPARSEABLE
       const redacted = redactObject(parsed)
-      // Always emit sanitized structured JSON without re-attaching raw comments (R01).
+      // Structural serialization only: never re-attach raw comments.
       return JSON.stringify(redacted, null, 2)
     } catch {
       return REDACTED_UNPARSEABLE
@@ -352,13 +510,15 @@ function redactFileContent(file: CliConfigReadFile): string | null {
   if (filePath.endsWith('.yaml') || filePath.endsWith('.yml')) return redactYamlText(text)
   if (filePath.endsWith('.env')) return redactEnvText(text)
   if (AUTH_FILE_TARGET_RE.test(file.target)) return REDACTED_VALUE
-  return scrubRawString(text)
+  // Fail closed on unknown/unstructured formats so arbitrary secrets cannot pass through unparsed.
+  return hasSecretValue(text) ? REDACTED_UNPARSEABLE : REDACTED_UNPARSEABLE
 }
 
 /**
- * Structured, fail-closed redaction for `code_cli.read_config` responses.
- * Never returns raw API keys, Vault sentinels, `cs-sk-`, `cs-internal-`, `csb-`,
- * `CV1:` tokens or unparseable secret-bearing files to the renderer.
+ * Structural, fail-closed redaction for `code_cli.read_config`.
+ * Uses strict parsers and canonical re-serialization across JSON/JSONC (objects and root arrays),
+ * YAML (incl. block scalars), TOML (incl. multiline strings) and dotenv (incl. multiline values),
+ * stripping all comments and normalizing invisible Unicode characters in key names.
  */
 export function redactCliConfigFilesForRenderer(files: readonly CliConfigReadFile[]): CliConfigReadFile[] {
   return files.map((file) => ({
@@ -381,19 +541,20 @@ function detectSecretInObject(value: unknown, pathLabel: string): string | undef
   }
   if (!value || typeof value !== 'object') return undefined
   for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
-    if (isSecretKey(key) && typeof entry === 'string' && entry.trim() !== '' && entry !== REDACTED_VALUE) {
-      return `Credential field "${key}" cannot be persisted via IPC write (${pathLabel})`
+    if (isSecretKey(key) && entry !== null && entry !== undefined && entry !== '' && entry !== REDACTED_VALUE) {
+      return `Credential field "${stripInvisibleUnicode(key)}" cannot be persisted via IPC write (${pathLabel})`
     }
-    const nested = detectSecretInObject(entry, `${pathLabel}.${key}`)
+    const nested = detectSecretInObject(entry, `${pathLabel}.${stripInvisibleUnicode(key)}`)
     if (nested) return nested
   }
   return undefined
 }
 
 /**
- * Fail-closed guard for `code_cli.write_config`. Rejects duplicate JSON keys,
- * raw credential fields, Vault sentinels, broker/gateway tokens and opaque
- * re-hydration placeholders before any file hits disk.
+ * Structural, fail-closed guard for `code_cli.write_config`.
+ * Validates JSON/JSONC (objects and root arrays), YAML, TOML and dotenv with strict parsers,
+ * rejects duplicate/invisible-Unicode-spoofed keys, comments, raw credentials, Vault/broker
+ * tokens, opaque re-hydration placeholders, malformed payloads and direct auth-file writes.
  */
 export function assertNoSecretsForCliConfigWrite(files: readonly CliConfigWriteEntry[]): void {
   for (const file of files) {
@@ -406,8 +567,24 @@ export function assertNoSecretsForCliConfigWrite(files: readonly CliConfigWriteE
       throw new Error(`Refused write_config for "${file.target}": redacted placeholders cannot be written back`)
     }
     const targetLower = file.target.toLowerCase()
-    const looksJson = targetLower.endsWith('json') || targetLower.endsWith('config') || text.trimStart().startsWith('{')
-    if (looksJson && text.trimStart().startsWith('{')) {
+    const trimmed = text.trimStart()
+    const looksJson =
+      targetLower.endsWith('json') ||
+      targetLower.endsWith('jsonc') ||
+      targetLower.endsWith('config') ||
+      trimmed.startsWith('{') ||
+      trimmed.startsWith('[') ||
+      trimmed.startsWith('//') ||
+      trimmed.startsWith('/*')
+
+    if (
+      trimmed.startsWith('{') ||
+      trimmed.startsWith('[') ||
+      trimmed.startsWith('//') ||
+      trimmed.startsWith('/*') ||
+      targetLower.endsWith('json') ||
+      targetLower.endsWith('jsonc')
+    ) {
       if (hasDuplicateJsonKeys(text)) {
         throw new Error(`Refused write_config for "${file.target}": duplicate JSON keys are forbidden`)
       }
@@ -417,21 +594,105 @@ export function assertNoSecretsForCliConfigWrite(files: readonly CliConfigWriteE
       } catch {
         throw new Error(`Refused write_config for "${file.target}": invalid JSON payload`)
       }
+      if (hasDuplicateKeysInObject(parsed)) {
+        throw new Error(`Refused write_config for "${file.target}": duplicate JSON keys are forbidden`)
+      }
       const err = detectSecretInObject(parsed, file.target)
       if (err) throw new Error(err)
       continue
     }
+
     if (AUTH_FILE_TARGET_RE.test(file.target)) {
       throw new Error(`Refused write_config for "${file.target}": direct auth file writes are forbidden`)
     }
-    for (const line of text.split(/\r?\n/)) {
-      const m = /^\s*(?:export\s+)?([A-Za-z0-9_.-]+|"[^"]+"|'[^']+')\s*[:=]\s*(.+)$/.exec(line)
-      if (!m) continue
-      const key = m[1].replace(/^["']|["']$/g, '')
-      const val = m[2].trim().replace(/^["']|["']$/g, '')
-      if (isSecretKey(key) && val !== '' && val !== 'null' && val !== '~') {
-        throw new Error(`Refused write_config for "${file.target}": credential field "${key}" is forbidden`)
+
+    if (targetLower.endsWith('.toml') || targetLower.endsWith('-config')) {
+      if (hasUnquotedHashComment(text)) {
+        throw new Error(`Refused write_config for "${file.target}": comments are forbidden in structured config writes`)
       }
+      // Try TOML first, then YAML (for targets ending with `-config` such as hermes-config / goose-config).
+      let parsed: unknown
+      let parsedOk = false
+      if (targetLower.endsWith('.toml')) {
+        try {
+          parsed = parseToml(text)
+          parsedOk = true
+        } catch {
+          throw new Error(`Refused write_config for "${file.target}": invalid TOML payload`)
+        }
+      } else {
+        try {
+          const doc = parseYamlDocument(text, { strict: true, uniqueKeys: true })
+          if (doc.errors.length === 0) {
+            parsed = doc.toJS({ maxAliasCount: 50 })
+            parsedOk = true
+          }
+        } catch {
+          // Fall through to TOML attempt
+        }
+        if (!parsedOk) {
+          try {
+            parsed = parseToml(text)
+            parsedOk = true
+          } catch {
+            throw new Error(`Refused write_config for "${file.target}": invalid or unsupported config payload`)
+          }
+        }
+      }
+      if (hasDuplicateKeysInObject(parsed)) {
+        throw new Error(`Refused write_config for "${file.target}": duplicate config keys are forbidden`)
+      }
+      const err = detectSecretInObject(parsed, file.target)
+      if (err) throw new Error(err)
+      continue
     }
+
+    if (targetLower.endsWith('.yaml') || targetLower.endsWith('.yml')) {
+      if (hasUnquotedHashComment(text)) {
+        throw new Error(`Refused write_config for "${file.target}": comments are forbidden in structured config writes`)
+      }
+      let parsed: unknown
+      try {
+        const doc = parseYamlDocument(text, { strict: true, uniqueKeys: true })
+        if (doc.errors.length > 0) throw new Error('Invalid YAML')
+        parsed = doc.toJS({ maxAliasCount: 50 })
+      } catch {
+        throw new Error(`Refused write_config for "${file.target}": invalid YAML payload`)
+      }
+      if (hasDuplicateKeysInObject(parsed)) {
+        throw new Error(`Refused write_config for "${file.target}": duplicate YAML keys are forbidden`)
+      }
+      const err = detectSecretInObject(parsed, file.target)
+      if (err) throw new Error(err)
+      continue
+    }
+
+    if (targetLower.endsWith('.env') || targetLower.endsWith('-env')) {
+      if (hasUnquotedHashComment(text)) {
+        throw new Error(`Refused write_config for "${file.target}": comments are forbidden in dotenv config writes`)
+      }
+      let entries: DotenvEntry[]
+      try {
+        entries = parseDotenvEntries(text)
+      } catch {
+        throw new Error(`Refused write_config for "${file.target}": invalid dotenv payload`)
+      }
+      for (const entry of entries) {
+        if (isSecretKey(entry.key) && entry.value !== '') {
+          throw new Error(
+            `Refused write_config for "${file.target}": credential field "${stripInvisibleUnicode(entry.key)}" is forbidden`
+          )
+        }
+        if (hasSecretValue(entry.value)) {
+          throw new Error(`Refused write_config for "${file.target}": secret or token material is forbidden`)
+        }
+      }
+      continue
+    }
+
+    if (looksJson) {
+      throw new Error(`Refused write_config for "${file.target}": invalid or unsupported config payload`)
+    }
+    throw new Error(`Refused write_config for "${file.target}": unsupported config format`)
   }
 }

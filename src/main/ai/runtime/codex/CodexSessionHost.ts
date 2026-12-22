@@ -31,10 +31,11 @@ import { buildCherryProviderMetadata, type AgentTaskEventPartData } from '@share
 
 import { acquireLocalAgentBrowserLease, LOCAL_AGENT_AUTOMATION_SERVER_NAME } from '../../mcp/localAgentBrowserBridge'
 import type { LocalAgentBrowserLease } from '../../mcp/LocalAgentMcpBridgeService'
-import { CODEX_PROVIDER } from '../cli/launchBinding'
+import { CODEX_PROVIDER, type LaunchModelBinding } from '../cli/launchBinding'
 import { LocalAgentSessionRestoreError } from '../LocalAgentSessionRestoreError'
 import { LocalConnection, type LocalSource } from '../LocalConnection'
 import { localContent } from '../localContent'
+import { spawnLocalAgentStdio } from '../stdioProcess'
 import type { AgentRuntimeUserInput, AgentRuntimeInput, AgentRuntimeConnectInput, RuntimeSlashCommand } from '../types'
 import { resolveCodexLaunch } from './codexLaunch'
 import { codexProcessHost } from './processHost'
@@ -185,7 +186,7 @@ export class CodexSessionHost extends LocalConnection {
   private planPart?: number
   private session?: CodexSession
   private browser?: LocalAgentBrowserLease
-  private modelBinding?: { dispose(): Promise<void> }
+  private modelBinding?: LaunchModelBinding
 
   override get localSessionInfo(): LocalAgentSessionInfo {
     return this.session?.info ?? super.localSessionInfo
@@ -234,6 +235,18 @@ export class CodexSessionHost extends LocalConnection {
         },
         {
           ...codexProcessHost,
+          // R06: bind the real spawned Codex child process handle to the lease lifecycle.
+          spawnStdio: (spec) =>
+            spawnLocalAgentStdio(spec, false, (child) => {
+              if (modelBinding?.attachChildProcess) {
+                modelBinding.attachChildProcess(child)
+              } else {
+                const onTerminate = () => void this.modelBinding?.dispose()
+                child.once('exit', onTerminate)
+                child.once('close', onTerminate)
+                child.once('error', onTerminate)
+              }
+            }),
           approve: async ({ itemId, title, input, options }, approvalSignal) => {
             const toolName = resolveCodexApprovalToolName(title, input, this.codexTools.get(itemId)?.name)
             const canonicalTool = buildCodexCanonicalTool(itemId, toolName, input)

@@ -5,7 +5,8 @@ import { crossPlatformSpawn, terminateProcessTree, waitForProcessExit } from '@m
 
 export function spawnLocalAgentStdio(
   { executable, args, cwd, env }: Parameters<SpawnStdio>[0],
-  drainStdinOnClose = false
+  drainStdinOnClose = false,
+  onChildSpawned?: (child: ChildProcess) => void
 ): StdioProcess {
   const child = crossPlatformSpawn(executable, [...args], {
     cwd,
@@ -13,6 +14,8 @@ export function spawnLocalAgentStdio(
     detached: process.platform !== 'win32',
     stdio: ['pipe', 'pipe', 'pipe']
   })
+  // R06: bind spawned child handle to lease lifecycle immediately before any I/O or exit race.
+  onChildSpawned?.(child)
   const closed: StdioProcess['closed'] = new Promise((resolve) => {
     child.once('error', (error) => resolve({ kind: 'spawn-failed', error }))
     child.once('close', (code, signal) => resolve({ kind: 'exited', code, signal }))

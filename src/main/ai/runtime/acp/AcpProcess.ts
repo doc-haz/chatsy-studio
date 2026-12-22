@@ -1,3 +1,4 @@
+import type { ChildProcess } from 'node:child_process'
 import type { Readable, Writable } from 'node:stream'
 
 import { app } from 'electron'
@@ -29,7 +30,8 @@ export class AcpProcess {
     cwd: string,
     signal: AbortSignal,
     attach: (stdin: Writable, stdout: Readable, info: { name: string; version: string }) => T,
-    exited?: (error: Error) => void
+    exited?: (error: Error) => void,
+    onChildSpawned?: (child: ChildProcess) => void
   ) {
     signal.throwIfAborted()
     const acquireGateway = acpPreset(config.presetId)?.acquireGateway
@@ -43,7 +45,8 @@ export class AcpProcess {
     }
     const connection = launchAcpStdio(
       { executable: launch.executable, args: launch.args, cwd, env: launch.env },
-      (spec) => spawnLocalAgentStdio(spec, true),
+      // R06: expose the real spawned ACP child process handle to bind its broker lease lifecycle.
+      (spec) => spawnLocalAgentStdio(spec, true, onChildSpawned),
       ({ stdin, stdout }) => attach(stdin, stdout, { name: 'cherry-studio', version: app.getVersion() }),
       (error) => {
         try {

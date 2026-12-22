@@ -431,7 +431,97 @@ function transformEnvFile(text: string): { kind: 'unchanged' } | { kind: 'update
   return { kind: 'updated', content: out.endsWith('\n') ? out : `${out}\n` }
 }
 
-function discoverCandidateFiles(env: Record<string, string>): string[] {
+interface CandidateFileEntry {
+  readonly filePath: string
+  readonly root: string
+}
+
+function normalizeForRootComparison(p: string): string {
+  const resolved = path.resolve(p)
+  return process.platform === 'win32' ? resolved.toLowerCase() : resolved
+}
+
+function isWithinAuthorizedRoot(realRoot: string, realTarget: string): boolean {
+  const rootNorm = normalizeForRootComparison(realRoot)
+  const targetNorm = normalizeForRootComparison(realTarget)
+  const rel = path.relative(rootNorm, targetNorm)
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel))
+}
+
+function assertSafePathChain(
+  filePath: string,
+  root: string
+): { ok: true; realRoot: string; stat: fs.Stats } | { ok: false; missing?: boolean; reason: string } {
+  if (!path.isAbsolute(filePath) || !path.isAbsolute(root) || filePath.includes('\0') || root.includes('\0')) {
+    return { ok: false, reason: 'path_boundary_invalid' }
+  }
+  const rawRelative = path.relative(path.resolve(root), path.resolve(filePath))
+  if (!rawRelative || rawRelative.startsWith('..') || path.isAbsolute(rawRelative)) {
+    return { ok: false, reason: 'path_traversal_outside_root' }
+  }
+  const segments = rawRelative.split(path.sep).filter(Boolean)
+  let realRoot: string
+  try {
+    realRoot = fs.realpathSync(root)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { ok: false, missing: true, reason: 'missing' }
+    return { ok: false, reason: 'root_unverifiable' }
+  }
+
+  let current = path.resolve(root)
+  let finalStat: fs.Stats | undefined
+  for (let i = 0; i < segments.length; i++) {
+    const segment = segments[i]
+    if (segment === '.' || segment === '..') {
+      return { ok: false, reason: 'path_traversal_segment' }
+    }
+    current = path.join(current, segment)
+    let st: fs.Stats
+    try {
+      st = fs.lstatSync(current)
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { ok: false, missing: true, reason: 'missing' }
+      return { ok: false, reason: 'lstat_failed' }
+    }
+    if (st.isSymbolicLink()) {
+      return {
+        ok: false,
+        reason: i < segments.length - 1 ? 'ancestor_symlink_or_junction_blocked' : 'symlink_manual_cleanup_required'
+      }
+    }
+    let realCurrent: string
+    try {
+      realCurrent = fs.realpathSync(current)
+    } catch {
+      return { ok: false, reason: 'realpath_verification_failed' }
+    }
+    if (!isWithinAuthorizedRoot(realRoot, realCurrent)) {
+      return { ok: false, reason: 'reparse_escape_outside_root' }
+    }
+    finalStat = st
+  }
+
+  if (!finalStat || !finalStat.isFile()) {
+    return { ok: false, missing: true, reason: 'not_regular_file' }
+  }
+  return { ok: true, realRoot, stat: finalStat }
+}
+
+function readRegularFilePinned(filePath: string, expectedStat: fs.Stats): string {
+  const noFollow = typeof fs.constants.O_NOFOLLOW === 'number' ? fs.constants.O_NOFOLLOW : 0
+  const fd = fs.openSync(filePath, fs.constants.O_RDONLY | noFollow)
+  try {
+    const openedStat = fs.fstatSync(fd)
+    if (!openedStat.isFile() || openedStat.ino !== expectedStat.ino || openedStat.dev !== expectedStat.dev) {
+      throw new Error('File identity changed during open (TOCTOU blocked)')
+    }
+    return fs.readFileSync(fd, 'utf8')
+  } finally {
+    fs.closeSync(fd)
+  }
+}
+
+function discoverCandidateFiles(env: Record<string, string>): CandidateFileEntry[] {
   const safeGetPath = (key: string, filename?: string): string | undefined => {
     try {
       return application.getPath(key as never, filename)
@@ -443,51 +533,65 @@ function discoverCandidateFiles(env: Record<string, string>): string[] {
   const xdg = env.XDG_CONFIG_HOME || safeGetPath('external.xdg.config') || (home ? path.join(home, '.config') : '')
   const roaming = env.APPDATA || safeGetPath('external.windows.roaming') || ''
 
-  const dirsOrFiles: Array<string | undefined> = [
-    env.CLAUDE_CONFIG_DIR ? path.join(env.CLAUDE_CONFIG_DIR, 'settings.json') : undefined,
-    home ? path.join(home, '.claude', 'settings.json') : undefined,
-    env.CODEX_HOME ? path.join(env.CODEX_HOME, 'config.toml') : undefined,
-    env.CODEX_HOME ? path.join(env.CODEX_HOME, 'auth.json') : undefined,
-    env.OPENCODE_CONFIG,
-    env.HERMES_HOME ? path.join(env.HERMES_HOME, 'config.yaml') : undefined,
-    env.HERMES_HOME ? path.join(env.HERMES_HOME, '.env') : undefined,
-    env.OPENCLAW_STATE_DIR ? path.join(env.OPENCLAW_STATE_DIR, 'openclaw.json') : undefined,
-    safeGetPath('external.openclaw.config', 'openclaw.json'),
-    env.DSH_HOME ? path.join(env.DSH_HOME, 'settings.yaml') : undefined,
-    env.DSH_HOME ? path.join(env.DSH_HOME, '.credentials.yaml') : undefined,
-    env.VIBE_HOME ? path.join(env.VIBE_HOME, 'config.toml') : undefined,
-    env.VIBE_HOME ? path.join(env.VIBE_HOME, '.env') : undefined,
-    env.QWEN_HOME ? path.join(env.QWEN_HOME, 'settings.json') : undefined,
-    env.KIMI_CODE_HOME ? path.join(env.KIMI_CODE_HOME, 'config.toml') : undefined,
-    env.PI_CODING_AGENT_DIR ? path.join(env.PI_CODING_AGENT_DIR, 'models.json') : undefined,
-    env.MINIMAX_DATA_DIR ? path.join(env.MINIMAX_DATA_DIR, 'config.yaml') : undefined,
-    env.CODEBUDDY_CONFIG_DIR ? path.join(env.CODEBUDDY_CONFIG_DIR, 'models.json') : undefined,
-    env.COPILOT_HOME ? path.join(env.COPILOT_HOME, 'providers.json') : undefined,
-    safeGetPath('external.kilo.config') ? path.join(safeGetPath('external.kilo.config')!, 'kilo.jsonc') : undefined,
-    xdg ? path.join(xdg, 'kilo', 'kilo.jsonc') : undefined,
-    home ? path.join(home, '.factory', 'settings.json') : undefined,
-    home ? path.join(home, '.config', 'poolside', 'settings.yaml') : undefined,
-    env.GROK_HOME ? path.join(env.GROK_HOME, 'config.toml') : undefined,
-    safeGetPath('external.omp.agent') ? path.join(safeGetPath('external.omp.agent')!, 'models.yml') : undefined,
-    safeGetPath('external.goose.config') ? path.join(safeGetPath('external.goose.config')!, 'config.yaml') : undefined,
+  const add = (root: string | undefined, ...parts: string[]): CandidateFileEntry | undefined => {
+    if (!root) return undefined
+    return { root: path.resolve(root), filePath: path.join(root, ...parts) }
+  }
+
+  const entries: Array<CandidateFileEntry | undefined> = [
+    add(env.CLAUDE_CONFIG_DIR, 'settings.json'),
+    add(home, '.claude', 'settings.json'),
+    add(env.CODEX_HOME, 'config.toml'),
+    add(env.CODEX_HOME, 'auth.json'),
+    env.OPENCODE_CONFIG
+      ? { root: path.dirname(path.resolve(env.OPENCODE_CONFIG)), filePath: path.resolve(env.OPENCODE_CONFIG) }
+      : undefined,
+    add(env.HERMES_HOME, 'config.yaml'),
+    add(env.HERMES_HOME, '.env'),
+    add(env.OPENCLAW_STATE_DIR, 'openclaw.json'),
+    safeGetPath('external.openclaw.config') ? add(safeGetPath('external.openclaw.config'), 'openclaw.json') : undefined,
+    add(env.DSH_HOME, 'settings.yaml'),
+    add(env.DSH_HOME, '.credentials.yaml'),
+    add(env.VIBE_HOME, 'config.toml'),
+    add(env.VIBE_HOME, '.env'),
+    add(env.QWEN_HOME, 'settings.json'),
+    add(env.KIMI_CODE_HOME, 'config.toml'),
+    add(env.PI_CODING_AGENT_DIR, 'models.json'),
+    add(env.MINIMAX_DATA_DIR, 'config.yaml'),
+    add(env.CODEBUDDY_CONFIG_DIR, 'models.json'),
+    add(env.COPILOT_HOME, 'providers.json'),
+    safeGetPath('external.kilo.config') ? add(safeGetPath('external.kilo.config'), 'kilo.jsonc') : undefined,
+    add(xdg, 'kilo', 'kilo.jsonc'),
+    add(home, '.factory', 'settings.json'),
+    add(home, '.config', 'poolside', 'settings.yaml'),
+    add(env.GROK_HOME, 'config.toml'),
+    safeGetPath('external.omp.agent') ? add(safeGetPath('external.omp.agent'), 'models.yml') : undefined,
+    safeGetPath('external.goose.config') ? add(safeGetPath('external.goose.config'), 'config.yaml') : undefined,
     roaming && process.platform === 'win32'
-      ? path.join(roaming, 'Block', 'goose', 'config', 'config.yaml')
-      : xdg
-        ? path.join(xdg, 'goose', 'config.yaml')
-        : undefined,
-    env.CLINE_DATA_DIR ? path.join(env.CLINE_DATA_DIR, 'settings', 'providers.json') : undefined,
+      ? add(roaming, 'Block', 'goose', 'config', 'config.yaml')
+      : add(xdg, 'goose', 'config.yaml'),
+    add(env.CLINE_DATA_DIR, 'settings', 'providers.json'),
     safeGetPath('external.cline.data')
-      ? path.join(safeGetPath('external.cline.data')!, 'settings', 'providers.json')
+      ? add(safeGetPath('external.cline.data'), 'settings', 'providers.json')
       : undefined,
-    env.ZCODE_HOME ? path.join(env.ZCODE_HOME, 'v2', 'config.json') : undefined,
-    env.SNOW_CONFIG_DIR ? path.join(env.SNOW_CONFIG_DIR, 'config.json') : undefined,
+    add(env.ZCODE_HOME, 'v2', 'config.json'),
+    add(env.SNOW_CONFIG_DIR, 'config.json'),
     safeGetPath('external.glm_acp.config')
-      ? path.join(safeGetPath('external.glm_acp.config')!, 'credentials.json')
+      ? add(safeGetPath('external.glm_acp.config'), 'credentials.json')
       : undefined,
-    xdg ? path.join(xdg, 'glm-acp-agent', 'credentials.json') : undefined
+    add(xdg, 'glm-acp-agent', 'credentials.json')
   ]
 
-  return [...new Set(dirsOrFiles.filter((p): p is string => Boolean(p)))]
+  const seen = new Set<string>()
+  const unique: CandidateFileEntry[] = []
+  for (const entry of entries) {
+    if (!entry) continue
+    const key = normalizeForRootComparison(entry.filePath)
+    if (seen.has(key)) continue
+    seen.add(key)
+    unique.push(entry)
+  }
+  return unique
 }
 
 function updateCodeCliPreferences(): boolean {
@@ -552,27 +656,36 @@ export async function retireManagedCliCredentials(
   migrationInFlight = true
   const cleanedFiles: string[] = []
   const manualCleanupRequired: Array<{ file: string; reason: string }> = []
-  const stagedWrites: Array<{ target: string; tmp: string; backup: string; original: string; content: string }> = []
-  const renamed: Array<{ target: string; backup: string; original: string }> = []
+  const stagedWrites: Array<{
+    target: string
+    root: string
+    tmp: string
+    backup: string
+    original: string
+    content: string
+  }> = []
+  const renamed: Array<{ target: string; root: string; backup: string; original: string }> = []
 
   try {
     const shellEnv = await getRawShellEnv().catch(() => ({}))
     const candidates = discoverCandidateFiles(shellEnv)
 
-    for (const filePath of candidates) {
-      let stat: fs.Stats
-      try {
-        stat = fs.lstatSync(filePath)
-      } catch {
+    for (const { filePath, root } of candidates) {
+      const check = assertSafePathChain(filePath, root)
+      if (!check.ok) {
+        if (!check.missing) {
+          manualCleanupRequired.push({ file: filePath, reason: check.reason })
+        }
         continue
       }
-      if (stat.isSymbolicLink()) {
-        manualCleanupRequired.push({ file: filePath, reason: 'symlink_manual_cleanup_required' })
-        continue
-      }
-      if (!stat.isFile()) continue
 
-      const original = fs.readFileSync(filePath, 'utf8')
+      let original: string
+      try {
+        original = readRegularFilePinned(filePath, check.stat)
+      } catch {
+        manualCleanupRequired.push({ file: filePath, reason: 'path_changed_during_read' })
+        continue
+      }
       const ext = path.extname(filePath).toLowerCase()
       const base = path.basename(filePath).toLowerCase()
 
@@ -594,6 +707,7 @@ export async function retireManagedCliCredentials(
       } else if (result.kind === 'updated') {
         stagedWrites.push({
           target: filePath,
+          root,
           tmp: `${filePath}.chatsy-retire-${process.pid}.tmp`,
           backup: `${filePath}.chatsy-retire-${process.pid}.bak`,
           original,
@@ -606,23 +720,48 @@ export async function retireManagedCliCredentials(
       await options.beforeWrite()
     }
 
-    // Phase 1: write all temporary files and backups before renaming any target.
-    for (const item of stagedWrites) {
-      await fs.promises.writeFile(item.tmp, item.content, 'utf8')
-      await fs.promises.writeFile(item.backup, item.original, 'utf8')
+    const assertParentSafe = (filePath: string, root: string): boolean => {
+      const parentCheck = assertSafePathChain(filePath, root)
+      if (!parentCheck.ok && !parentCheck.missing) return false
+      try {
+        const realRoot = fs.realpathSync(root)
+        const realDir = fs.realpathSync(path.dirname(filePath))
+        return isWithinAuthorizedRoot(realRoot, realDir)
+      } catch {
+        return false
+      }
     }
 
-    // Phase 2: rename each staged temp file; roll back ALL targets on any failure.
+    // Phase 1: re-verify full path chain and write all temporary files and backups.
+    for (const item of stagedWrites) {
+      const targetCheck = assertSafePathChain(item.target, item.root)
+      if (!targetCheck.ok) {
+        throw new Error(`Unsafe target path blocked before staging (${targetCheck.reason})`)
+      }
+      if (!assertParentSafe(item.tmp, item.root) || !assertParentSafe(item.backup, item.root)) {
+        throw new Error('Unsafe scratch path blocked before staging')
+      }
+      await fs.promises.writeFile(item.tmp, item.content, { encoding: 'utf8', flag: 'wx' })
+      await fs.promises.writeFile(item.backup, item.original, { encoding: 'utf8', flag: 'wx' })
+    }
+
+    // Phase 2: re-verify path chain and rename each staged temp file; roll back ALL targets on any failure.
     for (const item of stagedWrites) {
       await options.onBeforeRename?.(item.target)
+      const targetCheck = assertSafePathChain(item.target, item.root)
+      const tmpCheck = assertSafePathChain(item.tmp, item.root)
+      if (!targetCheck.ok || !tmpCheck.ok) {
+        throw new Error('Unsafe path detected immediately before atomic rename')
+      }
       await fs.promises.rename(item.tmp, item.target)
-      renamed.push({ target: item.target, backup: item.backup, original: item.original })
+      renamed.push({ target: item.target, root: item.root, backup: item.backup, original: item.original })
       cleanedFiles.push(item.target)
     }
 
-    // Phase 3: remove backup copies after every rename succeeded.
+    // Phase 3: remove backup copies after verifying they stay strictly inside the authorized root.
     for (const item of stagedWrites) {
-      if (fs.existsSync(item.backup)) await fs.promises.unlink(item.backup)
+      const backupCheck = assertSafePathChain(item.backup, item.root)
+      if (backupCheck.ok) await fs.promises.unlink(item.backup)
     }
 
     const preferencesUpdated = updateCodeCliPreferences()
@@ -646,8 +785,11 @@ export async function retireManagedCliCredentials(
       preferencesUpdated
     }
   } catch (error) {
-    // Full atomic rollback via backup rename (falling back to exact content restore if rename throws).
+    // Full atomic rollback via backup rename after re-verifying path trust boundary.
     for (const item of renamed.reverse()) {
+      const targetCheck = assertSafePathChain(item.target, item.root)
+      const backupCheck = assertSafePathChain(item.backup, item.root)
+      if (!targetCheck.ok || !backupCheck.ok) continue
       try {
         await fs.promises.rename(item.backup, item.target)
       } catch {
@@ -661,7 +803,8 @@ export async function retireManagedCliCredentials(
     for (const item of stagedWrites) {
       for (const scratch of [item.tmp, item.backup]) {
         try {
-          if (fs.existsSync(scratch)) await fs.promises.unlink(scratch)
+          const check = assertSafePathChain(scratch, item.root)
+          if (check.ok) await fs.promises.unlink(scratch)
         } catch {
           // Ignore cleanup failure for missing scratch file.
         }
