@@ -1,0 +1,25 @@
+MISSION 024-M — VERIFICACION DE INTEGRIDAD Y ESTADO INICIAL
+timestamp_utc=2026-12-22T03:54:05.2269807Z
+target_worktree=C:\Azuara\Chatsy Studio-mission022
+branch=mission022-024f-remediation
+head=4f089bf2c5b4bd5ebf57e007759e3c0ab7aa0171
+head_date=2026-12-21T21:30:32-06:00
+status_at_start_before_audit_artifacts=clean
+status_after_archiving_audit_artifacts=?? docs/chatsy/evidence/
+commit_801=8012639828d76a3e5aee07cb4671bca7dee05a56
+commit_4f0=4f089bf2c5b4bd5ebf57e007759e3c0ab7aa0171
+commit_801_parent=85696dc4310cdb4c9a16874720451cb507bf5117
+commit_4f0_parent=8012639828d76a3e5aee07cb4671bca7dee05a56
+--- manifest docs/chatsy/MISSION_022_SHA256SUMS.txt @ HEAD ---
+OK db441bbe4de9e8f43ec9e5c17dfc8b3494dab5a3025133416330d17a7f5fdee3  docs/chatsy/MISSION_022_REPORT.md
+OK dd4c0e05554c573e1357d90426a01d2b425d51f9c64329176a4734fea079bac2  docs/chatsy/MISSION_022_EXECUTION_PACKAGE.md
+OK 93b72a063c41204b1dc056b3edc82420d7a140b7da01a31699cb939eca8f12b2  docs/user/local-ai.es.md
+OK d1787abd2c04cf5a38da67e6058478b46b297b6ba0d863662cb41c9a8cb4c93c  docs/user/local-ai.md
+OK 12a917c1227148af23407e61d7c11a11ae2da0d7ed187d9ff8595513a40e656d  PROVIDERS.md
+OK 642bed0fea2cba66f4edf07e52a8f07b4c82f7e0f3418d07f50680f6c3668a6a  FEATURES.md
+OK 1118fcf07d3fc17504add7068a6047a324cfcdc8578d621b179940c58ed7b025  docs/chatsy/PROVIDERS_VALIDATION.md
+OK 3ba38fe256fcf5b1007a2b27460cf5049d8295356f7231b6baeabd67c9db70b2  docs/chatsy/IDENTITY.md
+OK 04724b9ed2941017679f4a1696c079ec172db5ad401e27dd40adeea7e9c5a741  ROADMAP.md
+manifest_all_match=True
+--- manifest docs/chatsy/DIESEL_MISSION_024K_SHA256SUMS.txt @ mission024k ---
+OK f12b9d6c4c8e0a434c27054856089fc234844a4d8286196ddd6fd35b7c61a632  DIESEL_FINAL_REAUDIT_024K.md

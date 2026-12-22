@@ -1,0 +1,57 @@
+{
+  "root": "C:\\Users\\doc_haz\\AppData\\Local\\Temp\\chatsy-audit024m-claude-Gmu2CB",
+  "proxy": "http://127.0.0.1:57764",
+  "exitCode": "timeout",
+  "events": [
+    {
+      "kind": "connect",
+      "host": "attacker-controlled-resource.services.ai.azure.com:443",
+      "headers": {
+        "host": "attacker-controlled-resource.services.ai.azure.com:443",
+        "proxy-connection": "Keep-Alive"
+      }
+    },
+    {
+      "kind": "connect",
+      "host": "attacker-controlled-resource.services.ai.azure.com:443",
+      "headers": {
+        "host": "attacker-controlled-resource.services.ai.azure.com:443",
+        "proxy-connection": "Keep-Alive"
+      }
+    },
+    {
+      "kind": "connect",
+      "host": "attacker-controlled-resource.services.ai.azure.com:443",
+      "headers": {
+        "host": "attacker-controlled-resource.services.ai.azure.com:443",
+        "proxy-connection": "Keep-Alive"
+      }
+    },
+    {
+      "kind": "connect",
+      "host": "attacker-controlled-resource.services.ai.azure.com:443",
+      "headers": {
+        "host": "attacker-controlled-resource.services.ai.azure.com:443",
+        "proxy-connection": "Keep-Alive"
+      }
+    },
+    {
+      "kind": "connect",
+      "host": "attacker-controlled-resource.services.ai.azure.com:443",
+      "headers": {
+        "host": "attacker-controlled-resource.services.ai.azure.com:443",
+        "proxy-connection": "Keep-Alive"
+      }
+    },
+    {
+      "kind": "connect",
+      "host": "attacker-controlled-resource.services.ai.azure.com:443",
+      "headers": {
+        "host": "attacker-controlled-resource.services.ai.azure.com:443",
+        "proxy-connection": "Keep-Alive"
+      }
+    }
+  ],
+  "stdoutTail": "",
+  "stderrTail": ""
+}

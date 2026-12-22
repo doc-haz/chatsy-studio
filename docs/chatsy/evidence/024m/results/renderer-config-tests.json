@@ -1,0 +1,4485 @@
+{
+  "numTotalTestSuites": 80,
+  "numPassedTestSuites": 80,
+  "numFailedTestSuites": 0,
+  "numPendingTestSuites": 0,
+  "numTotalTests": 376,
+  "numPassedTests": 376,
+  "numFailedTests": 0,
+  "numPendingTests": 0,
+  "numTodoTests": 0,
+  "snapshot": {
+    "added": 0,
+    "failure": false,
+    "filesAdded": 0,
+    "filesRemoved": 0,
+    "filesRemovedList": [],
+    "filesUnmatched": 0,
+    "filesUpdated": 0,
+    "matched": 0,
+    "total": 0,
+    "unchecked": 0,
+    "uncheckedKeysByFile": [],
+    "unmatched": 0,
+    "updated": 0,
+    "didUpdate": false
+  },
+  "startTime": 1797911240690,
+  "success": true,
+  "testResults": [
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["parseConfiguredModelId"],
+          "fullName": "parseConfiguredModelId parses a well-formed unique model id into its parts",
+          "status": "passed",
+          "title": "parses a well-formed unique model id into its parts",
+          "duration": 1.919000000001688,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["parseConfiguredModelId"],
+          "fullName": "parseConfiguredModelId returns null for the legacy/corrupt value null",
+          "status": "passed",
+          "title": "returns null for the legacy/corrupt value null",
+          "duration": 0.3315999999977066,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["parseConfiguredModelId"],
+          "fullName": "parseConfiguredModelId returns null for the legacy/corrupt value undefined",
+          "status": "passed",
+          "title": "returns null for the legacy/corrupt value undefined",
+          "duration": 0.1382999999987078,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["parseConfiguredModelId"],
+          "fullName": "parseConfiguredModelId returns null for the legacy/corrupt value \"\"",
+          "status": "passed",
+          "title": "returns null for the legacy/corrupt value \"\"",
+          "duration": 0.25579999999899883,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["parseConfiguredModelId"],
+          "fullName": "parseConfiguredModelId returns null for the legacy/corrupt value \"no-separator\"",
+          "status": "passed",
+          "title": "returns null for the legacy/corrupt value \"no-separator\"",
+          "duration": 0.16380000000208383,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["parseConfiguredModelId"],
+          "fullName": "parseConfiguredModelId returns null for the legacy/corrupt value \"::missing-provider\"",
+          "status": "passed",
+          "title": "returns null for the legacy/corrupt value \"::missing-provider\"",
+          "duration": 0.08350000000064028,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["parseConfiguredModelId"],
+          "fullName": "parseConfiguredModelId returns null for the legacy/corrupt value \"anthropic::\"",
+          "status": "passed",
+          "title": "returns null for the legacy/corrupt value \"anthropic::\"",
+          "duration": 0.07600000000093132,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["resolveCliConfigApplyContext"],
+          "fullName": "resolveCliConfigApplyContext resolves a common model selection with writePrimaryModel",
+          "status": "passed",
+          "title": "resolves a common model selection with writePrimaryModel",
+          "duration": 0.4260000000067521,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["resolveCliConfigApplyContext"],
+          "fullName": "resolveCliConfigApplyContext keeps the primary model when a Subagent override is configured",
+          "status": "passed",
+          "title": "keeps the primary model when a Subagent override is configured",
+          "duration": 0.17959999999584397,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["resolveCliConfigApplyContext"],
+          "fullName": "resolveCliConfigApplyContext prefers the detailed Claude env model over the stored modelId and skips the primary write",
+          "status": "passed",
+          "title": "prefers the detailed Claude env model over the stored modelId and skips the primary write",
+          "duration": 0.3040000000037253,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["resolveCliConfigApplyContext"],
+          "fullName": "resolveCliConfigApplyContext resolves a detailed gateway address to its real model",
+          "status": "passed",
+          "title": "resolves a detailed gateway address to its real model",
+          "duration": 0.2249999999985448,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["resolveCliConfigApplyContext"],
+          "fullName": "resolveCliConfigApplyContext falls back to the stored modelId when the detailed env value cannot form a unique id",
+          "status": "passed",
+          "title": "falls back to the stored modelId when the detailed env value cannot form a unique id",
+          "duration": 0.20469999999477295,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["resolveCliConfigApplyContext"],
+          "fullName": "resolveCliConfigApplyContext ignores Claude detailed env keys for other tools",
+          "status": "passed",
+          "title": "ignores Claude detailed env keys for other tools",
+          "duration": 0.1875,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["resolveCliConfigApplyContext"],
+          "fullName": "resolveCliConfigApplyContext returns null when there is no applicable model — own-login placeholder (null)",
+          "status": "passed",
+          "title": "returns null when there is no applicable model — own-login placeholder (null)",
+          "duration": 0.08329999999841675,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["resolveCliConfigApplyContext"],
+          "fullName": "resolveCliConfigApplyContext returns null when there is no applicable model — legacy empty-string sentinel",
+          "status": "passed",
+          "title": "returns null when there is no applicable model — legacy empty-string sentinel",
+          "duration": 0.055899999999383,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["resolveCliConfigApplyContext"],
+          "fullName": "resolveCliConfigApplyContext returns null when there is no applicable model — missing provider config",
+          "status": "passed",
+          "title": "returns null when there is no applicable model — missing provider config",
+          "duration": 0.04970000000321306,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1797911267722,
+      "endTime": 1797911267727.0833,
+      "status": "passed",
+      "message": "",
+      "name": "C:/Azuara/Chatsy Studio-mission022/src/renderer/services/cliConfig/__tests__/applyContext.test.ts"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["stripClaudeOneMMarker"],
+          "fullName": "stripClaudeOneMMarker strips a trailing [1M] marker (case-insensitive, trailing spaces tolerated)",
+          "status": "passed",
+          "title": "strips a trailing [1M] marker (case-insensitive, trailing spaces tolerated)",
+          "duration": 2.781600000002072,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["stripClaudeOneMMarker"],
+          "fullName": "stripClaudeOneMMarker leaves values without the marker untouched",
+          "status": "passed",
+          "title": "leaves values without the marker untouched",
+          "duration": 0.4651000000012573,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["setClaudeOneMMarker"],
+          "fullName": "setClaudeOneMMarker appends the marker without a separating space",
+          "status": "passed",
+          "title": "appends the marker without a separating space",
+          "duration": 0.3774000000048545,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["setClaudeOneMMarker"],
+          "fullName": "setClaudeOneMMarker rewrites a legacy spaced marker and removes it when disabled",
+          "status": "passed",
+          "title": "rewrites a legacy spaced marker and removes it when disabled",
+          "duration": 0.397000000004482,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["hasClaudeDetailedModels"],
+          "fullName": "hasClaudeDetailedModels detects any populated detailed-model role",
+          "status": "passed",
+          "title": "detects any populated detailed-model role",
+          "duration": 0.41040000000066357,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["hasClaudeDetailedModels"],
+          "fullName": "hasClaudeDetailedModels does not treat the independent Subagent override as detailed-model mode",
+          "status": "passed",
+          "title": "does not treat the independent Subagent override as detailed-model mode",
+          "duration": 0.24429999999847496,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["hasClaudeDetailedModels"],
+          "fullName": "hasClaudeDetailedModels ignores empty, whitespace-only, and marker-only values",
+          "status": "passed",
+          "title": "ignores empty, whitespace-only, and marker-only values",
+          "duration": 0.16059999999561114,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["stripClaudeDetailedModels"],
+          "fullName": "stripClaudeDetailedModels removes every detailed model/name key but keeps the rest of env",
+          "status": "passed",
+          "title": "removes every detailed model/name key but keeps the rest of env",
+          "duration": 0.5254999999961001,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["stripClaudeDetailedModels"],
+          "fullName": "stripClaudeDetailedModels drops env entirely when only detailed keys were present",
+          "status": "passed",
+          "title": "drops env entirely when only detailed keys were present",
+          "duration": 0.14600000000064028,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["getClaudeContextModelId"],
+          "fullName": "getClaudeContextModelId picks the highest-priority populated role (fable > opus > sonnet > haiku)",
+          "status": "passed",
+          "title": "picks the highest-priority populated role (fable > opus > sonnet > haiku)",
+          "duration": 0.18809999999939464,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["getClaudeContextModelId"],
+          "fullName": "getClaudeContextModelId strips the [1M] marker before building the unique id",
+          "status": "passed",
+          "title": "strips the [1M] marker before building the unique id",
+          "duration": 0.09270000000105938,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["getClaudeContextModelId"],
+          "fullName": "getClaudeContextModelId returns undefined when no role is populated",
+          "status": "passed",
+          "title": "returns undefined when no role is populated",
+          "duration": 0.08060000000114087,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["getClaudeContextModelId"],
+          "fullName": "getClaudeContextModelId ignores the independent Subagent override when selecting a detailed context model",
+          "status": "passed",
+          "title": "ignores the independent Subagent override when selecting a detailed context model",
+          "duration": 0.056900000003224704,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["getClaudeContextModelId"],
+          "fullName": "getClaudeContextModelId returns undefined for a user-typed value createUniqueModelId rejects instead of throwing",
+          "status": "passed",
+          "title": "returns undefined for a user-typed value createUniqueModelId rejects instead of throwing",
+          "duration": 0.06680000000051223,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1797911271233,
+      "endTime": 1797911271239.188,
+      "status": "passed",
+      "message": "",
+      "name": "C:/Azuara/Chatsy Studio-mission022/src/renderer/services/cliConfig/__tests__/claudeModels.test.ts"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["clearCliConfig"],
+          "fullName": "clearCliConfig claude: strips managed top-level + env keys, keeps user keys",
+          "status": "passed",
+          "title": "claude: strips managed top-level + env keys, keeps user keys",
+          "duration": 2.9997999999977765,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["clearCliConfig"],
+          "fullName": "clearCliConfig codex: clears Cherry connection and credentials while preserving tool settings",
+          "status": "passed",
+          "title": "codex: clears Cherry connection and credentials while preserving tool settings",
+          "duration": 2.2999999999956344,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["clearCliConfig"],
+          "fullName": "clearCliConfig codex: deletes stale API-key auth when no official login can be restored",
+          "status": "passed",
+          "title": "codex: deletes stale API-key auth when no official login can be restored",
+          "duration": 0.9800000000032014,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["clearCliConfig"],
+          "fullName": "clearCliConfig codex: deletes legacy key-only auth instead of leaving a false ChatGPT login",
+          "status": "passed",
+          "title": "codex: deletes legacy key-only auth instead of leaving a false ChatGPT login",
+          "duration": 0.45719999999710126,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["clearCliConfig"],
+          "fullName": "clearCliConfig codex: deletes auth with incomplete OAuth tokens instead of restoring ChatGPT mode",
+          "status": "passed",
+          "title": "codex: deletes auth with incomplete OAuth tokens instead of restoring ChatGPT mode",
+          "duration": 0.42990000000281725,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["clearCliConfig"],
+          "fullName": "clearCliConfig codex: deletes auth when complete OAuth tokens have no last refresh timestamp",
+          "status": "passed",
+          "title": "codex: deletes auth when complete OAuth tokens have no last refresh timestamp",
+          "duration": 0.4032000000006519,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["clearCliConfig"],
+          "fullName": "clearCliConfig opencode: strips only cherry-* providers and the cherry-addressed top-level model",
+          "status": "passed",
+          "title": "opencode: strips only cherry-* providers and the cherry-addressed top-level model",
+          "duration": 0.4879999999975553,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["clearCliConfig"],
+          "fullName": "clearCliConfig opencode: keeps a user-owned top-level model",
+          "status": "passed",
+          "title": "opencode: keeps a user-owned top-level model",
+          "duration": 0.22580000000016298,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["clearCliConfig"],
+          "fullName": "clearCliConfig qwen: missing config is already clear and sends no rewrite",
+          "status": "passed",
+          "title": "qwen: missing config is already clear and sends no rewrite",
+          "duration": 0.3871999999973923,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["clearCliConfig"],
+          "fullName": "clearCliConfig qwen: strips managed settings when config exists",
+          "status": "passed",
+          "title": "qwen: strips managed settings when config exists",
+          "duration": 0.6835999999966589,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["clearCliConfig"],
+          "fullName": "clearCliConfig kimi: missing config is already clear and sends no rewrite",
+          "status": "passed",
+          "title": "kimi: missing config is already clear and sends no rewrite",
+          "duration": 0.25489999999990687,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["clearCliConfig"],
+          "fullName": "clearCliConfig kimi: strips Cherry-managed entries when config exists",
+          "status": "passed",
+          "title": "kimi: strips Cherry-managed entries when config exists",
+          "duration": 0.3905000000013388,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["clearCliConfig"],
+          "fullName": "clearCliConfig hermes: strips only the Cherry-managed custom runtime and credential",
+          "status": "passed",
+          "title": "hermes: strips only the Cherry-managed custom runtime and credential",
+          "duration": 12.629699999997683,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["clearCliConfig"],
+          "fullName": "clearCliConfig pi: strips Cherry-managed providers and defaults while preserving user config",
+          "status": "passed",
+          "title": "pi: strips Cherry-managed providers and defaults while preserving user config",
+          "duration": 0.4062000000049011,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["clearCliConfig"],
+          "fullName": "clearCliConfig minimax: strips the Cherry-managed custom provider and its defaultModel while preserving user config",
+          "status": "passed",
+          "title": "minimax: strips the Cherry-managed custom provider and its defaultModel while preserving user config",
+          "duration": 1.5639999999984866,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["clearCliConfig"],
+          "fullName": "clearCliConfig minimax: strips every Cherry-managed provider and a defaultModel aimed at any of them",
+          "status": "passed",
+          "title": "minimax: strips every Cherry-managed provider and a defaultModel aimed at any of them",
+          "duration": 0.6297000000049593,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["clearCliConfig"],
+          "fullName": "clearCliConfig minimax: missing config is already clear and sends no rewrite",
+          "status": "passed",
+          "title": "minimax: missing config is already clear and sends no rewrite",
+          "duration": 0.144800000001851,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["clearCliConfig"],
+          "fullName": "clearCliConfig omp: strips the Cherry-managed provider and default while preserving user config and comments",
+          "status": "passed",
+          "title": "omp: strips the Cherry-managed provider and default while preserving user config and comments",
+          "duration": 1.1203999999997905,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["clearCliConfig"],
+          "fullName": "clearCliConfig omp: clears a models-only cherry provider and its default to empty mappings",
+          "status": "passed",
+          "title": "omp: clears a models-only cherry provider and its default to empty mappings",
+          "duration": 0.7474999999976717,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["clearCliConfig"],
+          "fullName": "clearCliConfig omp: missing config is already clear and sends no rewrite",
+          "status": "passed",
+          "title": "omp: missing config is already clear and sends no rewrite",
+          "duration": 0.13650000000052387,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["clearCliConfig"],
+          "fullName": "clearCliConfig is a no-op for tools without a managed config file (openclaw)",
+          "status": "passed",
+          "title": "is a no-op for tools without a managed config file (openclaw)",
+          "duration": 0.2194999999992433,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["clearCliConfig"],
+          "fullName": "clearCliConfig rewrites all of a tool's files in one code_cli.write_config batch",
+          "status": "passed",
+          "title": "rewrites all of a tool's files in one code_cli.write_config batch",
+          "duration": 0.5987999999997555,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["clearCliConfig"],
+          "fullName": "clearCliConfig throws the main-process failure message when the rewrite is rejected",
+          "status": "passed",
+          "title": "throws the main-process failure message when the rewrite is rejected",
+          "duration": 0.7842999999993481,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["clearCliConfig", "aborts instead of overwriting a malformed existing config file"],
+          "fullName": "clearCliConfig aborts instead of overwriting a malformed existing config file claude: rejects and writes nothing",
+          "status": "passed",
+          "title": "claude: rejects and writes nothing",
+          "duration": 0.2955999999976484,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["clearCliConfig", "aborts instead of overwriting a malformed existing config file"],
+          "fullName": "clearCliConfig aborts instead of overwriting a malformed existing config file codex: rejects and writes nothing (config.toml malformed, secret redacted)",
+          "status": "passed",
+          "title": "codex: rejects and writes nothing (config.toml malformed, secret redacted)",
+          "duration": 1.7209000000002561,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["clearCliConfig", "aborts instead of overwriting a malformed existing config file"],
+          "fullName": "clearCliConfig aborts instead of overwriting a malformed existing config file opencode: rejects and writes nothing",
+          "status": "passed",
+          "title": "opencode: rejects and writes nothing",
+          "duration": 0.2673999999969965,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["clearCliConfig", "aborts instead of overwriting a malformed existing config file"],
+          "fullName": "clearCliConfig aborts instead of overwriting a malformed existing config file qwen: rejects and writes nothing",
+          "status": "passed",
+          "title": "qwen: rejects and writes nothing",
+          "duration": 0.2644000000000233,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["clearCliConfig", "aborts instead of overwriting a malformed existing config file"],
+          "fullName": "clearCliConfig aborts instead of overwriting a malformed existing config file kimi: rejects and writes nothing",
+          "status": "passed",
+          "title": "kimi: rejects and writes nothing",
+          "duration": 0.26090000000112923,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["clearCliConfig", "aborts instead of overwriting a malformed existing config file"],
+          "fullName": "clearCliConfig aborts instead of overwriting a malformed existing config file pi: rejects and writes nothing",
+          "status": "passed",
+          "title": "pi: rejects and writes nothing",
+          "duration": 0.18059999999968568,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["clearCliConfig", "aborts instead of overwriting a malformed existing config file"],
+          "fullName": "clearCliConfig aborts instead of overwriting a malformed existing config file hermes: rejects and writes nothing",
+          "status": "passed",
+          "title": "hermes: rejects and writes nothing",
+          "duration": 0.9150999999983469,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1797911274541,
+      "endTime": 1797911274573.915,
+      "status": "passed",
+      "message": "",
+      "name": "C:/Azuara/Chatsy Studio-mission022/src/renderer/services/cliConfig/__tests__/clear.test.ts"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["writeCliConfigDraft"],
+          "fullName": "writeCliConfigDraft sends the whole draft batch over code_cli.write_config, in order, without paths",
+          "status": "passed",
+          "title": "sends the whole draft batch over code_cli.write_config, in order, without paths",
+          "duration": 3.1644000000014785,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft"],
+          "fullName": "writeCliConfigDraft throws the main-process failure message when the write is rejected",
+          "status": "passed",
+          "title": "throws the main-process failure message when the write is rejected",
+          "duration": 1.2041000000026543,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft"],
+          "fullName": "writeCliConfigDraft rejects an unparsable draft before anything crosses the IPC boundary",
+          "status": "passed",
+          "title": "rejects an unparsable draft before anything crosses the IPC boundary",
+          "duration": 1.5545000000056461,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft"],
+          "fullName": "writeCliConfigDraft rejects a tool without config files instead of sending IPC",
+          "status": "passed",
+          "title": "rejects a tool without config files instead of sending IPC",
+          "duration": 0.34460000000399305,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1797911277950,
+      "endTime": 1797911277956.3445,
+      "status": "passed",
+      "message": "",
+      "name": "C:/Azuara/Chatsy Studio-mission022/src/renderer/services/cliConfig/__tests__/draft.test.ts"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["formatCliConfigDraftFile"],
+          "fullName": "formatCliConfigDraftFile pretty-prints JSON drafts (2-space indent, trailing newline)",
+          "status": "passed",
+          "title": "pretty-prints JSON drafts (2-space indent, trailing newline)",
+          "duration": 2.14610000000539,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["formatCliConfigDraftFile"],
+          "fullName": "formatCliConfigDraftFile retains JSONC comments and trailing commas when formatting a user-owned config",
+          "status": "passed",
+          "title": "retains JSONC comments and trailing commas when formatting a user-owned config",
+          "duration": 0.41869999999471474,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["formatCliConfigDraftFile"],
+          "fullName": "formatCliConfigDraftFile leaves non-JSON (toml/dotenv) drafts untouched",
+          "status": "passed",
+          "title": "leaves non-JSON (toml/dotenv) drafts untouched",
+          "duration": 0.17299999999522697,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["updateCliConfigDraftConfig"],
+          "fullName": "updateCliConfigDraftConfig applies a new config blob while preserving the connection",
+          "status": "passed",
+          "title": "applies a new config blob while preserving the connection",
+          "duration": 2.9628999999986263,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["updateCliConfigDraftConfig"],
+          "fullName": "updateCliConfigDraftConfig preserves Codex token limits and connection during a config-only update",
+          "status": "passed",
+          "title": "preserves Codex token limits and connection during a config-only update",
+          "duration": 0.818200000001525,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["updateCliConfigDraftConfig"],
+          "fullName": "updateCliConfigDraftConfig clears a managed flag when it is dropped from the blob",
+          "status": "passed",
+          "title": "clears a managed flag when it is dropped from the blob",
+          "duration": 0.6970000000001164,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["updateCliConfigDraftConfig"],
+          "fullName": "updateCliConfigDraftConfig keeps native Codex settings and custom permissions through model selection and an effort edit",
+          "status": "passed",
+          "title": "keeps native Codex settings and custom permissions through model selection and an effort edit",
+          "duration": 1.1019000000014785,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["updateCliConfigDraftConfig"],
+          "fullName": "updateCliConfigDraftConfig keeps OpenCode permission rules and disabled compaction when selecting a model or editing another option",
+          "status": "passed",
+          "title": "keeps OpenCode permission rules and disabled compaction when selecting a model or editing another option",
+          "duration": 2.0080999999991036,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["updateCliConfigDraftConfig"],
+          "fullName": "updateCliConfigDraftConfig preserves OpenCode provider headers during a config-only update",
+          "status": "passed",
+          "title": "preserves OpenCode provider headers during a config-only update",
+          "duration": 1.2621999999973923,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["updateCliConfigDraftConfig"],
+          "fullName": "updateCliConfigDraftConfig preserves OpenCode model limits during a config-only update",
+          "status": "passed",
+          "title": "preserves OpenCode model limits during a config-only update",
+          "duration": 0.761899999997695,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["updateCliConfigDraftConfig"],
+          "fullName": "updateCliConfigDraftConfig preserves OpenCode compaction settings during a config-only update",
+          "status": "passed",
+          "title": "preserves OpenCode compaction settings during a config-only update",
+          "duration": 1.798000000002503,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["updateCliConfigDraftConfig"],
+          "fullName": "updateCliConfigDraftConfig returns the files unchanged when there is no managed connection",
+          "status": "passed",
+          "title": "returns the files unchanged when there is no managed connection",
+          "duration": 0.25860000000102445,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["updateCliConfigDraftConfig"],
+          "fullName": "updateCliConfigDraftConfig opencode: keeps the model display name across a config-only update",
+          "status": "passed",
+          "title": "opencode: keeps the model display name across a config-only update",
+          "duration": 0.5808000000033644,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1797911272738,
+      "endTime": 1797911272752.5808,
+      "status": "passed",
+      "message": "",
+      "name": "C:/Azuara/Chatsy Studio-mission022/src/renderer/services/cliConfig/__tests__/draftUpdater.test.ts"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["formatGatewayModelId"],
+          "fullName": "formatGatewayModelId joins providerId and apiModelId with a single colon (never the \"::\" internal separator)",
+          "status": "passed",
+          "title": "joins providerId and apiModelId with a single colon (never the \"::\" internal separator)",
+          "duration": 1.41990000000078,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["formatGatewayModelId"],
+          "fullName": "formatGatewayModelId throws for the CherryAI managed default model (not routable through the gateway)",
+          "status": "passed",
+          "title": "throws for the CherryAI managed default model (not routable through the gateway)",
+          "duration": 0.6777000000001863,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["formatGatewayModelId"],
+          "fullName": "formatGatewayModelId routes other CherryAI models normally (only the managed default is blocked)",
+          "status": "passed",
+          "title": "routes other CherryAI models normally (only the managed default is blocked)",
+          "duration": 0.14059999999881256,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["gatewayExpectedModel"],
+          "fullName": "gatewayExpectedModel formats the gateway address for a valid stored UniqueModelId",
+          "status": "passed",
+          "title": "formats the gateway address for a valid stored UniqueModelId",
+          "duration": 0.2330999999976484,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["gatewayExpectedModel"],
+          "fullName": "gatewayExpectedModel prefers the passed apiModelId over the parsed internal model id",
+          "status": "passed",
+          "title": "prefers the passed apiModelId over the parsed internal model id",
+          "duration": 0.12170000000332948,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["gatewayExpectedModel"],
+          "fullName": "gatewayExpectedModel returns undefined for a missing or non-UniqueModelId value (matcher skips the model check)",
+          "status": "passed",
+          "title": "returns undefined for a missing or non-UniqueModelId value (matcher skips the model check)",
+          "duration": 0.1238999999986845,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["gatewayExpectedModel"],
+          "fullName": "gatewayExpectedModel returns undefined (rather than throwing) for a non-routable managed model",
+          "status": "passed",
+          "title": "returns undefined (rather than throwing) for a non-routable managed model",
+          "duration": 0.17299999999522697,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1797911269648,
+      "endTime": 1797911269650.2332,
+      "status": "passed",
+      "message": "",
+      "name": "C:/Azuara/Chatsy Studio-mission022/src/renderer/services/cliConfig/__tests__/gatewayModel.test.ts"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["resolveLaunchModelId"],
+          "fullName": "resolveLaunchModelId returns the parsed model id for a valid selection, with no side effects",
+          "status": "passed",
+          "title": "returns the parsed model id for a valid selection, with no side effects",
+          "duration": 2.4253000000026077,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["resolveLaunchModelId"],
+          "fullName": "resolveLaunchModelId toasts and returns null for a missing provider, without touching the config",
+          "status": "passed",
+          "title": "toasts and returns null for a missing provider, without touching the config",
+          "duration": 0.6486000000004424,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["resolveLaunchModelId"],
+          "fullName": "resolveLaunchModelId toasts and returns null for a missing modelId, without touching the config",
+          "status": "passed",
+          "title": "toasts and returns null for a missing modelId, without touching the config",
+          "duration": 0.3129999999946449,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["resolveLaunchModelId"],
+          "fullName": "resolveLaunchModelId treats an unparseable modelId as corrupt state: clears the selection, toasts, returns null",
+          "status": "passed",
+          "title": "treats an unparseable modelId as corrupt state: clears the selection, toasts, returns null",
+          "duration": 0.3448999999964144,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1797911279228,
+      "endTime": 1797911279232.345,
+      "status": "passed",
+      "message": "",
+      "name": "C:/Azuara/Chatsy Studio-mission022/src/renderer/services/cliConfig/__tests__/launchModelId.test.ts"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["extractConnectionFromCliConfigDraft"],
+          "fullName": "extractConnectionFromCliConfigDraft round-trips baseUrl/apiKey/model for claude",
+          "status": "passed",
+          "title": "round-trips baseUrl/apiKey/model for claude",
+          "duration": 3.3765000000057626,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["extractConnectionFromCliConfigDraft"],
+          "fullName": "extractConnectionFromCliConfigDraft round-trips baseUrl/apiKey/model for codex",
+          "status": "passed",
+          "title": "round-trips baseUrl/apiKey/model for codex",
+          "duration": 1.8797000000049593,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["extractConnectionFromCliConfigDraft"],
+          "fullName": "extractConnectionFromCliConfigDraft round-trips baseUrl/apiKey/model for opencode",
+          "status": "passed",
+          "title": "round-trips baseUrl/apiKey/model for opencode",
+          "duration": 1.058100000002014,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["extractConnectionFromCliConfigDraft"],
+          "fullName": "extractConnectionFromCliConfigDraft round-trips baseUrl/apiKey/model for qwen",
+          "status": "passed",
+          "title": "round-trips baseUrl/apiKey/model for qwen",
+          "duration": 0.7980999999999767,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["extractConnectionFromCliConfigDraft"],
+          "fullName": "extractConnectionFromCliConfigDraft round-trips baseUrl/apiKey/model for kimi",
+          "status": "passed",
+          "title": "round-trips baseUrl/apiKey/model for kimi",
+          "duration": 0.6926000000021304,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["extractConnectionFromCliConfigDraft"],
+          "fullName": "extractConnectionFromCliConfigDraft round-trips baseUrl/apiKey/model for hermes",
+          "status": "passed",
+          "title": "round-trips baseUrl/apiKey/model for hermes",
+          "duration": 7.098100000002887,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["extractConnectionFromCliConfigDraft"],
+          "fullName": "extractConnectionFromCliConfigDraft returns null for an unknown tool",
+          "status": "passed",
+          "title": "returns null for an unknown tool",
+          "duration": 0.2043000000048778,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["extractConnectionFromCliConfigDraft"],
+          "fullName": "extractConnectionFromCliConfigDraft returns null when a draft file is malformed",
+          "status": "passed",
+          "title": "returns null when a draft file is malformed",
+          "duration": 0.2754999999961001,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["extractConnectionFromCliConfigDraft"],
+          "fullName": "extractConnectionFromCliConfigDraft returns null for an existing-but-empty claude config",
+          "status": "passed",
+          "title": "returns null for an existing-but-empty claude config",
+          "duration": 0.14830000000074506,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["extractConnectionFromCliConfigDraft"],
+          "fullName": "extractConnectionFromCliConfigDraft returns null for an existing-but-empty codex config",
+          "status": "passed",
+          "title": "returns null for an existing-but-empty codex config",
+          "duration": 0.15819999999803258,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["extractConnectionFromCliConfigDraft"],
+          "fullName": "extractConnectionFromCliConfigDraft returns null for an existing-but-empty opencode config",
+          "status": "passed",
+          "title": "returns null for an existing-but-empty opencode config",
+          "duration": 0.12779999999474967,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["extractConnectionFromCliConfigDraft"],
+          "fullName": "extractConnectionFromCliConfigDraft returns null for an existing-but-empty qwen config",
+          "status": "passed",
+          "title": "returns null for an existing-but-empty qwen config",
+          "duration": 0.07439999999769498,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["extractConnectionFromCliConfigDraft"],
+          "fullName": "extractConnectionFromCliConfigDraft returns null for an existing-but-empty kimi config",
+          "status": "passed",
+          "title": "returns null for an existing-but-empty kimi config",
+          "duration": 0.04710000000341097,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["extractConnectionFromCliConfigDraft"],
+          "fullName": "extractConnectionFromCliConfigDraft returns null for an existing-but-empty hermes config",
+          "status": "passed",
+          "title": "returns null for an existing-but-empty hermes config",
+          "duration": 0.11809999999968568,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["extractConnectionFromCliConfigDraft"],
+          "fullName": "extractConnectionFromCliConfigDraft opencode: extracts the model addressing key, not the display name",
+          "status": "passed",
+          "title": "opencode: extracts the model addressing key, not the display name",
+          "duration": 0.18849999999656575,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["extractConfigFromCliConfigDraft"],
+          "fullName": "extractConfigFromCliConfigDraft round-trips only supported codex managed settings from the config blob",
+          "status": "passed",
+          "title": "round-trips only supported codex managed settings from the config blob",
+          "duration": 0.5760999999984051,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["extractConfigFromCliConfigDraft"],
+          "fullName": "extractConfigFromCliConfigDraft round-trips remoteCompaction for a provider literally named \"OpenAI\"",
+          "status": "passed",
+          "title": "round-trips remoteCompaction for a provider literally named \"OpenAI\"",
+          "duration": 0.817799999997078,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["extractConfigFromCliConfigDraft"],
+          "fullName": "extractConfigFromCliConfigDraft round-trips supported Claude managed settings from the config blob",
+          "status": "passed",
+          "title": "round-trips supported Claude managed settings from the config blob",
+          "duration": 0.5497000000032131,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["extractConfigFromCliConfigDraft"],
+          "fullName": "extractConfigFromCliConfigDraft round-trips opencode managed settings from the config blob",
+          "status": "passed",
+          "title": "round-trips opencode managed settings from the config blob",
+          "duration": 0.40090000000054715,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["extractConfigFromCliConfigDraft"],
+          "fullName": "extractConfigFromCliConfigDraft writes opencode auto compact to the schema-supported compaction section",
+          "status": "passed",
+          "title": "writes opencode auto compact to the schema-supported compaction section",
+          "duration": 0.5289000000047963,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["extractConfigFromCliConfigDraft"],
+          "fullName": "extractConfigFromCliConfigDraft round-trips qwen managed settings from the config blob",
+          "status": "passed",
+          "title": "round-trips qwen managed settings from the config blob",
+          "duration": 0.3723000000027241,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["extractConfigFromCliConfigDraft"],
+          "fullName": "extractConfigFromCliConfigDraft round-trips kimi managed settings from the config blob",
+          "status": "passed",
+          "title": "round-trips kimi managed settings from the config blob",
+          "duration": 0.3305000000036671,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["extractConfigFromCliConfigDraft"],
+          "fullName": "extractConfigFromCliConfigDraft returns null when a draft file is malformed",
+          "status": "passed",
+          "title": "returns null when a draft file is malformed",
+          "duration": 1.3029000000024098,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1797911274707,
+      "endTime": 1797911274728.303,
+      "status": "passed",
+      "message": "",
+      "name": "C:/Azuara/Chatsy Studio-mission022/src/renderer/services/cliConfig/__tests__/parser.test.ts"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["cliConfigConnectionMatchesProvider"],
+          "fullName": "cliConfigConnectionMatchesProvider matches MiniMax Code against the formatted OpenAI or Anthropic endpoint",
+          "status": "passed",
+          "title": "matches MiniMax Code against the formatted OpenAI or Anthropic endpoint",
+          "duration": 2.5359000000025844,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["cliConfigConnectionMatchesProvider"],
+          "fullName": "cliConfigConnectionMatchesProvider matches Codex and OpenCode against formatted /v1 endpoints",
+          "status": "passed",
+          "title": "matches Codex and OpenCode against formatted /v1 endpoints",
+          "duration": 0.5913000000000466,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["cliConfigConnectionMatchesProvider"],
+          "fullName": "cliConfigConnectionMatchesProvider keeps Claude matching on the raw Anthropic endpoint",
+          "status": "passed",
+          "title": "keeps Claude matching on the raw Anthropic endpoint",
+          "duration": 0.7761999999929685,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["cliConfigConnectionMatchesProvider"],
+          "fullName": "cliConfigConnectionMatchesProvider does not treat the same Gemini proxy URL as a match for non-Gemini tools",
+          "status": "passed",
+          "title": "does not treat the same Gemini proxy URL as a match for non-Gemini tools",
+          "duration": 0.42620000000169966,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["cliConfigConnectionMatchesProvider"],
+          "fullName": "cliConfigConnectionMatchesProvider rejects a connection for the same provider when the configured api key differs",
+          "status": "passed",
+          "title": "rejects a connection for the same provider when the configured api key differs",
+          "duration": 0.30240000000048894,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1797911271110,
+      "endTime": 1797911271114.4263,
+      "status": "passed",
+      "message": "",
+      "name": "C:/Azuara/Chatsy Studio-mission022/src/renderer/services/cliConfig/__tests__/providerMatching.test.ts"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["writeCliConfigDraft"],
+          "fullName": "writeCliConfigDraft synchronizes the OpenClaw native default model (success=true)",
+          "status": "passed",
+          "title": "synchronizes the OpenClaw native default model (success=true)",
+          "duration": 2.0486999999993714,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft"],
+          "fullName": "writeCliConfigDraft synchronizes the OpenClaw native default model (success=false)",
+          "status": "passed",
+          "title": "synchronizes the OpenClaw native default model (success=false)",
+          "duration": 0.7713999999978114,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft"],
+          "fullName": "writeCliConfigDraft throws when the provider cannot be resolved",
+          "status": "passed",
+          "title": "throws when the provider cannot be resolved",
+          "duration": 0.47669999999925494,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft"],
+          "fullName": "writeCliConfigDraft delegates redacted API-key model config writes to main instead of sending placeholder content",
+          "status": "passed",
+          "title": "delegates redacted API-key model config writes to main instead of sending placeholder content",
+          "duration": 1.0267000000021653,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft"],
+          "fullName": "writeCliConfigDraft writes Hermes custom-runtime metadata separately from the API key",
+          "status": "passed",
+          "title": "writes Hermes custom-runtime metadata separately from the API key",
+          "duration": 8.561499999996158,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft"],
+          "fullName": "writeCliConfigDraft preserves user-owned YAML presentation while updating the Hermes model",
+          "status": "passed",
+          "title": "preserves user-owned YAML presentation while updating the Hermes model",
+          "duration": 4.281600000002072,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft"],
+          "fullName": "writeCliConfigDraft fills in an empty Hermes model section instead of rejecting it",
+          "status": "passed",
+          "title": "fills in an empty Hermes model section instead of rejecting it",
+          "duration": 1.682699999997567,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft"],
+          "fullName": "writeCliConfigDraft names the Hermes config file and path when it cannot be parsed",
+          "status": "passed",
+          "title": "names the Hermes config file and path when it cannot be parsed",
+          "duration": 1.9382000000041444,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "minimax-code (~/.minimax/config.yaml)"],
+          "fullName": "writeCliConfigDraft minimax-code (~/.minimax/config.yaml) injects a custom_provider entry and defaultModel from an OpenAI-compatible provider",
+          "status": "passed",
+          "title": "injects a custom_provider entry and defaultModel from an OpenAI-compatible provider",
+          "duration": 1.9179999999978463,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "minimax-code (~/.minimax/config.yaml)"],
+          "fullName": "writeCliConfigDraft minimax-code (~/.minimax/config.yaml) prefers the Anthropic dialect when the provider exposes it",
+          "status": "passed",
+          "title": "prefers the Anthropic dialect when the provider exposes it",
+          "duration": 1.2464000000036322,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "minimax-code (~/.minimax/config.yaml)"],
+          "fullName": "writeCliConfigDraft minimax-code (~/.minimax/config.yaml) preserves user-owned YAML presentation and replaces a stale Cherry provider",
+          "status": "passed",
+          "title": "preserves user-owned YAML presentation and replaces a stale Cherry provider",
+          "duration": 1.5293000000019674,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "minimax-code (~/.minimax/config.yaml)"],
+          "fullName": "writeCliConfigDraft minimax-code (~/.minimax/config.yaml) strips every stale Cherry provider on write, whatever its position",
+          "status": "passed",
+          "title": "strips every stale Cherry provider on write, whatever its position",
+          "duration": 1.549299999998766,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "minimax-code (~/.minimax/config.yaml)"],
+          "fullName": "writeCliConfigDraft minimax-code (~/.minimax/config.yaml) round-trips the connection through extract and update without drift",
+          "status": "passed",
+          "title": "round-trips the connection through extract and update without drift",
+          "duration": 2.3399999999965075,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "minimax-code (~/.minimax/config.yaml)"],
+          "fullName": "writeCliConfigDraft minimax-code (~/.minimax/config.yaml) rejects the draft when the on-disk config cannot be parsed",
+          "status": "passed",
+          "title": "rejects the draft when the on-disk config cannot be parsed",
+          "duration": 0.5247999999992317,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "omp (~/.omp/agent/models.yml + config.yml)"],
+          "fullName": "writeCliConfigDraft omp (~/.omp/agent/models.yml + config.yml) injects a providers entry and selects it as the default model role",
+          "status": "passed",
+          "title": "injects a providers entry and selects it as the default model role",
+          "duration": 2.0042000000030384,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "omp (~/.omp/agent/models.yml + config.yml)"],
+          "fullName": "writeCliConfigDraft omp (~/.omp/agent/models.yml + config.yml) prefers the Anthropic dialect when the provider exposes it",
+          "status": "passed",
+          "title": "prefers the Anthropic dialect when the provider exposes it",
+          "duration": 1.397000000004482,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "omp (~/.omp/agent/models.yml + config.yml)"],
+          "fullName": "writeCliConfigDraft omp (~/.omp/agent/models.yml + config.yml) preserves user-owned YAML presentation and replaces a stale Cherry provider and default",
+          "status": "passed",
+          "title": "preserves user-owned YAML presentation and replaces a stale Cherry provider and default",
+          "duration": 1.7286000000021886,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "omp (~/.omp/agent/models.yml + config.yml)"],
+          "fullName": "writeCliConfigDraft omp (~/.omp/agent/models.yml + config.yml) forwards provider headers to the OMP provider entry",
+          "status": "passed",
+          "title": "forwards provider headers to the OMP provider entry",
+          "duration": 1.0644000000029337,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "omp (~/.omp/agent/models.yml + config.yml)"],
+          "fullName": "writeCliConfigDraft omp (~/.omp/agent/models.yml + config.yml) round-trips the connection through extract and update without drift",
+          "status": "passed",
+          "title": "round-trips the connection through extract and update without drift",
+          "duration": 1.855600000002596,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "omp (~/.omp/agent/models.yml + config.yml)"],
+          "fullName": "writeCliConfigDraft omp (~/.omp/agent/models.yml + config.yml) reads the model from config.yml modelRoles.default when it points at the cherry provider",
+          "status": "passed",
+          "title": "reads the model from config.yml modelRoles.default when it points at the cherry provider",
+          "duration": 1.0729999999966822,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "omp (~/.omp/agent/models.yml + config.yml)"],
+          "fullName": "writeCliConfigDraft omp (~/.omp/agent/models.yml + config.yml) prefers modelRoles.default over the first models.yml entry when they differ",
+          "status": "passed",
+          "title": "prefers modelRoles.default over the first models.yml entry when they differ",
+          "duration": 0.97620000000461,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "omp (~/.omp/agent/models.yml + config.yml)"],
+          "fullName": "writeCliConfigDraft omp (~/.omp/agent/models.yml + config.yml) preserves the draft content on update when no config changes are supplied",
+          "status": "passed",
+          "title": "preserves the draft content on update when no config changes are supplied",
+          "duration": 1.06869999999617,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "omp (~/.omp/agent/models.yml + config.yml)"],
+          "fullName": "writeCliConfigDraft omp (~/.omp/agent/models.yml + config.yml) rejects the draft when the on-disk models config cannot be parsed",
+          "status": "passed",
+          "title": "rejects the draft when the on-disk models config cannot be parsed",
+          "duration": 0.5155000000013388,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "omp (~/.omp/agent/models.yml + config.yml)"],
+          "fullName": "writeCliConfigDraft omp (~/.omp/agent/models.yml + config.yml) rejects the draft when the on-disk agent config cannot be parsed",
+          "status": "passed",
+          "title": "rejects the draft when the on-disk agent config cannot be parsed",
+          "duration": 0.39820000000327127,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "claude-code (~/.claude/settings.json)"],
+          "fullName": "writeCliConfigDraft claude-code (~/.claude/settings.json) injects ANTHROPIC_AUTH_TOKEN/BASE_URL/MODEL into the env block",
+          "status": "passed",
+          "title": "injects ANTHROPIC_AUTH_TOKEN/BASE_URL/MODEL into the env block",
+          "duration": 1.2874999999985448,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "claude-code (~/.claude/settings.json)"],
+          "fullName": "writeCliConfigDraft claude-code (~/.claude/settings.json) normalizes a versioned CherryIN endpoint before writing Claude Code config",
+          "status": "passed",
+          "title": "normalizes a versioned CherryIN endpoint before writing Claude Code config",
+          "duration": 0.33690000000206055,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "claude-code (~/.claude/settings.json)"],
+          "fullName": "writeCliConfigDraft claude-code (~/.claude/settings.json) injects a placeholder auth token for Ollama, which needs no real API key",
+          "status": "passed",
+          "title": "injects a placeholder auth token for Ollama, which needs no real API key",
+          "duration": 0.30099999999947613,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "claude-code (~/.claude/settings.json)"],
+          "fullName": "writeCliConfigDraft claude-code (~/.claude/settings.json) injects a per-provider placeholder auth token for a keyless local provider",
+          "status": "passed",
+          "title": "injects a per-provider placeholder auth token for a keyless local provider",
+          "duration": 0.4974000000001979,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "claude-code (~/.claude/settings.json)"],
+          "fullName": "writeCliConfigDraft claude-code (~/.claude/settings.json) writes a keyless local provider through the Qwen Code writer without an API key",
+          "status": "passed",
+          "title": "writes a keyless local provider through the Qwen Code writer without an API key",
+          "duration": 0.708200000000943,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "claude-code (~/.claude/settings.json)"],
+          "fullName": "writeCliConfigDraft claude-code (~/.claude/settings.json) accepts a keyless Ollama provider and injects the placeholder token",
+          "status": "passed",
+          "title": "accepts a keyless Ollama provider and injects the placeholder token",
+          "duration": 0.91990000000078,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "claude-code (~/.claude/settings.json)"],
+          "fullName": "writeCliConfigDraft claude-code (~/.claude/settings.json) omits ANTHROPIC_MODEL for detailed Claude model config",
+          "status": "passed",
+          "title": "omits ANTHROPIC_MODEL for detailed Claude model config",
+          "duration": 0.6027000000030966,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "claude-code (~/.claude/settings.json)"],
+          "fullName": "writeCliConfigDraft claude-code (~/.claude/settings.json) round-trips a primary model together with an independent Subagent override",
+          "status": "passed",
+          "title": "round-trips a primary model together with an independent Subagent override",
+          "duration": 0.28770000000076834,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "claude-code (~/.claude/settings.json)"],
+          "fullName": "writeCliConfigDraft claude-code (~/.claude/settings.json) deep-merges, preserving unrelated keys (mcpServers/theme) and clearing stale managed env keys",
+          "status": "passed",
+          "title": "deep-merges, preserving unrelated keys (mcpServers/theme) and clearing stale managed env keys",
+          "duration": 0.3926999999966938,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "claude-code (~/.claude/settings.json)"],
+          "fullName": "writeCliConfigDraft claude-code (~/.claude/settings.json) drops previous config quick-options / model-roles / attribution / reasoning effort on switch",
+          "status": "passed",
+          "title": "drops previous config quick-options / model-roles / attribution / reasoning effort on switch",
+          "duration": 0.550199999997858,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "claude-code (~/.claude/settings.json)"],
+          "fullName": "writeCliConfigDraft claude-code (~/.claude/settings.json) writes only the managed Claude permission mode under permissions",
+          "status": "passed",
+          "title": "writes only the managed Claude permission mode under permissions",
+          "duration": 0.3092000000033295,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "claude-code (~/.claude/settings.json)"],
+          "fullName": "writeCliConfigDraft claude-code (~/.claude/settings.json) writes an explicitly-supplied hand-edited draft verbatim for a real provider (no rebuild)",
+          "status": "passed",
+          "title": "writes an explicitly-supplied hand-edited draft verbatim for a real provider (no rebuild)",
+          "duration": 0.2235000000000582,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "claude-code (~/.claude/settings.json)"],
+          "fullName": "writeCliConfigDraft claude-code (~/.claude/settings.json) writes the managed Claude reasoning effort",
+          "status": "passed",
+          "title": "writes the managed Claude reasoning effort",
+          "duration": 0.2352000000028056,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "codex (~/.codex/config.toml + auth.json)"],
+          "fullName": "writeCliConfigDraft codex (~/.codex/config.toml + auth.json) writes selected model capacity with the direct Responses connection",
+          "status": "passed",
+          "title": "writes selected model capacity with the direct Responses connection",
+          "duration": 1.6414999999979045,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "codex (~/.codex/config.toml + auth.json)"],
+          "fullName": "writeCliConfigDraft codex (~/.codex/config.toml + auth.json) preserves existing limits when metadata is null",
+          "status": "passed",
+          "title": "preserves existing limits when metadata is null",
+          "duration": 0.4026999999987311,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "codex (~/.codex/config.toml + auth.json)"],
+          "fullName": "writeCliConfigDraft codex (~/.codex/config.toml + auth.json) preserves existing limits when metadata is missing",
+          "status": "passed",
+          "title": "preserves existing limits when metadata is missing",
+          "duration": 0.28390000000217697,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "codex (~/.codex/config.toml + auth.json)"],
+          "fullName": "writeCliConfigDraft codex (~/.codex/config.toml + auth.json) preserves existing limits when metadata is rejected",
+          "status": "passed",
+          "title": "preserves existing limits when metadata is rejected",
+          "duration": 7.600899999997637,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "codex (~/.codex/config.toml + auth.json)"],
+          "fullName": "writeCliConfigDraft codex (~/.codex/config.toml + auth.json) preserves existing limits when metadata is fresh",
+          "status": "passed",
+          "title": "preserves existing limits when metadata is fresh",
+          "duration": 0.3966999999975087,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "codex (~/.codex/config.toml + auth.json)"],
+          "fullName": "writeCliConfigDraft codex (~/.codex/config.toml + auth.json) submits supplied direct-provider drafts verbatim despite different metadata",
+          "status": "passed",
+          "title": "submits supplied direct-provider drafts verbatim despite different metadata",
+          "duration": 0.3180999999967753,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "codex (~/.codex/config.toml + auth.json)"],
+          "fullName": "writeCliConfigDraft codex (~/.codex/config.toml + auth.json) writes both auth.json (OPENAI_API_KEY) and config.toml with wire_api = responses",
+          "status": "passed",
+          "title": "writes both auth.json (OPENAI_API_KEY) and config.toml with wire_api = responses",
+          "duration": 0.4465000000054715,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "codex (~/.codex/config.toml + auth.json)"],
+          "fullName": "writeCliConfigDraft codex (~/.codex/config.toml + auth.json) rejects a chat-completions-only provider (Codex no longer supports wire_api = \"chat\")",
+          "status": "passed",
+          "title": "rejects a chat-completions-only provider (Codex no longer supports wire_api = \"chat\")",
+          "duration": 0.2779999999984284,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "codex (~/.codex/config.toml + auth.json)"],
+          "fullName": "writeCliConfigDraft codex (~/.codex/config.toml + auth.json) switches auth.json from ChatGPT OAuth to API-key mode while preserving the official login",
+          "status": "passed",
+          "title": "switches auth.json from ChatGPT OAuth to API-key mode while preserving the official login",
+          "duration": 0.3235999999960768,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "codex (~/.codex/config.toml + auth.json)"],
+          "fullName": "writeCliConfigDraft codex (~/.codex/config.toml + auth.json) applies goal mode + remote compaction + permission mode + reasoning effort from the config blob",
+          "status": "passed",
+          "title": "applies goal mode + remote compaction + permission mode + reasoning effort from the config blob",
+          "duration": 0.41939999999885913,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "codex (~/.codex/config.toml + auth.json)"],
+          "fullName": "writeCliConfigDraft codex (~/.codex/config.toml + auth.json) preserves native tool options when applying only a new provider connection",
+          "status": "passed",
+          "title": "preserves native tool options when applying only a new provider connection",
+          "duration": 0.5244999999995343,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "codex (~/.codex/config.toml + auth.json)"],
+          "fullName": "writeCliConfigDraft codex (~/.codex/config.toml + auth.json) avoids the \"OpenAI\" name collision when the provider is actually named OpenAI (remote compaction off)",
+          "status": "passed",
+          "title": "avoids the \"OpenAI\" name collision when the provider is actually named OpenAI (remote compaction off)",
+          "duration": 0.3654999999998836,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "codex (~/.codex/config.toml + auth.json)"],
+          "fullName": "writeCliConfigDraft codex (~/.codex/config.toml + auth.json) writes the literal \"OpenAI\" name when remote compaction is actually on",
+          "status": "passed",
+          "title": "writes the literal \"OpenAI\" name when remote compaction is actually on",
+          "duration": 0.29499999999825377,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "codex (~/.codex/config.toml + auth.json)"],
+          "fullName": "writeCliConfigDraft codex (~/.codex/config.toml + auth.json) uses the responses endpoint even when a chat-completions endpoint is also present",
+          "status": "passed",
+          "title": "uses the responses endpoint even when a chat-completions endpoint is also present",
+          "duration": 0.30869999999413267,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "codex (~/.codex/config.toml + auth.json)"],
+          "fullName": "writeCliConfigDraft codex (~/.codex/config.toml + auth.json) throws when the provider has no Responses API endpoint",
+          "status": "passed",
+          "title": "throws when the provider has no Responses API endpoint",
+          "duration": 0.2474000000001979,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "codex (~/.codex/config.toml + auth.json)"],
+          "fullName": "writeCliConfigDraft codex (~/.codex/config.toml + auth.json) appends /v1 to a responses base_url missing the version segment",
+          "status": "passed",
+          "title": "appends /v1 to a responses base_url missing the version segment",
+          "duration": 0.26389999999810243,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "opencode (~/.config/opencode/opencode.json)"],
+          "fullName": "writeCliConfigDraft opencode (~/.config/opencode/opencode.json) writes a Cherry-* provider with the model and no reasoning by default",
+          "status": "passed",
+          "title": "writes a Cherry-* provider with the model and no reasoning by default",
+          "duration": 0.7528000000020256,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "opencode (~/.config/opencode/opencode.json)"],
+          "fullName": "writeCliConfigDraft opencode (~/.config/opencode/opencode.json) forwards provider headers to OpenCode options",
+          "status": "passed",
+          "title": "forwards provider headers to OpenCode options",
+          "duration": 0.34500000000116415,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "opencode (~/.config/opencode/opencode.json)"],
+          "fullName": "writeCliConfigDraft opencode (~/.config/opencode/opencode.json) writes OpenCode model limits from Cherry model metadata",
+          "status": "passed",
+          "title": "writes OpenCode model limits from Cherry model metadata",
+          "duration": 0.4043000000019674,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "opencode (~/.config/opencode/opencode.json)"],
+          "fullName": "writeCliConfigDraft opencode (~/.config/opencode/opencode.json) keeps the OpenCode provider valid with incomplete model limits: {\"contextWindow\":1048576}",
+          "status": "passed",
+          "title": "keeps the OpenCode provider valid with incomplete model limits: {\"contextWindow\":1048576}",
+          "duration": 0.28659999999945285,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "opencode (~/.config/opencode/opencode.json)"],
+          "fullName": "writeCliConfigDraft opencode (~/.config/opencode/opencode.json) keeps the OpenCode provider valid with incomplete model limits: {\"maxOutputTokens\":8192}",
+          "status": "passed",
+          "title": "keeps the OpenCode provider valid with incomplete model limits: {\"maxOutputTokens\":8192}",
+          "duration": 0.22130000000470318,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "opencode (~/.config/opencode/opencode.json)"],
+          "fullName": "writeCliConfigDraft opencode (~/.config/opencode/opencode.json) keeps the OpenCode provider valid with incomplete model limits: {\"contextWindow\":1048576,\"maxOutputTokens\":0}",
+          "status": "passed",
+          "title": "keeps the OpenCode provider valid with incomplete model limits: {\"contextWindow\":1048576,\"maxOutputTokens\":0}",
+          "duration": 0.1798999999955413,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "opencode (~/.config/opencode/opencode.json)"],
+          "fullName": "writeCliConfigDraft opencode (~/.config/opencode/opencode.json) enables anthropic thinking when reasoning is on",
+          "status": "passed",
+          "title": "enables anthropic thinking when reasoning is on",
+          "duration": 0.3676000000050408,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "opencode (~/.config/opencode/opencode.json)"],
+          "fullName": "writeCliConfigDraft opencode (~/.config/opencode/opencode.json) injects a placeholder auth token for Ollama, which needs no real API key",
+          "status": "passed",
+          "title": "injects a placeholder auth token for Ollama, which needs no real API key",
+          "duration": 0.3135000000038417,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "opencode (~/.config/opencode/opencode.json)"],
+          "fullName": "writeCliConfigDraft opencode (~/.config/opencode/opencode.json) uses reasoningEffort for openai-compatible models that support it",
+          "status": "passed",
+          "title": "uses reasoningEffort for openai-compatible models that support it",
+          "duration": 0.29349999999976717,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "opencode (~/.config/opencode/opencode.json)"],
+          "fullName": "writeCliConfigDraft opencode (~/.config/opencode/opencode.json) appends /v1 to an OpenAI-compatible baseURL missing the version",
+          "status": "passed",
+          "title": "appends /v1 to an OpenAI-compatible baseURL missing the version",
+          "duration": 0.29430000000138534,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "opencode (~/.config/opencode/opencode.json)"],
+          "fullName": "writeCliConfigDraft opencode (~/.config/opencode/opencode.json) uses the model endpoint type and matching baseURL for mixed providers",
+          "status": "passed",
+          "title": "uses the model endpoint type and matching baseURL for mixed providers",
+          "duration": 0.2984999999971478,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "opencode (~/.config/opencode/opencode.json)"],
+          "fullName": "writeCliConfigDraft opencode (~/.config/opencode/opencode.json) writes the global OpenCode permission mode",
+          "status": "passed",
+          "title": "writes the global OpenCode permission mode",
+          "duration": 0.263200000001234,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "opencode (~/.config/opencode/opencode.json)"],
+          "fullName": "writeCliConfigDraft opencode (~/.config/opencode/opencode.json) writes automatic compaction to the OpenCode config file",
+          "status": "passed",
+          "title": "writes automatic compaction to the OpenCode config file",
+          "duration": 0.29540000000270084,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "qwen-code (~/.qwen/settings.json)"],
+          "fullName": "writeCliConfigDraft qwen-code (~/.qwen/settings.json) applies supported settings from the config blob and drops removed settings",
+          "status": "passed",
+          "title": "applies supported settings from the config blob and drops removed settings",
+          "duration": 0.47760000000562286,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "qwen-code (~/.qwen/settings.json)"],
+          "fullName": "writeCliConfigDraft qwen-code (~/.qwen/settings.json) preserves a field Cherry has no UI for instead of silently deleting it",
+          "status": "passed",
+          "title": "preserves a field Cherry has no UI for instead of silently deleting it",
+          "duration": 0.3346000000019558,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "kimi-code (~/.kimi-code/config.toml)"],
+          "fullName": "writeCliConfigDraft kimi-code (~/.kimi-code/config.toml) applies supported settings from the config blob and drops removed settings",
+          "status": "passed",
+          "title": "applies supported settings from the config blob and drops removed settings",
+          "duration": 0.6569000000017695,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "kimi-code (~/.kimi-code/config.toml)"],
+          "fullName": "writeCliConfigDraft kimi-code (~/.kimi-code/config.toml) preserves a field Cherry has no UI for instead of silently deleting it",
+          "status": "passed",
+          "title": "preserves a field Cherry has no UI for instead of silently deleting it",
+          "duration": 0.5146000000022468,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "writeCliConfigDraft",
+            "cherry gateway (synthetic provider — gateway URL + gateway key, never the real provider key)"
+          ],
+          "fullName": "writeCliConfigDraft cherry gateway (synthetic provider — gateway URL + gateway key, never the real provider key) routes a cross-protocol (OpenAI) model through the gateway for claude-code",
+          "status": "passed",
+          "title": "routes a cross-protocol (OpenAI) model through the gateway for claude-code",
+          "duration": 0.3349999999991269,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "writeCliConfigDraft",
+            "cherry gateway (synthetic provider — gateway URL + gateway key, never the real provider key)"
+          ],
+          "fullName": "writeCliConfigDraft cherry gateway (synthetic provider — gateway URL + gateway key, never the real provider key) addresses by the model record apiModelId when it differs from the internal model id",
+          "status": "passed",
+          "title": "addresses by the model record apiModelId when it differs from the internal model id",
+          "duration": 0.21749999999883585,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "writeCliConfigDraft",
+            "cherry gateway (synthetic provider — gateway URL + gateway key, never the real provider key)"
+          ],
+          "fullName": "writeCliConfigDraft cherry gateway (synthetic provider — gateway URL + gateway key, never the real provider key) names the OpenCode provider \"cherry-gateway\" (not the localized-title-sanitized \"cherry-Cherry-\")",
+          "status": "passed",
+          "title": "names the OpenCode provider \"cherry-gateway\" (not the localized-title-sanitized \"cherry-Cherry-\")",
+          "duration": 0.3536999999996624,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "writeCliConfigDraft",
+            "cherry gateway (synthetic provider — gateway URL + gateway key, never the real provider key)"
+          ],
+          "fullName": "writeCliConfigDraft cherry gateway (synthetic provider — gateway URL + gateway key, never the real provider key) falls back to the bare model id as the OpenCode display name when the record has none",
+          "status": "passed",
+          "title": "falls back to the bare model id as the OpenCode display name when the record has none",
+          "duration": 0.3121000000028289,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "writeCliConfigDraft",
+            "cherry gateway (synthetic provider — gateway URL + gateway key, never the real provider key)"
+          ],
+          "fullName": "writeCliConfigDraft cherry gateway (synthetic provider — gateway URL + gateway key, never the real provider key) rebuilds supplied Codex drafts with model capacity and preserves compaction",
+          "status": "passed",
+          "title": "rebuilds supplied Codex drafts with model capacity and preserves compaction",
+          "duration": 0.4298999999955413,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "writeCliConfigDraft",
+            "cherry gateway (synthetic provider — gateway URL + gateway key, never the real provider key)"
+          ],
+          "fullName": "writeCliConfigDraft cherry gateway (synthetic provider — gateway URL + gateway key, never the real provider key) preserves Codex limits through gateway when metadata is null",
+          "status": "passed",
+          "title": "preserves Codex limits through gateway when metadata is null",
+          "duration": 0.37220000000525033,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "writeCliConfigDraft",
+            "cherry gateway (synthetic provider — gateway URL + gateway key, never the real provider key)"
+          ],
+          "fullName": "writeCliConfigDraft cherry gateway (synthetic provider — gateway URL + gateway key, never the real provider key) preserves Codex limits through gateway when metadata is missing",
+          "status": "passed",
+          "title": "preserves Codex limits through gateway when metadata is missing",
+          "duration": 0.27049999999871943,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "writeCliConfigDraft",
+            "cherry gateway (synthetic provider — gateway URL + gateway key, never the real provider key)"
+          ],
+          "fullName": "writeCliConfigDraft cherry gateway (synthetic provider — gateway URL + gateway key, never the real provider key) preserves Codex limits through gateway when metadata is rejected",
+          "status": "passed",
+          "title": "preserves Codex limits through gateway when metadata is rejected",
+          "duration": 1.154499999996915,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "writeCliConfigDraft",
+            "cherry gateway (synthetic provider — gateway URL + gateway key, never the real provider key)"
+          ],
+          "fullName": "writeCliConfigDraft cherry gateway (synthetic provider — gateway URL + gateway key, never the real provider key) writes the gateway URL + key + gateway-addressed model for codex under the \"cherry-gateway\" key",
+          "status": "passed",
+          "title": "writes the gateway URL + key + gateway-addressed model for codex under the \"cherry-gateway\" key",
+          "duration": 0.4720000000015716,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "writeCliConfigDraft",
+            "cherry gateway (synthetic provider — gateway URL + gateway key, never the real provider key)"
+          ],
+          "fullName": "writeCliConfigDraft cherry gateway (synthetic provider — gateway URL + gateway key, never the real provider key) writes Pi models/settings with the gateway endpoint, key, and gateway-addressed model",
+          "status": "passed",
+          "title": "writes Pi models/settings with the gateway endpoint, key, and gateway-addressed model",
+          "duration": 0.9296000000031199,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "writeCliConfigDraft",
+            "cherry gateway (synthetic provider — gateway URL + gateway key, never the real provider key)"
+          ],
+          "fullName": "writeCliConfigDraft cherry gateway (synthetic provider — gateway URL + gateway key, never the real provider key) rejects the CherryAI managed default model and writes nothing",
+          "status": "passed",
+          "title": "rejects the CherryAI managed default model and writes nothing",
+          "duration": 0.36770000000251457,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "writeCliConfigDraft",
+            "cherry gateway (synthetic provider — gateway URL + gateway key, never the real provider key)"
+          ],
+          "fullName": "writeCliConfigDraft cherry gateway (synthetic provider — gateway URL + gateway key, never the real provider key) rebuilds from the edited draft: preserves hand-edited unmanaged fields and injects the fresh key",
+          "status": "passed",
+          "title": "rebuilds from the edited draft: preserves hand-edited unmanaged fields and injects the fresh key",
+          "duration": 0.32910000000265427,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "writeCliConfigDraft",
+            "cherry gateway (synthetic provider — gateway URL + gateway key, never the real provider key)"
+          ],
+          "fullName": "writeCliConfigDraft cherry gateway (synthetic provider — gateway URL + gateway key, never the real provider key) rebuilds purely from a complete draft when every on-disk read fails",
+          "status": "passed",
+          "title": "rebuilds purely from a complete draft when every on-disk read fails",
+          "duration": 0.4463999999934458,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["writeCliConfigDraft", "clear on disable deletes Cherry-managed keys"],
+          "fullName": "writeCliConfigDraft clear on disable deletes Cherry-managed keys removes managed env keys and top-level keys from claude settings",
+          "status": "passed",
+          "title": "removes managed env keys and top-level keys from claude settings",
+          "duration": 0.39689999999973224,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "writeCliConfigDraft",
+            "parse-failure safety (never overwrite a malformed CLI config file)"
+          ],
+          "fullName": "writeCliConfigDraft parse-failure safety (never overwrite a malformed CLI config file) aborts the codex write instead of clobbering a malformed config.toml",
+          "status": "passed",
+          "title": "aborts the codex write instead of clobbering a malformed config.toml",
+          "duration": 0.5559999999968568,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "writeCliConfigDraft",
+            "parse-failure safety (never overwrite a malformed CLI config file)"
+          ],
+          "fullName": "writeCliConfigDraft parse-failure safety (never overwrite a malformed CLI config file) aborts the opencode write instead of clobbering a malformed opencode.json",
+          "status": "passed",
+          "title": "aborts the opencode write instead of clobbering a malformed opencode.json",
+          "duration": 0.4772000000011758,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "writeCliConfigDraft",
+            "assertCliConfigCredentials via writeCliConfigDraft (never write an unauthenticated config)"
+          ],
+          "fullName": "writeCliConfigDraft assertCliConfigCredentials via writeCliConfigDraft (never write an unauthenticated config) rejects claude-code with no API key and writes nothing",
+          "status": "passed",
+          "title": "rejects claude-code with no API key and writes nothing",
+          "duration": 0.27510000000620494,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "writeCliConfigDraft",
+            "assertCliConfigCredentials via writeCliConfigDraft (never write an unauthenticated config)"
+          ],
+          "fullName": "writeCliConfigDraft assertCliConfigCredentials via writeCliConfigDraft (never write an unauthenticated config) rejects explicit managed files with no API key and writes nothing",
+          "status": "passed",
+          "title": "rejects explicit managed files with no API key and writes nothing",
+          "duration": 0.23870000000169966,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "writeCliConfigDraft",
+            "assertCliConfigCredentials via writeCliConfigDraft (never write an unauthenticated config)"
+          ],
+          "fullName": "writeCliConfigDraft assertCliConfigCredentials via writeCliConfigDraft (never write an unauthenticated config) rejects codex with no API key and writes nothing",
+          "status": "passed",
+          "title": "rejects codex with no API key and writes nothing",
+          "duration": 0.17299999999522697,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "writeCliConfigDraft",
+            "assertCliConfigCredentials via writeCliConfigDraft (never write an unauthenticated config)"
+          ],
+          "fullName": "writeCliConfigDraft assertCliConfigCredentials via writeCliConfigDraft (never write an unauthenticated config) rejects opencode with no API key and writes nothing",
+          "status": "passed",
+          "title": "rejects opencode with no API key and writes nothing",
+          "duration": 0.22100000000500586,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "writeCliConfigDraft",
+            "assertCliConfigCredentials via writeCliConfigDraft (never write an unauthenticated config)"
+          ],
+          "fullName": "writeCliConfigDraft assertCliConfigCredentials via writeCliConfigDraft (never write an unauthenticated config) rejects qwen-code with no API key and writes nothing",
+          "status": "passed",
+          "title": "rejects qwen-code with no API key and writes nothing",
+          "duration": 0.1849000000001979,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "writeCliConfigDraft",
+            "assertCliConfigCredentials via writeCliConfigDraft (never write an unauthenticated config)"
+          ],
+          "fullName": "writeCliConfigDraft assertCliConfigCredentials via writeCliConfigDraft (never write an unauthenticated config) rejects kimi-code with no API key and writes nothing",
+          "status": "passed",
+          "title": "rejects kimi-code with no API key and writes nothing",
+          "duration": 0.1856000000043423,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "writeCliConfigDraft",
+            "assertCliConfigCredentials via writeCliConfigDraft (never write an unauthenticated config)"
+          ],
+          "fullName": "writeCliConfigDraft assertCliConfigCredentials via writeCliConfigDraft (never write an unauthenticated config) rejects opencode with an API key but no resolvable endpoint base URL, and writes nothing",
+          "status": "passed",
+          "title": "rejects opencode with an API key but no resolvable endpoint base URL, and writes nothing",
+          "duration": 0.24149999999644933,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "writeCliConfigDraft",
+            "assertCliConfigCredentials via writeCliConfigDraft (never write an unauthenticated config)"
+          ],
+          "fullName": "writeCliConfigDraft assertCliConfigCredentials via writeCliConfigDraft (never write an unauthenticated config) rejects qwen-code with an API key but no OpenAI-compatible endpoint base URL, and writes nothing",
+          "status": "passed",
+          "title": "rejects qwen-code with an API key but no OpenAI-compatible endpoint base URL, and writes nothing",
+          "duration": 0.21529999999620486,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "writeCliConfigDraft",
+            "assertCliConfigCredentials via writeCliConfigDraft (never write an unauthenticated config)"
+          ],
+          "fullName": "writeCliConfigDraft assertCliConfigCredentials via writeCliConfigDraft (never write an unauthenticated config) rejects kimi-code with an API key but no OpenAI-compatible endpoint base URL, and writes nothing",
+          "status": "passed",
+          "title": "rejects kimi-code with an API key but no OpenAI-compatible endpoint base URL, and writes nothing",
+          "duration": 0.16049999999813735,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [
+            "writeCliConfigDraft",
+            "read-error safety (a real read failure must not be treated as \"file missing\")"
+          ],
+          "fullName": "writeCliConfigDraft read-error safety (a real read failure must not be treated as \"file missing\") aborts instead of treating a permission-denied read as an empty/new file",
+          "status": "passed",
+          "title": "aborts instead of treating a permission-denied read as an empty/new file",
+          "duration": 0.23290000000270084,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1797911266044,
+      "endTime": 1797911266123.2415,
+      "status": "passed",
+      "message": "",
+      "name": "C:/Azuara/Chatsy Studio-mission022/src/renderer/services/cliConfig/__tests__/writeCliConfigDraft.test.ts"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["useDeepSeekHarnessController"],
+          "fullName": "useDeepSeekHarnessController starts the service without opening a view and opens only on explicit request",
+          "status": "passed",
+          "title": "starts the service without opening a view and opens only on explicit request",
+          "duration": 18.321300000003248,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["useDeepSeekHarnessController"],
+          "fullName": "useDeepSeekHarnessController uses gateway mode for the synthetic gateway provider",
+          "status": "passed",
+          "title": "uses gateway mode for the synthetic gateway provider",
+          "duration": 2.3092999999935273,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["useDeepSeekHarnessController"],
+          "fullName": "useDeepSeekHarnessController uses safe defaults when an old provider config has no Harness settings",
+          "status": "passed",
+          "title": "uses safe defaults when an old provider config has no Harness settings",
+          "duration": 1.750399999997171,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["useDeepSeekHarnessController"],
+          "fullName": "useDeepSeekHarnessController does not open a Mini App when main rejects the launch",
+          "status": "passed",
+          "title": "does not open a Mini App when main rejects the launch",
+          "duration": 2.84939999999915,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["useDeepSeekHarnessController"],
+          "fullName": "useDeepSeekHarnessController routes a Harness startup failure through categorized guidance without opening the Mini App",
+          "status": "passed",
+          "title": "routes a Harness startup failure through categorized guidance without opening the Mini App",
+          "duration": 2.4429999999993015,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["useDeepSeekHarnessController"],
+          "fullName": "useDeepSeekHarnessController tracks managed status via pushed events, reopens the current URL, and stops only through the managed IPC",
+          "status": "passed",
+          "title": "tracks managed status via pushed events, reopens the current URL, and stops only through the managed IPC",
+          "duration": 8.074800000002142,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1797911279477,
+      "endTime": 1797911279513.0747,
+      "status": "passed",
+      "message": "",
+      "name": "C:/Azuara/Chatsy Studio-mission022/src/renderer/pages/localAgents/hooks/__tests__/useDeepSeekHarnessController.test.ts"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["useOpenClawGatewayController"],
+          "fullName": "useOpenClawGatewayController offers stop capability only when main reports a Cherry-owned Gateway",
+          "status": "passed",
+          "title": "offers stop capability only when main reports a Cherry-owned Gateway",
+          "duration": 18.687700000002224,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["useOpenClawGatewayController"],
+          "fullName": "useOpenClawGatewayController adds a fresh navigation revision while preserving the dashboard token fragment",
+          "status": "passed",
+          "title": "adds a fresh navigation revision while preserving the dashboard token fragment",
+          "duration": 3.988199999999779,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["useOpenClawGatewayController"],
+          "fullName": "useOpenClawGatewayController registers the WebUI interest before opening a chat-started gateway (success=true)",
+          "status": "passed",
+          "title": "registers the WebUI interest before opening a chat-started gateway (success=true)",
+          "duration": 3.637699999999313,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["useOpenClawGatewayController"],
+          "fullName": "useOpenClawGatewayController registers the WebUI interest before opening a chat-started gateway (success=false)",
+          "status": "passed",
+          "title": "registers the WebUI interest before opening a chat-started gateway (success=false)",
+          "duration": 1.9045999999943888,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["useOpenClawGatewayController"],
+          "fullName": "useOpenClawGatewayController forwards the configured gateway port to openclaw.start_gateway instead of undefined",
+          "status": "passed",
+          "title": "forwards the configured gateway port to openclaw.start_gateway instead of undefined",
+          "duration": 3.388699999995879,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["useOpenClawGatewayController"],
+          "fullName": "useOpenClawGatewayController forwards the configured gateway port to openclaw.sync_config so the config is written with the right port",
+          "status": "passed",
+          "title": "forwards the configured gateway port to openclaw.sync_config so the config is written with the right port",
+          "duration": 2.17779999999766,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["useOpenClawGatewayController"],
+          "fullName": "useOpenClawGatewayController passes undefined when no custom gateway port preference is set",
+          "status": "passed",
+          "title": "passes undefined when no custom gateway port preference is set",
+          "duration": 2.229699999996228,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["useOpenClawGatewayController"],
+          "fullName": "useOpenClawGatewayController stops launch and shows the original validation message when config sync fails",
+          "status": "passed",
+          "title": "stops launch and shows the original validation message when config sync fails",
+          "duration": 1.3576000000030035,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1797911276361,
+      "endTime": 1797911276398.3577,
+      "status": "passed",
+      "message": "",
+      "name": "C:/Azuara/Chatsy Studio-mission022/src/renderer/pages/localAgents/hooks/__tests__/useOpenClawGatewayController.test.ts"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": [],
+          "fullName": "reads the actual file and saves parameter edits without replacing the selected provider",
+          "status": "passed",
+          "title": "reads the actual file and saves parameter edits without replacing the selected provider",
+          "duration": 313.85729999999967,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "blocks invalid JSON and requires confirmation before discarding edits",
+          "status": "passed",
+          "title": "blocks invalid JSON and requires confirmation before discarding edits",
+          "duration": 230.52479999999923,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "edits CodeBuddy native settings without requiring a provider configuration",
+          "status": "passed",
+          "title": "edits CodeBuddy native settings without requiring a provider configuration",
+          "duration": 138.45800000000236,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "edits openclaw native configuration without a Cherry model adapter",
+          "status": "passed",
+          "title": "edits openclaw native configuration without a Cherry model adapter",
+          "duration": 126.24689999999828,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "edits mistral-vibe native configuration without a Cherry model adapter",
+          "status": "passed",
+          "title": "edits mistral-vibe native configuration without a Cherry model adapter",
+          "duration": 153.9917000000023,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "edits goose native configuration without a Cherry model adapter",
+          "status": "passed",
+          "title": "edits goose native configuration without a Cherry model adapter",
+          "duration": 139.85550000000148,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "edits deepseek-harness native configuration without a Cherry model adapter",
+          "status": "passed",
+          "title": "edits deepseek-harness native configuration without a Cherry model adapter",
+          "duration": 139.88100000000122,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "blocks editing hermes during service operation and offers stopping it",
+          "status": "passed",
+          "title": "blocks editing hermes during service operation and offers stopping it",
+          "duration": 155.40040000000226,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": [],
+          "fullName": "blocks editing deepseek-harness during service operation and offers stopping it",
+          "status": "passed",
+          "title": "blocks editing deepseek-harness during service operation and offers stopping it",
+          "duration": 140.4741000000031,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1797911257451,
+      "endTime": 1797911258990.474,
+      "status": "passed",
+      "message": "",
+      "name": "C:/Azuara/Chatsy Studio-mission022/src/renderer/pages/localAgents/components/__tests__/LocalAgentCliConfig.test.tsx"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["LocalAiSettingsPage"],
+          "fullName": "LocalAiSettingsPage shows the disabled flag state and keeps the wizard unavailable by default",
+          "status": "passed",
+          "title": "shows the disabled flag state and keeps the wizard unavailable by default",
+          "duration": 92.8669000000009,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["LocalAiSettingsPage"],
+          "fullName": "LocalAiSettingsPage lists LOCAL AI providers with engine, migration and transport details",
+          "status": "passed",
+          "title": "lists LOCAL AI providers with engine, migration and transport details",
+          "duration": 9.760800000000017,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["LocalAiSettingsPage"],
+          "fullName": "LocalAiSettingsPage gates the CHATSY HOME migration card on its flag and runs in-place migration when enabled",
+          "status": "passed",
+          "title": "gates the CHATSY HOME migration card on its flag and runs in-place migration when enabled",
+          "duration": 48.778300000001764,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["LocalAiSettingsPage"],
+          "fullName": "LocalAiSettingsPage shows a sanitized ambiguity alert without migration action for corrupt legacy rows",
+          "status": "passed",
+          "title": "shows a sanitized ambiguity alert without migration action for corrupt legacy rows",
+          "duration": 17.07369999999719,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["LocalAiSettingsPage"],
+          "fullName": "LocalAiSettingsPage runs the full connection wizard and saves a portable provider without secrets",
+          "status": "passed",
+          "title": "runs the full connection wizard and saves a portable provider without secrets",
+          "duration": 200.98519999999917,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["LocalAiSettingsPage"],
+          "fullName": "LocalAiSettingsPage shows sanitized probe errors and keeps the user on step 5",
+          "status": "passed",
+          "title": "shows sanitized probe errors and keeps the user on step 5",
+          "duration": 70.55810000000201,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1797911255379,
+      "endTime": 1797911255818.558,
+      "status": "passed",
+      "message": "",
+      "name": "C:/Azuara/Chatsy Studio-mission022/src/renderer/pages/settings/LocalAiSettings/__tests__/LocalAiSettings.test.tsx"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["provider import names"],
+          "fullName": "provider import names rejects malformed import data before rendering a popup: { id: 'my-relay', name: 123, …(2) }",
+          "status": "passed",
+          "title": "rejects malformed import data before rendering a popup: { id: 'my-relay', name: 123, …(2) }",
+          "duration": 54.63130000000092,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["provider import names"],
+          "fullName": "provider import names rejects malformed import data before rendering a popup: { id: 'my-relay', name: null, …(2) }",
+          "status": "passed",
+          "title": "rejects malformed import data before rendering a popup: { id: 'my-relay', name: null, …(2) }",
+          "duration": 20.774100000000544,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["provider import names"],
+          "fullName": "provider import names rejects malformed import data before rendering a popup: { id: 'my-relay', name: [Object], …(2) }",
+          "status": "passed",
+          "title": "rejects malformed import data before rendering a popup: { id: 'my-relay', name: [Object], …(2) }",
+          "duration": 14.689899999999398,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["provider import names"],
+          "fullName": "provider import names rejects malformed import data before rendering a popup: { id: 123, name: undefined, …(2) }",
+          "status": "passed",
+          "title": "rejects malformed import data before rendering a popup: { id: 123, name: undefined, …(2) }",
+          "duration": 15.688799999999901,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["provider import names"],
+          "fullName": "provider import names rejects malformed import data before rendering a popup: { id: [Object], name: '', …(2) }",
+          "status": "passed",
+          "title": "rejects malformed import data before rendering a popup: { id: [Object], name: '', …(2) }",
+          "duration": 15.018400000000838,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["provider import names"],
+          "fullName": "provider import names rejects malformed import data before rendering a popup: { id: 'my-relay', name: 'Relay', …(2) }",
+          "status": "passed",
+          "title": "rejects malformed import data before rendering a popup: { id: 'my-relay', name: 'Relay', …(2) }",
+          "duration": 14.449699999999211,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["provider import names"],
+          "fullName": "provider import names rejects malformed import data before rendering a popup: { id: 'my-relay', name: 'Relay', …(2) }",
+          "status": "passed",
+          "title": "rejects malformed import data before rendering a popup: { id: 'my-relay', name: 'Relay', …(2) }",
+          "duration": 15.77889999999934,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["provider import names"],
+          "fullName": "provider import names rejects malformed import data before rendering a popup: { id: 'my-relay', name: 'Relay', …(3) }",
+          "status": "passed",
+          "title": "rejects malformed import data before rendering a popup: { id: 'my-relay', name: 'Relay', …(3) }",
+          "duration": 15.776299999999537,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["provider import names"],
+          "fullName": "provider import names rejects malformed import data before rendering a popup: { id: 'my-relay', name: 'Relay', …(3) }",
+          "status": "passed",
+          "title": "rejects malformed import data before rendering a popup: { id: 'my-relay', name: 'Relay', …(3) }",
+          "duration": 15.982299999999668,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["provider import names"],
+          "fullName": "provider import names rejects malformed import data before rendering a popup: null",
+          "status": "passed",
+          "title": "rejects malformed import data before rendering a popup: null",
+          "duration": 14.933199999999488,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["provider import names"],
+          "fullName": "provider import names rejects malformed import data before rendering a popup: []",
+          "status": "passed",
+          "title": "rejects malformed import data before rendering a popup: []",
+          "duration": 14.976399999999558,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["provider import names"],
+          "fullName": "provider import names uses the string ID when the imported name is undefined",
+          "status": "passed",
+          "title": "uses the string ID when the imported name is undefined",
+          "duration": 107.66450000000077,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["provider import names"],
+          "fullName": "provider import names uses the string ID when the imported name is \"\"",
+          "status": "passed",
+          "title": "uses the string ID when the imported name is \"\"",
+          "duration": 107.51829999999973,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["provider import names"],
+          "fullName": "provider import names returns the edited, trimmed name when confirming a new provider",
+          "status": "passed",
+          "title": "returns the edited, trimmed name when confirming a new provider",
+          "duration": 327.9238999999998,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["provider import names"],
+          "fullName": "provider import names does not allow an empty name and discards edits on cancel",
+          "status": "passed",
+          "title": "does not allow an empty name and discards edits on cancel",
+          "duration": 217.7597999999998,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["provider import names"],
+          "fullName": "provider import names imports only the edited name while preserving multiple endpoints and connection overrides",
+          "status": "passed",
+          "title": "imports only the edited name while preserving multiple endpoints and connection overrides",
+          "duration": 371.8691999999992,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["provider import names"],
+          "fullName": "provider import names keeps the localized name of canonical presets read-only",
+          "status": "passed",
+          "title": "keeps the localized name of canonical presets read-only",
+          "duration": 78.43349999999919,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["provider import names"],
+          "fullName": "provider import names lets the user rename the provider ID so a colliding import becomes a separate provider",
+          "status": "passed",
+          "title": "lets the user rename the provider ID so a colliding import becomes a separate provider",
+          "duration": 294.3022000000001,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["provider import names"],
+          "fullName": "provider import names rejects invalid provider IDs",
+          "status": "passed",
+          "title": "rejects invalid provider IDs",
+          "duration": 192.06039999999848,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["provider import names"],
+          "fullName": "provider import names preserves an untouched whitespace-bearing link ID instead of trimming it",
+          "status": "passed",
+          "title": "preserves an untouched whitespace-bearing link ID instead of trimming it",
+          "duration": 70.64969999999994,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["provider import names"],
+          "fullName": "provider import names trims the provider ID only once the user edits it",
+          "status": "passed",
+          "title": "trims the provider ID only once the user edits it",
+          "duration": 344.67609999999877,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["provider import names"],
+          "fullName": "provider import names never treats keys from a previously matched provider as duplicates after the ID changes",
+          "status": "passed",
+          "title": "never treats keys from a previously matched provider as duplicates after the ID changes",
+          "duration": 296.2314000000006,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["provider import names"],
+          "fullName": "provider import names discloses every configured endpoint host when merging a key into a multi-host provider",
+          "status": "passed",
+          "title": "discloses every configured endpoint host when merging a key into a multi-host provider",
+          "duration": 19.261900000001333,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["provider import names"],
+          "fullName": "provider import names never echoes unparseable stored URLs or embedded credentials in the destination notice",
+          "status": "passed",
+          "title": "never echoes unparseable stored URLs or embedded credentials in the destination notice",
+          "duration": 35.82630000000063,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["provider import names"],
+          "fullName": "provider import names discloses the revived host a bare scheme is formatted into before dispatch",
+          "status": "passed",
+          "title": "discloses the revived host a bare scheme is formatted into before dispatch",
+          "duration": 27.690199999997276,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["provider import names"],
+          "fullName": "provider import names discloses the host Ollama formatting actually dispatches to when it strips the stored one",
+          "status": "passed",
+          "title": "discloses the host Ollama formatting actually dispatches to when it strips the stored one",
+          "duration": 26.906599999998434,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["provider import names"],
+          "fullName": "provider import names never claims exclusivity in any destination notice wording",
+          "status": "passed",
+          "title": "never claims exclusivity in any destination notice wording",
+          "duration": 1.4618000000009488,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["provider import names"],
+          "fullName": "provider import names counts destinations that stay unparseable instead of claiming an exclusive host",
+          "status": "passed",
+          "title": "counts destinations that stay unparseable instead of claiming an exclusive host",
+          "duration": 35.783800000001065,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["provider import names"],
+          "fullName": "provider import names keeps the single-host destination notice for a new provider",
+          "status": "passed",
+          "title": "keeps the single-host destination notice for a new provider",
+          "duration": 27.920200000000477,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["provider import names"],
+          "fullName": "provider import names merges into an existing provider without overwriting its endpoint unless replace is chosen",
+          "status": "passed",
+          "title": "merges into an existing provider without overwriting its endpoint unless replace is chosen",
+          "duration": 200.6887999999999,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["provider import names"],
+          "fullName": "provider import names blocks confirmation while existing keys load, then allows a new key after loading completes",
+          "status": "passed",
+          "title": "blocks confirmation while existing keys load, then allows a new key after loading completes",
+          "duration": 150.30780000000232,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["provider import names"],
+          "fullName": "provider import names renames a provider with a whitespace-padded duplicate key without returning the key again",
+          "status": "passed",
+          "title": "renames a provider with a whitespace-padded duplicate key without returning the key again",
+          "duration": 297.0522999999994,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["provider import names"],
+          "fullName": "provider import names updates the destination notice when switching between merge and replace",
+          "status": "passed",
+          "title": "updates the destination notice when switching between merge and replace",
+          "duration": 170.5952000000034,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["provider import names"],
+          "fullName": "provider import names deduplicates equal endpoint hosts while retaining distinct ports in the destination notice",
+          "status": "passed",
+          "title": "deduplicates equal endpoint hosts while retaining distinct ports in the destination notice",
+          "duration": 24.295100000003004,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1797911247122,
+      "endTime": 1797911250762.2952,
+      "status": "passed",
+      "message": "",
+      "name": "C:/Azuara/Chatsy Studio-mission022/src/renderer/pages/settings/ProviderSettings/__tests__/UrlSchemaInfoPopup.test.tsx"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["CliConfigEditor format"],
+          "fullName": "CliConfigEditor format formats CRLF JSON and preserves document coordinates and serialized line endings on subsequent edits",
+          "status": "passed",
+          "title": "formats CRLF JSON and preserves document coordinates and serialized line endings on subsequent edits",
+          "duration": 497.1820999999982,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1797911264655,
+      "endTime": 1797911265152.1821,
+      "status": "passed",
+      "message": "",
+      "name": "C:/Azuara/Chatsy Studio-mission022/src/renderer/pages/localAgents/components/configEditPanel/__tests__/CliConfigEditor.format.test.tsx"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["CliConfigEditor"],
+          "fullName": "CliConfigEditor gives the icon-only format action an accessible name",
+          "status": "passed",
+          "title": "gives the icon-only format action an accessible name",
+          "duration": 79.7748999999967,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["CliConfigEditor"],
+          "fullName": "CliConfigEditor ignores a controlled editor change that echoes the current file content",
+          "status": "passed",
+          "title": "ignores a controlled editor change that echoes the current file content",
+          "duration": 7.674299999998766,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["CliConfigEditor"],
+          "fullName": "CliConfigEditor forwards an actual editor content change",
+          "status": "passed",
+          "title": "forwards an actual editor content change",
+          "duration": 3.5881999999983236,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1797911269433,
+      "endTime": 1797911269523.5881,
+      "status": "passed",
+      "message": "",
+      "name": "C:/Azuara/Chatsy Studio-mission022/src/renderer/pages/localAgents/components/configEditPanel/__tests__/CliConfigEditor.test.tsx"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["loadInitialConfigDraft (cherry gateway)"],
+          "fullName": "loadInitialConfigDraft (cherry gateway) rebuilds the initial preview through the gateway without reading the real provider api-key",
+          "status": "passed",
+          "title": "rebuilds the initial preview through the gateway without reading the real provider api-key",
+          "duration": 3.512699999999313,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["loadInitialConfigDraft (cherry gateway)"],
+          "fullName": "loadInitialConfigDraft (cherry gateway) rebuilds detailed Claude role models through gateway addresses",
+          "status": "passed",
+          "title": "rebuilds detailed Claude role models through gateway addresses",
+          "duration": 0.7102000000013504,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["createManagedConfigDraft (config-only preview)"],
+          "fullName": "createManagedConfigDraft (config-only preview) updates the existing Codex preview without a selected model",
+          "status": "passed",
+          "title": "updates the existing Codex preview without a selected model",
+          "duration": 1.6498999999967054,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["createManagedConfigDraft (config-only preview)"],
+          "fullName": "createManagedConfigDraft (config-only preview) updates the existing OpenCode preview without a selected model",
+          "status": "passed",
+          "title": "updates the existing OpenCode preview without a selected model",
+          "duration": 1.2635000000009313,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1797911277950,
+      "endTime": 1797911277957.2634,
+      "status": "passed",
+      "message": "",
+      "name": "C:/Azuara/Chatsy Studio-mission022/src/renderer/pages/localAgents/components/configEditPanel/__tests__/configDraftState.test.ts"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["ConfigEditPanel"],
+          "fullName": "ConfigEditPanel locks tool-field editing while the draft is foreign and unlocks once a model is selected",
+          "status": "passed",
+          "title": "locks tool-field editing while the draft is foreign and unlocks once a model is selected",
+          "duration": 57.4387999999999,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["ConfigEditPanel"],
+          "fullName": "ConfigEditPanel switches Claude model selection between common and detailed modes",
+          "status": "passed",
+          "title": "switches Claude model selection between common and detailed modes",
+          "duration": 9.527200000000448,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["ConfigEditPanel"],
+          "fullName": "ConfigEditPanel offers common and detailed Claude model modes for the unified gateway",
+          "status": "passed",
+          "title": "offers common and detailed Claude model modes for the unified gateway",
+          "duration": 11.529500000000553,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["ConfigEditPanel"],
+          "fullName": "ConfigEditPanel closes the config dialog before detailed model settings navigation",
+          "status": "passed",
+          "title": "closes the config dialog before detailed model settings navigation",
+          "duration": 7.549999999999272,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["ConfigEditPanel"],
+          "fullName": "ConfigEditPanel opens Claude providers with saved detailed models in detailed mode",
+          "status": "passed",
+          "title": "opens Claude providers with saved detailed models in detailed mode",
+          "duration": 11.60620000000199,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["ConfigEditPanel"],
+          "fullName": "ConfigEditPanel clears detailed Claude model config when switching back to common mode",
+          "status": "passed",
+          "title": "clears detailed Claude model config when switching back to common mode",
+          "duration": 30.19470000000001,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["ConfigEditPanel"],
+          "fullName": "ConfigEditPanel keeps an unsaved detailed Claude model when toggling back to common and detailed modes",
+          "status": "passed",
+          "title": "keeps an unsaved detailed Claude model when toggling back to common and detailed modes",
+          "duration": 19.876899999999296,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["ConfigEditPanel"],
+          "fullName": "ConfigEditPanel enables save after choosing a detailed Claude model without a saved common model",
+          "status": "passed",
+          "title": "enables save after choosing a detailed Claude model without a saved common model",
+          "duration": 41.61000000000058,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["ConfigEditPanel"],
+          "fullName": "ConfigEditPanel shows the empty model placeholder when the provider has no saved model",
+          "status": "passed",
+          "title": "shows the empty model placeholder when the provider has no saved model",
+          "duration": 4.695800000001327,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["ConfigEditPanel"],
+          "fullName": "ConfigEditPanel closes the dialog and opens the provider settings tab from the dialog title",
+          "status": "passed",
+          "title": "closes the dialog and opens the provider settings tab from the dialog title",
+          "duration": 33.48229999999967,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["ConfigEditPanel"],
+          "fullName": "ConfigEditPanel keeps save disabled until the draft changes",
+          "status": "passed",
+          "title": "keeps save disabled until the draft changes",
+          "duration": 23.795100000003004,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["ConfigEditPanel"],
+          "fullName": "ConfigEditPanel saves current unknown CLI config as a config-file-only draft",
+          "status": "passed",
+          "title": "saves current unknown CLI config as a config-file-only draft",
+          "duration": 47.60689999999886,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["ConfigEditPanel"],
+          "fullName": "ConfigEditPanel clears unknown CLI selection when a model is selected",
+          "status": "passed",
+          "title": "clears unknown CLI selection when a model is selected",
+          "duration": 46.96609999999782,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["ConfigEditPanel"],
+          "fullName": "ConfigEditPanel renders a managed preview draft for a provider that is not current",
+          "status": "passed",
+          "title": "renders a managed preview draft for a provider that is not current",
+          "duration": 15.39849999999933,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["ConfigEditPanel"],
+          "fullName": "ConfigEditPanel updates the OpenCode editor preview when auto compact is enabled",
+          "status": "passed",
+          "title": "updates the OpenCode editor preview when auto compact is enabled",
+          "duration": 92.66909999999916,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1797911257900,
+      "endTime": 1797911258353.6692,
+      "status": "passed",
+      "message": "",
+      "name": "C:/Azuara/Chatsy Studio-mission022/src/renderer/pages/localAgents/components/configEditPanel/__tests__/ConfigEditPanel.test.tsx"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["ModelSelectorTrigger"],
+          "fullName": "ModelSelectorTrigger forwards trigger props and ref to the underlying button",
+          "status": "passed",
+          "title": "forwards trigger props and ref to the underlying button",
+          "duration": 50.57159999999567,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1797911268414,
+      "endTime": 1797911268464.5715,
+      "status": "passed",
+      "message": "",
+      "name": "C:/Azuara/Chatsy Studio-mission022/src/renderer/pages/localAgents/components/configEditPanel/__tests__/ModelSelectorTrigger.test.tsx"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["TogglePill"],
+          "fullName": "TogglePill exposes pressed state and calls onClick",
+          "status": "passed",
+          "title": "exposes pressed state and calls onClick",
+          "duration": 47.99399999999878,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1797911262417,
+      "endTime": 1797911262464.994,
+      "status": "passed",
+      "message": "",
+      "name": "C:/Azuara/Chatsy Studio-mission022/src/renderer/pages/localAgents/components/configEditPanel/__tests__/TogglePill.test.tsx"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["useConfigDraftController (initial load vs. apiKeys race)"],
+          "fullName": "useConfigDraftController (initial load vs. apiKeys race) does not judge managed/foreign until the apiKeys query resolves",
+          "status": "passed",
+          "title": "does not judge managed/foreign until the apiKeys query resolves",
+          "duration": 14.644899999999325,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["useConfigDraftController (initial load vs. apiKeys race)"],
+          "fullName": "useConfigDraftController (initial load vs. apiKeys race) judges foreign correctly once apiKeys resolves to a non-matching set",
+          "status": "passed",
+          "title": "judges foreign correctly once apiKeys resolves to a non-matching set",
+          "duration": 5.169199999996636,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["useConfigDraftController (initial load vs. apiKeys race)"],
+          "fullName": "useConfigDraftController (initial load vs. apiKeys race) does not re-run the initial load when apiKeys changes reference after it already ran",
+          "status": "passed",
+          "title": "does not re-run the initial load when apiKeys changes reference after it already ran",
+          "duration": 3.4495000000024447,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["useConfigDraftController (cherry gateway)"],
+          "fullName": "useConfigDraftController (cherry gateway) keeps the real modelId when a matching gateway raw-file edit round-trips",
+          "status": "passed",
+          "title": "keeps the real modelId when a matching gateway raw-file edit round-trips",
+          "duration": 4.779399999999441,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["useConfigDraftController (cherry gateway)"],
+          "fullName": "useConfigDraftController (cherry gateway) reverse-resolves a model-less gateway raw edit to the real modelId",
+          "status": "passed",
+          "title": "reverse-resolves a model-less gateway raw edit to the real modelId",
+          "duration": 3.0222999999969034,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["useConfigDraftController (cherry gateway)"],
+          "fullName": "useConfigDraftController (cherry gateway) keeps a model-less gateway raw edit as foreign when the model cannot be resolved",
+          "status": "passed",
+          "title": "keeps a model-less gateway raw edit as foreign when the model cannot be resolved",
+          "duration": 3.01759999999922,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["useConfigDraftController (cherry gateway)"],
+          "fullName": "useConfigDraftController (cherry gateway) does not judge managed/foreign until the gateway model query resolves",
+          "status": "passed",
+          "title": "does not judge managed/foreign until the gateway model query resolves",
+          "duration": 1.7300999999933993,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["useConfigDraftController (cherry gateway)"],
+          "fullName": "useConfigDraftController (cherry gateway) judges a detailed gateway config foreign once the model query resolves",
+          "status": "passed",
+          "title": "judges a detailed gateway config foreign once the model query resolves",
+          "duration": 2.0744999999951688,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["useConfigDraftController (cherry gateway)"],
+          "fullName": "useConfigDraftController (cherry gateway) does not mislabel a common-mode config as foreign when apiModelId differs from the model id",
+          "status": "passed",
+          "title": "does not mislabel a common-mode config as foreign when apiModelId differs from the model id",
+          "duration": 7.412899999995716,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["useConfigDraftController (cherry gateway)"],
+          "fullName": "useConfigDraftController (cherry gateway) keeps Save disabled when a detailed config flips to common mode with no model",
+          "status": "passed",
+          "title": "keeps Save disabled when a detailed config flips to common mode with no model",
+          "duration": 2.7568000000028405,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["useConfigDraftController (cherry gateway)"],
+          "fullName": "useConfigDraftController (cherry gateway) keeps Save disabled when a common config flips to detailed mode with no role model",
+          "status": "passed",
+          "title": "keeps Save disabled when a common config flips to detailed mode with no role model",
+          "duration": 2.4948999999978696,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["useConfigDraftController (cherry gateway)"],
+          "fullName": "useConfigDraftController (cherry gateway) submits a detailed gateway model as its real UniqueModelId without a primary model",
+          "status": "passed",
+          "title": "submits a detailed gateway model as its real UniqueModelId without a primary model",
+          "duration": 2.7543000000005122,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["useConfigDraftController (submit failure)"],
+          "fullName": "useConfigDraftController (submit failure) keeps the dialog open and toasts when the submit fails",
+          "status": "passed",
+          "title": "keeps the dialog open and toasts when the submit fails",
+          "duration": 2.2744999999995343,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["useConfigDraftController (submit failure)"],
+          "fullName": "useConfigDraftController (submit failure) closes the dialog when the submit succeeds",
+          "status": "passed",
+          "title": "closes the dialog when the submit succeeds",
+          "duration": 1.961699999999837,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1797911276338,
+      "endTime": 1797911276395.9617,
+      "status": "passed",
+      "message": "",
+      "name": "C:/Azuara/Chatsy Studio-mission022/src/renderer/pages/localAgents/components/configEditPanel/__tests__/useConfigDraftController.test.ts"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["ProviderApiSetupDialog"],
+          "fullName": "ProviderApiSetupDialog finishes the dialog exit animation before asking its host to unmount",
+          "status": "passed",
+          "title": "finishes the dialog exit animation before asking its host to unmount",
+          "duration": 62.01789999999892,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["ProviderApiSetupDialog"],
+          "fullName": "ProviderApiSetupDialog allows the model-loading dialog to close while the request is still pending",
+          "status": "passed",
+          "title": "allows the model-loading dialog to close while the request is still pending",
+          "duration": 338.749200000002,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["ProviderApiSetupDialog"],
+          "fullName": "ProviderApiSetupDialog requires a non-empty key, saves it explicitly, and leaves every model unselected",
+          "status": "passed",
+          "title": "requires a non-empty key, saves it explicitly, and leaves every model unselected",
+          "duration": 67.72339999999895,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["ProviderApiSetupDialog"],
+          "fullName": "ProviderApiSetupDialog can save the key and close without loading models",
+          "status": "passed",
+          "title": "can save the key and close without loading models",
+          "duration": 288.7423999999992,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["ProviderApiSetupDialog"],
+          "fullName": "ProviderApiSetupDialog prefills saved keys when the key flow is opened for editing",
+          "status": "passed",
+          "title": "prefills saved keys when the key flow is opened for editing",
+          "duration": 22.78480000000127,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["ProviderApiSetupDialog"],
+          "fullName": "ProviderApiSetupDialog offers the provider API key website from the key step",
+          "status": "passed",
+          "title": "offers the provider API key website from the key step",
+          "duration": 5.251899999999296,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["ProviderApiSetupDialog"],
+          "fullName": "ProviderApiSetupDialog saves comma-separated keys once, removing blanks and duplicates",
+          "status": "passed",
+          "title": "saves comma-separated keys once, removing blanks and duplicates",
+          "duration": 15.168099999998958,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["ProviderApiSetupDialog"],
+          "fullName": "ProviderApiSetupDialog can reveal and hide the API keys without saving them",
+          "status": "passed",
+          "title": "can reveal and hide the API keys without saving them",
+          "duration": 112.0570000000007,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["ProviderApiSetupDialog"],
+          "fullName": "ProviderApiSetupDialog stays on the key step when the explicit save fails",
+          "status": "passed",
+          "title": "stays on the key step when the explicit save fails",
+          "duration": 32.589899999999034,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["ProviderApiSetupDialog"],
+          "fullName": "ProviderApiSetupDialog uses only the first saved key for the single verification request",
+          "status": "passed",
+          "title": "uses only the first saved key for the single verification request",
+          "duration": 449.0614999999998,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["ProviderApiSetupDialog"],
+          "fullName": "ProviderApiSetupDialog automatically checks added models once and enables only after the check succeeds",
+          "status": "passed",
+          "title": "automatically checks added models once and enables only after the check succeeds",
+          "duration": 930.5828000000001,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["ProviderApiSetupDialog"],
+          "fullName": "ProviderApiSetupDialog reuses the same saved key entry after model loading fails",
+          "status": "passed",
+          "title": "reuses the same saved key entry after model loading fails",
+          "duration": 45.84690000000046,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["ProviderApiSetupDialog"],
+          "fullName": "ProviderApiSetupDialog waits for stored keys before loading models from an existing configuration",
+          "status": "passed",
+          "title": "waits for stored keys before loading models from an existing configuration",
+          "duration": 16.17320000000109,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["ProviderApiSetupDialog"],
+          "fullName": "ProviderApiSetupDialog returns to key entry when the saved keys are all disabled",
+          "status": "passed",
+          "title": "returns to key entry when the saved keys are all disabled",
+          "duration": 15.78440000000046,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["ProviderApiSetupDialog"],
+          "fullName": "ProviderApiSetupDialog redacts an existing stored key and lets the user edit it after model loading fails",
+          "status": "passed",
+          "title": "redacts an existing stored key and lets the user edit it after model loading fails",
+          "duration": 279.1340999999993,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["ProviderApiSetupDialog"],
+          "fullName": "ProviderApiSetupDialog shows a localized reason for a recognized model-loading error",
+          "status": "passed",
+          "title": "shows a localized reason for a recognized model-loading error",
+          "duration": 8.637399999999616,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["ProviderApiSetupDialog"],
+          "fullName": "ProviderApiSetupDialog does not offer undiscovered models after a failed upstream load",
+          "status": "passed",
+          "title": "does not offer undiscovered models after a failed upstream load",
+          "duration": 23.728100000000268,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["ProviderApiSetupDialog"],
+          "fullName": "ProviderApiSetupDialog omits an unsafe raw error summary when stored keys cannot be loaded",
+          "status": "passed",
+          "title": "omits an unsafe raw error summary when stored keys cannot be loaded",
+          "duration": 14.92410000000018,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["ProviderApiSetupDialog"],
+          "fullName": "ProviderApiSetupDialog lets a preset provider add a model manually when remote model loading fails",
+          "status": "passed",
+          "title": "lets a preset provider add a model manually when remote model loading fails",
+          "duration": 33.15350000000035,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["ProviderApiSetupDialog"],
+          "fullName": "ProviderApiSetupDialog keeps the provider disabled and can return to the preserved selection after a real check fails",
+          "status": "passed",
+          "title": "keeps the provider disabled and can return to the preserved selection after a real check fails",
+          "duration": 476.2433999999994,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["ProviderApiSetupDialog"],
+          "fullName": "ProviderApiSetupDialog waits for manual retry after failures and reuses a successful check when enabling fails",
+          "status": "passed",
+          "title": "waits for manual retry after failures and reuses a successful check when enabling fails",
+          "duration": 639.3384000000005,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["ProviderApiSetupDialog"],
+          "fullName": "ProviderApiSetupDialog treats a verification timeout as a failed real request and leaves the provider off",
+          "status": "passed",
+          "title": "treats a verification timeout as a failed real request and leaves the provider off",
+          "duration": 28.935999999997875,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["ProviderApiSetupDialog"],
+          "fullName": "ProviderApiSetupDialog retries only the model batch that did not persist",
+          "status": "passed",
+          "title": "retries only the model batch that did not persist",
+          "duration": 512.0468000000001,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["ProviderApiSetupDialog"],
+          "fullName": "ProviderApiSetupDialog adds high-cost models without probing or enabling the provider",
+          "status": "passed",
+          "title": "adds high-cost models without probing or enabling the provider",
+          "duration": 60.85490000000209,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1797911249343,
+      "endTime": 1797911253822.855,
+      "status": "passed",
+      "message": "",
+      "name": "C:/Azuara/Chatsy Studio-mission022/src/renderer/pages/settings/ProviderSettings/ConnectionSettings/__tests__/ProviderApiSetupDialog.test.tsx"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["checkModelWithMultipleKeys"],
+          "fullName": "checkModelWithMultipleKeys uses provider authentication with an explicit empty API-key override",
+          "status": "passed",
+          "title": "uses provider authentication with an explicit empty API-key override",
+          "duration": 1.8202999999994063,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["checkModelWithMultipleKeys"],
+          "fullName": "checkModelWithMultipleKeys selects stored API keys by id instead of sending redacted values as overrides",
+          "status": "passed",
+          "title": "selects stored API keys by id instead of sending redacted values as overrides",
+          "duration": 0.6965000000054715,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["getModelCheckCredentialPolicy"],
+          "fullName": "getModelCheckCredentialPolicy disables API-key selection and requirements for login-based providers",
+          "status": "passed",
+          "title": "disables API-key selection and requirements for login-based providers",
+          "duration": 0.2323000000033062,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["getModelCheckCredentialPolicy"],
+          "fullName": "getModelCheckCredentialPolicy allows API-key selection without requiring it for auth-optional providers",
+          "status": "passed",
+          "title": "allows API-key selection without requiring it for auth-optional providers",
+          "duration": 0.14459999999962747,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["getModelCheckCredentialPolicy"],
+          "fullName": "getModelCheckCredentialPolicy allows and requires API-key selection for required-key providers",
+          "status": "passed",
+          "title": "allows and requires API-key selection for required-key providers",
+          "duration": 0.10949999999866122,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["resolveModelCheckCredentials"],
+          "fullName": "resolveModelCheckCredentials keeps stable identity while selecting all enabled API keys",
+          "status": "passed",
+          "title": "keeps stable identity while selecting all enabled API keys",
+          "duration": 0.16939999999885913,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["resolveModelCheckCredentials"],
+          "fullName": "resolveModelCheckCredentials selects one enabled API key by stable id",
+          "status": "passed",
+          "title": "selects one enabled API key by stable id",
+          "duration": 0.11420000000362052,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["resolveModelCheckCredentials"],
+          "fullName": "resolveModelCheckCredentials rejects missing or disabled selected keys with a mappable error code",
+          "status": "passed",
+          "title": "rejects missing or disabled selected keys with a mappable error code",
+          "duration": 0.15419999999721767,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["resolveModelCheckCredentials"],
+          "fullName": "resolveModelCheckCredentials rejects providers that require a key when none are enabled",
+          "status": "passed",
+          "title": "rejects providers that require a key when none are enabled",
+          "duration": 0.11810000000696164,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["resolveModelCheckCredentials"],
+          "fullName": "resolveModelCheckCredentials uses all enabled API keys when they are available for an auth-optional provider",
+          "status": "passed",
+          "title": "uses all enabled API keys when they are available for an auth-optional provider",
+          "duration": 0.12470000000030268,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["resolveModelCheckCredentials"],
+          "fullName": "resolveModelCheckCredentials uses provider authentication when an auth-optional provider has no enabled API key",
+          "status": "passed",
+          "title": "uses provider authentication when an auth-optional provider has no enabled API key",
+          "duration": 0.07579999999870779,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["resolveModelCheckCredentials"],
+          "fullName": "resolveModelCheckCredentials uses provider authentication when API keys cannot be selected",
+          "status": "passed",
+          "title": "uses provider authentication when API keys cannot be selected",
+          "duration": 0.07529999999678694,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["getModelHealthCheckSkipReason"],
+          "fullName": "getModelHealthCheckSkipReason respects a chat veto even with a legacy chat endpoint",
+          "status": "passed",
+          "title": "respects a chat veto even with a legacy chat endpoint",
+          "duration": 0.1907000000064727,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["getModelHealthCheckSkipReason"],
+          "fullName": "getModelHealthCheckSkipReason skips generation and speech models with an explicit reason",
+          "status": "passed",
+          "title": "skips generation and speech models with an explicit reason",
+          "duration": 0.1286000000036438,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["getModelHealthCheckSkipReason"],
+          "fullName": "getModelHealthCheckSkipReason keeps text, embedding, and rerank models available for checks",
+          "status": "passed",
+          "title": "keeps text, embedding, and rerank models available for checks",
+          "duration": 0.10419999999430729,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1797911272976,
+      "endTime": 1797911272980.1907,
+      "status": "passed",
+      "message": "",
+      "name": "C:/Azuara/Chatsy Studio-mission022/src/renderer/pages/settings/ProviderSettings/utils/__tests__/healthCheck.test.ts"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["ClaudeConfigFields"],
+          "fullName": "ClaudeConfigFields writes Claude permission mode selections",
+          "status": "passed",
+          "title": "writes Claude permission mode selections",
+          "duration": 46.89400000000023,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["ClaudeConfigFields"],
+          "fullName": "ClaudeConfigFields writes Claude reasoning effort selections",
+          "status": "passed",
+          "title": "writes Claude reasoning effort selections",
+          "duration": 8.084200000004785,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["ClaudeConfigFields"],
+          "fullName": "ClaudeConfigFields forwards settings navigation through every detailed role selector",
+          "status": "passed",
+          "title": "forwards settings navigation through every detailed role selector",
+          "duration": 56.63850000000093,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["ClaudeConfigFields"],
+          "fullName": "ClaudeConfigFields hides 1M controls until a role has its own selected model",
+          "status": "passed",
+          "title": "hides 1M controls until a role has its own selected model",
+          "duration": 4.4856999999974505,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["ClaudeConfigFields"],
+          "fullName": "ClaudeConfigFields toggles 1M only after a role has a selected model",
+          "status": "passed",
+          "title": "toggles 1M only after a role has a selected model",
+          "duration": 4.935199999999895,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["ClaudeConfigFields"],
+          "fullName": "ClaudeConfigFields writes only the selected detailed role model",
+          "status": "passed",
+          "title": "writes only the selected detailed role model",
+          "duration": 4.311900000000605,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["ClaudeConfigFields"],
+          "fullName": "ClaudeConfigFields uses a role-specific override when one exists",
+          "status": "passed",
+          "title": "uses a role-specific override when one exists",
+          "duration": 3.9844000000011874,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["ClaudeConfigFields"],
+          "fullName": "ClaudeConfigFields round-trips detailed role models through gateway addresses",
+          "status": "passed",
+          "title": "round-trips detailed role models through gateway addresses",
+          "duration": 4.1296000000002095,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["ClaudeConfigFields"],
+          "fullName": "ClaudeConfigFields writes a Subagent model without a display-name companion key",
+          "status": "passed",
+          "title": "writes a Subagent model without a display-name companion key",
+          "duration": 9.958299999998417,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["ClaudeConfigFields"],
+          "fullName": "ClaudeConfigFields explains that the auto-mode classifier follows Sonnet, not Haiku",
+          "status": "passed",
+          "title": "explains that the auto-mode classifier follows Sonnet, not Haiku",
+          "duration": 5.645499999998719,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["ClaudeConfigFields"],
+          "fullName": "ClaudeConfigFields hides the auto-mode classifier hint with the basic section",
+          "status": "passed",
+          "title": "hides the auto-mode classifier hint with the basic section",
+          "duration": 5.741000000001804,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1797911266927,
+      "endTime": 1797911267082.741,
+      "status": "passed",
+      "message": "",
+      "name": "C:/Azuara/Chatsy Studio-mission022/src/renderer/pages/localAgents/components/configEditPanel/tools/__tests__/ClaudeConfigFields.test.tsx"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["CLI config provider fields"],
+          "fullName": "CLI config provider fields renders only supported Codex toggles",
+          "status": "passed",
+          "title": "renders only supported Codex toggles",
+          "duration": 29.23830000000089,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["CLI config provider fields"],
+          "fullName": "CLI config provider fields renders only supported Open Code toggles",
+          "status": "passed",
+          "title": "renders only supported Open Code toggles",
+          "duration": 6.784600000002683,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["CLI config provider fields"],
+          "fullName": "CLI config provider fields renders only supported Qwen toggles",
+          "status": "passed",
+          "title": "renders only supported Qwen toggles",
+          "duration": 6.408299999999144,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["CLI config provider fields"],
+          "fullName": "CLI config provider fields renders only supported Kimi toggles",
+          "status": "passed",
+          "title": "renders only supported Kimi toggles",
+          "duration": 3.613100000002305,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["CLI config provider fields"],
+          "fullName": "CLI config provider fields writes Codex permission mode selections",
+          "status": "passed",
+          "title": "writes Codex permission mode selections",
+          "duration": 5.512800000000425,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["CLI config provider fields"],
+          "fullName": "CLI config provider fields writes Codex reasoning effort selections",
+          "status": "passed",
+          "title": "writes Codex reasoning effort selections",
+          "duration": 2.7760999999991327,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["CLI config provider fields"],
+          "fullName": "CLI config provider fields writes Open Code permission mode selections",
+          "status": "passed",
+          "title": "writes Open Code permission mode selections",
+          "duration": 2.0025000000023283,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["CLI config provider fields"],
+          "fullName": "CLI config provider fields shows OpenCode default compaction as enabled and explicitly saves false when switched off",
+          "status": "passed",
+          "title": "shows OpenCode default compaction as enabled and explicitly saves false when switched off",
+          "duration": 38.2538999999997,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["CLI config provider fields"],
+          "fullName": "CLI config provider fields writes Qwen approval mode selections",
+          "status": "passed",
+          "title": "writes Qwen approval mode selections",
+          "duration": 2.7920000000012806,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["CLI config provider fields"],
+          "fullName": "CLI config provider fields writes Kimi permission mode selections",
+          "status": "passed",
+          "title": "writes Kimi permission mode selections",
+          "duration": 2.488100000002305,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1797911264304,
+      "endTime": 1797911264404.488,
+      "status": "passed",
+      "message": "",
+      "name": "C:/Azuara/Chatsy Studio-mission022/src/renderer/pages/localAgents/components/configEditPanel/tools/__tests__/CliConfigFields.test.tsx"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["DeepSeekHarnessConfigFields"],
+          "fullName": "DeepSeekHarnessConfigFields edits Harness settings inside the provider configuration flow",
+          "status": "passed",
+          "title": "edits Harness settings inside the provider configuration flow",
+          "duration": 149.3347999999969,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["DeepSeekHarnessConfigFields"],
+          "fullName": "DeepSeekHarnessConfigFields shows the high-risk warning for a provider configured with full access",
+          "status": "passed",
+          "title": "shows the high-risk warning for a provider configured with full access",
+          "duration": 6.805800000001909,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1797911260683,
+      "endTime": 1797911260838.806,
+      "status": "passed",
+      "message": "",
+      "name": "C:/Azuara/Chatsy Studio-mission022/src/renderer/pages/localAgents/components/configEditPanel/tools/__tests__/DeepSeekHarnessConfigFields.test.tsx"
+    }
+  ]
+}

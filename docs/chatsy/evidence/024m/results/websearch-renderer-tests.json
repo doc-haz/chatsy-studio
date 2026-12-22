@@ -1,0 +1,1001 @@
+{
+  "numTotalTestSuites": 21,
+  "numPassedTestSuites": 21,
+  "numFailedTestSuites": 0,
+  "numPendingTestSuites": 0,
+  "numTotalTests": 80,
+  "numPassedTests": 80,
+  "numFailedTests": 0,
+  "numPendingTests": 0,
+  "numTodoTests": 0,
+  "snapshot": {
+    "added": 0,
+    "failure": false,
+    "filesAdded": 0,
+    "filesRemoved": 0,
+    "filesRemovedList": [],
+    "filesUnmatched": 0,
+    "filesUpdated": 0,
+    "matched": 0,
+    "total": 0,
+    "unchecked": 0,
+    "uncheckedKeysByFile": [],
+    "unmatched": 0,
+    "updated": 0,
+    "didUpdate": false
+  },
+  "startTime": 1797911126803,
+  "success": true,
+  "testResults": [
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["useWebSearchApiKeyList"],
+          "fullName": "useWebSearchApiKeyList persists added keys and clears the pending item",
+          "status": "passed",
+          "title": "persists added keys and clears the pending item",
+          "duration": 30.212500000001455,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["useWebSearchApiKeyList"],
+          "fullName": "useWebSearchApiKeyList persists updates to existing keys",
+          "status": "passed",
+          "title": "persists updates to existing keys",
+          "duration": 14.027600000001257,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["useWebSearchApiKeyList"],
+          "fullName": "useWebSearchApiKeyList persists removal of existing keys",
+          "status": "passed",
+          "title": "persists removal of existing keys",
+          "duration": 14.819900000002235,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["useWebSearchApiKeyList"],
+          "fullName": "useWebSearchApiKeyList clears a pending key without writing preferences",
+          "status": "passed",
+          "title": "clears a pending key without writing preferences",
+          "duration": 1.9205000000001746,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["useWebSearchApiKeyList"],
+          "fullName": "useWebSearchApiKeyList does not persist invalid keys",
+          "status": "passed",
+          "title": "does not persist invalid keys",
+          "duration": 1.6801999999952386,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["useWebSearchApiKeyList"],
+          "fullName": "useWebSearchApiKeyList does not persist duplicate keys",
+          "status": "passed",
+          "title": "does not persist duplicate keys",
+          "duration": 1.00619999999617,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["useWebSearchApiKeyList"],
+          "fullName": "useWebSearchApiKeyList returns an empty model for missing providers",
+          "status": "passed",
+          "title": "returns an empty model for missing providers",
+          "duration": 1.2972999999983585,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["useWebSearchApiKeyList"],
+          "fullName": "useWebSearchApiKeyList rejects when preference persistence fails",
+          "status": "passed",
+          "title": "rejects when preference persistence fails",
+          "duration": 1.8633999999947264,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["useWebSearchApiKeyList"],
+          "fullName": "useWebSearchApiKeyList logs invalid index updates without persisting preferences",
+          "status": "passed",
+          "title": "logs invalid index updates without persisting preferences",
+          "duration": 1.1385000000009313,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["useWebSearchApiKeyList"],
+          "fullName": "useWebSearchApiKeyList logs invalid index removals without persisting preferences",
+          "status": "passed",
+          "title": "logs invalid index removals without persisting preferences",
+          "duration": 1.0181999999986147,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1797911157421,
+      "endTime": 1797911157490.0183,
+      "status": "passed",
+      "message": "",
+      "name": "C:/Azuara/Chatsy Studio-mission022/src/renderer/pages/settings/WebSearchSettings/__tests__/useWebSearchApiKeyList.test.ts"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["useWebSearchProviderCheck"],
+          "fullName": "useWebSearchProviderCheck checks keyword providers through the web search IpcApi route",
+          "status": "passed",
+          "title": "checks keyword providers through the web search IpcApi route",
+          "duration": 12.506200000003446,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["useWebSearchProviderCheck"],
+          "fullName": "useWebSearchProviderCheck includes provider check failure details in the toast",
+          "status": "passed",
+          "title": "includes provider check failure details in the toast",
+          "duration": 6.537100000001374,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["useWebSearchProviderCheck"],
+          "fullName": "useWebSearchProviderCheck checks querit fetchUrls with the capability-specific probe",
+          "status": "passed",
+          "title": "checks querit fetchUrls with the capability-specific probe",
+          "duration": 1.7122000000017579,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["useWebSearchProviderCheck"],
+          "fullName": "useWebSearchProviderCheck checks jina fetchUrls with the capability-specific probe",
+          "status": "passed",
+          "title": "checks jina fetchUrls with the capability-specific probe",
+          "duration": 1.0118000000002212,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["useWebSearchProviderCheck"],
+          "fullName": "useWebSearchProviderCheck checks querit searchKeywords with the capability-specific probe",
+          "status": "passed",
+          "title": "checks querit searchKeywords with the capability-specific probe",
+          "duration": 1.1274000000048545,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["useWebSearchProviderCheck"],
+          "fullName": "useWebSearchProviderCheck explains a page failure with the actual probe URL and restores the check action",
+          "status": "passed",
+          "title": "explains a page failure with the actual probe URL and restores the check action",
+          "duration": 1.9083000000027823,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["useWebSearchProviderCheck"],
+          "fullName": "useWebSearchProviderCheck keeps the generic failure composition for offline",
+          "status": "passed",
+          "title": "keeps the generic failure composition for offline",
+          "duration": 1.3541999999943073,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["useWebSearchProviderCheck"],
+          "fullName": "useWebSearchProviderCheck keeps the generic failure composition for Invalid credential",
+          "status": "passed",
+          "title": "keeps the generic failure composition for Invalid credential",
+          "duration": 1.0772999999971944,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["useWebSearchProviderCheck"],
+          "fullName": "useWebSearchProviderCheck keeps the generic failure composition for Querit contents returned empty content",
+          "status": "passed",
+          "title": "keeps the generic failure composition for Querit contents returned empty content",
+          "duration": 0.9394000000029337,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["useWebSearchProviderCheck"],
+          "fullName": "useWebSearchProviderCheck keeps the generic failure composition for plain error with matching code",
+          "status": "passed",
+          "title": "keeps the generic failure composition for plain error with matching code",
+          "duration": 0.9929999999949359,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["useWebSearchProviderCheck"],
+          "fullName": "useWebSearchProviderCheck disables checks for zero-config fetch provider panels",
+          "status": "passed",
+          "title": "disables checks for zero-config fetch provider panels",
+          "duration": 0.4627000000036787,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1797911154568,
+      "endTime": 1797911154597.4626,
+      "status": "passed",
+      "message": "",
+      "name": "C:/Azuara/Chatsy Studio-mission022/src/renderer/pages/settings/WebSearchSettings/__tests__/useWebSearchProviderCheck.test.ts"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["useWebSearchProviderLists"],
+          "fullName": "useWebSearchProviderLists restores Yuanbao as the selected keyword provider without offering it for URL fetching",
+          "status": "passed",
+          "title": "restores Yuanbao as the selected keyword provider without offering it for URL fetching",
+          "duration": 12.570899999998801,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1797911157413,
+      "endTime": 1797911157425.5708,
+      "status": "passed",
+      "message": "",
+      "name": "C:/Azuara/Chatsy Studio-mission022/src/renderer/pages/settings/WebSearchSettings/__tests__/useWebSearchProviderLists.test.ts"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["WebSearchApiKeyList"],
+          "fullName": "WebSearchApiKeyList shows a save-failed toast when saving a key rejects",
+          "status": "passed",
+          "title": "shows a save-failed toast when saving a key rejects",
+          "duration": 141.6221000000005,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["WebSearchApiKeyList"],
+          "fullName": "WebSearchApiKeyList shows validation warnings without surfacing save errors",
+          "status": "passed",
+          "title": "shows validation warnings without surfacing save errors",
+          "duration": 90.99439999999595,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["WebSearchApiKeyList"],
+          "fullName": "WebSearchApiKeyList shows a save-failed toast when deleting a key rejects",
+          "status": "passed",
+          "title": "shows a save-failed toast when deleting a key rejects",
+          "duration": 78.94570000000385,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["WebSearchApiKeyList"],
+          "fullName": "WebSearchApiKeyList restores the previous value when editing is cancelled",
+          "status": "passed",
+          "title": "restores the previous value when editing is cancelled",
+          "duration": 28.192699999999604,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["WebSearchApiKeyList"],
+          "fullName": "WebSearchApiKeyList removes unsaved pending keys without confirmation when cancelled",
+          "status": "passed",
+          "title": "removes unsaved pending keys without confirmation when cancelled",
+          "duration": 12.457000000002154,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["WebSearchApiKeyList"],
+          "fullName": "WebSearchApiKeyList does not remove a key when delete confirmation is cancelled",
+          "status": "passed",
+          "title": "does not remove a key when delete confirmation is cancelled",
+          "duration": 19.47609999999986,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["WebSearchApiKeyList"],
+          "fullName": "WebSearchApiKeyList syncs edit input when the item key changes externally",
+          "status": "passed",
+          "title": "syncs edit input when the item key changes externally",
+          "duration": 19.214899999999034,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["WebSearchApiKeyList"],
+          "fullName": "WebSearchApiKeyList adds a pending key and disables add while pending",
+          "status": "passed",
+          "title": "adds a pending key and disables add while pending",
+          "duration": 9.122000000003027,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1797911154539,
+      "endTime": 1797911154939.122,
+      "status": "passed",
+      "message": "",
+      "name": "C:/Azuara/Chatsy Studio-mission022/src/renderer/pages/settings/WebSearchSettings/__tests__/WebSearchApiKeyList.test.tsx"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["webSearchApiKeys"],
+          "fullName": "webSearchApiKeys trims, removes empty keys and deduplicates API keys",
+          "status": "passed",
+          "title": "trims, removes empty keys and deduplicates API keys",
+          "duration": 1.4278999999951338,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["webSearchApiKeys"],
+          "fullName": "webSearchApiKeys validates empty and duplicate keys",
+          "status": "passed",
+          "title": "validates empty and duplicate keys",
+          "duration": 0.2955000000001746,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["webSearchApiKeys"],
+          "fullName": "webSearchApiKeys replaces and removes keys by index",
+          "status": "passed",
+          "title": "replaces and removes keys by index",
+          "duration": 0.2580999999991036,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1797911155828,
+      "endTime": 1797911155830.2954,
+      "status": "passed",
+      "message": "",
+      "name": "C:/Azuara/Chatsy Studio-mission022/src/renderer/pages/settings/WebSearchSettings/__tests__/webSearchApiKeys.test.ts"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["parseWebSearchBlacklistInput"],
+          "fullName": "parseWebSearchBlacklistInput filters empty lines and preserves valid match patterns",
+          "status": "passed",
+          "title": "filters empty lines and preserves valid match patterns",
+          "duration": 2.31420000000071,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["parseWebSearchBlacklistInput"],
+          "fullName": "parseWebSearchBlacklistInput accepts valid regular expression entries",
+          "status": "passed",
+          "title": "accepts valid regular expression entries",
+          "duration": 0.23300000000017462,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["parseWebSearchBlacklistInput"],
+          "fullName": "parseWebSearchBlacklistInput reports invalid regular expression entries",
+          "status": "passed",
+          "title": "reports invalid regular expression entries",
+          "duration": 0.815600000001723,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["parseWebSearchBlacklistInput"],
+          "fullName": "parseWebSearchBlacklistInput reports invalid match pattern entries while preserving valid entries",
+          "status": "passed",
+          "title": "reports invalid match pattern entries while preserving valid entries",
+          "duration": 0.18569999999454012,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1797911155901,
+      "endTime": 1797911155904.1858,
+      "status": "passed",
+      "message": "",
+      "name": "C:/Azuara/Chatsy Studio-mission022/src/renderer/pages/settings/WebSearchSettings/__tests__/webSearchBlacklist.test.ts"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["Web Search and MCP dialog lifecycle"],
+          "fullName": "Web Search and MCP dialog lifecycle keeps the API key dialog closed when saving the inline draft fails",
+          "status": "passed",
+          "title": "keeps the API key dialog closed when saving the inline draft fails",
+          "duration": 238.4851000000017,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["Web Search and MCP dialog lifecycle"],
+          "fullName": "Web Search and MCP dialog lifecycle removes the API key dialog when MCP navigation unmounts Web Search settings",
+          "status": "passed",
+          "title": "removes the API key dialog when MCP navigation unmounts Web Search settings",
+          "duration": 168.93089999999938,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1797911144907,
+      "endTime": 1797911145314.931,
+      "status": "passed",
+      "message": "",
+      "name": "C:/Azuara/Chatsy Studio-mission022/src/renderer/pages/settings/WebSearchSettings/__tests__/WebSearchMcpDialogLifecycle.test.tsx"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["WebSearchProviderSetting"],
+          "fullName": "WebSearchProviderSetting persists the current draft when the API key list button is clicked",
+          "status": "passed",
+          "title": "persists the current draft when the API key list button is clicked",
+          "duration": 76.24850000000151,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["WebSearchProviderSetting"],
+          "fullName": "WebSearchProviderSetting shows LLM provider settings for Zhipu instead of inline API key controls",
+          "status": "passed",
+          "title": "shows LLM provider settings for Zhipu instead of inline API key controls",
+          "duration": 12.321600000002945,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["WebSearchProviderSetting", "DeepSeek API key sync from the model provider"],
+          "fullName": "WebSearchProviderSetting DeepSeek API key sync from the model provider replaces the web search keys and the unsaved draft with the model provider keys",
+          "status": "passed",
+          "title": "replaces the web search keys and the unsaved draft with the model provider keys",
+          "duration": 18.240899999997055,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["WebSearchProviderSetting", "DeepSeek API key sync from the model provider"],
+          "fullName": "WebSearchProviderSetting DeepSeek API key sync from the model provider keeps the draft when saving the synced keys fails",
+          "status": "passed",
+          "title": "keeps the draft when saving the synced keys fails",
+          "duration": 76.26049999999668,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["WebSearchProviderSetting", "DeepSeek API key sync from the model provider"],
+          "fullName": "WebSearchProviderSetting DeepSeek API key sync from the model provider hides the sync button when the model provider has no enabled keys",
+          "status": "passed",
+          "title": "hides the sync button when the model provider has no enabled keys",
+          "duration": 21.238299999997253,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["WebSearchProviderSetting", "DeepSeek API key sync from the model provider"],
+          "fullName": "WebSearchProviderSetting DeepSeek API key sync from the model provider does not offer sync for providers without a matching model provider",
+          "status": "passed",
+          "title": "does not offer sync for providers without a matching model provider",
+          "duration": 19.427499999997963,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["WebSearchProviderSetting"],
+          "fullName": "WebSearchProviderSetting enables the basic auth password when a username is present and persists credentials",
+          "status": "passed",
+          "title": "enables the basic auth password when a username is present and persists credentials",
+          "duration": 25.80059999999503,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["WebSearchProviderSetting"],
+          "fullName": "WebSearchProviderSetting uses the provider select as the default provider control",
+          "status": "passed",
+          "title": "uses the provider select as the default provider control",
+          "duration": 25.33389999999781,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["WebSearchProviderSetting"],
+          "fullName": "WebSearchProviderSetting persists API host changes for the active capability and checks fetchUrls providers",
+          "status": "passed",
+          "title": "persists API host changes for the active capability and checks fetchUrls providers",
+          "duration": 15.200400000001537,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["WebSearchProviderSetting"],
+          "fullName": "WebSearchProviderSetting does not overwrite externally added API keys when unchanged inline input blurs",
+          "status": "passed",
+          "title": "does not overwrite externally added API keys when unchanged inline input blurs",
+          "duration": 7.472300000001269,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["WebSearchProviderSetting"],
+          "fullName": "WebSearchProviderSetting keeps dirty inline API key drafts when provider updates externally",
+          "status": "passed",
+          "title": "keeps dirty inline API key drafts when provider updates externally",
+          "duration": 9.760999999998603,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["WebSearchProviderSetting"],
+          "fullName": "WebSearchProviderSetting saves dirty drafts before checking and stops the check when persistence fails",
+          "status": "passed",
+          "title": "saves dirty drafts before checking and stops the check when persistence fails",
+          "duration": 91.8747000000003,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1797911151084,
+      "endTime": 1797911151483.8748,
+      "status": "passed",
+      "message": "",
+      "name": "C:/Azuara/Chatsy Studio-mission022/src/renderer/pages/settings/WebSearchSettings/__tests__/WebSearchProviderSetting.test.tsx"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["WebSearchSettings"],
+          "fullName": "WebSearchSettings reveals search result settings inside the keyword search configuration",
+          "status": "passed",
+          "title": "reveals search result settings inside the keyword search configuration",
+          "duration": 251.85919999999896,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["WebSearchSettings"],
+          "fullName": "WebSearchSettings keeps provider controls associated with their own settings tab",
+          "status": "passed",
+          "title": "keeps provider controls associated with their own settings tab",
+          "duration": 187.4517999999989,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["WebSearchSettings"],
+          "fullName": "WebSearchSettings persists model-native web-tool priority changes",
+          "status": "passed",
+          "title": "persists model-native web-tool priority changes",
+          "duration": 51.41049999999814,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["WebSearchSettings"],
+          "fullName": "WebSearchSettings syncs clean max-result drafts from external preference changes",
+          "status": "passed",
+          "title": "syncs clean max-result drafts from external preference changes",
+          "duration": 138.16619999999966,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["WebSearchSettings"],
+          "fullName": "WebSearchSettings keeps dirty max-result drafts when maxResults changes externally",
+          "status": "passed",
+          "title": "keeps dirty max-result drafts when maxResults changes externally",
+          "duration": 107.8076000000001,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["WebSearchSettings"],
+          "fullName": "WebSearchSettings resets max results even while the field has focus",
+          "status": "passed",
+          "title": "resets max results even while the field has focus",
+          "duration": 290.8156000000017,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["WebSearchSettings"],
+          "fullName": "WebSearchSettings marks max-result drafts clean after a successful commit",
+          "status": "passed",
+          "title": "marks max-result drafts clean after a successful commit",
+          "duration": 121.3744000000006,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["WebSearchSettings"],
+          "fullName": "WebSearchSettings normalizes max-result draft 1000 to 100 on commit",
+          "status": "passed",
+          "title": "normalizes max-result draft 1000 to 100 on commit",
+          "duration": 108.77549999999974,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["WebSearchSettings"],
+          "fullName": "WebSearchSettings normalizes max-result draft 3.9 to 3 on commit",
+          "status": "passed",
+          "title": "normalizes max-result draft 3.9 to 3 on commit",
+          "duration": 113.47079999999914,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["WebSearchSettings"],
+          "fullName": "WebSearchSettings normalizes max-result draft -3 to 1 on commit",
+          "status": "passed",
+          "title": "normalizes max-result draft -3 to 1 on commit",
+          "duration": 93.5557000000008,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["WebSearchSettings"],
+          "fullName": "WebSearchSettings rejects a non-numeric pasted max-result draft and keeps the saved value",
+          "status": "passed",
+          "title": "rejects a non-numeric pasted max-result draft and keeps the saved value",
+          "duration": 85.3768999999993,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["WebSearchSettings"],
+          "fullName": "WebSearchSettings resets max results to the default value when customized",
+          "status": "passed",
+          "title": "resets max results to the default value when customized",
+          "duration": 154.83410000000003,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["WebSearchSettings"],
+          "fullName": "WebSearchSettings syncs clean blacklist drafts from external preference changes",
+          "status": "passed",
+          "title": "syncs clean blacklist drafts from external preference changes",
+          "duration": 108.39350000000195,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["WebSearchSettings"],
+          "fullName": "WebSearchSettings keeps dirty blacklist drafts when excludeDomains changes externally",
+          "status": "passed",
+          "title": "keeps dirty blacklist drafts when excludeDomains changes externally",
+          "duration": 101.63980000000083,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["WebSearchSettings"],
+          "fullName": "WebSearchSettings marks blacklist drafts clean after a successful save",
+          "status": "passed",
+          "title": "marks blacklist drafts clean after a successful save",
+          "duration": 169.01730000000316,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["WebSearchSettings"],
+          "fullName": "WebSearchSettings saves default cutoff limit when cutoff input is cleared",
+          "status": "passed",
+          "title": "saves default cutoff limit when cutoff input is cleared",
+          "duration": 99.76829999999973,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["WebSearchSettings"],
+          "fullName": "WebSearchSettings saves positive cutoff limit input values",
+          "status": "passed",
+          "title": "saves positive cutoff limit input values",
+          "duration": 74.41949999999997,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["WebSearchSettings"],
+          "fullName": "WebSearchSettings ignores invalid cutoff limit input values",
+          "status": "passed",
+          "title": "ignores invalid cutoff limit input values",
+          "duration": 73.23990000000049,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["WebSearchSettings"],
+          "fullName": "WebSearchSettings switches compression methods using flat options",
+          "status": "passed",
+          "title": "switches compression methods using flat options",
+          "duration": 115.54199999999764,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["WebSearchSettings"],
+          "fullName": "WebSearchSettings uses the selected keyword provider as the default",
+          "status": "passed",
+          "title": "uses the selected keyword provider as the default",
+          "duration": 132.85310000000027,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["WebSearchSettings"],
+          "fullName": "WebSearchSettings saves API key drafts before checking keyword providers",
+          "status": "passed",
+          "title": "saves API key drafts before checking keyword providers",
+          "duration": 98.21159999999873,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["WebSearchSettings"],
+          "fullName": "WebSearchSettings keeps local API key drafts when provider overrides change externally",
+          "status": "passed",
+          "title": "keeps local API key drafts when provider overrides change externally",
+          "duration": 46.43279999999868,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["WebSearchSettings"],
+          "fullName": "WebSearchSettings checks the active fetchUrls capability with the fixed URL probe",
+          "status": "passed",
+          "title": "checks the active fetchUrls capability with the fixed URL probe",
+          "duration": 169.8933999999972,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["WebSearchSettings"],
+          "fullName": "WebSearchSettings shows a failed check toast when the IPC request rejects",
+          "status": "passed",
+          "title": "shows a failed check toast when the IPC request rejects",
+          "duration": 92.44070000000283,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["WebSearchSettings"],
+          "fullName": "WebSearchSettings does not check the provider when saving drafts before the check fails",
+          "status": "passed",
+          "title": "does not check the provider when saving drafts before the check fails",
+          "duration": 77.97859999999855,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["WebSearchSettings"],
+          "fullName": "WebSearchSettings keeps an unsaved credential editable after switching to another configuration and back",
+          "status": "passed",
+          "title": "keeps an unsaved credential editable after switching to another configuration and back",
+          "duration": 505.3391999999985,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["WebSearchSettings"],
+          "fullName": "WebSearchSettings shows a configuration warning only while the selected provider is missing required settings",
+          "status": "passed",
+          "title": "shows a configuration warning only while the selected provider is missing required settings",
+          "duration": 46.618900000001304,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["WebSearchSettings"],
+          "fullName": "WebSearchSettings shows a fallback instead of throwing when the API key list provider is missing",
+          "status": "passed",
+          "title": "shows a fallback instead of throwing when the API key list provider is missing",
+          "duration": 1.816500000000815,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1797911145470,
+      "endTime": 1797911149089.8164,
+      "status": "passed",
+      "message": "",
+      "name": "C:/Azuara/Chatsy Studio-mission022/src/renderer/pages/settings/WebSearchSettings/__tests__/WebSearchSettings.test.tsx"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["WebSearchSettings default provider selection"],
+          "fullName": "WebSearchSettings default provider selection falls back to the first provider when the default entry disappears",
+          "status": "passed",
+          "title": "falls back to the first provider when the default entry disappears",
+          "duration": 84.17510000000038,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1797911153344,
+      "endTime": 1797911153428.175,
+      "status": "passed",
+      "message": "",
+      "name": "C:/Azuara/Chatsy Studio-mission022/src/renderer/pages/settings/WebSearchSettings/__tests__/WebSearchSettingsActiveKey.test.tsx"
+    }
+  ]
+}

@@ -1,0 +1,155 @@
+$ vitest run --project main "src/main/services/cliHost/__tests__/configSecrets.test.ts" "src/main/services/cliHost/__tests__/configSecrets.adversarial.test.ts" "src/main/services/cliHost/__tests__/configSecrets.legitimate.test.ts" "src/main/ipc/handlers/__tests__/codeCli.test.ts" "--reporter=verbose"
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (electron.vite.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (packages/ui/scripts/build-theme-css.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/checkChunkExports.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/claudeCodeBinaryManifest.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/main/services/remoteAccess/localAgentAvatarAssets.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/uiContract/vitePlugin.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/uiContract/transform.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/uiContract/semanticId.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (scripts/uiContract/scan.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (packages/ui/scripts/theme-contract.ts:12:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/shared/data/presets/localAgents.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/shared/utils/cliIconArtwork.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+  - ESM syntax in a file loaded as CommonJS (src/shared/types/codeCli.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+(node:39008) Warning: Accessing non-existent property 'replaceRouteChunk' of module exports inside circular dependency
+(Use `node --trace-warnings ...` to show where the warning was created)
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/__tests__/code.test.tsx" does not export a Route. This file will not be included in the route tree.
+
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\__tests__\-code.test.tsx" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/app/__tests__/agent-entry-normalization.test.tsx" does not export a Route. This file will not be included in the route tree.
+
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\app\__tests__\-agent-entry-normalization.test.tsx" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/app/__tests__/conversation-entry.test.ts" does not export a Route. This file will not be included in the route tree.
+
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\app\__tests__\-conversation-entry.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/about.test.ts" does not export a Route. This file will not be included in the route tree.
+
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-about.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/skills.test.ts" does not export a Route. This file will not be included in the route tree.
+
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-skills.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/mcp.test.tsx" does not export a Route. This file will not be included in the route tree.
+
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-mcp.test.tsx" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/scheduled-tasks.test.ts" does not export a Route. This file will not be included in the route tree.
+
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-scheduled-tasks.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+Warning: Route file "C:/Azuara/Chatsy Studio-mission022/src/renderer/routes/settings/__tests__/search.test.ts" does not export a Route. This file will not be included in the route tree.
+
+If this file is not intended to be a route, you can exclude it using one of these options:
+  1. Rename the file to "C:\Azuara\Chatsy Studio-mission022\src\renderer\routes\settings\__tests__\-search.test.ts" (prefix with "-")
+  2. Use 'routeFileIgnorePattern' in your config to match this file
+
+Current configuration:
+  routeFileIgnorePrefix: "-"
+  routeFileIgnorePattern: undefined
+
+ RUN  v5.1.2 C:/Azuara/Chatsy Studio-mission022
+
+ ✓ |main| src/main/services/cliHost/__tests__/configSecrets.legitimate.test.ts > CLI config legitimate structured round-trips > redacts and rehydrates the managed config for claude-code on its authorized destination 76ms
+ ✓ |main| src/main/services/cliHost/__tests__/configSecrets.adversarial.test.ts > CLI config adversarial origin boundary (G22-01 / 024-L) > blocks the exact DIESEL 024-K JSON escaped-slash probe 78ms
+ ✓ |main| src/main/services/cliHost/__tests__/configSecrets.legitimate.test.ts > CLI config legitimate structured round-trips > redacts and rehydrates the managed config for openai-codex on its authorized destination 78ms
+ ✓ |main| src/main/services/cliHost/__tests__/configSecrets.legitimate.test.ts > CLI config legitimate structured round-trips > redacts and rehydrates the managed config for opencode on its authorized destination 80ms
+ ✓ |main| src/main/services/cliHost/__tests__/configSecrets.adversarial.test.ts > CLI config adversarial origin boundary (G22-01 / 024-L) > blocks escaped/Unicode origin bypass: Unicode escapes in keys and URL 73ms
+ ✓ |main| src/main/services/cliHost/__tests__/configSecrets.adversarial.test.ts > CLI config adversarial origin boundary (G22-01 / 024-L) > blocks escaped/Unicode origin bypass: mixed escaped slashes in URL 82ms
+ ✓ |main| src/main/services/cliHost/__tests__/configSecrets.adversarial.test.ts > CLI config adversarial origin boundary (G22-01 / 024-L) > blocks escaped/Unicode origin bypass: percent-encoded URL scheme separators 79ms
+ ✓ |main| src/main/services/cliHost/__tests__/configSecrets.adversarial.test.ts > CLI config adversarial origin boundary (G22-01 / 024-L) > blocks escaped/Unicode origin bypass: backslash URL scheme separators 70ms
+ ✓ |main| src/main/services/cliHost/__tests__/configSecrets.legitimate.test.ts > CLI config legitimate structured round-trips > redacts and rehydrates the managed config for qwen-code on its authorized destination 77ms
+ ✓ |main| src/main/services/cliHost/__tests__/configSecrets.legitimate.test.ts > CLI config legitimate structured round-trips > redacts and rehydrates the managed config for kimi-code on its authorized destination 69ms
+ ✓ |main| src/main/services/cliHost/__tests__/configSecrets.legitimate.test.ts > CLI config legitimate structured round-trips > redacts and rehydrates the managed config for pi on its authorized destination 74ms
+ ✓ |main| src/main/services/cliHost/__tests__/configSecrets.legitimate.test.ts > CLI config legitimate structured round-trips > redacts and rehydrates the managed config for hermes on its authorized destination 76ms
+ ✓ |main| src/main/services/cliHost/__tests__/configSecrets.adversarial.test.ts > CLI config adversarial origin boundary (G22-01 / 024-L) > blocks escaped/Unicode origin bypass: URL credentials 67ms
+ ✓ |main| src/main/services/cliHost/__tests__/configSecrets.adversarial.test.ts > CLI config adversarial origin boundary (G22-01 / 024-L) > rejects duplicate keys and ambiguous precedence in JSON, YAML, TOML and dotenv 86ms
+ ✓ |main| src/main/services/cliHost/__tests__/configSecrets.legitimate.test.ts > CLI config legitimate structured round-trips > redacts and rehydrates the managed config for minimax-code on its authorized destination 79ms
+ ✓ |main| src/main/services/cliHost/__tests__/configSecrets.legitimate.test.ts > CLI config legitimate structured round-trips > redacts and rehydrates the managed config for codebuddy-code on its authorized destination 65ms
+ ✓ |main| src/main/services/cliHost/__tests__/configSecrets.adversarial.test.ts > CLI config adversarial origin boundary (G22-01 / 024-L) > blocks nested YAML anchors/aliases and escaped YAML/TOML strings pointing to attacker 83ms
+ ✓ |main| src/main/services/cliHost/__tests__/configSecrets.adversarial.test.ts > CLI config adversarial origin boundary (G22-01 / 024-L) > fails closed on environment-variable and indirect destination values unless resolved from the CLI env file 65ms
+ ✓ |main| src/main/services/cliHost/__tests__/configSecrets.legitimate.test.ts > CLI config legitimate structured round-trips > redacts and rehydrates the managed config for github-copilot-cli on its authorized destination 62ms
+ ✓ |main| src/main/services/cliHost/__tests__/configSecrets.legitimate.test.ts > CLI config legitimate structured round-trips > redacts and rehydrates the managed config for kilo on its authorized destination 60ms
+ ✓ |main| src/main/services/cliHost/__tests__/configSecrets.adversarial.test.ts > CLI config adversarial origin boundary (G22-01 / 024-L) > rejects multiple effective destinations when any is outside the token binding 68ms
+ ✓ |main| src/main/services/cliHost/__tests__/configSecrets.adversarial.test.ts > CLI config adversarial origin boundary (G22-01 / 024-L) > rejects cross-target references, references in non-credential fields, and unbound references 63ms
+ ✓ |main| src/main/services/cliHost/__tests__/configSecrets.legitimate.test.ts > CLI config legitimate structured round-trips > redacts and rehydrates the managed config for factory-droid on its authorized destination 60ms
+ ✓ |main| src/main/services/cliHost/__tests__/configSecrets.legitimate.test.ts > CLI config legitimate structured round-trips > redacts and rehydrates the managed config for mistral-vibe on its authorized destination 64ms
+ ✓ |main| src/main/services/cliHost/__tests__/configSecrets.adversarial.test.ts > CLI config adversarial origin boundary (G22-01 / 024-L) > fails closed on invalid/ambiguous formats, missing destinations, unsupported tools and escaped placeholders 64ms
+ ✓ |main| src/main/services/cliHost/__tests__/configSecrets.adversarial.test.ts > CLI config adversarial origin boundary (G22-01 / 024-L) > binds redacted references to structured origins, including when the original URL was JSON-escaped 64ms
+ ✓ |main| src/main/services/cliHost/__tests__/configSecrets.legitimate.test.ts > CLI config legitimate structured round-trips > redacts and rehydrates the managed config for poolside on its authorized destination 64ms
+ ✓ |main| src/main/services/cliHost/__tests__/configSecrets.legitimate.test.ts > CLI config legitimate structured round-trips > redacts and rehydrates the managed config for grok-build on its authorized destination 69ms
+ ✓ |main| src/main/services/cliHost/__tests__/configSecrets.adversarial.test.ts > CLI config adversarial origin boundary (G22-01 / 024-L) > rejects a two-step cross-file attack where the destination changes in a separate write 70ms
+ ✓ |main| src/main/services/cliHost/__tests__/configSecrets.adversarial.test.ts > CLI config adversarial origin boundary (G22-01 / 024-L) > rejects duplicate keys that are only identical after Unicode decoding and escaped reference tokens 73ms
+ ✓ |main| src/main/services/cliHost/__tests__/configSecrets.legitimate.test.ts > CLI config legitimate structured round-trips > redacts and rehydrates the managed config for omp on its authorized destination 79ms
+ ✓ |main| src/main/services/cliHost/__tests__/configSecrets.legitimate.test.ts > CLI config legitimate structured round-trips > redacts and rehydrates the managed config for goose on its authorized destination 76ms
+ ✓ |main| src/main/services/cliHost/__tests__/configSecrets.adversarial.test.ts > CLI config adversarial origin boundary (G22-01 / 024-L) > accepts legitimate dotenv export/quoted values and JSONC comments in authorized configs 80ms
+ ✓ |main| src/main/services/cliHost/__tests__/configSecrets.adversarial.test.ts > CLI config adversarial origin boundary (G22-01 / 024-L) > allows legitimate raw saves only for proven authorized destinations and canonical origins 84ms
+ ✓ |main| src/main/services/cliHost/__tests__/configSecrets.legitimate.test.ts > CLI config legitimate structured round-trips > redacts and rehydrates the managed config for cline on its authorized destination 95ms
+ ✓ |main| src/main/services/cliHost/__tests__/configSecrets.legitimate.test.ts > CLI config legitimate structured round-trips > redacts and rehydrates the managed config for zcode on its authorized destination 81ms
+ ✓ |main| src/main/services/cliHost/__tests__/configSecrets.adversarial.test.ts > CLI config adversarial origin boundary (G22-01 / 024-L) > binds known provider secrets only to origins authorized by both provider and target 96ms
+ ✓ |main| src/main/services/cliHost/__tests__/configSecrets.adversarial.test.ts > CLI config adversarial origin boundary (G22-01 / 024-L) > rejects YAML merge keys, YAML escape variants, invalid TOML escapes and duplicate tables 80ms
+ ✓ |main| src/main/services/cliHost/__tests__/configSecrets.adversarial.test.ts > CLI config adversarial origin boundary (G22-01 / 024-L) > fails closed on malformed dotenv, proxy env destinations and cyclic env templates 61ms
+ ✓ |main| src/main/services/cliHost/__tests__/configSecrets.adversarial.test.ts > CLI config adversarial origin boundary (G22-01 / 024-L) > resolves Mistral Vibe TOML templates through the env file and rejects env redirects 60ms
+ ✓ |main| src/main/services/cliHost/__tests__/configSecrets.legitimate.test.ts > CLI config legitimate structured round-trips > redacts and rehydrates the managed config for snow on its authorized destination 63ms
+ ✓ |main| src/main/services/cliHost/__tests__/configSecrets.legitimate.test.ts > CLI config legitimate structured round-trips > redacts and rehydrates the managed config for glm-acp-agent on its authorized destination 58ms
+ ✓ |main| src/main/services/cliHost/__tests__/configSecrets.legitimate.test.ts > CLI config legitimate structured round-trips > redacts and rehydrates structured OpenClaw and DeepSeek Harness configs on authorized origins 62ms
+ ✓ |main| src/main/services/cliHost/__tests__/configSecrets.test.ts > CLI config secrets > redacts JSON, YAML, dotenv, and credential-file secrets without exposing full values 86ms
+ ✓ |main| src/main/services/cliHost/__tests__/configSecrets.test.ts > CLI config secrets > redacts legacy plaintext secrets even when the vault is unavailable 72ms
+ ✓ |main| src/main/services/cliHost/__tests__/configSecrets.test.ts > CLI config secrets > hydrates tokens on legitimate raw saves but blocks placeholder and origin-redirect writes 68ms
+ ✓ |main| src/main/ipc/handlers/__tests__/codeCli.test.ts > codeCliHandlers > code_cli.read_config > propagates non-ENOENT read errors to the router error model instead of swallowing them 2ms
+ ✓ |main| src/main/ipc/handlers/__tests__/codeCli.test.ts > codeCliHandlers > code_cli.read_config schema > rejects a target outside the enum allow-list 0ms
+ ✓ |main| src/main/ipc/handlers/__tests__/codeCli.test.ts > codeCliHandlers > code_cli.read_config schema > deduplicates repeated targets, keeping the first occurrence order 0ms
+ ✓ |main| src/main/ipc/handlers/__tests__/codeCli.test.ts > codeCliHandlers > code_cli.write_config > turns a thrown write error into a failed OperationResult instead of rejecting 1ms
+ ✓ |main| src/main/ipc/handlers/__tests__/codeCli.test.ts > codeCliHandlers > G22-01 DIESEL CLI regressions > blocks the DIESEL write_config placeholder + apiKeyRef -> read_config secret recovery probe 63ms
+ ✓ |main| src/main/ipc/handlers/__tests__/codeCli.test.ts > codeCliHandlers > G22-01 DIESEL CLI regressions > applies managed config from main, resolves the credential only for an authorized origin, and redacts read_config 60ms
+ ✓ |main| src/main/ipc/handlers/__tests__/codeCli.test.ts > codeCliHandlers > G22-01 DIESEL CLI regressions > refuses to inject a LOCAL AI credential whose origin binding does not cover the configured destination 61ms
+ ✓ |main| src/main/ipc/handlers/__tests__/codeCli.test.ts > codeCliHandlers > G22-01 DIESEL CLI regressions > restores read_config tokens on raw save only while the effective config stays on the authorized origin 63ms
+ ✓ |main| src/main/ipc/handlers/__tests__/codeCli.test.ts > codeCliHandlers > G22-01 DIESEL CLI regressions > blocks the DIESEL 024-K escaped-slash JSON origin redirect through code_cli.write_config 59ms
+ ✓ |main| src/main/ipc/handlers/__tests__/codeCli.test.ts > codeCliHandlers > code_cli.get_available_terminals > projects to { id, name }, keeping the internal bundleId off the wire 0ms
+
+ Test Files  4 passed (4)
+      Tests  56 passed (56)
+   Start at  03:34:35
+   Duration  11.43s (transform 40%, import 34%, tests 25%, setup 1%)

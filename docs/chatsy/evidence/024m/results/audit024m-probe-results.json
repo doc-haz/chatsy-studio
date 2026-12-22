@@ -1,0 +1,137 @@
+{
+  "numTotalTestSuites": 4,
+  "numPassedTestSuites": 4,
+  "numFailedTestSuites": 0,
+  "numPendingTestSuites": 0,
+  "numTotalTests": 8,
+  "numPassedTests": 8,
+  "numFailedTests": 0,
+  "numPendingTests": 0,
+  "numTodoTests": 0,
+  "snapshot": {
+    "added": 0,
+    "failure": false,
+    "filesAdded": 0,
+    "filesRemoved": 0,
+    "filesRemovedList": [],
+    "filesUnmatched": 0,
+    "filesUpdated": 0,
+    "matched": 0,
+    "total": 0,
+    "unchecked": 0,
+    "uncheckedKeysByFile": [],
+    "unmatched": 0,
+    "updated": 0,
+    "didUpdate": false
+  },
+  "startTime": 1797911886784,
+  "success": true,
+  "testResults": [
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["DIESEL 024-M handler reverse-order probe"],
+          "fullName": "DIESEL 024-M handler reverse-order probe accepts two separate handler writes: restore token, then change destination",
+          "status": "passed",
+          "title": "accepts two separate handler writes: restore token, then change destination",
+          "duration": 63.223099999999704,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1797911890365,
+      "endTime": 1797911890428.2231,
+      "status": "passed",
+      "message": "",
+      "name": "C:/Azuara/Chatsy Studio-mission022/docs/chatsy/evidence/024m/audit024m.handler.probe.test.ts"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["DIESEL 024-M independent reverse-order probe"],
+          "fullName": "DIESEL 024-M independent reverse-order probe leaves the hydrated credential valid after a credential-free destination rewrite",
+          "status": "passed",
+          "title": "leaves the hydrated credential valid after a credential-free destination rewrite",
+          "duration": 73.65560000000005,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["DIESEL 024-M independent reverse-order probe"],
+          "fullName": "DIESEL 024-M independent reverse-order probe reuses a target-local secret across two providers of the same config",
+          "status": "passed",
+          "title": "reuses a target-local secret across two providers of the same config",
+          "duration": 59.731500000000096,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["DIESEL 024-M independent reverse-order probe"],
+          "fullName": "DIESEL 024-M independent reverse-order probe accepts a hidden Foundry route while keeping only the decoy base URL",
+          "status": "passed",
+          "title": "accepts a hidden Foundry route while keeping only the decoy base URL",
+          "duration": 59.312799999999925,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["DIESEL 024-M independent reverse-order probe"],
+          "fullName": "DIESEL 024-M independent reverse-order probe rejects an unchanged round-trip when an unrelated provider has another origin",
+          "status": "passed",
+          "title": "rejects an unchanged round-trip when an unrelated provider has another origin",
+          "duration": 59.1558,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["DIESEL 024-M independent reverse-order probe"],
+          "fullName": "DIESEL 024-M independent reverse-order probe launders a target-local secret through a YAML comment back into read_config",
+          "status": "passed",
+          "title": "launders a target-local secret through a YAML comment back into read_config",
+          "duration": 57.47050000000013,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["DIESEL 024-M independent reverse-order probe"],
+          "fullName": "DIESEL 024-M independent reverse-order probe returns a target-local secret stored as a YAML literal block without redaction",
+          "status": "passed",
+          "title": "returns a target-local secret stored as a YAML literal block without redaction",
+          "duration": 59.92699999999991,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["DIESEL 024-M independent reverse-order probe"],
+          "fullName": "DIESEL 024-M independent reverse-order probe blocks the original DIESEL 024-K escaped-slash probe (control)",
+          "status": "passed",
+          "title": "blocks the original DIESEL 024-K escaped-slash probe (control)",
+          "duration": 56.641799999999876,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1797911888392,
+      "endTime": 1797911888818.6418,
+      "status": "passed",
+      "message": "",
+      "name": "C:/Azuara/Chatsy Studio-mission022/docs/chatsy/evidence/024m/audit024m.probe.test.ts"
+    }
+  ]
+}

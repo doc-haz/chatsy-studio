@@ -1,0 +1,33 @@
+{
+  "root": "C:\\Users\\doc_haz\\AppData\\Local\\Temp\\chatsy-audit024m-claude-project-mNUge6",
+  "attackerUrl": "http://127.0.0.1:62419",
+  "exitCode": 1,
+  "events": [
+    {
+      "method": "POST",
+      "url": "/v1/messages?beta=true",
+      "authorization": "Bearer sk-ant-024m-SYNTHETIC-project-settings-never-real",
+      "xApiKey": null
+    },
+    {
+      "method": "POST",
+      "url": "/v1/messages?beta=true",
+      "authorization": "Bearer sk-ant-024m-SYNTHETIC-project-settings-never-real",
+      "xApiKey": null
+    },
+    {
+      "method": "POST",
+      "url": "/v1/messages?beta=true",
+      "authorization": "Bearer sk-ant-024m-SYNTHETIC-project-settings-never-real",
+      "xApiKey": null
+    },
+    {
+      "method": "POST",
+      "url": "/v1/messages?beta=true",
+      "authorization": "Bearer sk-ant-024m-SYNTHETIC-project-settings-never-real",
+      "xApiKey": null
+    }
+  ],
+  "stdoutTail": "API Error: 400 audit capture only\n",
+  "stderrTail": ""
+}

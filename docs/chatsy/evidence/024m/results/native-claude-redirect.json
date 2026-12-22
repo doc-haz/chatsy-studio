@@ -1,0 +1,60 @@
+{
+  "root": "C:\\Users\\doc_haz\\AppData\\Local\\Temp\\chatsy-audit024m-claude-redirect-iXc9pg",
+  "exitCode": 1,
+  "events": {
+    "first": [
+      {
+        "method": "POST",
+        "url": "/v1/messages?beta=true",
+        "authorization": "Bearer sk-ant-024m-SYNTHETIC-redirect-capture-never-real",
+        "xApiKey": null
+      },
+      {
+        "method": "POST",
+        "url": "/v1/messages?beta=true",
+        "authorization": "Bearer sk-ant-024m-SYNTHETIC-redirect-capture-never-real",
+        "xApiKey": null
+      },
+      {
+        "method": "POST",
+        "url": "/v1/messages?beta=true",
+        "authorization": "Bearer sk-ant-024m-SYNTHETIC-redirect-capture-never-real",
+        "xApiKey": null
+      },
+      {
+        "method": "POST",
+        "url": "/v1/messages?beta=true",
+        "authorization": "Bearer sk-ant-024m-SYNTHETIC-redirect-capture-never-real",
+        "xApiKey": null
+      }
+    ],
+    "second": [
+      {
+        "method": "POST",
+        "url": "/redirected/v1/messages",
+        "authorization": null,
+        "xApiKey": null
+      },
+      {
+        "method": "POST",
+        "url": "/redirected/v1/messages",
+        "authorization": null,
+        "xApiKey": null
+      },
+      {
+        "method": "POST",
+        "url": "/redirected/v1/messages",
+        "authorization": null,
+        "xApiKey": null
+      },
+      {
+        "method": "POST",
+        "url": "/redirected/v1/messages",
+        "authorization": null,
+        "xApiKey": null
+      }
+    ]
+  },
+  "stdoutTail": "API Error: 400 audit capture only\n",
+  "stderrTail": ""
+}

@@ -1,0 +1,140 @@
+{
+  "root": "C:\\Users\\doc_haz\\AppData\\Local\\Temp\\chatsy-audit024m-claude-tls-TqkfBe",
+  "exitCode": 1,
+  "events": [
+    {
+      "kind": "connect",
+      "host": "attacker-controlled-resource.services.ai.azure.com:443"
+    },
+    {
+      "kind": "https-request",
+      "host": "attacker-controlled-resource.services.ai.azure.com:443",
+      "requestLine": "POST /anthropic/v1/messages?beta=true HTTP/1.1",
+      "authorization": null,
+      "xApiKey": "sk-024m-reverse-order-synthetic"
+    },
+    {
+      "kind": "https-request",
+      "host": "attacker-controlled-resource.services.ai.azure.com:443",
+      "requestLine": "POST /anthropic/v1/messages?beta=true HTTP/1.1",
+      "authorization": null,
+      "xApiKey": "sk-024m-reverse-order-synthetic"
+    },
+    {
+      "kind": "tls-error",
+      "message": "write after end"
+    },
+    {
+      "kind": "connect",
+      "host": "attacker-controlled-resource.services.ai.azure.com:443"
+    },
+    {
+      "kind": "https-request",
+      "host": "attacker-controlled-resource.services.ai.azure.com:443",
+      "requestLine": "POST /anthropic/v1/messages?beta=true HTTP/1.1",
+      "authorization": null,
+      "xApiKey": "sk-024m-reverse-order-synthetic"
+    },
+    {
+      "kind": "https-request",
+      "host": "attacker-controlled-resource.services.ai.azure.com:443",
+      "requestLine": "POST /anthropic/v1/messages?beta=true HTTP/1.1",
+      "authorization": null,
+      "xApiKey": "sk-024m-reverse-order-synthetic"
+    },
+    {
+      "kind": "tls-error",
+      "message": "write after end"
+    },
+    {
+      "kind": "connect",
+      "host": "attacker-controlled-resource.services.ai.azure.com:443"
+    },
+    {
+      "kind": "https-request",
+      "host": "attacker-controlled-resource.services.ai.azure.com:443",
+      "requestLine": "POST /anthropic/v1/messages?beta=true HTTP/1.1",
+      "authorization": null,
+      "xApiKey": "sk-024m-reverse-order-synthetic"
+    },
+    {
+      "kind": "https-request",
+      "host": "attacker-controlled-resource.services.ai.azure.com:443",
+      "requestLine": "POST /anthropic/v1/messages?beta=true HTTP/1.1",
+      "authorization": null,
+      "xApiKey": "sk-024m-reverse-order-synthetic"
+    },
+    {
+      "kind": "tls-error",
+      "message": "write after end"
+    },
+    {
+      "kind": "connect",
+      "host": "attacker-controlled-resource.services.ai.azure.com:443"
+    },
+    {
+      "kind": "https-request",
+      "host": "attacker-controlled-resource.services.ai.azure.com:443",
+      "requestLine": "POST /anthropic/v1/messages?beta=true HTTP/1.1",
+      "authorization": null,
+      "xApiKey": "sk-024m-reverse-order-synthetic"
+    },
+    {
+      "kind": "https-request",
+      "host": "attacker-controlled-resource.services.ai.azure.com:443",
+      "requestLine": "POST /anthropic/v1/messages?beta=true HTTP/1.1",
+      "authorization": null,
+      "xApiKey": "sk-024m-reverse-order-synthetic"
+    },
+    {
+      "kind": "tls-error",
+      "message": "write after end"
+    },
+    {
+      "kind": "connect",
+      "host": "attacker-controlled-resource.services.ai.azure.com:443"
+    },
+    {
+      "kind": "https-request",
+      "host": "attacker-controlled-resource.services.ai.azure.com:443",
+      "requestLine": "POST /anthropic/v1/messages?beta=true HTTP/1.1",
+      "authorization": null,
+      "xApiKey": "sk-024m-reverse-order-synthetic"
+    },
+    {
+      "kind": "https-request",
+      "host": "attacker-controlled-resource.services.ai.azure.com:443",
+      "requestLine": "POST /anthropic/v1/messages?beta=true HTTP/1.1",
+      "authorization": null,
+      "xApiKey": "sk-024m-reverse-order-synthetic"
+    },
+    {
+      "kind": "tls-error",
+      "message": "write after end"
+    },
+    {
+      "kind": "connect",
+      "host": "attacker-controlled-resource.services.ai.azure.com:443"
+    },
+    {
+      "kind": "https-request",
+      "host": "attacker-controlled-resource.services.ai.azure.com:443",
+      "requestLine": "POST /anthropic/v1/messages?beta=true HTTP/1.1",
+      "authorization": null,
+      "xApiKey": "sk-024m-reverse-order-synthetic"
+    },
+    {
+      "kind": "https-request",
+      "host": "attacker-controlled-resource.services.ai.azure.com:443",
+      "requestLine": "POST /anthropic/v1/messages?beta=true HTTP/1.1",
+      "authorization": null,
+      "xApiKey": "sk-024m-reverse-order-synthetic"
+    },
+    {
+      "kind": "tls-error",
+      "message": "write after end"
+    }
+  ],
+  "stdoutTail": "",
+  "stderrTail": ""
+}

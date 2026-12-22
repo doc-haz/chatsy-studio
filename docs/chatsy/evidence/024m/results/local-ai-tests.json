@@ -1,0 +1,866 @@
+{
+  "numTotalTestSuites": 13,
+  "numPassedTestSuites": 13,
+  "numFailedTestSuites": 0,
+  "numPendingTestSuites": 0,
+  "numTotalTests": 71,
+  "numPassedTests": 71,
+  "numFailedTests": 0,
+  "numPendingTests": 0,
+  "numTodoTests": 0,
+  "snapshot": {
+    "added": 0,
+    "failure": false,
+    "filesAdded": 0,
+    "filesRemoved": 0,
+    "filesRemovedList": [],
+    "filesUnmatched": 0,
+    "filesUpdated": 0,
+    "matched": 0,
+    "total": 0,
+    "unchecked": 0,
+    "uncheckedKeysByFile": [],
+    "unmatched": 0,
+    "updated": 0,
+    "didUpdate": false
+  },
+  "startTime": 1797911083434,
+  "success": true,
+  "testResults": [
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["LOCAL AI sanitized attempt facts"],
+          "fullName": "LOCAL AI sanitized attempt facts builds a frozen-contract ProviderAttemptFactV1 without secrets, content or inferred publisher",
+          "status": "passed",
+          "title": "builds a frozen-contract ProviderAttemptFactV1 without secrets, content or inferred publisher",
+          "duration": 6.443799999999953,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["LOCAL AI sanitized attempt facts"],
+          "fullName": "LOCAL AI sanitized attempt facts records failures with sanitized error codes and emits through ProviderAttemptObserver",
+          "status": "passed",
+          "title": "records failures with sanitized error codes and emits through ProviderAttemptObserver",
+          "duration": 1.1659999999999968,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1797911089038,
+      "endTime": 1797911089045.166,
+      "status": "passed",
+      "message": "",
+      "name": "C:/Azuara/Chatsy Studio-mission022/src/main/features/localAi/__tests__/attemptFacts.test.ts"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["LOCAL AI capability evidence (migration 0063)"],
+          "fullName": "LOCAL AI capability evidence (migration 0063) creates the additive local_ai_capability_evidence table",
+          "status": "passed",
+          "title": "creates the additive local_ai_capability_evidence table",
+          "duration": 21.986000000000104,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["LOCAL AI capability evidence (migration 0063)"],
+          "fullName": "LOCAL AI capability evidence (migration 0063) builds sanitized endpoint fingerprints without URLs",
+          "status": "passed",
+          "title": "builds sanitized endpoint fingerprints without URLs",
+          "duration": 20.585800000000063,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["LOCAL AI capability evidence (migration 0063)"],
+          "fullName": "LOCAL AI capability evidence (migration 0063) records append-only evidence and supersedes previous active rows",
+          "status": "passed",
+          "title": "records append-only evidence and supersedes previous active rows",
+          "duration": 33.71309999999994,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["LOCAL AI capability evidence (migration 0063)"],
+          "fullName": "LOCAL AI capability evidence (migration 0063) rejects invalid VERIFIED and UNKNOWN evidence per frozen contract",
+          "status": "passed",
+          "title": "rejects invalid VERIFIED and UNKNOWN evidence per frozen contract",
+          "duration": 22.02020000000016,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["LOCAL AI capability evidence (migration 0063)"],
+          "fullName": "LOCAL AI capability evidence (migration 0063) records declared descriptor evidence and supersedes model evidence explicitly",
+          "status": "passed",
+          "title": "records declared descriptor evidence and supersedes model evidence explicitly",
+          "duration": 28.44640000000004,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1797911088546,
+      "endTime": 1797911088673.4463,
+      "status": "passed",
+      "message": "",
+      "name": "C:/Azuara/Chatsy Studio-mission022/src/main/features/localAi/__tests__/capabilityEvidence.test.ts"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["CHATSY HOME in-place migration (OD-05)"],
+          "fullName": "CHATSY HOME in-place migration (OD-05) does nothing when the legacy row is absent and never recreates it",
+          "status": "passed",
+          "title": "does nothing when the legacy row is absent and never recreates it",
+          "duration": 27.069200000000137,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["CHATSY HOME in-place migration (OD-05)"],
+          "fullName": "CHATSY HOME in-place migration (OD-05) does nothing when the migration flag is disabled",
+          "status": "passed",
+          "title": "does nothing when the migration flag is disabled",
+          "duration": 19.84270000000015,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["CHATSY HOME in-place migration (OD-05)"],
+          "fullName": "CHATSY HOME in-place migration (OD-05) migrates a pristine seed row in place, disables it and is idempotent",
+          "status": "passed",
+          "title": "migrates a pristine seed row in place, disables it and is idempotent",
+          "duration": 26.03390000000013,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["CHATSY HOME in-place migration (OD-05)"],
+          "fullName": "CHATSY HOME in-place migration (OD-05) preserves every customized field, models, credentials envelope and references verbatim",
+          "status": "passed",
+          "title": "preserves every customized field, models, credentials envelope and references verbatim",
+          "duration": 30.333899999999858,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["CHATSY HOME in-place migration (OD-05)"],
+          "fullName": "CHATSY HOME in-place migration (OD-05) reports corrupt JSON as AMBIGUA without modifying the row",
+          "status": "passed",
+          "title": "reports corrupt JSON as AMBIGUA without modifying the row",
+          "duration": 21.029700000000048,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["CHATSY HOME in-place migration (OD-05)"],
+          "fullName": "CHATSY HOME in-place migration (OD-05) reports corrupt endpoint JSON as AMBIGUA without touching other data",
+          "status": "passed",
+          "title": "reports corrupt endpoint JSON as AMBIGUA without touching other data",
+          "duration": 21.102300000000014,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["CHATSY HOME in-place migration (OD-05)"],
+          "fullName": "CHATSY HOME in-place migration (OD-05) fails before any write when the restricted snapshot cannot be written",
+          "status": "passed",
+          "title": "fails before any write when the restricted snapshot cannot be written",
+          "duration": 21.696699999999964,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["CHATSY HOME in-place migration (OD-05)"],
+          "fullName": "CHATSY HOME in-place migration (OD-05) marks legacy sensitive extraHeaders without rewriting them during migration",
+          "status": "passed",
+          "title": "marks legacy sensitive extraHeaders without rewriting them during migration",
+          "duration": 24.12160000000017,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1797911086978,
+      "endTime": 1797911087170.1216,
+      "status": "passed",
+      "message": "",
+      "name": "C:/Azuara/Chatsy Studio-mission022/src/main/features/localAi/__tests__/chatsyHomeMigration.test.ts"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["LOCAL AI model discovery adapters"],
+          "fullName": "LOCAL AI model discovery adapters lists OpenAI-compatible models without inventing metadata",
+          "status": "passed",
+          "title": "lists OpenAI-compatible models without inventing metadata",
+          "duration": 27.6044,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["LOCAL AI model discovery adapters"],
+          "fullName": "LOCAL AI model discovery adapters maps only explicit provider metadata to DECLARED capability evidence",
+          "status": "passed",
+          "title": "maps only explicit provider metadata to DECLARED capability evidence",
+          "duration": 6.744199999999978,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["LOCAL AI model discovery adapters"],
+          "fullName": "LOCAL AI model discovery adapters fails closed for empty ids, non-array data and HTTP 500",
+          "status": "passed",
+          "title": "fails closed for empty ids, non-array data and HTTP 500",
+          "duration": 17.82589999999999,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["LOCAL AI model discovery adapters"],
+          "fullName": "LOCAL AI model discovery adapters discovers Ollama models and tolerates a failing /api/show without losing models",
+          "status": "passed",
+          "title": "discovers Ollama models and tolerates a failing /api/show without losing models",
+          "duration": 9.526400000000024,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["LOCAL AI model discovery adapters"],
+          "fullName": "LOCAL AI model discovery adapters discovers LM Studio native models and only falls back on expected 404/405",
+          "status": "passed",
+          "title": "discovers LM Studio native models and only falls back on expected 404/405",
+          "duration": 14.285399999999981,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["LOCAL AI model discovery adapters"],
+          "fullName": "LOCAL AI model discovery adapters discovers OVMS and oMLX models from their native paths",
+          "status": "passed",
+          "title": "discovers OVMS and oMLX models from their native paths",
+          "duration": 7.8134000000000015,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1797911088533,
+      "endTime": 1797911088616.8135,
+      "status": "passed",
+      "message": "",
+      "name": "C:/Azuara/Chatsy Studio-mission022/src/main/features/localAi/__tests__/discovery.test.ts"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["LOCAL AI endpoint URL and network policy"],
+          "fullName": "LOCAL AI endpoint URL and network policy rejects unsafe endpoint URL file:///etc/passwd",
+          "status": "passed",
+          "title": "rejects unsafe endpoint URL file:///etc/passwd",
+          "duration": 1.3494000000000028,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["LOCAL AI endpoint URL and network policy"],
+          "fullName": "LOCAL AI endpoint URL and network policy rejects unsafe endpoint URL javascript:alert(1)",
+          "status": "passed",
+          "title": "rejects unsafe endpoint URL javascript:alert(1)",
+          "duration": 0.162399999999991,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["LOCAL AI endpoint URL and network policy"],
+          "fullName": "LOCAL AI endpoint URL and network policy rejects unsafe endpoint URL ftp://127.0.0.1/file",
+          "status": "passed",
+          "title": "rejects unsafe endpoint URL ftp://127.0.0.1/file",
+          "duration": 0.10919999999998709,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["LOCAL AI endpoint URL and network policy"],
+          "fullName": "LOCAL AI endpoint URL and network policy rejects unsafe endpoint URL http://user:pass@127.0.0.1:11434",
+          "status": "passed",
+          "title": "rejects unsafe endpoint URL http://user:pass@127.0.0.1:11434",
+          "duration": 0.11569999999994707,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["LOCAL AI endpoint URL and network policy"],
+          "fullName": "LOCAL AI endpoint URL and network policy rejects unsafe endpoint URL http://127.0.0.1:11434/v1?api_key=secret",
+          "status": "passed",
+          "title": "rejects unsafe endpoint URL http://127.0.0.1:11434/v1?api_key=secret",
+          "duration": 0.11059999999997672,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["LOCAL AI endpoint URL and network policy"],
+          "fullName": "LOCAL AI endpoint URL and network policy rejects unsafe endpoint URL http://127.0.0.1:11434/v1#fragment",
+          "status": "passed",
+          "title": "rejects unsafe endpoint URL http://127.0.0.1:11434/v1#fragment",
+          "duration": 0.0928000000000111,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["LOCAL AI endpoint URL and network policy"],
+          "fullName": "LOCAL AI endpoint URL and network policy rejects unsafe endpoint URL not a url",
+          "status": "passed",
+          "title": "rejects unsafe endpoint URL not a url",
+          "duration": 0.07850000000001955,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["LOCAL AI endpoint URL and network policy"],
+          "fullName": "LOCAL AI endpoint URL and network policy allows loopback HTTP and labels it same_device",
+          "status": "passed",
+          "title": "allows loopback HTTP and labels it same_device",
+          "duration": 0.7805000000000177,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["LOCAL AI endpoint URL and network policy"],
+          "fullName": "LOCAL AI endpoint URL and network policy blocks metadata, link-local, multicast and unspecified destinations",
+          "status": "passed",
+          "title": "blocks metadata, link-local, multicast and unspecified destinations",
+          "duration": 1.3478999999999814,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["LOCAL AI endpoint URL and network policy"],
+          "fullName": "LOCAL AI endpoint URL and network policy requires HTTPS for remote destinations",
+          "status": "passed",
+          "title": "requires HTTPS for remote destinations",
+          "duration": 0.31210000000004356,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["LOCAL AI endpoint URL and network policy"],
+          "fullName": "LOCAL AI endpoint URL and network policy requires explicit per-origin consent for LAN destinations",
+          "status": "passed",
+          "title": "requires explicit per-origin consent for LAN destinations",
+          "duration": 1.187599999999975,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["LOCAL AI endpoint URL and network policy"],
+          "fullName": "LOCAL AI endpoint URL and network policy ignores expired grants",
+          "status": "passed",
+          "title": "ignores expired grants",
+          "duration": 0.2348999999999819,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["LOCAL AI endpoint URL and network policy"],
+          "fullName": "LOCAL AI endpoint URL and network policy blocks DNS answers that mix public and private classes (DNS rebinding)",
+          "status": "passed",
+          "title": "blocks DNS answers that mix public and private classes (DNS rebinding)",
+          "duration": 0.22030000000000882,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["LOCAL AI endpoint URL and network policy"],
+          "fullName": "LOCAL AI endpoint URL and network policy blocks DNS answers that resolve to blocked ranges",
+          "status": "passed",
+          "title": "blocks DNS answers that resolve to blocked ranges",
+          "duration": 0.17140000000000555,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["LOCAL AI endpoint URL and network policy"],
+          "fullName": "LOCAL AI endpoint URL and network policy classifies endpoints without throwing for consent or remote HTTP",
+          "status": "passed",
+          "title": "classifies endpoints without throwing for consent or remote HTTP",
+          "duration": 0.43909999999999627,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["LOCAL AI endpoint URL and network policy"],
+          "fullName": "LOCAL AI endpoint URL and network policy allows only same-origin redirects and blocks HTTPS downgrade/cross-origin hops",
+          "status": "passed",
+          "title": "allows only same-origin redirects and blocks HTTPS downgrade/cross-origin hops",
+          "duration": 0.3780999999999608,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["localAiFetch hardened transport"],
+          "fullName": "localAiFetch hardened transport connects to the pinned address while preserving Host and returns the response",
+          "status": "passed",
+          "title": "connects to the pinned address while preserving Host and returns the response",
+          "duration": 14.188999999999965,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["localAiFetch hardened transport"],
+          "fullName": "localAiFetch hardened transport streams incremental chunks in order",
+          "status": "passed",
+          "title": "streams incremental chunks in order",
+          "duration": 26.156200000000013,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["localAiFetch hardened transport"],
+          "fullName": "localAiFetch hardened transport times out when headers do not arrive (TIMEOUT_FIRST_BYTE)",
+          "status": "passed",
+          "title": "times out when headers do not arrive (TIMEOUT_FIRST_BYTE)",
+          "duration": 94.43259999999998,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["localAiFetch hardened transport"],
+          "fullName": "localAiFetch hardened transport does not let SSE keepalive comments evade the idle timeout",
+          "status": "passed",
+          "title": "does not let SSE keepalive comments evade the idle timeout",
+          "duration": 155.1035,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["localAiFetch hardened transport"],
+          "fullName": "localAiFetch hardened transport resets idle timeout on effective stream chunks",
+          "status": "passed",
+          "title": "resets idle timeout on effective stream chunks",
+          "duration": 187.5616,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["localAiFetch hardened transport"],
+          "fullName": "localAiFetch hardened transport enforces total timeout across a slow stream",
+          "status": "passed",
+          "title": "enforces total timeout across a slow stream",
+          "duration": 141.60889999999995,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["localAiFetch hardened transport"],
+          "fullName": "localAiFetch hardened transport uses discoveryMs as total budget for discovery requests",
+          "status": "passed",
+          "title": "uses discoveryMs as total budget for discovery requests",
+          "duration": 92.10440000000006,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["localAiFetch hardened transport"],
+          "fullName": "localAiFetch hardened transport follows same-origin redirects and never contacts a cross-origin target",
+          "status": "passed",
+          "title": "follows same-origin redirects and never contacts a cross-origin target",
+          "duration": 7.560100000000034,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["localAiFetch hardened transport"],
+          "fullName": "localAiFetch hardened transport enforces response size limits",
+          "status": "passed",
+          "title": "enforces response size limits",
+          "duration": 3.161299999999983,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["localAiFetch hardened transport"],
+          "fullName": "localAiFetch hardened transport cancels immediately on caller abort",
+          "status": "passed",
+          "title": "cancels immediately on caller abort",
+          "duration": 35.910499999999956,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["localAiFetch hardened transport"],
+          "fullName": "localAiFetch hardened transport returns non-2xx responses for protocol-aware error handling (401 is not swallowed)",
+          "status": "passed",
+          "title": "returns non-2xx responses for protocol-aware error handling (401 is not swallowed)",
+          "duration": 2.572900000000118,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["localAiFetch hardened transport"],
+          "fullName": "localAiFetch hardened transport rejects blocked destinations before opening a socket",
+          "status": "passed",
+          "title": "rejects blocked destinations before opening a socket",
+          "duration": 0.24080000000003565,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["localAiFetch hardened transport"],
+          "fullName": "localAiFetch hardened transport maps DNS lookup failures to DNS_FAILURE",
+          "status": "passed",
+          "title": "maps DNS lookup failures to DNS_FAILURE",
+          "duration": 0.2133000000001175,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["localAiFetch hardened transport"],
+          "fullName": "localAiFetch hardened transport default timeout constants match OD-03",
+          "status": "passed",
+          "title": "default timeout constants match OD-03",
+          "duration": 0.07759999999984757,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1797911084165,
+      "endTime": 1797911084933.2407,
+      "status": "passed",
+      "message": "",
+      "name": "C:/Azuara/Chatsy Studio-mission022/src/main/features/localAi/__tests__/security.test.ts"
+    },
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["LOCAL AI service"],
+          "fullName": "LOCAL AI service keeps every LOCAL AI feature flag disabled by default",
+          "status": "passed",
+          "title": "keeps every LOCAL AI feature flag disabled by default",
+          "duration": 21.98770000000013,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["LOCAL AI service"],
+          "fullName": "LOCAL AI service probes an OpenAI-compatible endpoint without sending auth headers in none mode",
+          "status": "passed",
+          "title": "probes an OpenAI-compatible endpoint without sending auth headers in none mode",
+          "duration": 48.86439999999993,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["LOCAL AI service"],
+          "fullName": "LOCAL AI service sends exact Bearer and custom header auth formats without duplicating credentials",
+          "status": "passed",
+          "title": "sends exact Bearer and custom header auth formats without duplicating credentials",
+          "duration": 31.47479999999996,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["LOCAL AI service"],
+          "fullName": "LOCAL AI service fails closed for missing auth, 401 and blocked metadata destinations",
+          "status": "passed",
+          "title": "fails closed for missing auth, 401 and blocked metadata destinations",
+          "duration": 30.232700000000023,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["LOCAL AI service"],
+          "fullName": "LOCAL AI service runs a synthetic non-streaming and streaming generation test",
+          "status": "passed",
+          "title": "runs a synthetic non-streaming and streaming generation test",
+          "duration": 55.72239999999965,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["LOCAL AI service"],
+          "fullName": "LOCAL AI service saves a provider with authConfig, models, evidence and never returns the secret",
+          "status": "passed",
+          "title": "saves a provider with authConfig, models, evidence and never returns the secret",
+          "duration": 69.90480000000025,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["LOCAL AI service"],
+          "fullName": "LOCAL AI service stores bearer credentials via vault codecs and enables only after a main-run generation receipt",
+          "status": "passed",
+          "title": "stores bearer credentials via vault codecs and enables only after a main-run generation receipt",
+          "duration": 57.54870000000028,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["LOCAL AI service"],
+          "fullName": "LOCAL AI service blocks LAN providers without consent and stores an explicit grant after consent",
+          "status": "passed",
+          "title": "blocks LAN providers without consent and stores an explicit grant after consent",
+          "duration": 30.838599999999587,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["LOCAL AI service"],
+          "fullName": "LOCAL AI service rejects remote HTTP and invalid URLs without persisting providers",
+          "status": "passed",
+          "title": "rejects remote HTTP and invalid URLs without persisting providers",
+          "duration": 17.316800000000057,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["LOCAL AI service"],
+          "fullName": "LOCAL AI service rejects secret extraHeaders and invalid schemes at ProviderService boundary",
+          "status": "passed",
+          "title": "rejects secret extraHeaders and invalid schemes at ProviderService boundary",
+          "duration": 22.88630000000012,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["LOCAL AI service"],
+          "fullName": "LOCAL AI service rejects every sensitive extraHeaders pattern case-insensitively on create and update (E22-02)",
+          "status": "passed",
+          "title": "rejects every sensitive extraHeaders pattern case-insensitively on create and update (E22-02)",
+          "duration": 25.864100000000235,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["LOCAL AI service"],
+          "fullName": "LOCAL AI service flags legacy stored sensitive headers without rewriting them and blocks network until explicit cleanup (E22-02)",
+          "status": "passed",
+          "title": "flags legacy stored sensitive headers without rewriting them and blocks network until explicit cleanup (E22-02)",
+          "duration": 44.0317,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["LOCAL AI service"],
+          "fullName": "LOCAL AI service binds stored credentials to LOCAL AI provider and exact origin before any read or network (E22-01)",
+          "status": "passed",
+          "title": "binds stored credentials to LOCAL AI provider and exact origin before any read or network (E22-01)",
+          "duration": 45.6244999999999,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["LOCAL AI service"],
+          "fullName": "LOCAL AI service keeps stored credentials bound to the authorized origin across renderer endpoint changes (F22-01)",
+          "status": "passed",
+          "title": "keeps stored credentials bound to the authorized origin across renderer endpoint changes (F22-01)",
+          "duration": 78.42399999999952,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["LOCAL AI service"],
+          "fullName": "LOCAL AI service blocks G22-01 reauthorization replay and requires single-use main authorization for new origins",
+          "status": "passed",
+          "title": "blocks G22-01 reauthorization replay and requires single-use main authorization for new origins",
+          "duration": 85.5037999999995,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["LOCAL AI service"],
+          "fullName": "LOCAL AI service preserves LOCAL AI bindings across overlapping key and settings edits (G22-01 concurrency)",
+          "status": "passed",
+          "title": "preserves LOCAL AI bindings across overlapping key and settings edits (G22-01 concurrency)",
+          "duration": 52.94340000000011,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["LOCAL AI service"],
+          "fullName": "LOCAL AI service computes main-owned origin bindings on create and batch import and ignores forged bindings (F22-01)",
+          "status": "passed",
+          "title": "computes main-owned origin bindings on create and batch import and ignores forged bindings (F22-01)",
+          "duration": 25.11040000000048,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["LOCAL AI service"],
+          "fullName": "LOCAL AI service blocks cross-origin redirects from carrying stored credentials to another origin (E22-01)",
+          "status": "passed",
+          "title": "blocks cross-origin redirects from carrying stored credentials to another origin (E22-01)",
+          "duration": 34.78020000000015,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["LOCAL AI service"],
+          "fullName": "LOCAL AI service rejects renderer-claimed generation tests, forged receipts and receipt mismatches (E22-03)",
+          "status": "passed",
+          "title": "rejects renderer-claimed generation tests, forged receipts and receipt mismatches (E22-03)",
+          "duration": 56.2491,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["LOCAL AI service"],
+          "fullName": "LOCAL AI service strips renderer-forged network grants and migration provenance from LOCAL AI patches",
+          "status": "passed",
+          "title": "strips renderer-forged network grants and migration provenance from LOCAL AI patches",
+          "duration": 19.871399999999994,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1797911087190,
+      "endTime": 1797911088045.8713,
+      "status": "passed",
+      "message": "",
+      "name": "C:/Azuara/Chatsy Studio-mission022/src/main/features/localAi/__tests__/service.test.ts"
+    }
+  ]
+}

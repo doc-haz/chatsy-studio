@@ -1,0 +1,15 @@
+{
+  "root": "C:\\Users\\doc_haz\\AppData\\Local\\Temp\\chatsy-audit024m-codex-gFRELV",
+  "baseUrl": "http://127.0.0.1:57744/v1",
+  "exitCode": 1,
+  "requests": [
+    {
+      "method": "POST",
+      "url": "/v1/responses",
+      "authorization": "Bearer sk-024m-handler-codex-synthetic",
+      "bodyBytes": 40845
+    }
+  ],
+  "stdoutTail": "{\"type\":\"thread.started\",\"thread_id\":\"01a29be3-0f3e-7081-8e33-ada6b5764125\"}\n{\"type\":\"item.completed\",\"item\":{\"id\":\"item_0\",\"type\":\"error\",\"message\":\"Model metadata for `audit-model` not found. Defaulting to fallback metadata; this can degrade performance and cause issues.\"}}\n{\"type\":\"turn.started\"}\n{\"type\":\"error\",\"message\":\"{\\\"error\\\":{\\\"message\\\":\\\"audit capture only\\\"}}\"}\n{\"type\":\"turn.failed\",\"error\":{\"message\":\"{\\\"error\\\":{\\\"message\\\":\\\"audit capture only\\\"}}\"}}\n",
+  "stderrTail": "WARNING: proceeding, even though we could not create PATH aliases: Refusing to create helper binaries under temporary dir \"C:\\\\Users\\\\doc_haz\\\\AppData\\\\Local\\\\Temp\\\\\" (codex_home: AbsolutePathBuf(\"C:\\\\Users\\\\doc_haz\\\\AppData\\\\Local\\\\Temp\\\\chatsy-audit024m-codex-gFRELV\\\\codex-home\"))\nReading additional input from stdin...\n"
+}
