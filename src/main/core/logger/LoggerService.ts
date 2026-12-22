@@ -51,6 +51,15 @@ const MAX_ERROR_STACK_CHARS = 4000
 const MAX_SAFE_ERROR_TAG_CHARS = 100
 const MAX_NESTED_SANITIZE_DEPTH = 5
 const AUTH_HEADER_KEY_RE = /^(?:proxy-)?authorization$/i
+const NUMERIC_TOKEN_METRIC_KEY = /^(?:prompt|completion|total|cached|reasoning|input|output)_?tokens$/
+
+function shouldRedactLogField(key: string, value: unknown): boolean {
+  if (!isSensitiveKey(key)) return false
+  if (typeof value === 'number' && NUMERIC_TOKEN_METRIC_KEY.test(key.toLowerCase())) return false
+  // Policy descriptors such as `requiresAuthorization` are not credential headers.
+  if (typeof value === 'string' && /authorization$/i.test(key) && !AUTH_HEADER_KEY_RE.test(key)) return false
+  return true
+}
 
 function maskAuthHeaderValue(headerName: string, value: string): string {
   return maskSecretTokens(`${headerName}: ${value}`).slice(headerName.length + 2)
@@ -85,17 +94,9 @@ function toSafeError(error: Error): Record<string, unknown> {
   return safe
 }
 
-const NUMERIC_TOKEN_METRIC_KEY = /^(?:prompt|completion|total|cached|reasoning|input|output)_?tokens$/
-
-function shouldRedactLogField(key: string, value: unknown): boolean {
-  if (!isSensitiveKey(key)) return false
-  // Token counters (e.g. promptTokens: 123) are diagnostics, not credentials.
-  return !(typeof value === 'number' && NUMERIC_TOKEN_METRIC_KEY.test(key.toLowerCase()))
-}
-
 function sanitizeLogValue(value: unknown, depth = 0, seen = new WeakSet<object>()): unknown {
   if (value instanceof Error) return toSafeError(value)
-  if (typeof value === 'string') return safeText(value)
+  if (typeof value === 'string') return maskSecretTokens(value)
   if (value === null || typeof value !== 'object') return value
   if (seen.has(value)) return '[Circular]'
   if (depth >= MAX_NESTED_SANITIZE_DEPTH) return '[Truncated]'
@@ -113,13 +114,12 @@ function sanitizeLogValue(value: unknown, depth = 0, seen = new WeakSet<object>(
   }
   const out: Record<string, unknown> = {}
   for (const [key, nested] of Object.entries(value)) {
-    if (typeof nested === 'string' && AUTH_HEADER_KEY_RE.test(key)) {
-      out[key] = maskAuthHeaderValue(key, nested)
-    } else if (shouldRedactLogField(key, nested)) {
-      out[key] = REDACTED
-    } else {
-      out[key] = sanitizeLogValue(nested, depth + 1, seen)
-    }
+    out[key] =
+      typeof nested === 'string' && AUTH_HEADER_KEY_RE.test(key)
+        ? maskAuthHeaderValue(key, nested)
+        : shouldRedactLogField(key, nested)
+          ? REDACTED
+          : sanitizeLogValue(nested, depth + 1, seen)
   }
   return out
 }
@@ -347,7 +347,7 @@ export class LoggerService {
     // `format.splat()` configured), so collapse caller data + source into one meta.
     const entry: Record<string, unknown> = {}
     const rest: unknown[] = []
-    let fileMessage = safeText(message)
+    let fileMessage = maskSecretTokens(message)
 
     const [first, ...others] = meta
     if (first instanceof Error) {

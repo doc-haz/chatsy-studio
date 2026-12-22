@@ -1,5 +1,43 @@
 # CHATSY STUDIO — Changelog
 
+## 0.4.0 — 2026-12-22
+
+> Actualización mayor sobre base limpia **Cherry Studio v2.2.10** (`0621bfa4faa18e20ebb053825ed73731bf60d126`),
+> preservando el estrato funcional de **CHATSY STUDIO v0.3.1** (`b5393e94f113d7643b8a83b161b0a46783b868a8`)
+> conforme a la estrategia Ruta C aprobada en la MISIÓN 026.
+> Rama: `mission026-chatsy-v040` (`C:\Azuara\Chatsy Studio-v040`).
+> Artefacto final: `dist/CHATSY-STUDIO-0.4.0-win-x64-portable.zip` (**450,377,694 bytes**;
+> SHA-256 `4b8ae9c90c8122e2c0f45d0bfb5e14938178d94626b3e849e6e1802e1522667c`;
+> SHA-512 `b14b7cc675de2f65eb0e6194a8c43dd92611a8dac2cb1046a8e51ff614de88c7214044f347215040fb5082a7d1775dcb99dce7797f9ef77473a20638996506cc`).
+> `CHATSY_APP_UPDATES_ENABLED=false`; sin push ni publicación pública; instalación personal del propietario e históricos intactos.
+
+### Incorporado desde Cherry Studio 2.2.10
+
+- Base runtime actualizada: **Electron 45.8.2**, **@cherrystudio/computer-use 0.4.1**, **MCP SDK 2.6.0** (tasks/events/elicitation), **Pi Durable** (reemplaza `@cherrystudio/agent-behavior`).
+- Mejoras funcionales upstream: CHAT, Agent Workbench, Projects y VCS/GitHub, Extensions Center (con consentimiento remoto explícito y sin catálogo propietario obligatorio), Scheduled Tasks, Gen-UI (branding CHATSY STUDIO), proveedores y modelos, interfaz, rendimiento y correcciones de errores.
+- Migraciones SQLite aditivas `0063_complete_baron_strucker` (`agent_workspace.icon`) y `0064_agent_session_completed_at` (`agent_session.completed_at`).
+- Endurecimiento de redacción en `LoggerService` / `redaction.ts` (Basic auth, encabezados exactos, preservación de descriptores de política como `requiresAuthorization`, `ENCRYPTED PRIVATE KEY`, Stripe/Slack/GitHub/Google/Azure y guardia de prosa para `Bearer authentication`).
+
+### Preservado de CHATSY STUDIO v0.3.1
+
+- Identidad **CHATSY STUDIO**, 46 recursos de branding y 19 locales con **es-MX** completo (7,967 claves renderer + 433 main).
+- **ALWAYS PORTABLE**: marcador `chatsy-portable.json`, layout `chatsy-data/{profile,home,config,credentials,logs,temp,backups,crashDumps,updates}` y `feature.agents.projects` bajo `CHERRY_HOME` portable.
+- **Vault v1** intacto (AES-256-GCM, scrypt N=32768/r=8/p=1, prefijo `CV1:`, AAD por `providerId` y preferencias sensibles). Hooks preservados en `ProviderService` y `PreferenceService`.
+- **CHATSY HOME**: proveedor `chatsy-home` (OpenAI-compatible) y directorio portable `CHERRY_HOME`.
+- **Native Updater v0.3.1** preservado con `CHATSY_APP_UPDATES_ENABLED=false`.
+- **Independencia de servicios propietarios Cherry**: `@cherryinternal/accounts-portal` eliminado de `package.json`, `pnpm-workspace.yaml` y `pnpm-lock.yaml`; Cherry Cloud, CherryIN, Official Relay y workflows de publicación Cherry deshabilitados; verificación de 14 marcadores prohibidos en `app.asar` superada.
+- **Instant Boost**: sin implementación en el repositorio v0.3.1 ni en Cherry 2.2.10 (referencia externa fuera de alcance, preservada sin cambios).
+
+### Fuera de alcance en v0.4.0
+
+- No se incorporan Locode, TASTE Engine posterior a v0.3.1, LOCAL AI universal posterior a v0.3.1, capas de updater costo-cero posteriores a v0.3.1, Credential Broker Q17, leases, overlays de seguridad, trusted-device ni remediaciones adicionales Q1.
+- Q17 (`6cbc1b04092eb3f19850348011edbe2239e80b07`) y ramas funcionales permanecen intactas.
+
+### Compatibilidad y actualización
+
+- Compatible con datos de v0.3.1 (migración `0062` → `0064`), preservando Vault, AAD, `providerId`, `chatsy-home`, API Keys, proveedores, conversaciones, asistentes y preferencias (398 claves). No se requiere reintroducir API Keys; usar la contraseña maestra habitual del Vault.
+- Procedimiento manual portable: cerrar v0.3.1, verificar SHA-256/SHA-512, extraer en una carpeta nueva y conservar `chatsy-data/`. Los binarios permanecen sin firma Authenticode (`NotSigned`).
+
 ## 0.3.1 — 2026-12-20
 
 > Candidato interno en la rama `chatsy-development` para reauditoría focalizada de DIESEL (MISIÓN

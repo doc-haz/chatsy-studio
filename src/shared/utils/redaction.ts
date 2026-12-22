@@ -203,14 +203,18 @@ const URL_BASIC_AUTH_PATTERN = /(\b[a-z][a-z\d+.-]*:\/\/)[^\s/\\?#@]+:[^\s/\\?#@
 export const SECRET_TOKEN_PATTERNS: ReadonlyArray<{ name: string; re: RegExp }> = [
   {
     name: 'pem-private-key',
-    re: /-----BEGIN\s+(?:RSA\s+|EC\s+|OPENSSH\s+)?PRIVATE\s+KEY-----[\s\S]*?-----END\s+(?:RSA\s+|EC\s+|OPENSSH\s+)?PRIVATE\s+KEY-----/g
+    re: /-----BEGIN\s+(?:[A-Z0-9 ]+\s+)?PRIVATE\s+KEY-----[\s\S]*?-----END\s+(?:[A-Z0-9 ]+\s+)?PRIVATE\s+KEY-----/g
   },
-  { name: 'aws-access-key', re: /\bAKIA[0-9A-Z]{16}\b/g },
+  { name: 'aws-access-key', re: /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g },
+  { name: 'stripe-secret-key', re: /\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}(?![A-Za-z0-9])/g },
+  { name: 'stripe-webhook-secret', re: /\bwhsec_[A-Za-z0-9]{16,}(?![A-Za-z0-9])/g },
+  { name: 'slack-token', re: /\bxox[a-z]-[A-Za-z0-9-]{10,}(?![A-Za-z0-9-])/g },
+  { name: 'slack-app-token', re: /\bxapp-\d-[A-Za-z0-9-]{10,}(?![A-Za-z0-9-])/g },
   { name: 'aws-secret-key', re: /(?<=aws_secret_access_key\s*[=:]\s*)[A-Za-z0-9/+=]{40}/gi },
   {
     name: 'bearer-token',
     re: new RegExp(
-      `(?<=${AUTH_HEADER_PREFIX})\\b[Bb][Ee][Aa][Rr][Ee][Rr]\\s+${AUTH_TOKEN_VALUE}|\\bBearer\\s+[A-Za-z0-9_\\-.~+/]+=*${AUTH_TOKEN_BOUNDARY}`,
+      `(?<=${AUTH_HEADER_PREFIX})\\b[Bb][Ee][Aa][Rr][Ee][Rr]\\s+${AUTH_TOKEN_VALUE}|\\bBearer\\s+(?!authentication\\b)${AUTH_TOKEN_VALUE}`,
       'gu'
     )
   },
@@ -225,10 +229,16 @@ export const SECRET_TOKEN_PATTERNS: ReadonlyArray<{ name: string; re: RegExp }> 
     name: 'key-value-secret',
     re: /(?:api[_-]?key|api[_-]?secret|secret[_-]?key|password|passwd|token|access[_-]?token|client[_-]?secret)\s*[=:]\s*['"]?([^\s'"]{16,})['"]?/gi
   },
-  { name: 'github-pat', re: /\bghp_[A-Za-z0-9]{36,}\b/g },
+  {
+    name: 'github-pat',
+    re: /\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})(?![A-Za-z0-9_])/g
+  },
   { name: 'anthropic-key', re: /\bsk-ant-[A-Za-z0-9_-]{20,}\b/g },
   { name: 'openai-key', re: /\bsk-(?:proj-)?[A-Za-z0-9_-]{20,}/g },
   { name: 'google-api-key', re: /\bAIza[0-9A-Za-z_-]{35}(?![0-9A-Za-z_-])/g },
+  { name: 'google-oauth-token', re: /\bya29\.[0-9A-Za-z._-]{10,}(?![0-9A-Za-z._-])/g },
+  { name: 'google-oauth-client-secret', re: /\bGOCSPX-[0-9A-Za-z_-]{10,}(?![0-9A-Za-z_-])/g },
+  { name: 'azure-sas-signature', re: /\b(?:sig|signature)=([A-Za-z0-9%._~+/-]{16,}=*)/gi },
   { name: 'jwt', re: /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g },
   // Mixed case required so uniform strings are not mistaken for SSH key content.
   {
