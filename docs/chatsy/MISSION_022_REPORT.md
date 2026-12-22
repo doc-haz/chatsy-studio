@@ -8,7 +8,8 @@
 **Estado:** implementación candidata interna; banderas en `false`; sin integrar a `main`, sin push,
 sin release, sin claves productivas. `G0`, `G1`, `G2`, `G3` y `G7` no se declaran aprobados;
 `SEC-01`, `SEC-02` y `SEC-03` siguen abiertos HIGH hasta reauditoría independiente. La remediación
-024-E de E22-01, E22-02 y E22-03 está en la rama `mission022-024e-remediation` (commit `119861cc77`).
+024-E de E22-01, E22-02 y E22-03 está en la rama `mission022-024e-remediation` (commit `119861cc77`);
+la remediación 024-F de F22-01 está en la rama `mission022-024f-remediation` (commit `d4b402016f`).
 
 ## 1. Registro de inicio y alcance de gates
 
@@ -97,11 +98,11 @@ para que la función sea ejecutable y comprobable; deben revisarse al integrar:
 
 - **E22-01 (binding de credencial a proveedor y origen):** `resolveDraftAuthHeaders` valida, antes de
   leer cualquier clave del Vault, que `existingProviderId` exista, sea proveedor LOCAL AI, no tenga
-  secretos heredados pendientes y que el origen calculado de `baseUrl` coincida exactamente con un
-  origen persistido (`endpointConfigs`/`lastProbe`). El transporte mantiene el bloqueo de
-  redirecciones entre orígenes. Regresiones negativas en `service.test.ts`: otro puerto, otro host,
-  proveedor no-LOCAL AI (sin invocar `getRotatedApiKey` ni tocar servidores), redirección externa y
-  flujo positivo en el mismo origen.
+  secretos heredados pendientes y que el destino coincida con el origen autorizado vigente en esa
+  entrega. El transporte mantiene el bloqueo de redirecciones entre orígenes. Regresiones negativas en
+  `service.test.ts`: otro puerto, otro host, proveedor no-LOCAL AI (sin invocar rotación de clave ni
+  tocar servidores), redirección externa y flujo positivo en el mismo origen. La reauditoría 024-F
+  reabrió la ruta mutable de `endpointConfigs`; F22-01 la sustituye por el binding main-owned de §2.2.
 - **E22-02 (allowlist estricta de cabeceras sensibles):** `isSensitiveExtraHeaderName` aplica
   patrones insensibles a mayúsculas (`*api-key*`, `*token*`, `*secret*`, `*password*`, `x-auth*`,
   `authorization`, cookies y `host`) en `create`, `update`, `batchUpsert` (import) y migración
@@ -128,6 +129,37 @@ para que la función sea ejecutable y comprobable; deben revisarse al integrar:
   `src/main/features/localAi/migration/chatsyHomeMigration.ts`,
   `src/main/data/services/ProviderService.ts`,
   `src/renderer/pages/settings/LocalAiSettings/LocalAiWizard.tsx` y pruebas asociadas.
+
+### 2.2 Remediación 024-F (F22-01)
+
+- **Binding main-owned por credencial y origen:** `providerSettings.localAi.credentialOriginBindings`
+  es un mapa main-owned `keyId → orígenes autorizados`. No aparece en el DTO de creación del renderer,
+  se elimina de cualquier payload del Data API y `ProviderService.update` nunca lo reescribe al
+  cambiar `endpointConfigs`, `host`, puerto, esquema u origen.
+- **Rutas revisadas:** `create` y `batchUpsert` calculan el binding en main a partir del endpoint y de
+  las llaves explícitamente proporcionadas; `update` cambia el endpoint sin transferir llaves
+  existentes; `addApiKey`, `replaceApiKeys` y `updateApiKey` con secreto nuevo establecen la
+  vinculación al origen actual; `deleteApiKey` limpia el binding; la migración CHATSY HOME no inventa
+  bindings (la llave migrada queda inactiva hasta reautorización explícita).
+- **Probe y ejecución normal:** `probe`/`test_generation` con `existingProviderId` solo leen la llave
+  si el origen solicitado está en el binding; `providerToAiSdkConfig`, `listModels`,
+  `defaultHeaders` y `probeOllamaModel` resuelven la llave filtrada por el origen de destino y fallan
+  cerrado (`AUTH_REQUIRED`) si no hay vinculación, sin tocar la red ni rotar la llave.
+- **Regresión permanente del ataque completo:** crear proveedor LOCAL AI con llave en `127.0.0.1:A` →
+  `ProviderService.update` cambia `endpointConfigs` a `127.0.0.1:B` → binding sigue en A → intento
+  de binding forjado por patch se descarta → `probe`, `test_generation` y ejecución normal fallan
+  cerrado sin solicitar `B` → reautorización con secreto nuevo vía `replaceApiKeys` crea el binding a
+  `B` y solo entonces `probe` usa la llave nueva. Cubre además `create`/`batchUpsert`, migración,
+  redirect cross-origin y runtime con `localAiConfig.test.ts`.
+- **Evidencia de remediación 024-F:** main dirigido **15 archivos, 143 passed** (LOCAL AI +
+  `ProviderService`); `config`, `providerAttributionHeaders` y `listModels` **3 archivos, 341 passed**;
+  `shared` completo **170 archivos, 3071 passed, 2 skipped**; `typecheck:node`/`typecheck:web` exit 0;
+  `oxlint --deny-warnings` y `oxfmt --check` dirigidos OK. Todas las llaves, servidores y perfiles son
+  sintéticos en loopback; banderas siguen en `false`; sin push, release ni claves productivas.
+- **Archivos principales tocados:** `src/shared/data/types/provider.ts`,
+  `src/main/features/localAi/{settings,providerAuth,service}.ts`,
+  `src/main/data/services/ProviderService.ts`, `src/main/ai/provider/{config,listModels}.ts`,
+  `src/main/ai/utils/provider.ts` y pruebas asociadas.
 
 ## 3. Archivos principales de la implementación
 
@@ -193,8 +225,8 @@ Notas de honestidad sobre los controles:
 ## 6. Qué queda pendiente o no está implementado
 
 - Auditoría independiente DIESEL de seguridad y aceptación; `SEC-01`, `SEC-02` y `SEC-03` siguen
-  **abiertos HIGH** hasta reauditoría (E22-01/E22-02 cierran los atajos concretos auditados, sin
-  cierre unilateral); `G2`, `G3`, `G7` y la ruta MAGNA de distribución a costo cero siguen abiertos.
+  **abiertos HIGH** hasta reauditoría (E22-02/E22-03 y F22-01 cierran las rutas concretas auditadas,
+  sin cierre unilateral); `G2`, `G3`, `G7` y la ruta MAGNA de distribución a costo cero siguen abiertos.
 - Activación de banderas y UI final/discos de distribución: no autorizados en esta misión.
 - Edición precargada de proveedores existentes desde el asistente (hoy se usa la ficha de
   Configuración → Proveedores); el asistente cubre el alta completa.
@@ -226,6 +258,7 @@ Notas de honestidad sobre los controles:
 |---|---|
 | `1420596402c1a61e48f30fab516e9b9c2fbf74fa` | Implementación candidata MISIÓN 022: desacoplamiento, migración 0063, núcleo LOCAL AI, seguridad de red, UI/wizard, i18n, pruebas y documentación de usuario |
 | `119861cc77` | Remediación 024-E (E22-01/E22-02/E22-03) en rama `mission022-024e-remediation` creada desde la candidata auditada `4a4777bceb`: binding de credencial a proveedor+origen, política de cabeceras sensibles y recibos de generación emitidos por main, con regresiones permanentes |
+| `d4b402016f` | Remediación 024-F (F22-01) en rama `mission022-024f-remediation` creada desde la candidata 024-F `bc4a810aad`: binding main-owned por llave y origen autorizado, revisión de create/update/batchUpsert/migración/probe/ejecución normal y regresión permanente del ataque de DIESEL |
 | Commit posterior | Informe de misión, actualizaciones documentales y manifiesto SHA-256; hash visible con `git log -1 -- docs/chatsy/MISSION_022_REPORT.md` |
 
 No se hizo push ni se modificaron `main`, MISIÓN 020-B, MISIÓN 020-A, TASTE ni la base `d1282b3c77`.
