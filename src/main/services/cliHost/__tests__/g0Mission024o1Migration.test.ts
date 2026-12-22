@@ -23,6 +23,7 @@ import { resolveLocalAgentCli } from '@main/services/localRuntime/localAgentCli'
 import type * as ShellEnv from '@main/utils/shellEnv'
 import type { CodeCliConfigs, UnifiedPreferenceKeyType } from '@shared/data/preference/preferenceTypes'
 import { ipcRequestSchemas } from '@shared/ipc/schemas/ipcSchemas'
+import { CLI_OWN_LOGIN_PROVIDER_ID } from '@shared/types/codeCli'
 
 const MIGRATION_MODULE = path.join(G0_REPO_ROOT, 'src', 'main', 'services', 'cliHost', 'retireManagedCliCredentials.ts')
 
@@ -885,7 +886,7 @@ describe('G0 024-O1 — legacy managed CLI credential retirement (WP3 contract)'
           terminal: 'wt',
           providers: {
             deepseek: { modelId: 'deepseek::model-1' },
-            'own-login': { modelId: null }
+            [CLI_OWN_LOGIN_PROVIDER_ID]: { modelId: null }
           }
         },
         kilo: {
@@ -895,10 +896,10 @@ describe('G0 024-O1 — legacy managed CLI credential retirement (WP3 contract)'
           }
         },
         'openai-codex': {
-          current: 'own-login',
+          current: CLI_OWN_LOGIN_PROVIDER_ID,
           terminal: 'powershell',
           providers: {
-            'own-login': { modelId: null }
+            [CLI_OWN_LOGIN_PROVIDER_ID]: { modelId: null }
           }
         }
       }
@@ -918,18 +919,18 @@ describe('G0 024-O1 — legacy managed CLI credential retirement (WP3 contract)'
       }
       expect(secondConfigs).toEqual(firstConfigs)
 
-      // Managed CLI entries must transition to native ('own-login') or unavailable (null).
-      expect(['own-login', null]).toContain(secondConfigs['claude-code']?.current ?? null)
+      // Managed CLI entries must transition to native (CLI_OWN_LOGIN_PROVIDER_ID) or unavailable (null).
+      expect([CLI_OWN_LOGIN_PROVIDER_ID, null]).toContain(secondConfigs['claude-code']?.current ?? null)
       expect(secondConfigs['claude-code']?.providers.deepseek).toBeUndefined()
       expect(secondConfigs['claude-code']?.terminal).toBe('wt')
-      expect(['own-login', null]).toContain(secondConfigs.kilo?.current ?? null)
+      expect([CLI_OWN_LOGIN_PROVIDER_ID, null]).toContain(secondConfigs.kilo?.current ?? null)
       expect(secondConfigs.kilo?.providers['cherry-deepseek']).toBeUndefined()
 
       // Valid native-only state for another CLI and unrelated preferences must be preserved.
       expect(secondConfigs['openai-codex']).toEqual({
-        current: 'own-login',
+        current: CLI_OWN_LOGIN_PROVIDER_ID,
         terminal: 'powershell',
-        providers: { 'own-login': { modelId: null } }
+        providers: { [CLI_OWN_LOGIN_PROVIDER_ID]: { modelId: null } }
       })
       expect(preferences.get('feature.api_gateway.enabled')).toBe(true)
       expect(preferences.get('app.language')).toBe(unrelated)
