@@ -39,8 +39,28 @@ describe('POS-015-02 production trust boundary', () => {
     const config = resolveUpdaterFeedConfig()
     expect(config).toEqual({
       baseUrl: DEFAULT_CHANNEL_BASE_URL,
+      rootPolicyUrl: 'https://doc-haz.github.io/chatsy-studio/channels/root-policy.json',
+      channelUrls: {
+        stable: 'https://doc-haz.github.io/chatsy-studio/channels/stable/chatsy-channel-stable.json',
+        beta: 'https://doc-haz.github.io/chatsy-studio/channels/beta/chatsy-channel-beta.json',
+        dev: 'https://doc-haz.github.io/chatsy-studio/channels/dev/chatsy-channel-dev.json'
+      },
+      allowedHosts: [
+        'doc-haz.github.io',
+        'github.com',
+        'objects.githubusercontent.com',
+        'release-assets.githubusercontent.com'
+      ],
       publicKeys: PINNED_RELEASE_PUBLIC_KEYS,
-      revokedKeyIds: REVOKED_RELEASE_KEY_IDS
+      keyRoles: {},
+      rootKeys: {},
+      rootThreshold: 2,
+      revokedKeyIds: REVOKED_RELEASE_KEY_IDS,
+      channelPolicies: {
+        stable: 'require-valid-authenticode',
+        beta: 'require-valid-authenticode',
+        dev: 'require-valid-authenticode'
+      }
     })
     expect(Object.keys(PINNED_RELEASE_PUBLIC_KEYS)).toEqual([])
     expect(config.baseUrl).not.toContain('attacker.invalid')
@@ -65,22 +85,38 @@ describe('POS-015-02 production trust boundary', () => {
     expect(sources).not.toMatch(/resolveUpdaterFeedConfig\s*\(\s*process\.env/)
   })
 
-  it('writes an empty production helper authority and injects test keys only explicitly', () => {
+  it('fails closed with empty production helper authority and injects test keys only explicitly', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'chatsy-helper-authority-'))
     tempDirs.push(root)
-    const bundle = writeHelperBundle(root)
-    const script = fs.readFileSync(bundle.helperScript, 'utf8')
+    // ZCU-03 / E24-02: writeHelperBundle MUST fail closed without a signed
+    // installed-release anchor and 2-of-3 root policy (no bypass path exists).
+    expect(() => writeHelperBundle(root)).toThrow(/root-policy\.json|installed-release/i)
+
+    const script = renderHelperScript()
     expect(script).not.toContain('chatsy-dev-test')
     const authorityLine = /const HELPER_AUTHORITY_JSON = (".*")\r?\n/.exec(script)
     expect(authorityLine).toBeTruthy()
     const embeddedAuthority = JSON.parse(JSON.parse(authorityLine![1]) as string) as Record<string, unknown>
-    expect(embeddedAuthority).toEqual({ publicKeys: {}, revokedKeyIds: [] })
+    expect(embeddedAuthority).toEqual({
+      publicKeys: {},
+      revokedKeyIds: [],
+      keyRoles: {},
+      rootKeys: {},
+      rootThreshold: 2,
+      channelPolicies: {
+        stable: 'require-valid-authenticode',
+        beta: 'require-valid-authenticode',
+        dev: 'require-valid-authenticode'
+      }
+    })
     expect(script).not.toContain('CHATSY_UPDATER_DEV_TEST')
     expect(script).not.toContain('CHATSY_UPDATER_TEST_FEED_BASE_URL')
 
     const keys = createTestKeys()
     const testRendered = renderHelperScript({
       publicKeys: { 'ephemeral-test-key': keys.publicKeyPem },
+      rootKeys: {},
+      rootThreshold: 2,
       revokedKeyIds: []
     })
     expect(testRendered).toContain('ephemeral-test-key')

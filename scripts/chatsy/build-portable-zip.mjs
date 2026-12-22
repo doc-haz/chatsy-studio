@@ -7,7 +7,8 @@ import { fileURLToPath } from 'node:url'
 
 import { ZipArchive } from 'archiver'
 
-import { assertValidReleaseVersion } from './release-version.mjs'
+import { collectCriticalFiles, produceSignedReleaseAnchor } from './produce-release-anchor.mjs'
+import { assertValidReleaseVersion, channelForReleaseVersion } from './release-version.mjs'
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const require = createRequire(path.join(projectRoot, 'package.json'))
@@ -126,9 +127,9 @@ function writeInternalChecksums() {
   return files.length
 }
 
-function createZip() {
+function createZip(sourceDir = unpackedDir, destinationZip = zipPath) {
   return new Promise((resolve, reject) => {
-    const output = fs.createWriteStream(zipPath)
+    const output = fs.createWriteStream(destinationZip)
     const archive = new ZipArchive({ zlib: { level: 6 }, statConcurrency: 4 })
     output.on('close', resolve)
     output.on('error', reject)
@@ -138,17 +139,97 @@ function createZip() {
     })
     archive.on('error', reject)
     archive.pipe(output)
-    archive.directory(unpackedDir, false)
+    archive.directory(sourceDir, false)
     void archive.finalize()
   })
 }
 
-function writeExternalChecksums() {
-  const sha256 = sha256File(zipPath)
-  const sha512 = sha512File(zipPath)
-  fs.writeFileSync(externalSha256Path, `${sha256}  ${zipName}\n`, 'utf8')
-  fs.writeFileSync(externalSha512Path, `${sha512}  ${zipName}\n`, 'utf8')
-  return { sha256, sha512, size: fs.statSync(zipPath).size }
+function writeExternalChecksums(
+  targetZip = zipPath,
+  targetZipName = zipName,
+  outDir = distDir,
+  targetVersion = version
+) {
+  const sha256Path = path.join(outDir, `SHA256SUMS-${targetVersion}.txt`)
+  const sha512Path = path.join(outDir, `SHA512SUMS-${targetVersion}.txt`)
+  const sha256 = sha256File(targetZip)
+  const sha512 = sha512File(targetZip)
+  fs.writeFileSync(sha256Path, `${sha256}  ${targetZipName}\n`, 'utf8')
+  fs.writeFileSync(sha512Path, `${sha512}  ${targetZipName}\n`, 'utf8')
+  return { sha256, sha512, size: fs.statSync(targetZip).size, sha256Path, sha512Path }
+}
+
+/**
+ * Reusable real packaging + signed distribution pipeline (F24-01).
+ * Packages an unpacked portable directory, writes SHA256SUMS.txt, builds the
+ * portable ZIP and external checksums, writes critical-files.json, and when
+ * `signing` is provided produces the complete signed v2 release bundle
+ * including `installed-release.json` and `installed-release.json.sig.json`.
+ */
+export async function packagePortableDistribution({
+  releaseVersion,
+  sourceUnpackedDir,
+  outputDir,
+  channel = channelForReleaseVersion(releaseVersion),
+  signing
+}) {
+  const validVersion = assertValidReleaseVersion(releaseVersion, 'release version')
+  if (channelForReleaseVersion(validVersion) !== channel) {
+    throw new Error(`Version ${validVersion} does not match channel ${channel}`)
+  }
+  fs.mkdirSync(outputDir, { recursive: true })
+
+  // Internal checksums cover every packaged file except SHA256SUMS.txt itself.
+  const files = listFiles(sourceUnpackedDir)
+    .map((filePath) => path.relative(sourceUnpackedDir, filePath).replaceAll('\\', '/'))
+    .filter((relative) => relative !== 'SHA256SUMS.txt')
+    .sort((left, right) => left.localeCompare(right, 'en'))
+  const checksumLines = files.map((relative) => `${sha256File(path.join(sourceUnpackedDir, relative))}  ${relative}`)
+  fs.writeFileSync(path.join(sourceUnpackedDir, 'SHA256SUMS.txt'), `${checksumLines.join('\n')}\n`, 'utf8')
+
+  const targetZipName = `CHATSY-STUDIO-${validVersion}-win-x64-portable.zip`
+  const targetZipPath = path.join(outputDir, targetZipName)
+  fs.rmSync(targetZipPath, { force: true })
+  await createZip(sourceUnpackedDir, targetZipPath)
+
+  const digest = writeExternalChecksums(targetZipPath, targetZipName, outputDir, validVersion)
+  const criticalFiles = collectCriticalFiles(sourceUnpackedDir)
+  fs.writeFileSync(path.join(outputDir, 'critical-files.json'), `${JSON.stringify(criticalFiles, null, 2)}\n`, 'utf8')
+  fs.copyFileSync(path.join(sourceUnpackedDir, 'SHA256SUMS.txt'), path.join(outputDir, 'SHA256SUMS.txt'))
+
+  let anchorResult = null
+  if (signing) {
+    const manifestBytes = signing.manifestBytes
+    if (!manifestBytes) {
+      throw new Error('signing.manifestBytes is required to produce installed-release.json')
+    }
+    anchorResult = produceSignedReleaseAnchor({
+      version: validVersion,
+      channel,
+      zipPath: targetZipPath,
+      manifestBytes,
+      unpackedDir: sourceUnpackedDir,
+      rootPolicyBytes: signing.rootPolicyBytes,
+      rootPolicySignatureBytes: signing.rootPolicySignatureBytes,
+      rootKeys: signing.rootKeys,
+      rootThreshold: signing.rootThreshold ?? 2,
+      privateKeyPem: signing.privateKeyPem,
+      keyId: signing.keyId,
+      ...(signing.installedAt ? { installedAt: signing.installedAt } : {}),
+      ...(signing.now ? { now: signing.now } : {}),
+      outDir: outputDir
+    })
+  }
+  return {
+    version: validVersion,
+    channel,
+    checksummedFiles: files.length,
+    zipName: targetZipName,
+    zipPath: targetZipPath,
+    digest,
+    criticalFiles,
+    anchorResult
+  }
 }
 
 async function main() {
@@ -191,6 +272,9 @@ async function main() {
   try {
     await createZip()
     digest = writeExternalChecksums()
+    const criticalFiles = collectCriticalFiles(unpackedDir)
+    fs.writeFileSync(path.join(distDir, 'critical-files.json'), `${JSON.stringify(criticalFiles, null, 2)}\n`, 'utf8')
+    fs.copyFileSync(path.join(unpackedDir, 'SHA256SUMS.txt'), path.join(distDir, 'SHA256SUMS.txt'))
   } catch (error) {
     cleanupCurrentVersionOutputs()
     throw error
@@ -205,7 +289,9 @@ async function main() {
   )
 }
 
-main().catch((error) => {
-  console.error(`[portable-zip] FAILED: ${error instanceof Error ? error.message : String(error)}`)
-  process.exit(1)
-})
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
+  main().catch((error) => {
+    console.error(`[portable-zip] FAILED: ${error instanceof Error ? error.message : String(error)}`)
+    process.exit(1)
+  })
+}

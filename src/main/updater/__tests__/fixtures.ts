@@ -1,9 +1,16 @@
-import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync } from 'node:crypto'
+import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, sign } from 'node:crypto'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import zlib from 'node:zlib'
 
+import { NORMATIVE_CRITICAL_FILES } from '@shared/updater/contracts'
+import { channelForVersion } from '@shared/updater/versions'
+
+import { produceSignedReleaseAnchor } from '../../../../scripts/chatsy/produce-release-anchor.mjs'
+import { getUpdaterPaths } from '../paths'
 import { createDetachedEd25519SignatureFile } from '../signature'
+import type { KeyRoleMap } from '../trustPolicy'
 
 export const TEST_KEY_ID = 'chatsy-dev-test'
 export const TEST_BASE_URL = 'https://updates.example.test/releases/download'
@@ -249,6 +256,136 @@ export function portableFilesToZip(files: Map<string, Buffer>): Buffer {
   )
 }
 
+export function signMultiEd25519(
+  fileBytes: Buffer,
+  fileName: string,
+  signers: ReadonlyArray<{
+    readonly keyId: string
+    readonly privateKeyObject: ReturnType<typeof createTestKeys>['privateKeyObject']
+  }>
+): Buffer {
+  return Buffer.from(
+    `${JSON.stringify(
+      {
+        schemaVersion: 1,
+        algorithm: 'ed25519',
+        file: fileName,
+        sha256: sha256Hex(fileBytes),
+        signatures: signers.map((signer) => ({
+          keyId: signer.keyId,
+          signature: sign(null, fileBytes, signer.privateKeyObject).toString('base64')
+        }))
+      },
+      null,
+      2
+    )}\n`,
+    'utf8'
+  )
+}
+
+export interface TestRootAuthority {
+  readonly roots: readonly [
+    { readonly keyId: string; readonly keys: ReturnType<typeof createTestKeys> },
+    { readonly keyId: string; readonly keys: ReturnType<typeof createTestKeys> },
+    { readonly keyId: string; readonly keys: ReturnType<typeof createTestKeys> }
+  ]
+  readonly rootKeys: Readonly<Record<string, string>>
+  readonly rootThreshold: number
+}
+
+export function createTestRootAuthority(): TestRootAuthority {
+  const roots = [
+    { keyId: 'root-test-1', keys: createTestKeys() },
+    { keyId: 'root-test-2', keys: createTestKeys() },
+    { keyId: 'root-test-3', keys: createTestKeys() }
+  ] as const
+  const rootKeys: Record<string, string> = {}
+  for (const root of roots) rootKeys[root.keyId] = root.keys.publicKeyPem
+  return { roots, rootKeys, rootThreshold: 2 }
+}
+
+export function createSignedRootPolicy(input: {
+  readonly rootAuthority: TestRootAuthority
+  readonly rootVersion?: number
+  readonly minimumRootVersion?: number
+  readonly publishedAt?: string
+  readonly expires?: string
+  readonly keys: ReadonlyArray<{
+    readonly keyId: string
+    readonly role: 'root-recovery' | 'prod-primary' | 'dev-internal'
+    readonly channels: readonly ('stable' | 'beta' | 'dev')[]
+    readonly publicKeyPem: string
+    readonly expiresAt?: string
+  }>
+  readonly revokedKeyIds?: readonly string[]
+  readonly revokedVersions?: readonly string[]
+  readonly signerIndices?: readonly number[]
+}): { readonly policy: Record<string, unknown>; readonly policyBytes: Buffer; readonly signatureBytes: Buffer } {
+  const policy: Record<string, unknown> = {
+    schemaVersion: 1,
+    product: 'CHATSY STUDIO',
+    rootVersion: input.rootVersion ?? 1,
+    minimumRootVersion: input.minimumRootVersion ?? 1,
+    threshold: input.rootAuthority.rootThreshold,
+    issuedAt: input.publishedAt ?? '2026-12-20T12:00:00.000Z',
+    expires: input.expires ?? '2027-06-20T12:00:00.000Z',
+    keys: input.keys,
+    revokedKeyIds: [...(input.revokedKeyIds ?? [])],
+    revokedVersions: [...(input.revokedVersions ?? [])]
+  }
+  const policyBytes = Buffer.from(`${JSON.stringify(policy, null, 2)}\n`, 'utf8')
+  const indices = input.signerIndices ?? [0, 1]
+  const signers = indices.map((index) => ({
+    keyId: input.rootAuthority.roots[index].keyId,
+    privateKeyObject: input.rootAuthority.roots[index].keys.privateKeyObject
+  }))
+  const signatureBytes = signMultiEd25519(policyBytes, 'root-policy.json', signers)
+  return { policy, policyBytes, signatureBytes }
+}
+
+export function writeInstalledReleaseAnchorFixture(input: {
+  readonly root: string
+  readonly version: string
+  readonly channel: 'stable' | 'beta' | 'dev'
+  readonly manifestSha256: string
+  readonly artifactSha256: string
+  readonly keyId: string
+  readonly privateKeyPem: string
+  readonly rootPolicyBytes: Buffer
+  readonly rootPolicySignatureBytes: Buffer
+  readonly executablePath?: string
+}): void {
+  const paths = getUpdaterPaths(input.root)
+  fs.mkdirSync(paths.updatesDir, { recursive: true })
+  fs.writeFileSync(paths.rootPolicyFile, input.rootPolicyBytes)
+  fs.writeFileSync(paths.rootPolicySigFile, input.rootPolicySignatureBytes)
+  const exePath = fs.realpathSync(input.executablePath ?? process.execPath)
+  const exeBytes = fs.readFileSync(exePath)
+  const anchor = {
+    schemaVersion: 1,
+    product: 'CHATSY STUDIO',
+    version: input.version,
+    channel: input.channel,
+    manifestSha256: input.manifestSha256,
+    artifactSha256: input.artifactSha256,
+    criticalFiles: NORMATIVE_CRITICAL_FILES.map((rel) => ({
+      path: rel,
+      sha256: rel === 'CHATSY STUDIO.exe' ? sha256Hex(exeBytes) : 'f'.repeat(64),
+      size: rel === 'CHATSY STUDIO.exe' ? exeBytes.length : 10
+    })),
+    installedAt: '2026-12-20T12:00:00.000Z'
+  }
+  const anchorBytes = Buffer.from(`${JSON.stringify(anchor, null, 2)}\n`, 'utf8')
+  const sigBytes = createDetachedEd25519SignatureFile({
+    fileBytes: anchorBytes,
+    fileName: 'installed-release.json',
+    privateKeyPem: input.privateKeyPem,
+    keyId: input.keyId
+  })
+  fs.writeFileSync(paths.installedReleaseFile, anchorBytes)
+  fs.writeFileSync(paths.installedReleaseSigFile, sigBytes)
+}
+
 export interface TestReleaseOptions {
   readonly version: string
   readonly channel: 'stable' | 'beta' | 'dev'
@@ -260,9 +397,20 @@ export interface TestReleaseOptions {
   readonly notesUrl?: string
   readonly packageFiles?: Map<string, Buffer>
   readonly overrideManifest?: (manifest: Record<string, unknown>) => Record<string, unknown>
-  readonly signatureType?: 'authenticode' | 'checksum-signature' | 'none'
+  readonly signatureType?: 'ed25519-artifact' | 'authenticode' | 'checksum-signature' | 'none'
   readonly signatureStatus?: 'valid' | 'unsigned' | 'not-verified'
+  readonly authenticodeStatus?: 'valid' | 'unsigned'
   readonly keyId?: string
+  readonly schemaVersion?: 1 | 2
+  readonly sequence?: number
+  readonly publishedAt?: string
+  readonly expires?: string
+  readonly revokedVersions?: readonly string[]
+  readonly revokedKeyIds?: readonly string[]
+  readonly rootAuthority?: TestRootAuthority
+  readonly rootVersion?: number
+  readonly rootExpires?: string
+  readonly rootSignerIndices?: readonly number[]
 }
 
 export interface TestReleaseFixture {
@@ -275,71 +423,186 @@ export interface TestReleaseFixture {
   readonly descriptor: Record<string, unknown>
   readonly manifestSigBytes: Buffer
   readonly descriptorSigBytes: Buffer
+  readonly artifactSigBytes: Buffer
+  readonly checksumsSigBytes: Buffer
+  readonly installedReleaseBytes: Buffer
+  readonly installedReleaseSigBytes: Buffer
+  readonly rootPolicyBytes: Buffer
+  readonly rootPolicySigBytes: Buffer
+  readonly rootPolicy: Record<string, unknown>
+  readonly rootAuthority: TestRootAuthority
+  readonly keyId: string
+  readonly keyRoles: KeyRoleMap
   readonly responses: Map<string, Buffer>
+  readonly rootPolicyUrl: string
+  readonly rootPolicySigUrl: string
   readonly descriptorUrl: string
   readonly manifestUrl: string
   readonly manifestSigUrl: string
   readonly artifactUrl: string
+  readonly artifactSigUrl: string
+  readonly checksumsSigUrl: string
+  readonly installedReleaseUrl: string
+  readonly installedReleaseSigUrl: string
   readonly keys: ReturnType<typeof createTestKeys>
 }
 
 export function createTestRelease(options: TestReleaseOptions): TestReleaseFixture {
   const keys = createTestKeys()
+  const rootAuthority = options.rootAuthority ?? createTestRootAuthority()
   const baseUrl = options.baseUrl ?? TEST_BASE_URL
   const files = options.packageFiles ?? packageFiles(options.version)
   const checksummed = new Map(files)
-  checksummed.set('SHA256SUMS.txt', checksumFileContent(checksummed))
+  const checksumsContent = checksumFileContent(checksummed)
+  checksummed.set('SHA256SUMS.txt', checksumsContent)
   const zipBytes = portableFilesToZip(checksummed)
   const assetName = `CHATSY-STUDIO-${options.version}-win-x64-portable.zip`
   const tag = `v${options.version}`
   const assetUrl = `${baseUrl}/${tag}/${assetName}`
+  const artifactSigUrl = `${assetUrl}.sig.json`
+  const checksumsSigUrl = `${baseUrl}/${tag}/SHA256SUMS.txt.sig.json`
+  const installedReleaseUrl = `${baseUrl}/${tag}/installed-release.json`
+  const installedReleaseSigUrl = `${installedReleaseUrl}.sig.json`
   const manifestFile = `chatsy-update-manifest-${options.version}.json`
   const manifestUrl = `${baseUrl}/${tag}/${manifestFile}`
   const manifestSigUrl = `${manifestUrl}.sig.json`
   const descriptorUrl = `${baseUrl}/chatsy-channel-${options.channel}.json`
   const descriptorSigUrl = `${descriptorUrl}.sig.json`
-  const manifestBase: Record<string, unknown> = {
-    schemaVersion: 1,
-    product: 'CHATSY STUDIO',
-    channel: options.channel,
-    version: options.version,
-    releasedAt: '2026-12-20T12:00:00.000Z',
-    requiresDataBackup: options.requiresDataBackup ?? false,
-    ...(options.minimumVersion ? { minimumVersion: options.minimumVersion } : {}),
-    ...(options.notesUrl ? { notesUrl: options.notesUrl } : {}),
-    assets: [
-      {
-        platform: 'windows',
-        arch: 'x64',
-        kind: 'portable-zip',
-        name: assetName,
-        url: assetUrl,
-        size: zipBytes.length,
-        sha256: sha256Hex(zipBytes),
-        sha512: sha512Hex(zipBytes),
-        signature: {
-          type: options.signatureType ?? (options.channel === 'stable' ? 'authenticode' : 'none'),
-          status: options.signatureStatus ?? (options.channel === 'stable' ? 'valid' : 'unsigned')
-        }
-      }
-    ]
+  const rootPolicyUrl = `${baseUrl}/root-policy.json`
+  const rootPolicySigUrl = `${rootPolicyUrl}.sig.json`
+  const schemaVersion = options.schemaVersion ?? 2
+  const keyId = options.keyId ?? TEST_KEY_ID
+  const releaseRole: 'prod-primary' | 'dev-internal' = options.channel === 'dev' ? 'dev-internal' : 'prod-primary'
+  const authorizedChannels: readonly ('stable' | 'beta' | 'dev')[] =
+    options.channel === 'dev' ? ['dev'] : ['stable', 'beta']
+  const keyRoles: KeyRoleMap = {
+    [keyId]: { role: releaseRole, channels: authorizedChannels }
   }
+  const publishedAt = options.publishedAt ?? '2026-12-20T12:00:00.000Z'
+  const expires = options.expires ?? '2027-06-20T12:00:00.000Z'
+  const defaultAuthenticodeStatus: 'valid' | 'unsigned' = options.channel === 'stable' ? 'valid' : 'unsigned'
+  const authenticodeStatus = options.authenticodeStatus ?? defaultAuthenticodeStatus
+  const criticalFiles = NORMATIVE_CRITICAL_FILES.map((rel) => {
+    const buf = checksummed.get(rel)
+    if (!buf) throw new Error(`Fixture missing normative critical file: ${rel}`)
+    return {
+      path: rel,
+      sha256: sha256Hex(buf),
+      size: buf.length
+    }
+  })
+
+  const manifestBase: Record<string, unknown> =
+    schemaVersion === 2
+      ? {
+          schemaVersion: 2,
+          product: 'CHATSY STUDIO',
+          channel: options.channel,
+          version: options.version,
+          releasedAt: publishedAt,
+          requiresDataBackup: options.requiresDataBackup ?? false,
+          ...(options.minimumVersion ? { minimumVersion: options.minimumVersion } : {}),
+          ...(options.notesUrl ? { notesUrl: options.notesUrl } : {}),
+          criticalFiles,
+          checksumsSignatureUrl: checksumsSigUrl,
+          installedReleaseUrl,
+          installedReleaseSignatureUrl: installedReleaseSigUrl,
+          assets: [
+            {
+              platform: 'windows',
+              arch: 'x64',
+              kind: 'portable-zip',
+              name: assetName,
+              url: assetUrl,
+              size: zipBytes.length,
+              sha256: sha256Hex(zipBytes),
+              sha512: sha512Hex(zipBytes),
+              signature: {
+                type: options.signatureType ?? 'ed25519-artifact',
+                status: options.signatureStatus ?? 'valid',
+                authenticodeStatus,
+                artifactSignatureUrl: artifactSigUrl
+              }
+            }
+          ]
+        }
+      : {
+          schemaVersion: 1,
+          product: 'CHATSY STUDIO',
+          channel: options.channel,
+          version: options.version,
+          releasedAt: publishedAt,
+          requiresDataBackup: options.requiresDataBackup ?? false,
+          ...(options.minimumVersion ? { minimumVersion: options.minimumVersion } : {}),
+          ...(options.notesUrl ? { notesUrl: options.notesUrl } : {}),
+          assets: [
+            {
+              platform: 'windows',
+              arch: 'x64',
+              kind: 'portable-zip',
+              name: assetName,
+              url: assetUrl,
+              size: zipBytes.length,
+              sha256: sha256Hex(zipBytes),
+              sha512: sha512Hex(zipBytes),
+              signature: {
+                type: options.signatureType ?? (options.channel === 'stable' ? 'authenticode' : 'none'),
+                status: options.signatureStatus ?? (options.channel === 'stable' ? 'valid' : 'unsigned')
+              }
+            }
+          ]
+        }
   const manifest = options.overrideManifest ? options.overrideManifest(manifestBase) : manifestBase
   const manifestBytes = Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`, 'utf8')
-  const descriptor = {
-    schemaVersion: 1,
-    product: 'CHATSY STUDIO',
-    channel: options.channel,
-    latestVersion: options.version,
-    releaseTag: tag,
-    manifestFile,
-    manifestUrl,
-    manifestSignatureUrl: manifestSigUrl,
-    publishedAt: '2026-12-20T12:00:00.000Z',
-    ...(options.minimumUpdaterVersion ? { minimumUpdaterVersion: options.minimumUpdaterVersion } : {})
-  }
+  const manifestSha256 = sha256Hex(manifestBytes)
+  const descriptor: Record<string, unknown> =
+    schemaVersion === 2
+      ? {
+          schemaVersion: 2,
+          product: 'CHATSY STUDIO',
+          channel: options.channel,
+          sequence: options.sequence ?? 1,
+          publishedAt,
+          expires,
+          latestVersion: options.version,
+          releaseTag: tag,
+          manifestFile,
+          manifestSha256,
+          manifestUrl,
+          manifestSignatureUrl: manifestSigUrl,
+          ...(options.minimumUpdaterVersion ? { minimumUpdaterVersion: options.minimumUpdaterVersion } : {}),
+          ...(options.revokedVersions ? { revokedVersions: [...options.revokedVersions] } : {})
+        }
+      : {
+          schemaVersion: 1,
+          product: 'CHATSY STUDIO',
+          channel: options.channel,
+          latestVersion: options.version,
+          releaseTag: tag,
+          manifestFile,
+          manifestUrl,
+          manifestSignatureUrl: manifestSigUrl,
+          publishedAt,
+          ...(options.minimumUpdaterVersion ? { minimumUpdaterVersion: options.minimumUpdaterVersion } : {})
+        }
   const descriptorBytes = Buffer.from(`${JSON.stringify(descriptor, null, 2)}\n`, 'utf8')
-  const keyId = options.keyId ?? TEST_KEY_ID
+  const rootPolicySigned = createSignedRootPolicy({
+    rootAuthority,
+    rootVersion: options.rootVersion ?? 1,
+    publishedAt,
+    expires: options.rootExpires ?? '2027-06-20T12:00:00.000Z',
+    keys: [
+      {
+        keyId,
+        role: releaseRole,
+        channels: authorizedChannels,
+        publicKeyPem: keys.publicKeyPem
+      }
+    ],
+    revokedKeyIds: options.revokedKeyIds,
+    revokedVersions: options.revokedVersions,
+    signerIndices: options.rootSignerIndices
+  })
   const manifestSigBytes = createDetachedEd25519SignatureFile({
     fileBytes: manifestBytes,
     fileName: manifestFile,
@@ -352,11 +615,81 @@ export function createTestRelease(options: TestReleaseOptions): TestReleaseFixtu
     privateKeyPem: keys.privateKeyPem,
     keyId
   })
+  const artifactSigBytes = createDetachedEd25519SignatureFile({
+    fileBytes: zipBytes,
+    fileName: assetName,
+    privateKeyPem: keys.privateKeyPem,
+    keyId
+  })
+  const checksumsSigBytes = createDetachedEd25519SignatureFile({
+    fileBytes: checksumsContent,
+    fileName: 'SHA256SUMS.txt',
+    privateKeyPem: keys.privateKeyPem,
+    keyId
+  })
+  // Produce the anchor through the REAL producer script (F24-01).
+  let installedReleaseBytes: Buffer
+  let installedReleaseSigBytes: Buffer
+  if (
+    schemaVersion === 2 &&
+    !options.overrideManifest &&
+    channelForVersion(options.version) === options.channel &&
+    (options.rootSignerIndices?.length ?? 2) >= 2 &&
+    !options.revokedKeyIds?.includes(keyId)
+  ) {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'chatsy-fixture-prod-'))
+    try {
+      const tmpZip = path.join(tmpDir, assetName)
+      fs.writeFileSync(tmpZip, zipBytes)
+      const produced = produceSignedReleaseAnchor({
+        version: options.version,
+        channel: options.channel,
+        zipPath: tmpZip,
+        manifestBytes,
+        rootPolicyBytes: rootPolicySigned.policyBytes,
+        rootPolicySignatureBytes: rootPolicySigned.signatureBytes,
+        rootKeys: rootAuthority.rootKeys,
+        rootThreshold: rootAuthority.rootThreshold,
+        privateKeyPem: keys.privateKeyPem,
+        keyId,
+        installedAt: publishedAt,
+        now: new Date(publishedAt)
+      })
+      installedReleaseBytes = produced.anchorBytes
+      installedReleaseSigBytes = produced.anchorSigBytes
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true })
+    }
+  } else {
+    const anchor = {
+      schemaVersion: 1,
+      product: 'CHATSY STUDIO',
+      version: options.version,
+      channel: options.channel,
+      manifestSha256,
+      artifactSha256: sha256Hex(zipBytes),
+      criticalFiles,
+      installedAt: publishedAt
+    }
+    installedReleaseBytes = Buffer.from(`${JSON.stringify(anchor, null, 2)}\n`, 'utf8')
+    installedReleaseSigBytes = createDetachedEd25519SignatureFile({
+      fileBytes: installedReleaseBytes,
+      fileName: 'installed-release.json',
+      privateKeyPem: keys.privateKeyPem,
+      keyId
+    })
+  }
   const responses = new Map<string, Buffer>([
+    [rootPolicyUrl, rootPolicySigned.policyBytes],
+    [rootPolicySigUrl, rootPolicySigned.signatureBytes],
     [descriptorUrl, descriptorBytes],
     [descriptorSigUrl, descriptorSigBytes],
     [manifestUrl, manifestBytes],
     [manifestSigUrl, manifestSigBytes],
+    [artifactSigUrl, artifactSigBytes],
+    [checksumsSigUrl, checksumsSigBytes],
+    [installedReleaseUrl, installedReleaseBytes],
+    [installedReleaseSigUrl, installedReleaseSigBytes],
     [assetUrl, zipBytes]
   ])
   return {
@@ -369,22 +702,50 @@ export function createTestRelease(options: TestReleaseOptions): TestReleaseFixtu
     descriptor,
     manifestSigBytes,
     descriptorSigBytes,
+    artifactSigBytes,
+    checksumsSigBytes,
+    installedReleaseBytes,
+    installedReleaseSigBytes,
+    rootPolicyBytes: rootPolicySigned.policyBytes,
+    rootPolicySigBytes: rootPolicySigned.signatureBytes,
+    rootPolicy: rootPolicySigned.policy,
+    rootAuthority,
+    keyId,
+    keyRoles,
     responses,
+    rootPolicyUrl,
+    rootPolicySigUrl,
     descriptorUrl,
     manifestUrl,
     manifestSigUrl,
     artifactUrl: assetUrl,
+    artifactSigUrl,
+    checksumsSigUrl,
+    installedReleaseUrl,
+    installedReleaseSigUrl,
     keys
   }
 }
 
 export function authorityForRelease(fixture: TestReleaseFixture): {
   readonly publicKeys: Readonly<Record<string, string>>
+  readonly keyRoles: KeyRoleMap
+  readonly rootKeys: Readonly<Record<string, string>>
+  readonly rootThreshold: number
   readonly revokedKeyIds: readonly string[]
+  readonly channelPolicies: Readonly<Record<'stable' | 'beta' | 'dev', 'require-valid-authenticode'>>
 } {
   return {
-    publicKeys: { [TEST_KEY_ID]: fixture.keys.publicKeyPem },
-    revokedKeyIds: []
+    publicKeys: { [fixture.keyId]: fixture.keys.publicKeyPem },
+    keyRoles: fixture.keyRoles,
+    rootKeys: fixture.rootAuthority.rootKeys,
+    rootThreshold: fixture.rootAuthority.rootThreshold,
+    revokedKeyIds: [],
+    channelPolicies: {
+      stable: 'require-valid-authenticode',
+      beta: 'require-valid-authenticode',
+      dev: 'require-valid-authenticode'
+    }
   }
 }
 

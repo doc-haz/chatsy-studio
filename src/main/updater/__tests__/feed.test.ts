@@ -10,7 +10,14 @@ import { UpdaterError } from '../errors'
 import { checkForUpdate, verifyArtifactFile } from '../feed'
 import { UpdaterHttpClient } from '../network'
 import { createDetachedEd25519SignatureFile } from '../signature'
-import { TEST_BASE_URL, TEST_KEY_ID, createTestKeys, createTestRelease, type TestReleaseFixture } from './fixtures'
+import {
+  TEST_BASE_URL,
+  TEST_KEY_ID,
+  createTestKeys,
+  createTestRelease,
+  sha256Hex,
+  type TestReleaseFixture
+} from './fixtures'
 
 const tempDirs: string[] = []
 afterEach(() => {
@@ -20,7 +27,10 @@ afterEach(() => {
 function configFor(fixture: TestReleaseFixture, overrides: Partial<UpdaterFeedConfig> = {}): UpdaterFeedConfig {
   return {
     baseUrl: TEST_BASE_URL,
-    publicKeys: { [TEST_KEY_ID]: fixture.keys.publicKeyPem },
+    publicKeys: { [fixture.keyId]: fixture.keys.publicKeyPem },
+    keyRoles: fixture.keyRoles,
+    rootKeys: fixture.rootAuthority.rootKeys,
+    rootThreshold: fixture.rootAuthority.rootThreshold,
     revokedKeyIds: new Set<string>(),
     ...overrides
   }
@@ -126,15 +136,18 @@ describe('signed release feed verification', () => {
     )
 
     const descriptor = {
-      schemaVersion: 1,
+      schemaVersion: 2,
       product: 'CHATSY STUDIO',
       channel: 'beta',
+      sequence: 1,
       latestVersion: '0.3.0-beta.1',
       releaseTag: 'v0.3.0-beta.1',
       manifestFile: 'chatsy-update-manifest-0.3.0-beta.1.json',
+      manifestSha256: 'a'.repeat(64),
       manifestUrl: `${TEST_BASE_URL}/v0.3.0-beta.1/chatsy-update-manifest-0.3.0-beta.1.json`,
       manifestSignatureUrl: `${TEST_BASE_URL}/v0.3.0-beta.1/chatsy-update-manifest-0.3.0-beta.1.json.sig.json`,
-      publishedAt: '2026-12-20T12:00:00.000Z'
+      publishedAt: '2026-12-20T12:00:00.000Z',
+      expires: '2027-06-20T12:00:00.000Z'
     }
     const descriptorBytes = Buffer.from(JSON.stringify(descriptor), 'utf8')
     const descriptorSig = createDetachedEd25519SignatureFile({
@@ -158,15 +171,18 @@ describe('signed release feed verification', () => {
     )
 
     const descriptor31 = {
-      schemaVersion: 1,
+      schemaVersion: 2,
       product: 'CHATSY STUDIO',
       channel: 'stable',
+      sequence: 2,
       latestVersion: '0.3.1',
       releaseTag: 'v0.3.1',
       manifestFile: 'chatsy-update-manifest-0.3.1.json',
+      manifestSha256: sha256Hex(fixture.manifestBytes),
       manifestUrl: `${TEST_BASE_URL}/v0.3.1/chatsy-update-manifest-0.3.1.json`,
       manifestSignatureUrl: `${TEST_BASE_URL}/v0.3.1/chatsy-update-manifest-0.3.1.json.sig.json`,
-      publishedAt: '2026-12-20T12:00:00.000Z'
+      publishedAt: '2026-12-20T12:00:00.000Z',
+      expires: '2027-06-20T12:00:00.000Z'
     }
     const descriptor31Bytes = Buffer.from(JSON.stringify(descriptor31), 'utf8')
     const descriptor31Sig = createDetachedEd25519SignatureFile({
@@ -294,13 +310,20 @@ describe('signed release feed verification', () => {
   })
 
   it('rejects unknown and revoked signing keys', async () => {
-    const unknown = createTestRelease({ version: '0.3.0', channel: 'stable', keyId: 'unknown-key' })
+    const unknown = createTestRelease({ version: '0.3.0', channel: 'stable' })
+    const rogueKeys = createTestKeys()
+    const rogueSig = createDetachedEd25519SignatureFile({
+      fileBytes: unknown.descriptorBytes,
+      fileName: 'chatsy-channel-stable.json',
+      privateKeyPem: rogueKeys.privateKeyPem,
+      keyId: 'unknown-key'
+    })
     await expectCode(
       checkForUpdate({
         currentVersion: '0.2.4',
         channel: 'stable',
         config: configFor(unknown),
-        http: httpFor(unknown)
+        http: httpFor(unknown, { [`${unknown.descriptorUrl}.sig.json`]: rogueSig })
       }),
       'SIGNATURE_KEY_UNKNOWN'
     )
@@ -388,7 +411,7 @@ describe('artifact integrity and Authenticode policy', () => {
         asset: { ...baseAsset, signature: { type: 'none', status: 'unsigned' } },
         actual: 'not-signed'
       })
-    ).toThrow(/Stable channel requires/i)
+    ).toThrow(/forbidden|Stable channel requires/i)
     expect(() =>
       evaluateAuthenticodePolicy({
         channel: 'stable',
@@ -396,11 +419,12 @@ describe('artifact integrity and Authenticode policy', () => {
         asset: { ...baseAsset, signature: { type: 'authenticode', status: 'valid' } },
         actual: 'not-signed'
       })
-    ).toThrow(/verification failed/i)
+    ).toThrow(/verification|did not return Valid/i)
     expect(
       evaluateAuthenticodePolicy({
         channel: 'beta',
         platform: 'windows',
+        policy: 'ed25519-only-stable-v1',
         asset: { ...baseAsset, signature: { type: 'none', status: 'unsigned' } },
         actual: 'not-signed'
       })

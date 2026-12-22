@@ -1,10 +1,12 @@
 import path from 'node:path'
 
+import { CHATSY_VERSION } from '@shared/utils/constants'
+
 import { UpdaterError } from './errors'
 import { assertNotSymlink, ensureSafeDirectory, fsyncDirBestEffort } from './fs'
 import fs from './updaterFs'
 
-export const UPDATER_USER_AGENT = 'CHATSY-STUDIO-NativeUpdater/0.3.0'
+export const UPDATER_USER_AGENT = `CHATSY-STUDIO-NativeUpdater/${CHATSY_VERSION}`
 const DEFAULT_MAX_REDIRECTS = 5
 const JSON_MAX_BYTES = 1024 * 1024
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308])
@@ -34,7 +36,7 @@ interface ResumeMetadata {
   readonly expectedSize: number
 }
 
-function validateHttpsUrl(value: string): URL {
+function validateHttpsUrl(value: string, allowedHosts?: readonly string[]): URL {
   let url: URL
   try {
     url = new URL(value)
@@ -48,6 +50,13 @@ function validateHttpsUrl(value: string): URL {
     throw new UpdaterError('INSECURE_URL', 'URLs with embedded credentials are rejected')
   }
   if (url.hash) throw new UpdaterError('INSECURE_URL', 'URL fragments are not allowed')
+  if (allowedHosts && allowedHosts.length > 0) {
+    const hostname = url.hostname.toLowerCase()
+    const allowed = allowedHosts.some((candidate) => candidate.toLowerCase() === hostname)
+    if (!allowed) {
+      throw new UpdaterError('HOST_NOT_ALLOWED', `Download host is not in allowlist: ${hostname}`)
+    }
+  }
   return url
 }
 
@@ -116,8 +125,15 @@ async function readResponseBytes(response: Response, maxBytes: number, signal?: 
 export class UpdaterHttpClient {
   private readonly fetchImpl: UpdaterFetch
   private readonly maxRedirects: number
+  private readonly allowedHosts?: readonly string[]
 
-  constructor(options: { readonly fetchImpl?: UpdaterFetch; readonly maxRedirects?: number } = {}) {
+  constructor(
+    options: {
+      readonly fetchImpl?: UpdaterFetch
+      readonly maxRedirects?: number
+      readonly allowedHosts?: readonly string[]
+    } = {}
+  ) {
     this.fetchImpl =
       options.fetchImpl ??
       ((url, init) => {
@@ -127,13 +143,14 @@ export class UpdaterHttpClient {
         return globalThis.fetch(url, init)
       })
     this.maxRedirects = options.maxRedirects ?? DEFAULT_MAX_REDIRECTS
+    this.allowedHosts = options.allowedHosts
   }
 
   private async fetchWithValidatedRedirects(
     initialUrl: string,
     init: { headers?: Record<string, string>; signal: AbortSignal }
   ): Promise<{ response: Response; finalUrl: string }> {
-    let currentUrl = validateHttpsUrl(initialUrl)
+    let currentUrl = validateHttpsUrl(initialUrl, this.allowedHosts)
     for (let redirects = 0; redirects <= this.maxRedirects; redirects += 1) {
       let response: Response
       try {
@@ -158,8 +175,11 @@ export class UpdaterHttpClient {
         if (!location) throw new UpdaterError('REDIRECT_INVALID', 'Redirect response has no Location header')
         let next: URL
         try {
-          next = validateHttpsUrl(new URL(location, currentUrl).toString())
+          next = validateHttpsUrl(new URL(location, currentUrl).toString(), this.allowedHosts)
         } catch (error) {
+          if (error instanceof UpdaterError && error.code === 'HOST_NOT_ALLOWED') {
+            throw new UpdaterError('REDIRECT_INVALID', `Redirect target host is not allowed`, { cause: error })
+          }
           throw new UpdaterError('REDIRECT_INVALID', 'Redirect target is not a valid HTTPS URL', { cause: error })
         }
         currentUrl = next
@@ -194,7 +214,7 @@ export class UpdaterHttpClient {
     readonly size: number
     readonly resumedFrom: number
   }> {
-    const parsedUrl = validateHttpsUrl(url)
+    const parsedUrl = validateHttpsUrl(url, this.allowedHosts)
     const expectedSize = options.expectedSize
     if (!Number.isSafeInteger(expectedSize) || expectedSize <= 0) {
       throw new UpdaterError('INVALID_ARGUMENT', 'expectedSize must be a positive integer')

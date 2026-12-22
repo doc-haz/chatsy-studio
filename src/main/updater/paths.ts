@@ -14,6 +14,10 @@ export interface UpdaterPaths {
   readonly configDir: string
   readonly transactionFile: string
   readonly stateFile: string
+  readonly installedReleaseFile: string
+  readonly installedReleaseSigFile: string
+  readonly rootPolicyFile: string
+  readonly rootPolicySigFile: string
   readonly lockFile: string
   readonly helperLog: string
   readonly settingsFile: string
@@ -38,6 +42,10 @@ export function getUpdaterPaths(root: string): UpdaterPaths {
     configDir: path.join(dataRoot, 'config'),
     transactionFile: path.join(updatesDir, 'transaction.json'),
     stateFile: path.join(updatesDir, 'state.json'),
+    installedReleaseFile: path.join(updatesDir, 'installed-release.json'),
+    installedReleaseSigFile: path.join(updatesDir, 'installed-release.json.sig.json'),
+    rootPolicyFile: path.join(updatesDir, 'root-policy.json'),
+    rootPolicySigFile: path.join(updatesDir, 'root-policy.json.sig.json'),
     lockFile: path.join(updatesDir, 'updater.lock'),
     helperLog: path.join(updatesDir, 'helper.log'),
     settingsFile: path.join(dataRoot, 'config', 'updater-settings.json')

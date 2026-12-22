@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
 import type * as NodeFs from 'node:fs'
 import path from 'node:path'
@@ -77,6 +78,40 @@ export function assertNotSymlink(filePath: string): NodeFs.Stats | null {
   if (!stats) return null
   if (stats.isSymbolicLink()) {
     throw new UpdaterError('UNSAFE_PATH', `Symlink or reparse point is not allowed: ${path.basename(filePath)}`)
+  }
+  return stats
+}
+
+/**
+ * Checks Windows FILE_ATTRIBUTE_REPARSE_POINT explicitly without elevation,
+ * catching mount points and non-symlink reparse points (MAGNA-07 / CC-10a).
+ */
+export function hasWindowsReparsePointAttribute(filePath: string): boolean {
+  if (process.platform !== 'win32') return false
+  try {
+    const script =
+      '$item = [System.IO.File]::GetAttributes($env:CHATSY_FS_PATH); if (($item -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { "1" } else { "0" }'
+    const output = execFileSync(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script],
+      {
+        env: { ...process.env, CHATSY_FS_PATH: path.resolve(filePath) },
+        encoding: 'utf8',
+        timeout: 10_000,
+        windowsHide: true
+      }
+    )
+    return output.trim() === '1'
+  } catch {
+    return false
+  }
+}
+
+export function assertNotWindowsReparsePoint(filePath: string): NodeFs.Stats | null {
+  const stats = assertNotSymlink(filePath)
+  if (!stats) return null
+  if (hasWindowsReparsePointAttribute(filePath)) {
+    throw new UpdaterError('UNSAFE_PATH', `Windows reparse point is not allowed: ${path.basename(filePath)}`)
   }
   return stats
 }

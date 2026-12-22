@@ -27,6 +27,9 @@ const releaseSummarySchema = z.strictObject({
   arch: z.literal('x64'),
   kind: z.string().min(1),
   authenticode: z.enum(['valid', 'unsigned', 'not-verified', 'not-applicable']),
+  releaseSignature: z.enum(['ed25519-verified', 'not-applicable']).optional(),
+  integrityVerified: z.boolean().optional(),
+  authenticodePolicy: z.enum(['require-valid-authenticode', 'ed25519-only-stable-v1']).optional(),
   manifestKeyId: z.string().min(1),
   descriptorKeyId: z.string().min(1)
 })
