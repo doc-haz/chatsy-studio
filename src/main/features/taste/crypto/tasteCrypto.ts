@@ -11,8 +11,28 @@ export const TASTE_TRANSFER_SALT_BYTES = 16
 export const TASTE_TRANSFER_PASSWORD_MIN_LENGTH = 12
 export const TASTE_TRANSFER_PASSWORD_MAX_LENGTH = 1024
 const TASTE_TRANSFER_MAXMEM = 64 * 1024 * 1024
-const SCRYPT_MIN_N = 16384
-const SCRYPT_MAX_N = 131072
+
+export interface TasteTransferKdfProfile {
+  readonly id: 'scrypt-v1'
+  readonly algorithm: 'scrypt'
+  readonly version: typeof TASTE_TRANSFER_KDF_VERSION
+  readonly n: number
+  readonly r: number
+  readonly p: number
+  readonly keylen: number
+}
+
+export const TASTE_TRANSFER_KDF_PROFILES = Object.freeze([
+  {
+    id: 'scrypt-v1',
+    algorithm: 'scrypt',
+    version: TASTE_TRANSFER_KDF_VERSION,
+    n: TASTE_TRANSFER_SCRYPT_N,
+    r: TASTE_TRANSFER_SCRYPT_R,
+    p: TASTE_TRANSFER_SCRYPT_P,
+    keylen: TASTE_TRANSFER_KEYLEN
+  }
+] as const) satisfies readonly TasteTransferKdfProfile[]
 
 const KEY_BYTES = 32
 const IV_BYTES = 12
@@ -84,22 +104,18 @@ export function createTransferKdf(): TasteTransferKdf {
 }
 
 export function validateTransferKdf(kdf: TasteTransferKdf): void {
-  const isPowerOfTwo = kdf.n > 0 && (kdf.n & (kdf.n - 1)) === 0
   const salt = Buffer.from(kdf.salt, 'base64')
-  if (
-    kdf.algorithm !== 'scrypt' ||
-    kdf.version !== TASTE_TRANSFER_KDF_VERSION ||
-    kdf.keylen !== TASTE_TRANSFER_KEYLEN ||
-    !isPowerOfTwo ||
-    kdf.n < SCRYPT_MIN_N ||
-    kdf.n > SCRYPT_MAX_N ||
-    kdf.r < 1 ||
-    kdf.r > 16 ||
-    kdf.p < 1 ||
-    kdf.p > 4 ||
-    salt.length < 16 ||
-    salt.length > 64
-  ) {
+  const authorized = TASTE_TRANSFER_KDF_PROFILES.some(
+    (profile) =>
+      profile.algorithm === kdf.algorithm &&
+      profile.version === kdf.version &&
+      profile.n === kdf.n &&
+      profile.r === kdf.r &&
+      profile.p === kdf.p &&
+      profile.keylen === kdf.keylen
+  )
+  const memoryBytes = 128 * kdf.n * kdf.r
+  if (!authorized || salt.length < 16 || salt.length > 64 || memoryBytes > TASTE_TRANSFER_MAXMEM) {
     throw new TasteCryptoError('TASTE_KDF_UNSUPPORTED', 'unsupported or downgraded transfer KDF parameters')
   }
 }

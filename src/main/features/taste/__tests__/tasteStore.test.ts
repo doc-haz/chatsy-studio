@@ -1,3 +1,4 @@
+import { createHmac, randomBytes, scryptSync } from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -6,6 +7,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { TastePreferenceRecordV1 } from '@shared/data/types/taste'
 
+import { deriveTasteKey, openTastePayload, sealTastePayload } from '../crypto/tasteCrypto'
 import { TasteStore, TasteStoreError } from '../store/tasteStore'
 
 const KEY = Buffer.alloc(32, 7)
@@ -228,5 +230,43 @@ describe('TasteStore', () => {
       kdf: { algorithm: 'scrypt', version: 1, n: 1024, r: 1, p: 1, keylen: 32, salt: 'c2FsdA==' }
     }
     expect(() => target.importEnvelope(downgraded as never, TRANSFER_PASSWORD)).toThrow(TasteStoreError)
+  })
+
+  it('rejects a cryptographically valid envelope that uses a cheaper scrypt profile', () => {
+    const { store } = createStore()
+    store.savePreference(preference())
+    const envelope = store.exportEnvelope(TRANSFER_PASSWORD)
+
+    const tsk = randomBytes(32)
+    const salt = randomBytes(16)
+    const weakKdf = {
+      algorithm: 'scrypt' as const,
+      version: 1 as const,
+      n: 16384,
+      r: 1,
+      p: 1,
+      keylen: 32,
+      salt: salt.toString('base64')
+    }
+    const objectId = 'obj-probe'
+    const keyboxAad = `chatsy-taste/v1/transfer|${envelope.spaceId}|1|scrypt|1|16384|1|1|${weakKdf.salt}|${objectId}`
+    const keyboxKey = scryptSync(TRANSFER_PASSWORD, salt, 32, { N: 16384, r: 1, p: 1, maxmem: 64 * 1024 * 1024 })
+    const keybox = sealTastePayload(keyboxKey, tsk.toString('base64'), keyboxAad)
+    const sealed = sealTastePayload(
+      deriveTasteKey(tsk, envelope.spaceId, 'chatsy-taste/v1/sync'),
+      JSON.stringify({
+        exportedAt: new Date().toISOString(),
+        preferences: [],
+        history: [],
+        conflicts: [],
+        revocations: []
+      }),
+      `chatsy-taste/v1/object|${envelope.spaceId}|${objectId}|1`
+    )
+    const fingerprint = createHmac('sha256', tsk).update('chatsy-taste/v1/fingerprint').digest('hex')
+    const weakEnvelope = { ...envelope, objectId, tskFingerprint: fingerprint, kdf: weakKdf, keybox, sealed }
+
+    expect(() => openTastePayload(keyboxKey, keybox, keyboxAad)).not.toThrow()
+    expect(() => store.importEnvelope(weakEnvelope as never, TRANSFER_PASSWORD)).toThrow(TasteStoreError)
   })
 })

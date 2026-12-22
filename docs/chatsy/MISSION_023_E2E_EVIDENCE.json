@@ -77,5 +77,16 @@
       "verified": true,
       "detail": "the eight taste.*.enabled flags were added to the canonical generator source scripts/data-classify/data/target-key-definitions.json; preferenceSchemas.ts was regenerated; a second regeneration produced an identical normalized file (header timestamp excluded), proving the keys and false defaults survive regeneration"
     }
+  },
+  "diesel024j2Corrections": {
+    "G23-01": {
+      "test": "src/main/features/taste/__tests__/tasteStore.test.ts#rejects a cryptographically valid envelope that uses a cheaper scrypt profile",
+      "verified": true,
+      "detail": "the importer accepts only the closed authorized profile scrypt-v1 (N=32768, r=8, p=1, keylen=32); the DIESEL probe envelope is internally valid (its keybox decrypts with the cheaper profile) but is rejected with TASTE_KDF_UNSUPPORTED before any key derivation; arbitrary or cheaper parameters and silent downgrades are refused"
+    },
+    "G23-02": {
+      "status": "closed",
+      "detail": "not modified in 024-J2"
+    }
   }
 }
