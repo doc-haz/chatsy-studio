@@ -1,7 +1,7 @@
 import { dataApiService } from '@data/DataApiService'
 import { loggerService } from '@logger'
 import { ipcApi } from '@renderer/ipc'
-import { getCliConfigTargets, isFileConfiguredCli } from '@shared/cliConfig'
+import { getCliConfigTargets, isFileConfiguredCli, type ModelConfiguredCli } from '@shared/cliConfig'
 import {
   CLI_CONFIG_REDACTED_API_KEY,
   getAdapter,
@@ -194,7 +194,6 @@ export async function writeCliConfigDraft(args: {
     return
   }
   let files = args.files
-  let apiKeyRef: { readonly providerId: string; readonly keyId: string } | undefined
   if (args.modelId) {
     const writeArgs: CliConfigDraftBuildArgs = {
       cliTool: args.cliTool,
@@ -206,7 +205,21 @@ export async function writeCliConfigDraft(args: {
     }
     const context = await resolveContext(writeArgs)
     if (!context) return
-    apiKeyRef = context.apiKeyRef
+    if (context.apiKeyRef && !args.gateway) {
+      // Stored keys are redacted from the renderer. Main resolves the selected model's
+      // credential, binds it to the provider's authorized destination, and writes the config.
+      const result = await ipcApi.request('code_cli.apply_model_config', {
+        cliTool: args.cliTool as ModelConfiguredCli,
+        modelId: args.modelId,
+        ...(args.configBlob !== undefined ? { configBlob: args.configBlob } : {}),
+        ...(args.writePrimaryModel !== undefined ? { writePrimaryModel: args.writePrimaryModel } : {})
+      })
+      if (!result.success) {
+        throw new Error(result.message)
+      }
+      logger.info(`Applied ${args.cliTool} config`)
+      return undefined
+    }
     assertCliConfigCredentials(args.cliTool, context)
     // Gateway: always rebuild so the freshly-resolved gateway key/model is (re)injected — the preview
     // draft may carry a stale/empty key built before the gateway started. Passing `args.files` as the
@@ -225,8 +238,7 @@ export async function writeCliConfigDraft(args: {
   }
   const result = await ipcApi.request('code_cli.write_config', {
     cliTool: args.cliTool,
-    files: files.map(({ target, content }) => ({ target, content })),
-    ...(apiKeyRef ? { apiKeyRef } : {})
+    files: files.map(({ target, content }) => ({ target, content }))
   })
   if (!result.success) {
     throw new Error(result.message)

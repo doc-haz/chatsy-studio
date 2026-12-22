@@ -9,10 +9,12 @@ import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { application } from '@application'
+import { preferenceTable } from '@data/db/schemas/preference'
 import { userProviderTable } from '@data/db/schemas/userProvider'
 import { providerRegistryService } from '@data/services/ProviderRegistryService'
 import { providerService } from '@data/services/ProviderService'
 import { generateOrderKeyBetween } from '@data/services/utils/orderKey'
+import { CREDENTIAL_SCOPES } from '@main/services/credentials/credentialScopes'
 import { credentialVault } from '@main/services/credentials/credentialVault'
 import { migrateLegacyCredentialStorage } from '@main/services/credentials/credentialVaultService'
 import {
@@ -88,6 +90,44 @@ describe('credential vault integration', () => {
     expect(() => credentialVault.unlock('wrong password 123')).toThrow(/Contraseña maestra incorrecta/)
     credentialVault.unlock(password)
     expect(providerService.resolveApiKey('openai').value).toBe('sk-legacy-secret')
+  })
+
+  it('migrates legacy plaintext web-search overrides into vault references on unlock', async () => {
+    await dbh.db.insert(preferenceTable).values({
+      scope: 'default',
+      key: 'chat.web_search.provider_overrides',
+      value: {
+        tavily: { apiKeys: ['legacy-web-key'] },
+        searxng: { basicAuthUsername: 'user', basicAuthPassword: 'legacy-basic-pass' }
+      }
+    })
+
+    credentialVault.initialize(password)
+    const summary = await migrateLegacyCredentialStorage()
+    expect(summary.preferencesMigrated).toBe(1)
+
+    const [row] = await dbh.db
+      .select()
+      .from(preferenceTable)
+      .where(eq(preferenceTable.key, 'chat.web_search.provider_overrides'))
+    expect(isSealedPreferenceValue(row.value)).toBe(true)
+    expect(JSON.stringify(row.value)).not.toContain('legacy-web-key')
+    expect(JSON.stringify(row.value)).not.toContain('legacy-basic-pass')
+
+    const decoded = decodePreferenceValue('chat.web_search.provider_overrides', row.value, {}) as {
+      tavily?: { apiKeys?: string[] }
+      searxng?: { basicAuthPassword?: string }
+    }
+    const token = decoded.tavily?.apiKeys?.[0] ?? ''
+    const passwordToken = decoded.searxng?.basicAuthPassword ?? ''
+    expect(token).toMatch(/^CV1:/)
+    expect(passwordToken).toMatch(/^CV1:/)
+    expect(JSON.stringify(decoded)).not.toContain('legacy-web-key')
+    expect(JSON.stringify(decoded)).not.toContain('legacy-basic-pass')
+    expect(credentialVault.openToken(token, CREDENTIAL_SCOPES.webSearchApiKey('tavily'))).toContain('legacy-web-key')
+    expect(credentialVault.openToken(passwordToken, CREDENTIAL_SCOPES.webSearchBasicAuthPassword('searxng'))).toContain(
+      'legacy-basic-pass'
+    )
   })
 
   it('encrypts sensitive preferences at rest and hides them while locked', () => {

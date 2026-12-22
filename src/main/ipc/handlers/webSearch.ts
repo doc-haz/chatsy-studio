@@ -1,6 +1,7 @@
 import { application } from '@application'
 import { isWebSearchError } from '@cherrystudio/web-search'
 import { providerService } from '@data/services/ProviderService'
+import { createWebSearchProviderApiKeyRef } from '@main/services/credentials/webSearchCredentialSanitizer'
 import { webSearchService } from '@main/services/webSearch'
 import { IpcError } from '@shared/ipc/errors/IpcError'
 import { webSearchErrorCodes } from '@shared/ipc/errors/webSearch'
@@ -40,10 +41,12 @@ export const webSearchHandlers: IpcHandlersFor<typeof webSearchRequestSchemas> =
   'web_search.sync_provider_api_keys': async ({ providerId }) => {
     const preferences = application.get('PreferenceService')
     const overrides = preferences.get('chat.web_search.provider_overrides') ?? {}
+    // Persist only main-resolvable references; the key value never enters the preference
+    // or crosses to the renderer. Main resolves the referenced key at search time.
     const apiKeys = providerService
       .getApiKeys(providerId, { enabled: true })
-      .map((entry) => entry.key.trim())
-      .filter(Boolean)
+      .filter((entry) => entry.isEnabled && entry.key.trim())
+      .map((entry) => createWebSearchProviderApiKeyRef(providerId, entry.id))
     await preferences.set('chat.web_search.provider_overrides', {
       ...overrides,
       [providerId]: { ...overrides[providerId], apiKeys }

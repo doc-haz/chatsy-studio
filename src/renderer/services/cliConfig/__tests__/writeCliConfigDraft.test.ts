@@ -4,7 +4,7 @@ import { parse as parseYaml } from 'yaml'
 
 import { dataApiService } from '@data/DataApiService'
 import type { CliConfigTarget, CliConfigWriteFile } from '@shared/cliConfig'
-import { CLI_CONFIG_FILE_SPECS, CLI_CONFIG_REDACTED_API_KEY } from '@shared/cliConfig'
+import { CLI_CONFIG_FILE_SPECS } from '@shared/cliConfig'
 import type { ApiKeyEntry, Provider } from '@shared/data/types/provider'
 import { CLI_API_GATEWAY_PROVIDER_ID, CodeCli } from '@shared/types/codeCli'
 
@@ -117,6 +117,9 @@ describe('writeCliConfigDraft', () => {
           })
         }
       }
+      if (route === 'code_cli.apply_model_config') {
+        return { success: true }
+      }
       // The disk mutation is main-process now (`code_cli.write_config` carries
       // a target, never a path). Translate each write target back to the
       // same deterministic path so the content fixtures stay unchanged.
@@ -153,7 +156,7 @@ describe('writeCliConfigDraft', () => {
     )
   })
 
-  it('writes redacted API-key drafts through a placeholder resolved by main', async () => {
+  it('delegates redacted API-key model config writes to main instead of sending placeholder content', async () => {
     mockGet({
       '/providers/deepseek': () => openaiCompatProvider,
       '/providers/deepseek/api-keys': () => ({ keys: [{ id: 'k1', key: 'sk****cret', isEnabled: true }] }),
@@ -162,19 +165,13 @@ describe('writeCliConfigDraft', () => {
 
     await writeCliConfigDraft({ cliTool: CodeCli.HERMES, modelId: 'deepseek::hermes-3' })
 
-    expect(mocks.request).toHaveBeenCalledWith('code_cli.write_config', {
+    expect(mocks.request).toHaveBeenCalledWith('code_cli.apply_model_config', {
       cliTool: CodeCli.HERMES,
-      apiKeyRef: { providerId: 'deepseek', keyId: 'k1' },
-      files: [
-        { target: 'hermes-config', content: expect.any(String) },
-        { target: 'hermes-env', content: expect.any(String) }
-      ]
+      modelId: 'deepseek::hermes-3'
     })
-    const files = vi.mocked(mocks.request).mock.calls.at(-1)?.[1].files as CliConfigWriteFile[]
-    expect(files.map((file) => ('content' in file ? file.content : '')).join('\n')).toContain(
-      CLI_CONFIG_REDACTED_API_KEY
-    )
-    expect(files.map((file) => ('content' in file ? file.content : '')).join('\n')).not.toContain('sk****cret')
+    expect(mocks.request.mock.calls.some(([route]) => route === 'code_cli.write_config')).toBe(false)
+    expect(JSON.stringify(mocks.request.mock.calls)).not.toContain('sk****cret')
+    expect(JSON.stringify(mocks.request.mock.calls)).not.toContain('__CHATSY_MANAGED_PROVIDER_KEY__')
   })
 
   it('writes Hermes custom-runtime metadata separately from the API key', async () => {

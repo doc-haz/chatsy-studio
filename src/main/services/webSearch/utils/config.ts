@@ -1,4 +1,9 @@
 import { providerService } from '@main/data/services/ProviderService'
+import {
+  collectWebSearchEffectiveOrigins,
+  resolveWebSearchApiKeys,
+  resolveWebSearchBasicAuthPassword
+} from '@main/services/credentials/webSearchCredentialRefs'
 import type {
   PreferenceDefaultScopeType,
   PreferenceKeyType,
@@ -53,15 +58,32 @@ function getWebSearchProviderPresetById(providerId: WebSearchProvider['id']): We
   }
 }
 
+interface ResolvedWebSearchCredentials {
+  readonly apiKeys: string[]
+  readonly basicAuthPassword: string
+}
+
+function resolveWebSearchCredentials(
+  providerId: WebSearchProvider['id'],
+  override?: WebSearchProviderOverrides[WebSearchProvider['id']]
+): ResolvedWebSearchCredentials {
+  const requiredOrigins = collectWebSearchEffectiveOrigins(providerId, override)
+  return {
+    apiKeys: resolveWebSearchApiKeys(providerId, override?.apiKeys, requiredOrigins),
+    basicAuthPassword: resolveWebSearchBasicAuthPassword(providerId, override?.basicAuthPassword, requiredOrigins)
+  }
+}
+
 function mergeWebSearchProviderPreset(
   preset: WebSearchProviderPreset,
-  override?: WebSearchProviderOverrides[WebSearchProvider['id']]
+  override: WebSearchProviderOverrides[WebSearchProvider['id']] | undefined,
+  credentials: ResolvedWebSearchCredentials
 ): WebSearchProvider {
   return {
     id: preset.id,
     name: preset.name,
     type: preset.type,
-    apiKeys: override?.apiKeys ? trimStringList(override.apiKeys) : [],
+    apiKeys: credentials.apiKeys,
     capabilities: preset.capabilities.map((capability) => {
       const apiHostOverride = override?.capabilities?.[capability.feature]?.apiHost
 
@@ -76,7 +98,7 @@ function mergeWebSearchProviderPreset(
     }),
     engines: override?.engines ? trimStringList(override.engines) : [],
     basicAuthUsername: trimString(override?.basicAuthUsername ?? ''),
-    basicAuthPassword: trimString(override?.basicAuthPassword ?? '')
+    basicAuthPassword: trimString(credentials.basicAuthPassword)
   }
 }
 
@@ -85,21 +107,12 @@ function mergeWebSearchProviderPreset(
  * presets. The user configures the key once under "Exa"; when `exa-mcp` has no
  * keys of its own, share the `exa` provider's keys so MCP searches authenticate too.
  */
-function inheritExaMcpApiKeys(
-  provider: WebSearchProvider,
-  providerOverrides: WebSearchProviderOverrides
-): WebSearchProvider {
-  if (provider.id !== 'exa-mcp' || provider.apiKeys.length > 0) {
+function inheritExaMcpApiKeys(provider: WebSearchProvider, exaKeys: readonly string[]): WebSearchProvider {
+  if (provider.id !== 'exa-mcp' || provider.apiKeys.length > 0 || exaKeys.length === 0) {
     return provider
   }
 
-  const exaKeys = providerOverrides.exa?.apiKeys ? trimStringList(providerOverrides.exa.apiKeys) : []
-
-  if (exaKeys.length === 0) {
-    return provider
-  }
-
-  return { ...provider, apiKeys: exaKeys }
+  return { ...provider, apiKeys: [...exaKeys] }
 }
 
 /**
@@ -108,9 +121,18 @@ function inheritExaMcpApiKeys(
  * settings instead. Read that key at search time rather than mirroring it into a second
  * store, so rotating or disabling it there takes effect here too.
  */
-function inheritZhipuModelProviderApiKeys(provider: WebSearchProvider): WebSearchProvider {
+function inheritZhipuModelProviderApiKeys(
+  provider: WebSearchProvider,
+  override?: WebSearchProviderOverrides[WebSearchProvider['id']]
+): WebSearchProvider {
   if (provider.id !== 'zhipu') {
     return provider
+  }
+
+  // The model-provider key is only authorized for Zhipu's official host(s).
+  const authorizedOrigins = new Set(collectWebSearchEffectiveOrigins('zhipu'))
+  if (collectWebSearchEffectiveOrigins('zhipu', override).some((origin) => !authorizedOrigins.has(origin))) {
+    return { ...provider, apiKeys: [] }
   }
 
   let modelProviderKeys: string[] = []
@@ -124,10 +146,27 @@ function inheritZhipuModelProviderApiKeys(provider: WebSearchProvider): WebSearc
   return { ...provider, apiKeys: modelProviderKeys }
 }
 
+function resolveInheritedExaMcpApiKeys(providerOverrides: WebSearchProviderOverrides): string[] {
+  const combinedOrigins = [
+    ...collectWebSearchEffectiveOrigins('exa', providerOverrides.exa),
+    ...collectWebSearchEffectiveOrigins('exa-mcp', providerOverrides['exa-mcp'])
+  ]
+  return resolveWebSearchApiKeys('exa', providerOverrides.exa?.apiKeys, combinedOrigins)
+}
+
 export function resolveProviders(providerOverrides: WebSearchProviderOverrides): WebSearchProvider[] {
+  const credentialsByProvider = new Map<WebSearchProvider['id'], ResolvedWebSearchCredentials>()
+  for (const preset of PRESETS_WEB_SEARCH_PROVIDERS) {
+    credentialsByProvider.set(preset.id, resolveWebSearchCredentials(preset.id, providerOverrides[preset.id]))
+  }
+  const exaKeys = resolveInheritedExaMcpApiKeys(providerOverrides)
   return PRESETS_WEB_SEARCH_PROVIDERS.map((preset) => {
-    const provider = mergeWebSearchProviderPreset(preset, providerOverrides[preset.id])
-    return inheritZhipuModelProviderApiKeys(inheritExaMcpApiKeys(provider, providerOverrides))
+    const provider = mergeWebSearchProviderPreset(
+      preset,
+      providerOverrides[preset.id],
+      credentialsByProvider.get(preset.id) ?? { apiKeys: [], basicAuthPassword: '' }
+    )
+    return inheritZhipuModelProviderApiKeys(inheritExaMcpApiKeys(provider, exaKeys), providerOverrides[preset.id])
   })
 }
 
@@ -169,10 +208,11 @@ export async function getProviderById<TProviderId extends WebSearchProvider['id'
   const providerOverrides = await getProviderOverrides(preferences)
   const override = providerOverrides[providerId]
   const preset = getWebSearchProviderPresetById(providerId)
+  const exaKeys = resolveInheritedExaMcpApiKeys(providerOverrides)
 
-  const provider = mergeWebSearchProviderPreset(preset, override)
+  const provider = mergeWebSearchProviderPreset(preset, override, resolveWebSearchCredentials(providerId, override))
 
-  return inheritZhipuModelProviderApiKeys(inheritExaMcpApiKeys(provider, providerOverrides)) as WebSearchProvider & {
+  return inheritZhipuModelProviderApiKeys(inheritExaMcpApiKeys(provider, exaKeys), override) as WebSearchProvider & {
     id: TProviderId
   }
 }

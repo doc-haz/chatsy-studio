@@ -15,6 +15,10 @@ import {
   isSensitivePreferenceKey,
   SENSITIVE_PREFERENCE_KEYS
 } from '@main/services/credentials/preferenceSecrets'
+import {
+  projectWebSearchProviderOverridesForRenderer,
+  sanitizeWebSearchProviderOverridesForStorage
+} from '@main/services/credentials/webSearchCredentialSanitizer'
 import type { BootConfigSchema } from '@shared/data/bootConfig/bootConfigSchemas'
 import type { BootConfigKey } from '@shared/data/bootConfig/bootConfigTypes'
 import { DefaultPreferences } from '@shared/data/preference/preferenceSchemas'
@@ -377,7 +381,11 @@ export class PreferenceService extends BaseService {
     const fallback = DefaultPreferences.default[route.key] as UnifiedPreferenceType[K]
     const stored = this.cache[route.key]
     if (isSensitivePreferenceKey(route.key)) {
-      return decodePreferenceValue(route.key, stored, fallback)
+      const decoded = decodePreferenceValue(route.key, stored, fallback)
+      if (route.key === 'chat.web_search.provider_overrides') {
+        return projectWebSearchProviderOverridesForRenderer(decoded as any) as UnifiedPreferenceType[K]
+      }
+      return decoded
     }
     return (stored ?? fallback) as UnifiedPreferenceType[K]
   }
@@ -424,12 +432,17 @@ export class PreferenceService extends BaseService {
         ? decodePreferenceValue(cacheKey, storedOldValue, fallback)
         : storedOldValue
 
+      const nextValue =
+        cacheKey === 'chat.web_search.provider_overrides'
+          ? (sanitizeWebSearchProviderOverridesForStorage(value as any) as typeof value)
+          : value
+
       // Performance optimization: skip update if value hasn't changed
-      if (isEqual(oldValue, value)) {
+      if (isEqual(oldValue, nextValue)) {
         return
       }
 
-      const storedValue = isSensitivePreferenceKey(cacheKey) ? encodePreferenceValue(cacheKey, value) : value
+      const storedValue = isSensitivePreferenceKey(cacheKey) ? encodePreferenceValue(cacheKey, nextValue) : nextValue
 
       application
         .get('DbService')
@@ -445,7 +458,7 @@ export class PreferenceService extends BaseService {
       ;(this.cache as Record<string, unknown>)[cacheKey] = storedValue
 
       // Unified notification to both main and renderer processes
-      await this.notifyChange(key, value, oldValue)
+      await this.notifyChange(key, nextValue, oldValue)
     } catch (error) {
       logger.error(`Failed to set preference ${key}:`, error as Error)
       throw error
@@ -513,10 +526,14 @@ export class PreferenceService extends BaseService {
       // partially committed BootConfig + preference batch.
       const items = Object.entries(updates).map(([key, value]) => {
         const route = this.resolveKey(key)
+        const nextValue =
+          route.store === 'preference' && route.key === 'chat.web_search.provider_overrides'
+            ? sanitizeWebSearchProviderOverridesForStorage(value as any)
+            : value
         const storedValue =
           route.store === 'preference' && isSensitivePreferenceKey(route.key)
-            ? encodePreferenceValue(route.key, value)
-            : value
+            ? encodePreferenceValue(route.key, nextValue)
+            : nextValue
         return { key, value: storedValue, route }
       })
 
@@ -956,7 +973,12 @@ export class PreferenceService extends BaseService {
       .map(([k, v]) => [`${BOOT_CONFIG_PREFIX}${k}`, v] as const)
       .filter(([prefixedKey]) => isPublicBootConfigKey(prefixedKey))
 
-    return { ...cachedValues, ...Object.fromEntries(bootConfigEntries) } as UnifiedPreferenceType
+    const projected: Record<string, unknown> = { ...cachedValues }
+    for (const key of SENSITIVE_PREFERENCE_KEYS) {
+      if (key in this.cache) projected[key] = this.get(key)
+    }
+
+    return { ...projected, ...Object.fromEntries(bootConfigEntries) } as UnifiedPreferenceType
   }
 
   /**

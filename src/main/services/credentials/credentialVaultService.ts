@@ -3,6 +3,7 @@ import path from 'node:path'
 
 import { and, eq } from 'drizzle-orm'
 import { safeStorage } from 'electron'
+import { isEqual } from 'es-toolkit/compat'
 
 import { application } from '@application'
 import { agentProviderTable } from '@data/db/schemas/agentProvider'
@@ -37,6 +38,10 @@ import {
   isVaultToken,
   isValidCredentialBackup
 } from './vaultCore'
+import {
+  exportWebSearchProviderOverridesForBackup,
+  sanitizeWebSearchProviderOverridesForStorage
+} from './webSearchCredentialSanitizer'
 
 const logger = loggerService.withContext('CredentialVaultService')
 
@@ -221,8 +226,21 @@ function migrateDatabaseSecrets(): Pick<
     const preferences = tx.select().from(preferenceTable).all()
     for (const preference of preferences) {
       if (!isSensitivePreferenceKey(preference.key)) continue
-      if (!isLegacyPlaintextPreferenceValue(preference.key, preference.value)) continue
-      const encoded = encodePreferenceValue(preference.key, preference.value)
+      const key = preference.key
+      const fallback = DefaultPreferences.default[key as keyof typeof DefaultPreferences.default]
+      const legacyPlaintext = isLegacyPlaintextPreferenceValue(key, preference.value)
+      const logicalValue = legacyPlaintext ? preference.value : decodePreferenceValue(key, preference.value, fallback)
+      let nextLogicalValue: unknown = logicalValue
+      let changed = legacyPlaintext
+      if (key === 'chat.web_search.provider_overrides') {
+        const sanitized = sanitizeWebSearchProviderOverridesForStorage((logicalValue ?? fallback) as any)
+        if (!isEqual(sanitized, logicalValue)) {
+          nextLogicalValue = sanitized
+          changed = true
+        }
+      }
+      if (!changed) continue
+      const encoded = encodePreferenceValue(key, nextLogicalValue)
       tx.update(preferenceTable).set({ value: encoded }).where(eq(preferenceTable.key, preference.key)).run()
       result.preferencesMigrated += 1
     }
@@ -459,7 +477,12 @@ async function collectCredentialSnapshot(): Promise<CredentialBackupSnapshotV1> 
     .map((row) => {
       const key = row.key as (typeof SENSITIVE_PREFERENCE_KEYS)[number]
       const fallback = DefaultPreferences.default[key as keyof typeof DefaultPreferences.default]
-      return { key: row.key, value: decodePreferenceValue(row.key, row.value, fallback) }
+      const decoded = decodePreferenceValue(row.key, row.value, fallback)
+      const value =
+        key === 'chat.web_search.provider_overrides' && decoded && typeof decoded === 'object'
+          ? exportWebSearchProviderOverridesForBackup(decoded as any)
+          : decoded
+      return { key: row.key, value }
     })
 
   const agentEnvironments: CredentialBackupSnapshotV1['agentEnvironments'] = []
@@ -718,8 +741,12 @@ export async function importEncryptedCredentialBackup(
         counts.skipped += 1
         continue
       }
+      const restoredValue =
+        preference.key === 'chat.web_search.provider_overrides'
+          ? sanitizeWebSearchProviderOverridesForStorage(preference.value as any)
+          : preference.value
       tx.update(preferenceTable)
-        .set({ value: encodePreferenceValue(preference.key, preference.value) })
+        .set({ value: encodePreferenceValue(preference.key, restoredValue) })
         .where(eq(preferenceTable.key, preference.key))
         .run()
       counts.preferences += 1

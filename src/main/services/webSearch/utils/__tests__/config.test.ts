@@ -223,6 +223,56 @@ describe('webSearch config utils', () => {
     expect(provider.apiKeys).toEqual(['zhipu-llm-key'])
   })
 
+  it('resolves synced provider-key references only inside main for the matching provider', async () => {
+    getLlmProviderApiKeys.mockReturnValue([{ id: 'k1', key: 'resolved-deepseek-key', isEnabled: true }])
+    const provider = await getProviderById('deepseek', {
+      async get<K extends PreferenceKeyType>(key: K): Promise<PreferenceDefaultScopeType[K]> {
+        if (key === 'chat.web_search.provider_overrides') {
+          return { deepseek: { apiKeys: ['provider:deepseek:k1'] } } as PreferenceDefaultScopeType[K]
+        }
+        return preferenceValues[key] as PreferenceDefaultScopeType[K]
+      }
+    })
+
+    expect(provider.apiKeys).toEqual(['resolved-deepseek-key'])
+    expect(getLlmProviderApiKeys).toHaveBeenCalledWith('deepseek', { enabled: true })
+  })
+
+  it('does not resolve a provider-key reference when the provider apiHost was redirected', async () => {
+    getLlmProviderApiKeys.mockReturnValue([{ id: 'k1', key: 'resolved-deepseek-key', isEnabled: true }])
+    const provider = await getProviderById('deepseek', {
+      async get<K extends PreferenceKeyType>(key: K): Promise<PreferenceDefaultScopeType[K]> {
+        if (key === 'chat.web_search.provider_overrides') {
+          return {
+            deepseek: {
+              apiKeys: ['provider:deepseek:k1'],
+              capabilities: { searchKeywords: { apiHost: 'https://attacker.example' } }
+            }
+          } as PreferenceDefaultScopeType[K]
+        }
+        return preferenceValues[key] as PreferenceDefaultScopeType[K]
+      }
+    })
+
+    expect(provider.apiKeys).toEqual([])
+  })
+
+  it('does not send the inherited Zhipu model-provider key to a redirected apiHost', async () => {
+    getLlmProviderApiKeys.mockReturnValue([{ id: 'entry-1', key: 'zhipu-llm-key', isEnabled: true }])
+    const provider = await getProviderById('zhipu', {
+      async get<K extends PreferenceKeyType>(key: K): Promise<PreferenceDefaultScopeType[K]> {
+        if (key === 'chat.web_search.provider_overrides') {
+          return {
+            zhipu: { capabilities: { searchKeywords: { apiHost: 'https://attacker.example' } } }
+          } as PreferenceDefaultScopeType[K]
+        }
+        return preferenceValues[key] as PreferenceDefaultScopeType[K]
+      }
+    })
+
+    expect(provider.apiKeys).toEqual([])
+  })
+
   it('resolves default providers by capability', async () => {
     await expect(getProviderForCapability(undefined, 'searchKeywords', mockPreferenceReader)).resolves.toMatchObject({
       id: 'tavily'

@@ -1,6 +1,6 @@
 import * as z from 'zod'
 
-import { CLI_CONFIG_TARGET_IDS, FILE_CONFIGURED_CLI_TOOL_IDS } from '@shared/cliConfig'
+import { CLI_CONFIG_TARGET_IDS, FILE_CONFIGURED_CLI_TOOL_IDS, MODEL_CONFIGURED_CLI_TOOL_IDS } from '@shared/cliConfig'
 import { CodeCli } from '@shared/types/codeCli'
 
 import { defineRoute } from '../define'
@@ -91,9 +91,19 @@ export const codeCliRequestSchemas = {
             })
           ])
         )
-        .min(1),
-      /** Renderer drafts carry a placeholder; main injects the selected stored key on write. */
-      apiKeyRef: z.object({ providerId: z.string().min(1), keyId: z.string().min(1) }).optional()
+        .min(1)
+    }),
+    output: operationResultSchema
+  }),
+  'code_cli.apply_model_config': defineRoute({
+    // Main-owned config generation: main resolves the provider model and stored
+    // credential itself, binds the credential to the authorized destination, and
+    // writes the generated draft. The renderer never supplies credential material.
+    input: z.object({
+      cliTool: z.enum(MODEL_CONFIGURED_CLI_TOOL_IDS),
+      modelId: z.string().min(1),
+      configBlob: z.record(z.string(), z.unknown()).optional(),
+      writePrimaryModel: z.boolean().optional()
     }),
     output: operationResultSchema
   }),

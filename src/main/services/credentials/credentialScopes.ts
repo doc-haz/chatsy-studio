@@ -7,5 +7,8 @@ export const CREDENTIAL_SCOPES = {
   remoteIdentity: 'chatsy:remote-identity:v1',
   remoteIdentityJournal: 'chatsy:remote-identity-journal:v1',
   pluginSecret: (pluginId: string, key: string) => `chatsy:plugin:${pluginId}:${key}:v1`,
+  webSearchApiKey: (providerId: string) => `chatsy:web-search:${providerId}:api-key:v1`,
+  webSearchBasicAuthPassword: (providerId: string) => `chatsy:web-search:${providerId}:basic-auth-password:v1`,
+  cliConfigSecret: (target: string) => `chatsy:cli-config:${target}:secret:v1`,
   credentialBackup: 'chatsy-vault-backup:v1'
 } as const

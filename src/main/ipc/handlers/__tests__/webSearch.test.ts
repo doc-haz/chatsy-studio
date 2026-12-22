@@ -38,8 +38,9 @@ describe('webSearchHandlers', () => {
       expect(keysSpy).toHaveBeenCalledWith('deepseek', { enabled: true })
       expect(preferences.set).toHaveBeenCalledWith('chat.web_search.provider_overrides', {
         tavily: { apiKeys: ['tavily-key'] },
-        deepseek: { apiKeys: ['sk-model-key'] }
+        deepseek: { apiKeys: ['provider:deepseek:k1'] }
       })
+      expect(JSON.stringify(preferences.set.mock.calls)).not.toContain('sk-model-key')
     } finally {
       appGetSpy.mockRestore()
       keysSpy.mockRestore()

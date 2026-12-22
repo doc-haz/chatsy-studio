@@ -1,6 +1,5 @@
 import { application } from '@application'
-import { providerService } from '@data/services/ProviderService'
-import { CLI_CONFIG_REDACTED_API_KEY } from '@shared/cliConfig'
+import { applyManagedModelConfig, hydrateCliConfigWriteFiles, redactCliConfigReadFiles } from '@main/services/cliHost'
 import type { codeCliRequestSchemas } from '@shared/ipc/schemas/codeCli'
 import type { IpcHandlersFor } from '@shared/ipc/types'
 
@@ -12,27 +11,26 @@ export const codeCliHandlers: IpcHandlersFor<typeof codeCliRequestSchemas> = {
     return application.get('CodeCliService').run(input)
   },
   'code_cli.read_config': async (input) => {
-    // Non-ENOENT read errors propagate to the router's error model by design.
-    return { files: await application.get('CodeCliService').readConfigFiles(input.targets) }
+    // Non-ENOENT read errors propagate to the router's error model by design. Stored secrets
+    // are replaced with opaque, target-bound references before crossing to the renderer.
+    const files = await application.get('CodeCliService').readConfigFiles(input.targets)
+    return { files: redactCliConfigReadFiles(files) }
   },
   'code_cli.write_config': async (input) => {
     try {
-      let files = input.files
-      if (
-        input.apiKeyRef &&
-        files.some((file) => 'content' in file && file.content.includes(CLI_CONFIG_REDACTED_API_KEY))
-      ) {
-        const selected = providerService
-          .getApiKeys(input.apiKeyRef.providerId)
-          .find((entry) => entry.id === input.apiKeyRef?.keyId && entry.isEnabled)
-        if (!selected) throw new Error('The selected stored API key is not available')
-        files = files.map((file) =>
-          'content' in file
-            ? { ...file, content: file.content.replaceAll(CLI_CONFIG_REDACTED_API_KEY, selected.key) }
-            : file
-        )
-      }
-      await application.get('CodeCliService').writeConfigFiles({ ...input, files })
+      const codeCliService = application.get('CodeCliService')
+      const files = await hydrateCliConfigWriteFiles(input.cliTool, input.files, (targets) =>
+        codeCliService.readConfigFiles(targets)
+      )
+      await codeCliService.writeConfigFiles({ ...input, files })
+      return { success: true as const }
+    } catch (error) {
+      return { success: false as const, message: error instanceof Error ? error.message : 'Unknown error' }
+    }
+  },
+  'code_cli.apply_model_config': async (input) => {
+    try {
+      await applyManagedModelConfig(input)
       return { success: true as const }
     } catch (error) {
       return { success: false as const, message: error instanceof Error ? error.message : 'Unknown error' }
