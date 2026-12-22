@@ -187,6 +187,15 @@ export class CodexSessionHost extends LocalConnection {
   private session?: CodexSession
   private browser?: LocalAgentBrowserLease
   private modelBinding?: LaunchModelBinding
+  private modelBindingDisposed = false
+
+  private releaseModelBinding(): void {
+    if (this.modelBindingDisposed) return
+    this.modelBindingDisposed = true
+    const binding = this.modelBinding
+    this.modelBinding = undefined
+    void binding?.dispose().catch(() => {})
+  }
 
   override get localSessionInfo(): LocalAgentSessionInfo {
     return this.session?.info ?? super.localSessionInfo
@@ -198,6 +207,7 @@ export class CodexSessionHost extends LocalConnection {
     try {
       const { modelBinding, ...launch } = await resolveCodexLaunch(this.config, cwd, signal, 'chat', this.sessionId)
       this.modelBinding = modelBinding
+      this.modelBindingDisposed = false
       signal.throwIfAborted()
       const env = { ...launch.env }
       const browser = await acquireLocalAgentBrowserLease({
@@ -241,7 +251,8 @@ export class CodexSessionHost extends LocalConnection {
               if (modelBinding?.attachChildProcess) {
                 modelBinding.attachChildProcess(child)
               } else {
-                const onTerminate = () => void this.modelBinding?.dispose()
+                // R06-N6: strictly idempotent fallback so exit/close/error/dispose never call dispose() more than once.
+                const onTerminate = () => this.releaseModelBinding()
                 child.once('exit', onTerminate)
                 child.once('close', onTerminate)
                 child.once('error', onTerminate)
@@ -1041,8 +1052,7 @@ export class CodexSessionHost extends LocalConnection {
     this.codexTools.clear()
     void this.browser?.dispose().catch(() => {})
     this.browser = undefined
-    void this.modelBinding?.dispose().catch(() => {})
-    this.modelBinding = undefined
+    this.releaseModelBinding()
     super.dispose()
   }
 }

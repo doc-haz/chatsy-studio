@@ -147,6 +147,13 @@ export async function prepareAcpChatLaunch(
   const leases = [prepared?.gateway, modelBinding].filter((lease) => lease !== undefined)
   const gateway: AcpChatGateway | undefined = leases.length
     ? {
+        // R06-N2: preserve attachChildProcess across aggregated ACP leases so the real spawned
+        // child handle is delivered to every participating lease.
+        attachChildProcess(child) {
+          for (const lease of leases) {
+            lease.attachChildProcess?.(child)
+          }
+        },
         dispose: async () => void (await Promise.all(leases.map((lease) => lease.dispose()))),
         modelSwitch: prepared?.gateway?.modelSwitch
       }

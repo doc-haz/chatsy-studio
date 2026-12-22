@@ -1,3 +1,4 @@
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 
@@ -9,6 +10,8 @@ import { loggerService } from '@logger'
 import { getRawShellEnv } from '@main/utils/shellEnv'
 import type { CodeCliConfigs, UnifiedPreferenceKeyType } from '@shared/data/preference/preferenceTypes'
 import { CLI_OWN_LOGIN_PROVIDER_ID } from '@shared/types/codeCli'
+
+import { assertNoReparseInPathChain, readRegularFilePinned } from './safePathBoundary'
 
 const logger = loggerService.withContext('RetireManagedCliCredentials')
 const CODE_CLI_CONFIGS_PREF_KEY = 'feature.code_cli.configs' as UnifiedPreferenceKeyType
@@ -436,89 +439,17 @@ interface CandidateFileEntry {
   readonly root: string
 }
 
+export async function ensureLegacyCredentialMigrationComplete(): Promise<void> {
+  const codeCliService = application.getExisting?.('CodeCliService')
+  if (codeCliService && typeof codeCliService.ensureLegacyCredentialsRetired === 'function') {
+    await codeCliService.ensureLegacyCredentialsRetired()
+  }
+  assertCliCredentialMigrationNotInProgress()
+}
+
 function normalizeForRootComparison(p: string): string {
   const resolved = path.resolve(p)
   return process.platform === 'win32' ? resolved.toLowerCase() : resolved
-}
-
-function isWithinAuthorizedRoot(realRoot: string, realTarget: string): boolean {
-  const rootNorm = normalizeForRootComparison(realRoot)
-  const targetNorm = normalizeForRootComparison(realTarget)
-  const rel = path.relative(rootNorm, targetNorm)
-  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel))
-}
-
-function assertSafePathChain(
-  filePath: string,
-  root: string
-): { ok: true; realRoot: string; stat: fs.Stats } | { ok: false; missing?: boolean; reason: string } {
-  if (!path.isAbsolute(filePath) || !path.isAbsolute(root) || filePath.includes('\0') || root.includes('\0')) {
-    return { ok: false, reason: 'path_boundary_invalid' }
-  }
-  const rawRelative = path.relative(path.resolve(root), path.resolve(filePath))
-  if (!rawRelative || rawRelative.startsWith('..') || path.isAbsolute(rawRelative)) {
-    return { ok: false, reason: 'path_traversal_outside_root' }
-  }
-  const segments = rawRelative.split(path.sep).filter(Boolean)
-  let realRoot: string
-  try {
-    realRoot = fs.realpathSync(root)
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { ok: false, missing: true, reason: 'missing' }
-    return { ok: false, reason: 'root_unverifiable' }
-  }
-
-  let current = path.resolve(root)
-  let finalStat: fs.Stats | undefined
-  for (let i = 0; i < segments.length; i++) {
-    const segment = segments[i]
-    if (segment === '.' || segment === '..') {
-      return { ok: false, reason: 'path_traversal_segment' }
-    }
-    current = path.join(current, segment)
-    let st: fs.Stats
-    try {
-      st = fs.lstatSync(current)
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { ok: false, missing: true, reason: 'missing' }
-      return { ok: false, reason: 'lstat_failed' }
-    }
-    if (st.isSymbolicLink()) {
-      return {
-        ok: false,
-        reason: i < segments.length - 1 ? 'ancestor_symlink_or_junction_blocked' : 'symlink_manual_cleanup_required'
-      }
-    }
-    let realCurrent: string
-    try {
-      realCurrent = fs.realpathSync(current)
-    } catch {
-      return { ok: false, reason: 'realpath_verification_failed' }
-    }
-    if (!isWithinAuthorizedRoot(realRoot, realCurrent)) {
-      return { ok: false, reason: 'reparse_escape_outside_root' }
-    }
-    finalStat = st
-  }
-
-  if (!finalStat || !finalStat.isFile()) {
-    return { ok: false, missing: true, reason: 'not_regular_file' }
-  }
-  return { ok: true, realRoot, stat: finalStat }
-}
-
-function readRegularFilePinned(filePath: string, expectedStat: fs.Stats): string {
-  const noFollow = typeof fs.constants.O_NOFOLLOW === 'number' ? fs.constants.O_NOFOLLOW : 0
-  const fd = fs.openSync(filePath, fs.constants.O_RDONLY | noFollow)
-  try {
-    const openedStat = fs.fstatSync(fd)
-    if (!openedStat.isFile() || openedStat.ino !== expectedStat.ino || openedStat.dev !== expectedStat.dev) {
-      throw new Error('File identity changed during open (TOCTOU blocked)')
-    }
-    return fs.readFileSync(fd, 'utf8')
-  } finally {
-    fs.closeSync(fd)
-  }
 }
 
 function discoverCandidateFiles(env: Record<string, string>): CandidateFileEntry[] {
@@ -645,7 +576,15 @@ function updateCodeCliPreferences(): boolean {
 
 /**
  * Conservatively retires legacy Cherry-managed CLI credential entries from disk
- * and preferences without leaking secrets, following symlinks, or leaving partial writes.
+ * and preferences without following symlinks/junctions (including configured roots),
+ * writing plaintext secret backups, or leaving partial writes.
+ *
+ * Security notes (B-08):
+ * - Original file contents remain strictly in memory for rollback; temp files hold
+ *   only the cleaned output with unpredictable names, `flag: 'wx'` and `mode: 0o600`.
+ * - On POSIX, `0o600` restricts access; on Windows, file protection relies on inherited NTFS ACLs.
+ * - Pre-mutation `lstat`/`realpath` re-verification mitigates swaps, though Node on Windows lacks
+ *   handle-relative `openat2`/`CreateFileW(FILE_FLAG_OPEN_REPARSE_POINT)` parent handles.
  */
 export async function retireManagedCliCredentials(
   options: RetireManagedCliCredentialsOptions = {}
@@ -660,20 +599,19 @@ export async function retireManagedCliCredentials(
     target: string
     root: string
     tmp: string
-    backup: string
     original: string
     content: string
   }> = []
-  const renamed: Array<{ target: string; root: string; backup: string; original: string }> = []
+  const renamed: Array<{ target: string; root: string; original: string }> = []
 
   try {
     const shellEnv = await getRawShellEnv().catch(() => ({}))
     const candidates = discoverCandidateFiles(shellEnv)
 
     for (const { filePath, root } of candidates) {
-      const check = assertSafePathChain(filePath, root)
-      if (!check.ok) {
-        if (!check.missing) {
+      const check = assertNoReparseInPathChain(filePath, { requireFile: true, authorizedRoot: root })
+      if (!check.ok || !check.stat) {
+        if (!check.ok && !check.missing) {
           manualCleanupRequired.push({ file: filePath, reason: check.reason })
         }
         continue
@@ -705,11 +643,11 @@ export async function retireManagedCliCredentials(
       if (result.kind === 'manual') {
         manualCleanupRequired.push({ file: filePath, reason: `manual_cleanup_required:${result.reason}` })
       } else if (result.kind === 'updated') {
+        const nonce = crypto.randomBytes(8).toString('hex')
         stagedWrites.push({
           target: filePath,
           root,
-          tmp: `${filePath}.chatsy-retire-${process.pid}.tmp`,
-          backup: `${filePath}.chatsy-retire-${process.pid}.bak`,
+          tmp: `${filePath}.chatsy-retire-${nonce}.tmp`,
           original,
           content: result.content
         })
@@ -720,48 +658,31 @@ export async function retireManagedCliCredentials(
       await options.beforeWrite()
     }
 
-    const assertParentSafe = (filePath: string, root: string): boolean => {
-      const parentCheck = assertSafePathChain(filePath, root)
-      if (!parentCheck.ok && !parentCheck.missing) return false
-      try {
-        const realRoot = fs.realpathSync(root)
-        const realDir = fs.realpathSync(path.dirname(filePath))
-        return isWithinAuthorizedRoot(realRoot, realDir)
-      } catch {
-        return false
-      }
-    }
-
-    // Phase 1: re-verify full path chain and write all temporary files and backups.
+    // Phase 1: re-verify full path chain (incl. configured roots) and stage cleaned-only temp files
+    // with unpredictable names, O_EXCL (`flag: 'wx'`) and `0o600`. Zero original secrets written to `.bak`.
     for (const item of stagedWrites) {
-      const targetCheck = assertSafePathChain(item.target, item.root)
+      const targetCheck = assertNoReparseInPathChain(item.target, { requireFile: true, authorizedRoot: item.root })
       if (!targetCheck.ok) {
         throw new Error(`Unsafe target path blocked before staging (${targetCheck.reason})`)
       }
-      if (!assertParentSafe(item.tmp, item.root) || !assertParentSafe(item.backup, item.root)) {
-        throw new Error('Unsafe scratch path blocked before staging')
+      const tmpCheck = assertNoReparseInPathChain(item.tmp, { requireFile: false, authorizedRoot: item.root })
+      if (!tmpCheck.ok) {
+        throw new Error(`Unsafe scratch path blocked before staging (${tmpCheck.reason})`)
       }
-      await fs.promises.writeFile(item.tmp, item.content, { encoding: 'utf8', flag: 'wx' })
-      await fs.promises.writeFile(item.backup, item.original, { encoding: 'utf8', flag: 'wx' })
+      await fs.promises.writeFile(item.tmp, item.content, { encoding: 'utf8', flag: 'wx', mode: 0o600 })
     }
 
-    // Phase 2: re-verify path chain and rename each staged temp file; roll back ALL targets on any failure.
+    // Phase 2: re-verify full path chain immediately before atomic rename.
     for (const item of stagedWrites) {
       await options.onBeforeRename?.(item.target)
-      const targetCheck = assertSafePathChain(item.target, item.root)
-      const tmpCheck = assertSafePathChain(item.tmp, item.root)
+      const targetCheck = assertNoReparseInPathChain(item.target, { requireFile: true, authorizedRoot: item.root })
+      const tmpCheck = assertNoReparseInPathChain(item.tmp, { requireFile: true, authorizedRoot: item.root })
       if (!targetCheck.ok || !tmpCheck.ok) {
         throw new Error('Unsafe path detected immediately before atomic rename')
       }
       await fs.promises.rename(item.tmp, item.target)
-      renamed.push({ target: item.target, root: item.root, backup: item.backup, original: item.original })
+      renamed.push({ target: item.target, root: item.root, original: item.original })
       cleanedFiles.push(item.target)
-    }
-
-    // Phase 3: remove backup copies after verifying they stay strictly inside the authorized root.
-    for (const item of stagedWrites) {
-      const backupCheck = assertSafePathChain(item.backup, item.root)
-      if (backupCheck.ok) await fs.promises.unlink(item.backup)
     }
 
     const preferencesUpdated = updateCodeCliPreferences()
@@ -785,29 +706,60 @@ export async function retireManagedCliCredentials(
       preferencesUpdated
     }
   } catch (error) {
-    // Full atomic rollback via backup rename after re-verifying path trust boundary.
+    // Full atomic rollback from in-memory original: try exclusive 0o600 temp + atomic rename first,
+    // and if rename itself fails (e.g. EIO), unlink temp and restore via O_NOFOLLOW + inode-pinned fd.
+    // Zero `.bak` files are ever created during normal staging or retirement.
     for (const item of renamed.reverse()) {
-      const targetCheck = assertSafePathChain(item.target, item.root)
-      const backupCheck = assertSafePathChain(item.backup, item.root)
-      if (!targetCheck.ok || !backupCheck.ok) continue
+      const targetCheck = assertNoReparseInPathChain(item.target, { requireFile: true, authorizedRoot: item.root })
+      if (!targetCheck.ok || !targetCheck.stat) continue
+      const rollbackTmp = `${item.target}.chatsy-rollback-${crypto.randomBytes(8).toString('hex')}.tmp`
+      let restored = false
       try {
-        await fs.promises.rename(item.backup, item.target)
+        await fs.promises.writeFile(rollbackTmp, item.original, { encoding: 'utf8', flag: 'wx', mode: 0o600 })
+        const recheck = assertNoReparseInPathChain(item.target, { requireFile: true, authorizedRoot: item.root })
+        const tmpCheck = assertNoReparseInPathChain(rollbackTmp, { requireFile: true, authorizedRoot: item.root })
+        if (recheck.ok && tmpCheck.ok) {
+          await fs.promises.rename(rollbackTmp, item.target)
+          restored = true
+        }
       } catch {
-        try {
-          await fs.promises.writeFile(item.target, item.original, 'utf8')
-        } catch {
-          // Best-effort rollback continuation for remaining files.
+        // Fall through to unlink temp and inode-pinned fd restore.
+      } finally {
+        if (!restored) {
+          await fs.promises.unlink(rollbackTmp).catch(() => undefined)
+        }
+      }
+      if (restored) continue
+      const recheck = assertNoReparseInPathChain(item.target, { requireFile: true, authorizedRoot: item.root })
+      if (!recheck.ok || !recheck.stat) continue
+      const noFollow = typeof fs.constants.O_NOFOLLOW === 'number' ? fs.constants.O_NOFOLLOW : 0
+      let fd: number | undefined
+      try {
+        fd = fs.openSync(item.target, fs.constants.O_WRONLY | noFollow)
+        const openedStat = fs.fstatSync(fd)
+        if (!openedStat.isFile() || openedStat.ino !== recheck.stat.ino || openedStat.dev !== recheck.stat.dev) {
+          continue
+        }
+        fs.ftruncateSync(fd, 0)
+        fs.writeSync(fd, item.original, 0, 'utf8')
+      } catch {
+        // Best-effort rollback; original error is always rethrown so caller fails closed.
+      } finally {
+        if (fd !== undefined) {
+          try {
+            fs.closeSync(fd)
+          } catch {
+            // Ignore close failure during rollback.
+          }
         }
       }
     }
     for (const item of stagedWrites) {
-      for (const scratch of [item.tmp, item.backup]) {
-        try {
-          const check = assertSafePathChain(scratch, item.root)
-          if (check.ok) await fs.promises.unlink(scratch)
-        } catch {
-          // Ignore cleanup failure for missing scratch file.
-        }
+      try {
+        const check = assertNoReparseInPathChain(item.tmp, { requireFile: true, authorizedRoot: item.root })
+        if (check.ok) await fs.promises.unlink(item.tmp)
+      } catch {
+        // Ignore cleanup failure for missing scratch file.
       }
     }
     throw error

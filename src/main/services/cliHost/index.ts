@@ -2,5 +2,10 @@ export { assertNoSecretsForCliConfigWrite, redactCliConfigFilesForRenderer } fro
 export { CodeCliService } from './CodeCliService'
 export { readCliConfigFiles, writeCliConfigFiles } from './configWriter'
 export { LocalAgentInstallService } from './LocalAgentInstallService'
-export { assertCliCredentialMigrationNotInProgress, retireManagedCliCredentials } from './retireManagedCliCredentials'
+export {
+  assertCliCredentialMigrationNotInProgress,
+  ensureLegacyCredentialMigrationComplete,
+  retireManagedCliCredentials
+} from './retireManagedCliCredentials'
+export { assertNoReparseInPathChain, isWithinRootPath, readRegularFilePinned } from './safePathBoundary'
 export { isShellSafeModelId } from './shellQuote'

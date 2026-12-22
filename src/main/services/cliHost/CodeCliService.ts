@@ -727,6 +727,9 @@ export class CodeCliService extends BaseService {
     directory?: string
     terminal?: string
   }): Promise<OperationResult> {
+    // R04-N2 defense-in-depth: ensure legacy credential retirement succeeded before any terminal spawn.
+    await this.ensureLegacyCredentialsRetired()
+    assertCliCredentialMigrationNotInProgress()
     if (input.directory && !fs.statSync(input.directory, { throwIfNoEntry: false })?.isDirectory()) {
       return { success: false, message: t('agent.session.workspace_status.not_directory', { path: input.directory }) }
     }

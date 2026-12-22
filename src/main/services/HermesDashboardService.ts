@@ -10,6 +10,7 @@ import { loggerService } from '@logger'
 import { BaseService, DependsOn, Injectable, Phase, ServicePhase } from '@main/core/lifecycle'
 import { isWin } from '@main/core/platform'
 import { t } from '@main/i18n'
+import { ensureLegacyCredentialMigrationComplete } from '@main/services/cliHost'
 import { getHermesHome } from '@main/services/localRuntime'
 import { createOutputTail } from '@main/utils/processRunner'
 import { getRawShellEnv, refreshShellEnv } from '@main/utils/shellEnv'
@@ -100,6 +101,9 @@ export class HermesDashboardService extends BaseService {
         }
 
         try {
+          // R04-N3: enforce mandatory legacy credential retirement before any Hermes runtime lookup,
+          // port scan or process spawn.
+          await ensureLegacyCredentialMigrationComplete()
           // Reaping a leftover child belongs inside the try so a failing stop is
           // mapped to a failure Result, not thrown out of start().
           if (this.child) await this.stopOwnedProcessLocked()

@@ -1,6 +1,8 @@
 import { parse as parseToml, stringify as stringifyToml } from 'smol-toml'
 import { parseDocument as parseYamlDocument, stringify as stringifyYaml } from 'yaml'
 
+import { CLI_CONFIG_FILE_SPECS, type CliConfigLanguage, type CliConfigTarget } from '@shared/cliConfig'
+
 import type { CliConfigReadFile } from './configWriter'
 
 interface CliConfigWriteEntry {
@@ -12,30 +14,8 @@ interface CliConfigWriteEntry {
 const REDACTED_VALUE = '[REDACTED]'
 const REDACTED_UNPARSEABLE = '[REDACTED_UNPARSEABLE_CONFIG]'
 
-// Zero-width, bidi, format, combining-invisible and control characters that can spoof key names.
-const FORMAT_CHAR_RE = /\p{Cf}/u
-
-function isInvisibleChar(ch: string): boolean {
-  const cp = ch.codePointAt(0)
-  if (cp === undefined) return false
-  if (cp <= 0x1f || cp === 0x7f) return true
-  if (
-    cp === 0x00ad ||
-    cp === 0x034f ||
-    cp === 0x061c ||
-    cp === 0x180e ||
-    cp === 0x3164 ||
-    cp === 0xfeff ||
-    cp === 0xffa0
-  ) {
-    return true
-  }
-  if ((cp >= 0x200b && cp <= 0x200f) || (cp >= 0x202a && cp <= 0x202e) || (cp >= 0x2060 && cp <= 0x206f)) {
-    return true
-  }
-  return FORMAT_CHAR_RE.test(ch)
-}
-
+// Exact allowlist of benign metadata keys containing the substring "token".
+// Checked strictly on clean ASCII normalized keys before compact substring matching.
 const BENIGN_TOKEN_KEYS = new Set([
   'max_tokens',
   'max_output_tokens',
@@ -58,7 +38,10 @@ const BENIGN_TOKEN_KEYS = new Set([
   'tokenizer_config'
 ])
 
-const SECRET_KEY_SEGMENTS = new Set([
+// Compact (separator-stripped, lowercased) sensitive substrings.
+// Closes separator splitting (`to-ken`, `tok.en`), plurals (`tokens`, `myTokens`) and suffixes (`token1`).
+const SECRET_COMPACT_SUBSTRINGS = [
+  'token',
   'apikey',
   'accesskey',
   'secretkey',
@@ -66,25 +49,20 @@ const SECRET_KEY_SEGMENTS = new Set([
   'encryptionkey',
   'masterkey',
   'signingkey',
-  'token',
+  'serviceaccountkey',
   'secret',
   'password',
   'passwd',
-  'pwd',
   'credential',
-  'credentials',
   'authorization',
   'cookie',
-  'cookies',
   'bearer',
-  'jwt',
-  'pat',
   'sessionid',
   'signature'
-])
+]
 
-const SECRET_KEY_PATTERNS =
-  /(?:api_key|access_key|secret_key|private_key|encryption_key|master_key|signing_key|client_secret|webhook_secret|signing_secret|auth_token|access_token|refresh_token|id_token|api_token|bearer_token|session_token|bot_token|oauth_token|proxy_authorization|set_cookie|x_api_key|x_goog_api_key|x_auth_token|service_account_key)/
+// Short abbreviations matched only as exact underscore-separated segments to avoid false positives (`path`, `dispatch`).
+const SECRET_SHORT_SEGMENTS = new Set(['pwd', 'jwt', 'pat'])
 
 // Secondary defense-in-depth value scanner (never relied upon as primary structural boundary).
 const SECRET_VALUE_RE =
@@ -92,28 +70,64 @@ const SECRET_VALUE_RE =
 
 const AUTH_FILE_TARGET_RE = /(?:^|[-_])(?:auth|credentials|secrets?)(?:$|[-_])/i
 
-function hasInvisibleUnicode(value: string): boolean {
-  for (const ch of value) {
-    if (isInvisibleChar(ch)) return true
+const FORMAT_CHAR_RE = /\p{Cf}/u
+
+function hasNonAsciiOrUnsafeKeyChar(value: string): boolean {
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i)
+    // Lone UTF-16 surrogates, control chars, or any non-ASCII code unit (covers combining marks,
+    // zero-width/bidi/format chars, fullwidth, Cyrillic/Greek homoglyphs).
+    if (code <= 0x1f || code >= 0x7f || (code >= 0xd800 && code <= 0xdfff)) {
+      return true
+    }
   }
-  return false
+  return FORMAT_CHAR_RE.test(value)
 }
 
-function stripInvisibleUnicode(value: string): string {
+function stripUnsafeCharsForMessage(value: string): string {
   let out = ''
-  for (const ch of value) {
-    if (!isInvisibleChar(ch)) out += ch
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i)
+    if (code >= 0x20 && code < 0x7f) out += value[i]
   }
-  return out
+  return out || '<non-ascii-key>'
 }
 
 function canonicalDuplicateKey(rawKey: string): string {
-  return stripInvisibleUnicode(rawKey).normalize('NFKC').trim()
+  let cleaned = ''
+  for (let i = 0; i < rawKey.length; i++) {
+    const code = rawKey.charCodeAt(i)
+    if (code >= 0xd800 && code <= 0xdfff) continue
+    if (code <= 0x1f || code === 0x7f) continue
+    if (
+      code === 0x00ad ||
+      code === 0x034f ||
+      code === 0x061c ||
+      code === 0x180e ||
+      code === 0x3164 ||
+      code === 0xfeff
+    ) {
+      continue
+    }
+    if (
+      (code >= 0x200b && code <= 0x200f) ||
+      (code >= 0x202a && code <= 0x202e) ||
+      (code >= 0x2060 && code <= 0x206f)
+    ) {
+      continue
+    }
+    cleaned += rawKey[i]
+  }
+  return cleaned
+    .normalize('NFKD')
+    .replace(/\p{M}+/gu, '')
+    .normalize('NFKC')
+    .trim()
+    .toLowerCase()
 }
 
-function normalizeKeyForClassification(key: string): string {
-  return stripInvisibleUnicode(key)
-    .normalize('NFKC')
+function normalizeAsciiSnake(key: string): string {
+  return key
     .trim()
     .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
     .replace(/[^A-Za-z0-9]+/g, '_')
@@ -121,16 +135,20 @@ function normalizeKeyForClassification(key: string): string {
     .toLowerCase()
 }
 
+function normalizeAsciiCompact(key: string): string {
+  return key.toLowerCase().replace(/[^a-z0-9]+/g, '')
+}
+
 function isSecretKey(key: string): boolean {
-  const hasInvisible = hasInvisibleUnicode(key)
-  // Any key containing invisible/zero-width/bidi/format Unicode is treated as suspicious (fail-closed).
-  if (hasInvisible) return true
-  const normalized = normalizeKeyForClassification(key)
-  if (!normalized) return false
-  if (BENIGN_TOKEN_KEYS.has(normalized)) return false
-  if (SECRET_KEY_PATTERNS.test(normalized)) return true
-  const segments = normalized.split('_')
-  return segments.some((segment) => SECRET_KEY_SEGMENTS.has(segment))
+  // Fail-closed on ANY non-ASCII, combining mark, zero-width, bidi, homoglyph, control char or lone surrogate.
+  if (hasNonAsciiOrUnsafeKeyChar(key)) return true
+  const snake = normalizeAsciiSnake(key)
+  if (!snake) return false
+  if (BENIGN_TOKEN_KEYS.has(snake)) return false
+  const compact = normalizeAsciiCompact(key)
+  if (SECRET_COMPACT_SUBSTRINGS.some((sub) => compact.includes(sub))) return true
+  const segments = snake.split('_')
+  return segments.some((segment) => SECRET_SHORT_SEGMENTS.has(segment))
 }
 
 function hasSecretValue(value: string): boolean {
@@ -141,6 +159,13 @@ function hasSecretValue(value: string): boolean {
 function scrubRawString(text: string): string {
   SECRET_VALUE_RE.lastIndex = 0
   return text.replace(SECRET_VALUE_RE, REDACTED_VALUE)
+}
+
+function resolveTargetLanguage(target: string): CliConfigLanguage | undefined {
+  if (Object.hasOwn(CLI_CONFIG_FILE_SPECS, target)) {
+    return CLI_CONFIG_FILE_SPECS[target as CliConfigTarget].language
+  }
+  return undefined
 }
 
 function decodeJsonStringLiteral(raw: string): string {
@@ -219,11 +244,31 @@ function hasDuplicateJsonKeys(text: string): boolean {
   return false
 }
 
-/**
- * String-aware JSONC comment stripper. Removes `//` and `/* *\/` comments outside
- * JSON string literals without mutating URLs like `https://...`. Fails closed on
- * unterminated block comments.
- */
+function hasJsoncComment(text: string): boolean {
+  let i = 0
+  let inString = false
+  while (i < text.length) {
+    const ch = text[i]
+    if (inString) {
+      if (ch === '\\' && i + 1 < text.length) {
+        i += 2
+        continue
+      }
+      if (ch === '"') inString = false
+      i += 1
+      continue
+    }
+    if (ch === '"') {
+      inString = true
+      i += 1
+      continue
+    }
+    if (ch === '/' && (text[i + 1] === '/' || text[i + 1] === '*')) return true
+    i += 1
+  }
+  return false
+}
+
 function stripJsoncComments(text: string): string {
   let out = ''
   let i = 0
@@ -263,9 +308,7 @@ function stripJsoncComments(text: string): string {
         }
         i += 1
       }
-      if (!closed) {
-        throw new Error('Unterminated JSONC block comment')
-      }
+      if (!closed) throw new Error('Unterminated JSONC block comment')
       continue
     }
     out += ch
@@ -349,11 +392,6 @@ interface DotenvEntry {
   readonly multiline: boolean
 }
 
-/**
- * Strict multiline dotenv parser. Supports `export`, single/double/backtick quotes
- * spanning multiple lines, and strips all `#` comment lines. Throws on unterminated
- * quotes, malformed lines or normalized duplicate keys.
- */
 function parseDotenvEntries(text: string): DotenvEntry[] {
   const entries: DotenvEntry[] = []
   const seen = new Set<string>()
@@ -372,15 +410,13 @@ function parseDotenvEntries(text: string): DotenvEntry[] {
     }
     const keyStart = i
     while (i < text.length && text[i] !== '=' && text[i] !== '\r' && text[i] !== '\n') i += 1
-    if (text[i] !== '=') {
-      throw new Error('Malformed dotenv entry')
-    }
+    if (text[i] !== '=') throw new Error('Malformed dotenv entry')
     const key = text.slice(keyStart, i).trim()
     if (!key) throw new Error('Empty dotenv key')
     const canonical = canonicalDuplicateKey(key)
     if (seen.has(canonical)) throw new Error('Duplicate dotenv key')
     seen.add(canonical)
-    i += 1 // skip '='
+    i += 1
 
     while (i < text.length && (text[i] === ' ' || text[i] === '\t')) i += 1
     const first = text[i]
@@ -488,37 +524,37 @@ function redactFileContent(file: CliConfigReadFile): string | null {
   const text = file.content
   const filePath = (file.path ?? '').toLowerCase()
   const trimmed = text.trimStart()
+  const specLanguage = resolveTargetLanguage(file.target)
 
   if (AUTH_FILE_TARGET_RE.test(file.target) && !isJsonLike(filePath, trimmed)) {
     return REDACTED_VALUE
   }
 
-  if (isJsonLike(filePath, trimmed)) {
+  if (specLanguage === 'dotenv' || filePath.endsWith('.env')) return redactEnvText(text)
+  if (specLanguage === 'json' || (!specLanguage && isJsonLike(filePath, trimmed))) {
     if (hasDuplicateJsonKeys(text)) return REDACTED_UNPARSEABLE
     try {
       const stripped = stripJsoncComments(text)
       const parsed = JSON.parse(stripped)
       if (hasDuplicateKeysInObject(parsed)) return REDACTED_UNPARSEABLE
-      const redacted = redactObject(parsed)
-      // Structural serialization only: never re-attach raw comments.
-      return JSON.stringify(redacted, null, 2)
+      return JSON.stringify(redactObject(parsed), null, 2)
     } catch {
       return REDACTED_UNPARSEABLE
     }
   }
-  if (filePath.endsWith('.toml')) return redactTomlText(text)
-  if (filePath.endsWith('.yaml') || filePath.endsWith('.yml')) return redactYamlText(text)
-  if (filePath.endsWith('.env')) return redactEnvText(text)
+  if (specLanguage === 'toml' || (!specLanguage && filePath.endsWith('.toml'))) return redactTomlText(text)
+  if (specLanguage === 'yaml' || (!specLanguage && (filePath.endsWith('.yaml') || filePath.endsWith('.yml')))) {
+    return redactYamlText(text)
+  }
   if (AUTH_FILE_TARGET_RE.test(file.target)) return REDACTED_VALUE
-  // Fail closed on unknown/unstructured formats so arbitrary secrets cannot pass through unparsed.
-  return hasSecretValue(text) ? REDACTED_UNPARSEABLE : REDACTED_UNPARSEABLE
+  return REDACTED_UNPARSEABLE
 }
 
 /**
  * Structural, fail-closed redaction for `code_cli.read_config`.
- * Uses strict parsers and canonical re-serialization across JSON/JSONC (objects and root arrays),
- * YAML (incl. block scalars), TOML (incl. multiline strings) and dotenv (incl. multiline values),
- * stripping all comments and normalizing invisible Unicode characters in key names.
+ * Selects parser strictly from `CLI_CONFIG_FILE_SPECS[target].language` with
+ * canonical re-serialization across JSON/JSONC, YAML, TOML and dotenv, stripping
+ * all comments and failing closed on any non-ASCII/invisible/homoglyph/surrogate key.
  */
 export function redactCliConfigFilesForRenderer(files: readonly CliConfigReadFile[]): CliConfigReadFile[] {
   return files.map((file) => ({
@@ -542,9 +578,9 @@ function detectSecretInObject(value: unknown, pathLabel: string): string | undef
   if (!value || typeof value !== 'object') return undefined
   for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
     if (isSecretKey(key) && entry !== null && entry !== undefined && entry !== '' && entry !== REDACTED_VALUE) {
-      return `Credential field "${stripInvisibleUnicode(key)}" cannot be persisted via IPC write (${pathLabel})`
+      return `Credential field "${stripUnsafeCharsForMessage(key)}" cannot be persisted via IPC write (${pathLabel})`
     }
-    const nested = detectSecretInObject(entry, `${pathLabel}.${stripInvisibleUnicode(key)}`)
+    const nested = detectSecretInObject(entry, `${pathLabel}.${stripUnsafeCharsForMessage(key)}`)
     if (nested) return nested
   }
   return undefined
@@ -552,39 +588,51 @@ function detectSecretInObject(value: unknown, pathLabel: string): string | undef
 
 /**
  * Structural, fail-closed guard for `code_cli.write_config`.
- * Validates JSON/JSONC (objects and root arrays), YAML, TOML and dotenv with strict parsers,
- * rejects duplicate/invisible-Unicode-spoofed keys, comments, raw credentials, Vault/broker
- * tokens, opaque re-hydration placeholders, malformed payloads and direct auth-file writes.
+ * Enforces direct auth-target rejection BEFORE format dispatch, selects the parser
+ * strictly by `CLI_CONFIG_FILE_SPECS[target].language` (never falling back from YAML
+ * to TOML or vice versa), rejects comments in JSONC/YAML/TOML/dotenv, and blocks
+ * non-ASCII/invisible/homoglyph/surrogate/separated/pluralized credential keys.
  */
 export function assertNoSecretsForCliConfigWrite(files: readonly CliConfigWriteEntry[]): void {
   for (const file of files) {
     if (file.delete || file.content == null) continue
     const text = file.content
+
+    // R01-N7: enforce direct auth-target prohibition BEFORE any format dispatch.
+    if (AUTH_FILE_TARGET_RE.test(file.target)) {
+      throw new Error(`Refused write_config for "${file.target}": direct auth file writes are forbidden`)
+    }
     if (hasSecretValue(text)) {
       throw new Error(`Refused write_config for "${file.target}": secret or token material is forbidden`)
     }
     if (text.includes('__CHERRY_') || text.includes(REDACTED_VALUE)) {
       throw new Error(`Refused write_config for "${file.target}": redacted placeholders cannot be written back`)
     }
+
+    const specLanguage = resolveTargetLanguage(file.target)
     const targetLower = file.target.toLowerCase()
     const trimmed = text.trimStart()
-    const looksJson =
-      targetLower.endsWith('json') ||
-      targetLower.endsWith('jsonc') ||
-      targetLower.endsWith('config') ||
-      trimmed.startsWith('{') ||
-      trimmed.startsWith('[') ||
-      trimmed.startsWith('//') ||
-      trimmed.startsWith('/*')
+    const language: CliConfigLanguage | undefined =
+      specLanguage ??
+      (targetLower.endsWith('.toml')
+        ? 'toml'
+        : targetLower.endsWith('.yaml') || targetLower.endsWith('.yml')
+          ? 'yaml'
+          : targetLower.endsWith('.env') || targetLower.endsWith('-env')
+            ? 'dotenv'
+            : trimmed.startsWith('{') ||
+                trimmed.startsWith('[') ||
+                trimmed.startsWith('//') ||
+                trimmed.startsWith('/*') ||
+                targetLower.endsWith('json') ||
+                targetLower.endsWith('jsonc')
+              ? 'json'
+              : undefined)
 
-    if (
-      trimmed.startsWith('{') ||
-      trimmed.startsWith('[') ||
-      trimmed.startsWith('//') ||
-      trimmed.startsWith('/*') ||
-      targetLower.endsWith('json') ||
-      targetLower.endsWith('jsonc')
-    ) {
+    if (language === 'json') {
+      if (hasJsoncComment(text)) {
+        throw new Error(`Refused write_config for "${file.target}": comments are forbidden in JSON config writes`)
+      }
       if (hasDuplicateJsonKeys(text)) {
         throw new Error(`Refused write_config for "${file.target}": duplicate JSON keys are forbidden`)
       }
@@ -602,54 +650,27 @@ export function assertNoSecretsForCliConfigWrite(files: readonly CliConfigWriteE
       continue
     }
 
-    if (AUTH_FILE_TARGET_RE.test(file.target)) {
-      throw new Error(`Refused write_config for "${file.target}": direct auth file writes are forbidden`)
-    }
-
-    if (targetLower.endsWith('.toml') || targetLower.endsWith('-config')) {
+    if (language === 'toml') {
       if (hasUnquotedHashComment(text)) {
-        throw new Error(`Refused write_config for "${file.target}": comments are forbidden in structured config writes`)
+        throw new Error(`Refused write_config for "${file.target}": comments are forbidden in TOML config writes`)
       }
-      // Try TOML first, then YAML (for targets ending with `-config` such as hermes-config / goose-config).
       let parsed: unknown
-      let parsedOk = false
-      if (targetLower.endsWith('.toml')) {
-        try {
-          parsed = parseToml(text)
-          parsedOk = true
-        } catch {
-          throw new Error(`Refused write_config for "${file.target}": invalid TOML payload`)
-        }
-      } else {
-        try {
-          const doc = parseYamlDocument(text, { strict: true, uniqueKeys: true })
-          if (doc.errors.length === 0) {
-            parsed = doc.toJS({ maxAliasCount: 50 })
-            parsedOk = true
-          }
-        } catch {
-          // Fall through to TOML attempt
-        }
-        if (!parsedOk) {
-          try {
-            parsed = parseToml(text)
-            parsedOk = true
-          } catch {
-            throw new Error(`Refused write_config for "${file.target}": invalid or unsupported config payload`)
-          }
-        }
+      try {
+        parsed = parseToml(text)
+      } catch {
+        throw new Error(`Refused write_config for "${file.target}": invalid TOML payload`)
       }
       if (hasDuplicateKeysInObject(parsed)) {
-        throw new Error(`Refused write_config for "${file.target}": duplicate config keys are forbidden`)
+        throw new Error(`Refused write_config for "${file.target}": duplicate TOML keys are forbidden`)
       }
       const err = detectSecretInObject(parsed, file.target)
       if (err) throw new Error(err)
       continue
     }
 
-    if (targetLower.endsWith('.yaml') || targetLower.endsWith('.yml')) {
+    if (language === 'yaml') {
       if (hasUnquotedHashComment(text)) {
-        throw new Error(`Refused write_config for "${file.target}": comments are forbidden in structured config writes`)
+        throw new Error(`Refused write_config for "${file.target}": comments are forbidden in YAML config writes`)
       }
       let parsed: unknown
       try {
@@ -667,7 +688,7 @@ export function assertNoSecretsForCliConfigWrite(files: readonly CliConfigWriteE
       continue
     }
 
-    if (targetLower.endsWith('.env') || targetLower.endsWith('-env')) {
+    if (language === 'dotenv') {
       if (hasUnquotedHashComment(text)) {
         throw new Error(`Refused write_config for "${file.target}": comments are forbidden in dotenv config writes`)
       }
@@ -680,7 +701,7 @@ export function assertNoSecretsForCliConfigWrite(files: readonly CliConfigWriteE
       for (const entry of entries) {
         if (isSecretKey(entry.key) && entry.value !== '') {
           throw new Error(
-            `Refused write_config for "${file.target}": credential field "${stripInvisibleUnicode(entry.key)}" is forbidden`
+            `Refused write_config for "${file.target}": credential field "${stripUnsafeCharsForMessage(entry.key)}" is forbidden`
           )
         }
         if (hasSecretValue(entry.value)) {
@@ -690,9 +711,6 @@ export function assertNoSecretsForCliConfigWrite(files: readonly CliConfigWriteE
       continue
     }
 
-    if (looksJson) {
-      throw new Error(`Refused write_config for "${file.target}": invalid or unsupported config payload`)
-    }
     throw new Error(`Refused write_config for "${file.target}": unsupported config format`)
   }
 }

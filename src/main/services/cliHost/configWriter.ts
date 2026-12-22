@@ -1,4 +1,3 @@
-import { readlink } from 'node:fs/promises'
 import path from 'node:path'
 
 import { application } from '@application'
@@ -6,11 +5,13 @@ import { gooseConfigDirectory } from '@cherrystudio/agent-runtime-goose-acp'
 import { loggerService } from '@logger'
 import { getHermesHome, resolveHermesHome } from '@main/services/localRuntime'
 import { mergeEnvironment } from '@main/utils/env'
-import { atomicWriteFile, ensureDir, read, realpath, remove } from '@main/utils/file'
+import { atomicWriteFile, ensureDir, read, remove } from '@main/utils/file'
 import { getRawShellEnv } from '@main/utils/shellEnv'
 import type { CliConfigTarget, CliConfigWriteFile, FileConfiguredCli } from '@shared/cliConfig'
 import { CLI_CONFIG_FILE_SPECS, getCliConfigTargets } from '@shared/cliConfig'
 import { type AbsoluteFilePath, AbsoluteFilePathSchema } from '@shared/types/file'
+
+import { assertNoReparseInPathChain } from './safePathBoundary'
 
 const logger = loggerService.withContext('CodeCliConfigWriter')
 
@@ -225,18 +226,13 @@ export async function readCliConfigFiles(
 }
 
 async function resolveWritePath(filename: AbsoluteFilePath): Promise<AbsoluteFilePath> {
-  try {
-    return await realpath(filename)
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
-    try {
-      const target = await readlink(filename)
-      return resolveWritePath(AbsoluteFilePathSchema.parse(path.resolve(path.dirname(filename), target)))
-    } catch (linkError) {
-      if ((linkError as NodeJS.ErrnoException).code !== 'ENOENT') throw linkError
-      return filename
-    }
+  // B-08-N4: reject symlinks, directory junctions and reparse escapes anywhere in the path chain
+  // instead of resolving through readlink/realpath and mutating files outside the config boundary.
+  const check = assertNoReparseInPathChain(filename, { requireFile: false })
+  if (!check.ok) {
+    throw new Error(`Unsafe config write path blocked (${check.reason})`)
   }
+  return filename
 }
 
 /**

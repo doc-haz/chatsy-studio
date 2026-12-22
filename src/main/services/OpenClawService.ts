@@ -15,7 +15,7 @@ import { BaseService, DependsOn, Injectable, Phase, ServicePhase } from '@main/c
 import { isWin } from '@main/core/platform'
 import { CLI_BROKER_TOKEN_PREFIX } from '@main/features/apiGateway/cliLeaseRegistry'
 import { t } from '@main/i18n'
-import { assertCliCredentialMigrationNotInProgress } from '@main/services/cliHost'
+import { ensureLegacyCredentialMigrationComplete } from '@main/services/cliHost'
 import { atomicWriteFile, remove, removeDir } from '@main/utils/file'
 import {
   createOutputTail,
@@ -1079,6 +1079,8 @@ export class OpenClawService extends BaseService {
     signal.throwIfAborted()
     return this.gatewayLifecycleMutex.runExclusive(async () => {
       signal.throwIfAborted()
+      // R04-N4: authorization/migration barrier MUST precede syncSelectedConfig and startGateway.
+      await ensureLegacyCredentialMigrationComplete()
       if (this.gatewayLeases.size === 0 && !this.gatewayProcess?.retained) {
         const state = application.get('PreferenceService').get('feature.code_cli.configs')?.[CodeCli.OPENCLAW]
         const modelId = state?.current ? state.providers[state.current]?.modelId : undefined
@@ -1131,6 +1133,9 @@ export class OpenClawService extends BaseService {
     if (port !== undefined) this.gatewayPort = port
 
     try {
+      // R04-N4: mandatory migration barrier BEFORE resolveOpenClawRuntime() and ensureFormalConfigValid()
+      // so no preflight command or config write can touch legacy files during pending/failed migration.
+      await ensureLegacyCredentialMigrationComplete()
       const running = this.getLiveOwnedGateway()
       const runningSelection = running?.launch?.selection ?? null
       // Opening WebUI can retain a healthy gateway without rerunning launch preflight.
@@ -1174,12 +1179,6 @@ export class OpenClawService extends BaseService {
       }
 
       this.setGatewayStatus('starting')
-
-      const codeCliService = application.getExisting?.('CodeCliService')
-      if (codeCliService && typeof codeCliService.ensureLegacyCredentialsRetired === 'function') {
-        await codeCliService.ensureLegacyCredentialsRetired()
-      }
-      assertCliCredentialMigrationNotInProgress()
 
       const launch = selection ? await this.prepareGatewayLaunch(runtime, selection) : undefined
       await this.startAndWaitForGateway(runtime.path, runtime.env, launch)

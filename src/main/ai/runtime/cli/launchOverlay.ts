@@ -1,8 +1,10 @@
+import crypto from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
 import { loggerService } from '@logger'
 import { isWin } from '@main/core/platform'
+import { assertNoReparseInPathChain } from '@main/services/cliHost'
 
 const logger = loggerService.withContext('LaunchOverlay')
 
@@ -97,6 +99,12 @@ export async function buildLaunchOverlay(
   const generated = files.map((file) => path.normalize(file.relativePath))
   if (generated.some((file) => path.isAbsolute(file) || file.startsWith('..')))
     throw new Error('Overlay files must stay inside the overlay home')
+  if (realHome) {
+    const homeCheck = assertNoReparseInPathChain(realHome, { requireFile: false })
+    if (!homeCheck.ok && !homeCheck.missing) {
+      throw new Error(`Unsafe overlay realHome blocked (${homeCheck.reason})`)
+    }
+  }
   const levels = splitDirectories(files)
   const reserved = new Set([...levels, ...generated])
   const manifest: Manifest = { version: 1, realHome, ready: false, generated, levels: {} }
@@ -112,15 +120,22 @@ export async function buildLaunchOverlay(
     for (const name of names) {
       if (reserved.has(path.join(level, name))) continue
       const target = path.join(realDir, name)
+      const targetCheck = assertNoReparseInPathChain(target, { requireFile: false, authorizedRoot: realHome })
+      if (!targetCheck.ok && !targetCheck.missing) {
+        logger.warn('Skipped sharing overlay entry that failed trust boundary check', {
+          reason: targetCheck.reason
+        })
+        continue
+      }
       const stat = await fs.lstat(target)
       const directory = (await fs.stat(target).catch(() => stat)).isDirectory()
       manifest.levels[level][name] = { method: 'symlink', mtimeMs: stat.mtimeMs, size: stat.size }
       pending.push({ target, link: path.join(home, level, name), directory, level, name })
     }
   }
-  await fs.mkdir(dir, { recursive: true })
+  await fs.mkdir(dir, { recursive: true, mode: 0o700 })
   await writeManifest(dir, manifest)
-  for (const level of levels) await fs.mkdir(path.join(home, level), { recursive: true })
+  for (const level of levels) await fs.mkdir(path.join(home, level), { recursive: true, mode: 0o700 })
   for (const { relativePath, content } of files)
     await fs.writeFile(path.join(home, relativePath), content, { mode: 0o600 })
   for (const entry of pending) {
@@ -160,10 +175,25 @@ async function moveInto(source: string, destination: string) {
   }
 }
 
-async function writeBack(overlay: string, real: string) {
-  const temporary = `${real}.cherry-${process.pid}-${Date.now()}`
-  await fs.copyFile(overlay, temporary)
-  await fs.rename(temporary, real)
+async function writeBack(overlay: string, real: string, realHome: string) {
+  const realCheck = assertNoReparseInPathChain(real, { requireFile: false, authorizedRoot: realHome })
+  if (!realCheck.ok) {
+    throw new Error(`Unsafe overlay write-back path blocked (${realCheck.reason})`)
+  }
+  const temporary = `${real}.chatsy-${crypto.randomBytes(8).toString('hex')}.tmp`
+  const data = await fs.readFile(overlay)
+  await fs.writeFile(temporary, data, { flag: 'wx', mode: 0o600 })
+  try {
+    const recheck = assertNoReparseInPathChain(real, { requireFile: false, authorizedRoot: realHome })
+    const tmpCheck = assertNoReparseInPathChain(temporary, { requireFile: true, authorizedRoot: realHome })
+    if (!recheck.ok || !tmpCheck.ok) {
+      throw new Error('Unsafe path detected immediately before overlay write-back rename')
+    }
+    await fs.rename(temporary, real)
+  } catch (error) {
+    await fs.unlink(temporary).catch(() => undefined)
+    throw error
+  }
 }
 
 /** Unlinks every link before deleting, so removal never descends into the user's real home. */
@@ -180,6 +210,13 @@ async function removeTree(target: string) {
 
 async function reconcileLevel(manifest: Manifest, home: string, level: string, generated: Set<string>) {
   const realHome = manifest.realHome!
+  const homeCheck = assertNoReparseInPathChain(realHome, { requireFile: false })
+  if (!homeCheck.ok) {
+    logger.warn('Skipped overlay reconciliation because realHome failed trust boundary check', {
+      reason: homeCheck.reason
+    })
+    return
+  }
   const shared = manifest.levels[level] ?? {}
   const overlayDir = path.join(home, level)
   const names: string[] = await fs.readdir(overlayDir).catch((error: unknown) => {
@@ -194,19 +231,28 @@ async function reconcileLevel(manifest: Manifest, home: string, level: string, g
     const entry = shared[name]
     if (!entry) {
       // Created by the CLI during the launch: it belongs to the user's home.
+      const realCheck = assertNoReparseInPathChain(real, { requireFile: false, authorizedRoot: realHome })
+      if (!realCheck.ok) {
+        logger.warn('Skipped moving launch-created entry because target failed trust boundary check', {
+          reason: realCheck.reason
+        })
+        continue
+      }
       if (await lstatOrUndefined(real)) logger.warn('Kept the existing home entry over a launch-created one', { real })
       else await moveInto(overlay, real)
       continue
     }
     if (await stillShared(overlay, real, entry)) continue
     const stat = await fs.lstat(overlay)
-    if (stat.isFile() && (await realUnchanged(real, entry))) await writeBack(overlay, real)
+    if (stat.isFile() && (await realUnchanged(real, entry))) await writeBack(overlay, real, realHome)
     else logger.warn('Discarded a launch edit because the home entry changed meanwhile', { real })
   }
   // A file the CLI deleted is deleted from the home too; a removed directory link never deletes the directory.
   for (const [name, entry] of Object.entries(shared)) {
     if (names.includes(name)) continue
     const real = path.join(realHome, level, name)
+    const realCheck = assertNoReparseInPathChain(real, { requireFile: true, authorizedRoot: realHome })
+    if (!realCheck.ok) continue
     if ((await realUnchanged(real, entry)) && (await fs.lstat(real)).isFile()) await fs.unlink(real)
   }
 }

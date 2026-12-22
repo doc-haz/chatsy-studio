@@ -6,7 +6,11 @@ import { CodeCli } from '@shared/types/codeCli'
 import { defineRoute } from '../define'
 import { operationResultSchema } from './common'
 
-/** CLI launch and raw configuration RPCs; OpenClaw's provider/model synchronization stays in its own service. */
+const DIRECT_AUTH_TARGET_RE = /(?:^|[-_])(?:auth|credentials|secrets?)(?:$|[-_])/i
+const WRITABLE_CONFIG_TARGET_IDS = CLI_CONFIG_TARGET_IDS.filter((target) => !DIRECT_AUTH_TARGET_RE.test(target)) as [
+  (typeof CLI_CONFIG_TARGET_IDS)[number],
+  ...(typeof CLI_CONFIG_TARGET_IDS)[number][]
+]
 const terminalConfigSchema = z.object({
   id: z.string(),
   name: z.string()
@@ -82,7 +86,7 @@ export const codeCliRequestSchemas = {
         .array(
           z.union([
             z.object({
-              target: z.enum(CLI_CONFIG_TARGET_IDS),
+              target: z.enum(WRITABLE_CONFIG_TARGET_IDS),
               content: z.string().max(1024 * 1024)
             }),
             z.object({
