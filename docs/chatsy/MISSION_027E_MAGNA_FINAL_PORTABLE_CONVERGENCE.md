@@ -89,7 +89,36 @@ Los cuatro puntos solicitados por COMMAND (**PORTABLE-01**, **PORTABLE-02**, **H
 
 ---
 
-## 5. EVIDENCIA Y PRUEBAS
+## 5. VALIDACIÓN FÍSICA REAL EN `I:\` (`CHATSY_DRIVE`)
+
+- **Unidad física identificada:** **`I:\` (`CHATSY_DRIVE`)** — Disk 5 **`Realtek RTL9210 NVME`** (`BusType: USB`, 476.94 GB, NTFS, 411.3 GB libres).
+- **Estructura preservada intacta:** `00_CHATSY_STUDIO`, `01_WINDOWS`, `02_RECOVERY`, `03_BACKUP`, `04_PARTITIONS`, `05_DIAGNOSTICS`, `06_DRIVERS`, `07_AIR_MEDIC`, `08_DOCUMENTS` (ningún archivo existente fue modificado ni eliminado; sin formateo ni cambios de particiones).
+- **Carpeta independiente de pruebas:** `I:\_MAGNA_M027E_PORTABLE_TEST` (eliminada al finalizar; `USB_TEST_DIR_REMOVED=True`).
+- **Privilegios:** `RUNNING_AS_ADMIN=False` (usuario estándar, sin permisos administrativos ni instalaciones globales).
+- **Ejecución e instalación directa desde `I:\` (`app-a`):**
+  - Artefacto probado: `CHATSY-STUDIO-0.4.1-win-x64-portable.zip` (`960e0e766ff7ae238b784f32f8b701652819fc81449fc8a84f9e6f845b8fd58d`).
+  - Clic en **`Instalar en portable`** (con `C:\Users\doc_haz\.local\bin\vibe-acp.exe` presente e intacto): ejecutó `I:\_MAGNA_M027E_PORTABLE_TEST\app-a\resources\app.asar.unpacked\resources\binaries\win32-x64\uv.exe`.
+  - **`Mistral Vibe v3.2.8`** pasó inmediatamente a **`Portable`**:  
+    `I:\_MAGNA_M027E_PORTABLE_TEST\app-a\chatsy-data\profile\Toolchain\mise\portable-tools\uv\bin\vibe-acp.exe` (`EXIT=0`, `vibe-acp 3.2.8`).
+  - **`Python`** detectado como **`Portable · v3.13.18`**:  
+    `I:\_MAGNA_M027E_PORTABLE_TEST\app-a\chatsy-data\profile\Toolchain\mise\portable-tools\uv\python\cpython-3.13.18-windows-x86_64-none\python.exe` (`EXIT=0`, `Python 3.13.18`), sin botón duplicado de instalación.
+  - **`uv / uvx`** detectado como **`Portable · v0.13.6`** (`I:\...\resources\binaries\win32-x64\uv.exe`).
+  - **`Node.js / npm / npx`** identificado honestamente como **`Externo`** (`C:\Program Files\nodejs\node.exe`) con botón **`Instalar localmente`**.
+  - `pyvenv.cfg` en `app-a`: `home = I:\_MAGNA_M027E_PORTABLE_TEST\app-a\chatsy-data\profile\Toolchain\mise\portable-tools\uv\python\cpython-3.13.18-windows-x86_64-none`, `include-system-site-packages = false`.
+- **Traslado dentro de `I:\` (`app-a → relocated\app-b`, `OLD_APP_A_EXISTS=False`):**
+  - Al relanzar desde `I:\_MAGNA_M027E_PORTABLE_TEST\relocated\app-b`, `PortableUv` reparó offline automáticamente en **14 s** (`02:10:28 → 02:10:42`): `Repairing relocated portable uv tool using local cache` → `Repaired relocated portable uv tool`.
+  - UI mostró **`Mistral Vibe v3.2.8 · Portable`** apuntando a `I:\_MAGNA_M027E_PORTABLE_TEST\relocated\app-b\chatsy-data\profi…\vibe-acp.exe`.
+  - `pyvenv.cfg` en `relocated\app-b`: `home = I:\_MAGNA_M027E_PORTABLE_TEST\relocated\app-b\chatsy-data\profile\Toolchain\mise\portable-tools\uv\python\cpython-3.13.18-windows-x86_64-none`.
+  - `vibe-acp.exe --version` en `relocated\app-b` (`PATH` restringido `C:\Windows\System32;C:\Windows`, `VIBE_HOME` sintético): **`EXIT=0` → `vibe-acp 3.2.8`**.
+  - `python.exe --version` en `relocated\app-b`: **`EXIT=0` → `Python 3.13.18`**.
+- **Global intacto:** `C:\Users\doc_haz\.local\bin\vibe-acp.exe` SHA-256 = `3d2773ad79bb9edb084b1e887ed5e91f232965856d6e843b9bc703da40276d22` (sin cambios).
+- **Evidencia física añadida en `docs/chatsy/evidence/mission-027e/`:**
+  - `phys-01-before-install.png`, `phys-02-after-install.png`, `phys-03-tools-on-drive-I.png`, `phys-04-moved-app-b.png`
+  - `phys-install.json`, `phys-moved.json`, `phys-pyvenv-app-a.txt`, `phys-pyvenv-app-b.txt`, `phys-vibe-app-a.txt`, `phys-vibe-app-b.txt`, `phys-app-log-highlights.txt`
+
+---
+
+## 6. EVIDENCIA Y PRUEBAS
 
 ### Evidencia en `docs/chatsy/evidence/mission-027e/`
 
@@ -116,10 +145,10 @@ Los cuatro puntos solicitados por COMMAND (**PORTABLE-01**, **PORTABLE-02**, **H
 
 ---
 
-## 6. LIMITACIONES REALES Y PRESERVACIÓN
+## 7. LIMITACIONES REALES Y PRESERVACIÓN
 
-- **Firma Authenticode:** binario sin firma (`NotSigned`); la primera ejecución de un `.exe` recién extraído en Windows puede demorar ~60 s por inspección en tiempo real del antivirus (Norton no fue modificado).
-- **Badge `Cargando...` transitorio en capturas `04` y `07`:** Playwright tomó la captura inmediatamente después de aparecer la ruta portable, mientras el badge de conexión estaba en su breve verificación inicial (`Cargando...`); la ruta efectiva mostrada en ambas capturas y el `EXIT=0` de `vibe-acp.exe --version` confirman el funcionamiento.
-- **No se probó:** VM Windows limpia, USB físico ni PC hospitalaria real (sí se probó **traslado real entre dos unidades distintas `C:\ → D:\`** borrando el origen en `C:\`).
+- **Firma Authenticode:** binario sin firma (`NotSigned`); la primera ejecución de un `.exe` recién extraído en Windows puede demorar por inspección en tiempo real del antivirus (Norton no fue modificado).
+- **Badge `Cargando...` transitorio en capturas `04` y `07` (prueba `C:\ → D:\`):** Playwright tomó la captura inmediatamente tras aparecer la ruta portable, mientras el badge de conexión estaba en su verificación inicial; en la prueba física en `I:\` (`phys-02-after-install.png`, `phys-04-moved-app-b.png`) se observa el badge **`Portable`** definitivo.
+- **No se probó:** VM Windows completamente limpia (sin runtimes globales) ni PC hospitalaria real. **Sí se probaron físicamente:** traslado real entre dos unidades (`C:\ → D:\`) y ejecución, instalación, traslado y reparación offline directamente sobre el NVMe USB físico **`I:\` (`CHATSY_DRIVE`)** sin permisos administrativos.
 - **3 fallos ambientales `EPERM: symlink` en `LocalAgentInstallService.test.ts`:** preexistentes en Windows sin elevación (documentados desde 027-B).
-- **Preservación confirmada:** `C:\Azuara\CHATSY Studio Portable`, Q17 (`6cbc1b04...`), `chatsy-development` (`b5393e94...`), ZIPs históricos (`0.2.0`..`0.4.0`, `rejected-027b`, `validated-027c`), `HKCU\Environment\Path`, `C:\Users\doc_haz\.local\bin\vibe-acp.exe` y Norton intactos. Sin push ni publicación.
+- **Preservación confirmada:** `C:\Azuara\CHATSY Studio Portable`, Q17 (`6cbc1b04...`), `chatsy-development` (`b5393e94...`), ZIPs históricos (`0.2.0`..`0.4.0`, `rejected-027b`, `validated-027c`), `HKCU\Environment\Path`, `C:\Users\doc_haz\.local\bin\vibe-acp.exe`, `I:\` (`00_CHATSY_STUDIO`..`08_DOCUMENTS`) y Norton intactos. Sin push ni publicación.

@@ -1,0 +1,3 @@
+PATH=I:\_MAGNA_M027E_PORTABLE_TEST\app-a\chatsy-data\profile\Toolchain\mise\portable-tools\uv\bin\vibe-acp.exe
+EXIT=0
+vibe-acp 3.2.8

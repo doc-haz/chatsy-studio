@@ -1,0 +1,25 @@
+{
+  "mode": "install",
+  "before": {
+    "pathText": null,
+    "hasPortable": false,
+    "hasExternal": false,
+    "hasInstallPortableBtn": true,
+    "version": "v3.2.8"
+  },
+  "installedOk": true,
+  "after": {
+    "pathText": "I:\\_MAGNA_M027E_PORTABLE_TEST\\app-a\\chatsy-data\\profile\\Toolchain\\mise\\portable-tools\\uv\\bin\\vibe-acp.exe",
+    "hasPortable": false,
+    "hasExternal": false,
+    "hasInstallPortableBtn": false,
+    "version": "v3.2.8"
+  },
+  "tools": {
+    "present": true,
+    "text": "Herramientas portátiles Instalación portátil sin modificar el sistema anfitrión. chatsy-data\\profile\\Toolchain\\mise\\portable-tools\\ uv / uvx Portable · v0.13.6 I:\\_MAGNA_M027E_PORTABLE_TEST\\app-a\\resources\\app.asar.unpacked\\resources\\binaries\\win32-x64\\uv.exe Python Portable · v3.13.18 I:\\_MAGNA_M027E_PORTABLE_TEST\\app-a\\chatsy-data\\profile\\Toolchain\\mise\\portable-tools\\uv\\python\\cpython-3.13.18-windows-x86_64-none\\python.exe Node.js / npm / npx Externo C:\\Program Files\\nodejs\\node.exe Instalar localmente",
+    "installButtons": [
+      "Instalar localmente"
+    ]
+  }
+}
