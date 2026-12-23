@@ -248,6 +248,27 @@ artifactBuildCompleted: scripts/packaging/artifact-build-completed.js
 releaseInfo:
   releaseNotes: |
     <!--LANG:en-->
+    CHATSY STUDIO 0.4.3 - Upstream Cherry Studio v2.2.11 selective integration
+
+    - Upstream v2.2.11: selectively adopted applicable changes from Cherry Studio's v2.2.10 -> v2.2.11 range (portable/runtime hardening, context and compaction alignment, terminal cleanup, MCP/session recovery, download timeout recovery, plugin/skill safety, model catalog and reasoning metadata, Markdown hardening and favorite model ordering) while preserving CHATSY identity and features.
+    - Portable/runtime: NUL-byte environment sanitization for Windows subprocess, terminal and MCP launches; terminal scope cleanup recovery; Linux node-pty packaging; packaged bundle keepNames; long Pi Durable Bash promotion after foreground wait.
+    - Stability: expired remote HTTP MCP session reinitialization, MCP task wakeup deduplication, stalled local model mirror timeout fallback, internal meta entries hidden from visible history, Claude Code control recovery, local ZIP skill classification, plugin/skill toggle and schema hardening, redaction and web-search key fixes.
+    - Providers/UX: Claude Opus 5.6 and Sonnet 5.6 plus Kimi K3.2 Flash metadata, Gemini thinking level normalization, adaptive thinking budget guard, provider error/schema fixes, favorite model reordering, Markdown hardening and localized tool labels.
+    - Preserved: ALWAYS PORTABLE layout, CHATSY Work below Chat, CHATSY Support/Doctor, Pi Durable, Profile Manager, Credential Vault, TASTE ENGINE (8 flags explicit opt-in, encrypted portable store, single <user_taste> injection), OpenDesign, OpenRouter, optional CHATSY HOME provider, local Skills/MCP/Python Pyodide, Session Cleanup, branding and 19-locale es-MX/es-ES parity. CherryIN, Cherry Cloud and proprietary services remain excluded; full #28717 migration 0065 deferred pending profile compatibility validation.
+    - Upgrade: close 0.4.2, verify SHA-256/SHA-512, extract into a new folder and preserve chatsy-data/. Artifacts remain unsigned (Authenticode NotSigned); no push or public release.
+
+    <!--LANG:zh-CN-->
+    CHATSY STUDIO 0.4.3 - 选择性集成 Cherry Studio v2.2.11
+
+    - 上游 v2.2.11：从 Cherry Studio v2.2.10 -> v2.2.11 的提交中按功能选择性采纳适用变更（便携/运行时加固、上下文与压缩预算统一、终端清理、MCP/会话恢复、下载超时恢复、插件/技能安全、模型目录与推理参数、Markdown 加固与收藏模型排序），同时保留 CHATSY 身份与功能。
+    - 便携/运行时：Windows 子进程、终端与 MCP 启动环境 NUL 字节清理；终端作用域清理恢复；Linux node-pty 打包；打包产物 keepNames；Pi Durable 长时 Bash 前台等待后转为后台。
+    - 稳定性：远程 HTTP MCP 过期会话重建、MCP 任务唤醒去重、本地模型镜像卡住超时回退、内部元条目从可见历史隐藏、Claude Code 控制恢复、本地 ZIP 技能分类、插件/技能开关与 schema 加固、脱敏与搜索密钥修复。
+    - 提供商/体验：Claude Opus 5.6 与 Sonnet 5.6、Kimi K3.2 Flash 元数据、Gemini 思考级别归一化、自适应思考 budget_tokens 防护、提供商错误/schema 修复、收藏模型排序、Markdown 加固与工具标签本地化。
+    - 保留：ALWAYS PORTABLE 布局、Chat 下方 CHATSY Work、CHATSY Support/Doctor、Pi Durable、Profile Manager、Credential Vault、TASTE ENGINE（8 个显式开关、加密便携存储、单次 <user_taste> 注入）、OpenDesign、OpenRouter、可选 CHATSY HOME、本地 Skills/MCP/Python Pyodide、Session Cleanup、品牌与 19 语言 es-MX/es-ES 一致性。CherryIN、Cherry Cloud 与专有服务继续排除；完整 #28717 迁移 0065 因配置文件兼容性待验证而延后。
+    - 升级：关闭 0.4.2，验证 SHA-256/SHA-512，解压到新目录并保留 chatsy-data/。制品仍未签名（Authenticode NotSigned）；无推送或公开发布。
+    <!--LANG:END-->
+
+    <!--LANG:en-->
     CHATSY STUDIO 0.4.2 - Taste Engine recovery and daily-use polish
 
     - Portable agent installation: managed Node.js/npm install inside chatsy-data even when a host Node exists; acp binary agents and wrappers stay inside the portable folder and are repaired after moving it; external script installers that cannot stay portable are refused with a clear message.

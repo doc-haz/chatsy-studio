@@ -1,16 +1,16 @@
-# CHATSY STUDIO — Identidad de producto (v0.4.2 (anterior: v0.4.1, v0.4.0, v0.3.1))
+# CHATSY STUDIO — Identidad de producto (v0.4.3 (anterior: v0.4.2, v0.4.1, v0.4.0, v0.3.1))
 
 ## Valores oficiales
 
 | Campo | Valor |
 |---|---|
 | Nombre visible | `CHATSY STUDIO` |
-| Versión de producto | `0.3.1` (campo `version` de `package.json`; `CHATSY_VERSION`) |
-| Versión upstream de referencia | `2.2.8` (`CHATSY_UPSTREAM_VERSION` en `src/shared/utils/constants.ts`) |
+| Versión de producto | `0.4.3` (campo `version` de `package.json`; `CHATSY_VERSION`) |
+| Versión upstream de referencia | `2.2.11` (`CHATSY_UPSTREAM_VERSION` en `src/shared/utils/constants.ts`) |
 | `appId` | `com.chatsy.studio` |
 | Identidad del paquete | `name: chatsy-studio`, `author: CHATSY STUDIO`, `license: AGPL-3.0-or-later`, `productName: CHATSY STUDIO` |
 | Producto / ejecutable Windows | `CHATSY STUDIO` (`CHATSY STUDIO.exe`) |
-| Distribución oficial Windows x64 | ZIP portable autocontenido `CHATSY-STUDIO-0.3.1-win-x64-portable.zip` (`win-unpacked` + `chatsy-portable.json`); sin instalador NSIS ni SFX |
+| Distribución oficial Windows x64 | ZIP portable autocontenido `CHATSY-STUDIO-0.4.3-win-x64-portable.zip` (`win-unpacked` + `chatsy-portable.json`); sin instalador NSIS ni SFX |
 | Ejecutable Linux | `chatsy-studio` (`chatsy-studio.desktop`) |
 | GUID NSIS histórico v0.1.x | `9d3c3f64-2b7e-5b41-8f8d-7a1e6c9b2f30` (solo trazabilidad histórica; v0.2.0, v0.2.1, v0.2.2, v0.2.3, v0.2.4, v0.3.0 y v0.3.1 no generan instalador NSIS) |
 | Protocolo principal | `chatsy://` (único registrado en el sistema operativo, instalador y `.desktop` Linux) |
