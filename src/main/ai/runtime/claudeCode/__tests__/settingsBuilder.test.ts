@@ -86,7 +86,15 @@ vi.mock('../sandboxSettings', async (importOriginal) => ({
 }))
 
 vi.mock('electron', () => ({
-  app: { getVersion: vi.fn(() => '1.0.0-test') }
+  app: {
+    getVersion: vi.fn(() => '1.0.0-test'),
+    getLocale: vi.fn(() => 'en-US'),
+    getPreferredSystemLanguages: vi.fn(() => ['en-US']),
+    getPath: vi.fn((key: string) => `/mock/${key}`),
+    setPath: vi.fn(),
+    setAppLogsPath: vi.fn(),
+    isPackaged: false
+  }
 }))
 
 vi.mock('@logger', () => ({

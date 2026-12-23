@@ -12,7 +12,11 @@ vi.mock('open', () => ({ default: openMock }))
 vi.mock('electron', () => ({
   app: {
     getLocale: () => 'en-US',
-    getPreferredSystemLanguages: () => ['en-US']
+    getPreferredSystemLanguages: () => ['en-US'],
+    getPath: (key: string) => `/mock/${key}`,
+    setPath: vi.fn(),
+    setAppLogsPath: vi.fn(),
+    isPackaged: false
   },
   net: { fetch: fetchMock },
   safeStorage: {

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import { t } from '@main/i18n'
 import { ENDPOINT_TYPE } from '@shared/data/types/model'
 
 import { createCustomParamsFetch, selectCustomBodyParameters } from '../customParamsFetch'
@@ -160,8 +161,7 @@ describe('createCustomParamsFetch', () => {
 describe('Anthropic adaptive thinking raw-body guard', () => {
   const diagnostic = {
     name: 'InvalidAdaptiveThinkingBudgetError',
-    message:
-      'Adaptive thinking does not accept budget_tokens. Remove thinking.budget_tokens, or use enabled thinking if the model supports it.'
+    message: t('error.adaptive_thinking_budget')
   }
   const conflict = { type: 'adaptive', budget_tokens: 2048 }
   const post = { method: 'POST', body: '{"messages":[]}' }
