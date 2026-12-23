@@ -1,0 +1,2 @@
+{"level":"info","message":"Repairing relocated portable uv tool using local cache","module":"PortableUv","process":"main","requirement":"mistral-vibe","timestamp":"2026-12-23 00:16:48","tool":"mistral-vibe"}
+{"level":"info","message":"Repaired relocated portable uv tool","module":"PortableUv","process":"main","timestamp":"2026-12-23 00:16:51","tool":"mistral-vibe"}

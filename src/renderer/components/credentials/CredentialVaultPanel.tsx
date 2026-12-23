@@ -36,6 +36,7 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
   const applyStatus = useCallback(
     (next: VaultStatus) => {
       setStatus(next)
+      emitVaultStatusChanged(next)
       onStatusChange?.(next)
     },
     [onStatusChange]
@@ -428,6 +429,12 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
   )
 }
 
+const VAULT_STATUS_EVENT = 'chatsy:credential-vault-status-changed'
+
+function emitVaultStatusChanged(status: VaultStatus) {
+  window.dispatchEvent(new CustomEvent<VaultStatus>(VAULT_STATUS_EVENT, { detail: status }))
+}
+
 export function CredentialVaultBanner() {
   const { t } = useTranslation()
   const [status, setStatus] = useState<VaultStatus | null>(null)
@@ -441,9 +448,18 @@ export function CredentialVaultBanner() {
         .then(setStatus)
         .catch(() => setStatus(null))
     }
+    const handleStatusEvent = (event: Event) => {
+      const detail = (event as CustomEvent<VaultStatus>).detail
+      if (detail) setStatus(detail)
+      else refresh()
+    }
     refresh()
+    window.addEventListener(VAULT_STATUS_EVENT, handleStatusEvent)
     const timer = window.setInterval(refresh, 15_000)
-    return () => window.clearInterval(timer)
+    return () => {
+      window.removeEventListener(VAULT_STATUS_EVENT, handleStatusEvent)
+      window.clearInterval(timer)
+    }
   }, [])
 
   if (!status || dismissed || status.status === 'unlocked') return null
@@ -455,14 +471,14 @@ export function CredentialVaultBanner() {
   return (
     <>
       <div
-        className="fixed top-12 right-4 z-40 flex max-w-sm flex-col gap-2 rounded-xl border border-border bg-background p-3 text-xs shadow-lg"
+        className="mx-(--shell-content-inset) mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-background/95 px-3 py-2 text-xs shadow-xs"
         data-testid="credential-vault-banner">
-        <div className="flex items-center gap-2 font-medium">
-          <Lock className="size-3.5" aria-hidden="true" />
-          {t('settings.credential_vault.title')}
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <Lock className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <span className="font-medium text-foreground">{t('settings.credential_vault.title')}</span>
+          <span className="min-w-0 truncate text-muted-foreground">{message}</span>
         </div>
-        <div className="text-muted-foreground">{message}</div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex shrink-0 items-center gap-1.5">
           <Button type="button" size="sm" className="h-7 text-xs" onClick={() => setOpen(true)}>
             {t('settings.credential_vault.open')}
           </Button>
@@ -487,7 +503,12 @@ export function CredentialVaultBanner() {
             <DialogTitle>{t('settings.credential_vault.title')}</DialogTitle>
             <DialogDescription>{t('settings.credential_vault.banner_description')}</DialogDescription>
           </DialogHeader>
-          <CredentialVaultPanel onStatusChange={setStatus} />
+          <CredentialVaultPanel
+            onStatusChange={(next) => {
+              setStatus(next)
+              emitVaultStatusChanged(next)
+            }}
+          />
         </DialogContent>
       </Dialog>
     </>

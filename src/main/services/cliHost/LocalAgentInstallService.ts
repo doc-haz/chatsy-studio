@@ -25,13 +25,20 @@ import {
   getBinarySearchDirs,
   getPortableNpmEnv,
   getPortableToolBinDirs,
+  getPortableUvDirs,
   getPortableUvEnv,
   mergeBinaryExecutionEnv,
   mergePathPrefixes
 } from '@main/utils/binaryEnv'
 import { isManagedBinaryPath } from '@main/utils/binaryResolver'
 import { findExecutableInEnv } from '@main/utils/commandResolver'
+import { isSameOrInside } from '@main/utils/file'
 import { CHINA_NPM_REGISTRY, CHINA_PIP_INDEXES, OFFICIAL_NPM_REGISTRY } from '@main/utils/packageRegistry'
+import {
+  findPortableUvOwnerTool,
+  recordPortableUvRoot,
+  repairPortableUvToolsIfRelocated
+} from '@main/utils/portableUv'
 import {
   createOutputTail,
   crossPlatformSpawn,
@@ -292,6 +299,17 @@ export class LocalAgentInstallService extends BaseService {
   }
 
   private async detect(target: InstallTarget, { systemOnly = false, includeIncompatible = false } = {}) {
+    if (isPortableDeployment()) {
+      const managedDirs = getBinarySearchDirs()
+      const uvCommand = await findExecutableInEnv('uv', { env: mergeBinaryExecutionEnv({}, managedDirs) }).catch(
+        () => undefined
+      )
+      if (uvCommand) {
+        await repairPortableUvToolsIfRelocated(uvCommand).catch((error) =>
+          logger.warn('Portable uv tool repair failed during detection', { error })
+        )
+      }
+    }
     const names = [target.executable, ...(target.aliases ?? [])]
     const snapshots = await application.get('BinaryManager').getToolSnapshots(names)
     const installed = includeIncompatible
@@ -433,6 +451,17 @@ export class LocalAgentInstallService extends BaseService {
     const detected = await this.detect(target)
     if (detected.source === 'none' || detected.path !== expectedPath) return undefined
     if (detected.source === 'mise') {
+      if (isPortableDeployment() && isSameOrInside(expectedPath, getPortableUvDirs().bin)) {
+        const owner = await findPortableUvOwnerTool(expectedPath)
+        const uvCommand = await findExecutableInEnv('uv', { env: mergeBinaryExecutionEnv({}, getBinarySearchDirs()) })
+        if (owner && uvCommand) {
+          const portableEnv = getPortableUvEnv(env)
+          return async () => {
+            await this.run(uvCommand, ['tool', 'uninstall', owner], portableEnv)
+          }
+        }
+        return undefined
+      }
       const names = [target.executable, ...(target.aliases ?? [])]
       const manager = application.get('BinaryManager')
       const snapshots = await manager.getToolSnapshots(names)
@@ -888,6 +917,9 @@ export class LocalAgentInstallService extends BaseService {
     for (const [index, installEnv] of environments.entries()) {
       try {
         await this.run(command, recipe.args, installEnv, installEnv === portableEnv ? 15 * 60_000 : 3 * 60_000)
+        if (recipe.manager === 'uv') {
+          await recordPortableUvRoot().catch(() => undefined)
+        }
         break
       } catch (error) {
         this.abort.signal.throwIfAborted()

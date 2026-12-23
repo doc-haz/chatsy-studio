@@ -709,7 +709,9 @@ export function LocalAgentDetails({
     ok: boolean
     modelRefreshFailed?: boolean
     installRetry?: { targetVersion?: string; systemOnly?: boolean }
+    missingRuntime?: { manager: 'uv' | 'npm'; targetVersion?: string; systemOnly?: boolean; detail?: string }
   }>({ ok: false })
+  const [installingRuntime, setInstallingRuntime] = useState(false)
   const clearResult = () => setResult(({ ok }) => ({ ok }))
   const showError = (message: string) => setResult({ ok: false, message })
   const [connection, setConnection] = useState<{ status: LocalAgentCheckResult['status']; peerVersion?: string }>()
@@ -901,9 +903,14 @@ export function LocalAgentDetails({
     try {
       const response = await onInstall(preset.id, targetVersion, systemOnly)
       if (response.ok) setConnection(undefined)
+      const isMissingPortableRuntime =
+        !response.ok && response.reason === 'missing_runtime' && (response.manager === 'uv' || response.manager === 'npm')
       setResult({
         ok: response.ok,
         installRetry: response.ok ? undefined : { targetVersion, systemOnly },
+        missingRuntime: isMissingPortableRuntime
+          ? { manager: response.manager as 'uv' | 'npm', targetVersion, systemOnly, detail: response.detail }
+          : undefined,
         message: response.ok
           ? `${t(targetVersion ? 'code.upgrade_success' : 'local_agents.install_success')}\n${response.path}`
           : [t(installErrorKeys[response.reason], { manager: response.manager ?? '' }), response.detail]
@@ -912,6 +919,26 @@ export function LocalAgentDetails({
       })
     } catch (error) {
       showError(getErrorMessage(error))
+    }
+  }
+  const installMissingRuntimeLocally = async () => {
+    const req = result.missingRuntime
+    if (!req || installingRuntime || busy) return
+    setInstallingRuntime(true)
+    try {
+      const toolName = req.manager === 'npm' ? 'node' : 'uv'
+      await ipcApi.request('binary.install_tool', { name: toolName })
+      setInstallingRuntime(false)
+      await install(req.targetVersion, req.systemOnly)
+    } catch (error) {
+      setResult({
+        ok: false,
+        installRetry: { targetVersion: req.targetVersion, systemOnly: req.systemOnly },
+        missingRuntime: { ...req, detail: getErrorMessage(error) },
+        message: getErrorMessage(error)
+      })
+    } finally {
+      setInstallingRuntime(false)
     }
   }
   const uninstall = async () => {
@@ -1090,55 +1117,94 @@ export function LocalAgentDetails({
   const splitIndex = Math.max(0, executablePath.lastIndexOf('/'), executablePath.lastIndexOf('\\'))
   const needsAuthentication = !result.ok && classifiedError?.kind === 'authentication'
   const installRetry = result.installRetry
-  const feedback = feedbackMessage && (
+  const feedback = result.missingRuntime ? (
     <div
       role="status"
-      className={cn(
-        'flex items-start gap-2 rounded-lg border p-3 text-xs',
-        result.ok
-          ? 'border-success-border bg-success-subtle text-success-subtle-foreground'
-          : needsAuthentication
-            ? 'border-border-subtle bg-background-subtle text-muted-foreground'
-            : 'border-error-border bg-error-subtle text-error-subtle-foreground'
-      )}>
-      {result.ok ? <CheckCircle2 className="size-4 shrink-0" /> : <CircleAlert className="size-4 shrink-0" />}
-      <p className="min-w-0 break-words whitespace-pre-wrap">
-        {result.modelRefreshFailed && !needsAuthentication && (
-          <span className="block">{t('settings.models.manage.sync_pull_failed')}</span>
-        )}
-        {classifiedError?.kind === 'authentication'
-          ? t('local_agents.sign_in_required')
-          : classifiedError?.kind === 'region'
-            ? t('local_agents.auth_region_unavailable')
-            : classifiedError?.message}
-      </p>
-      {(available || incompatiblePath) && installRetry && (
-        <div className="flex shrink-0 flex-wrap gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={busy}
-            onClick={() => void install(installRetry.targetVersion, installRetry.systemOnly)}>
-            {t('common.retry')}
-          </Button>
-          {detection?.path && detection.source !== 'bundled' && !initial.executableOverride && (
-            <Button variant="outline" size="sm" disabled={busy} onClick={() => void uninstall()}>
-              {t('local_agents.uninstall')}
-            </Button>
+      data-testid="local-agent-missing-runtime-card"
+      className="flex flex-col gap-2 rounded-lg border border-border-subtle bg-muted/40 p-3 text-xs">
+      <div className="flex items-start gap-2">
+        <CircleAlert className="mt-0.5 size-4 shrink-0 text-warning" />
+        <div className="min-w-0 flex-1 space-y-1">
+          <p className="font-medium text-foreground">
+            {t('local_agents.missing_runtime.title', { manager: result.missingRuntime.manager })}
+          </p>
+          <p className="text-muted-foreground">
+            {t('local_agents.missing_runtime.description', {
+              name: displayName,
+              manager: result.missingRuntime.manager
+            })}
+          </p>
+          {result.missingRuntime.detail && (
+            <p className="break-words whitespace-pre-wrap text-error-subtle-foreground">
+              {result.missingRuntime.detail}
+            </p>
           )}
         </div>
-      )}
-      {!result.ok &&
-        !installRetry &&
-        !initial.executableOverride &&
-        detection?.source === 'mise' &&
-        (connection?.status === 'incompatible' ||
-          (connection?.status === 'failed' && classifiedError?.kind === 'unknown')) && (
-          <Button variant="outline" size="sm" disabled={busy} onClick={() => void install(undefined, true)}>
-            {t('code.install')}
-          </Button>
-        )}
+      </div>
+      <div className="flex flex-wrap gap-2 pl-6">
+        <Button
+          size="sm"
+          disabled={installingRuntime || busy}
+          onClick={() => void installMissingRuntimeLocally()}>
+          {installingRuntime && <Loader2 className="size-3.5 animate-spin" />}
+          {t('local_agents.missing_runtime.install_local', { manager: result.missingRuntime.manager })}
+        </Button>
+        <Button variant="ghost" size="sm" disabled={installingRuntime} onClick={clearResult}>
+          {t('common.cancel')}
+        </Button>
+      </div>
     </div>
+  ) : (
+    feedbackMessage && (
+      <div
+        role="status"
+        className={cn(
+          'flex items-start gap-2 rounded-lg border p-3 text-xs',
+          result.ok
+            ? 'border-success-border bg-success-subtle text-success-subtle-foreground'
+            : needsAuthentication
+              ? 'border-border-subtle bg-background-subtle text-muted-foreground'
+              : 'border-error-border bg-error-subtle text-error-subtle-foreground'
+        )}>
+        {result.ok ? <CheckCircle2 className="size-4 shrink-0" /> : <CircleAlert className="size-4 shrink-0" />}
+        <p className="min-w-0 break-words whitespace-pre-wrap">
+          {result.modelRefreshFailed && !needsAuthentication && (
+            <span className="block">{t('settings.models.manage.sync_pull_failed')}</span>
+          )}
+          {classifiedError?.kind === 'authentication'
+            ? t('local_agents.sign_in_required')
+            : classifiedError?.kind === 'region'
+              ? t('local_agents.auth_region_unavailable')
+              : classifiedError?.message}
+        </p>
+        {(available || incompatiblePath) && installRetry && (
+          <div className="flex shrink-0 flex-wrap gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              onClick={() => void install(installRetry.targetVersion, installRetry.systemOnly)}>
+              {t('common.retry')}
+            </Button>
+            {detection?.path && detection.source !== 'bundled' && !initial.executableOverride && (
+              <Button variant="outline" size="sm" disabled={busy} onClick={() => void uninstall()}>
+                {t('local_agents.uninstall')}
+              </Button>
+            )}
+          </div>
+        )}
+        {!result.ok &&
+          !installRetry &&
+          !initial.executableOverride &&
+          detection?.source === 'mise' &&
+          (connection?.status === 'incompatible' ||
+            (connection?.status === 'failed' && classifiedError?.kind === 'unknown')) && (
+            <Button variant="outline" size="sm" disabled={busy} onClick={() => void install(undefined, true)}>
+              {t('code.install')}
+            </Button>
+          )}
+      </div>
+    )
   )
   const displayVersion = initial.executableOverride ? connection?.peerVersion : (version?.current ?? detection?.version)
   return (

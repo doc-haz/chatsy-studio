@@ -1,6 +1,35 @@
 # CHATSY STUDIO — Changelog
 
-## 0.4.1 — 2026-12-22
+## 0.4.1 — 2026-12-23 (MISIÓN 027-C — Functional Convergence)
+
+> Convergencia funcional sobre **CHATSY STUDIO v0.4.1** (`e722e948cadfc7d7e0357472a733e55c3630d0d2`)
+> resolviendo los defectos bloqueantes y de UX reproducidos por EXTRA en la **MISIÓN 027-B**
+> (`MISSION_027B_EXTRA_FUNCTIONAL_ACCEPTANCE.md`).
+> Rama: `mission027-functional-portable` (`C:\Azuara\Chatsy Studio-v040`).
+> Artefacto definitivo: `dist/CHATSY-STUDIO-0.4.1-win-x64-portable.zip` (**449,461,561 bytes**;
+> SHA-256 `ceb5b6bfde6edc2df1b410327172f41dcd2fbc484494645e5af52479707a1b8b`;
+> SHA-512 `9c083f34f5e53aafb9449a68d2be43227437d580ec50e2c8d1dca587792366ba54527a79ba50daca1024f3123d6e63c90d0f67747a9f53a0af03b16d1c86cc82`).
+> Artefacto anterior rechazado preservado: `dist/CHATSY-STUDIO-0.4.1-win-x64-portable.rejected-027b.zip`
+> (450,392,556 bytes; SHA-256 `5b2dadb690b852a61deb8caf9fdd4fc09f6f09f5a568d92c83ad30859e9a82d6`).
+> `CHATSY_APP_UPDATES_ENABLED=false`; sin push ni publicación pública; instalación personal del propietario, Q17 e históricos intactos.
+
+### Convergencia funcional (FIX-01 a FIX-06)
+
+- **FIX-01 (`commandResolver.ts`):** exceptuadas exclusivamente las raíces gestionadas de CHATSY (`cherry.bin`, `feature.binary.data`) del filtro de `process.cwd()` en Windows; conserva la protección contra ejecutables arbitrarios en directorios de trabajo y permite lanzar `uv.exe` / `mise.exe` empaquetados desde el directorio de instalación.
+- **FIX-02 (`binaryEnv.ts`, `portableUv.ts`, `BinaryManager.ts`, `LocalAgentInstallService.ts`, `localAgentCli.ts`):**
+  - Añadidos `UV_MANAGED_PYTHON=1`, `UV_PYTHON=3.13` (evita compilar `tree-sitter`/`pyyaml` en Python 3.15 sin MSVC) y `UV_SYSTEM_CERTS=true` (evita `UnknownIssuer` en almacenes TLS de Windows).
+  - `BinaryManager.probePortableTools()` detecta herramientas instaladas en `portable-tools/{uv,npm}/bin`.
+  - Nuevo `repairPortableUvToolsIfRelocated()` ejecutado desde `detectLocalAgents()` y `LocalAgentInstallService.detect()`: tras mover la carpeta portable, repara `pyvenv.cfg` y regenera trampolines Windows y `uv-receipt.toml` **100% offline desde la caché local** (~3 s en prueba real con `mistral-vibe 3.2.8`).
+  - Añadida desinstalación portable de herramientas `uv` dentro de `LocalAgentInstallService.removalAction()`.
+- **FIX-03 (`EnvironmentDependencies.tsx`, `BinaryManager.ts`, `LocalAgentDirectory.tsx`):**
+  - Registrados `python` (`python@3.12`) y `node` (`node@22`) en `FIXED_CATALOG` para instalación local bajo demanda.
+  - Nueva sección **Herramientas portátiles** en `Configuración → Herramientas → Herramientas locales` mostrando `uv / uvx`, `Python` y `Node.js / npm / npx`, su ruta real `chatsy-data\profile\Toolchain\mise\portable-tools\`, distinción entre instalación portable vs sistema externo y botón **Instalar localmente**.
+  - En agentes locales (`LocalAgentDirectory.tsx`), `missing_runtime` muestra una tarjeta **Dependencia necesaria: {{manager}}** con acción **Instalar {{manager}} localmente** que continúa automáticamente con la instalación del agente.
+- **FIX-04 (`CredentialVaultPanel.tsx`, `AppShell.tsx`, `MainApp.tsx`):** `CredentialVaultBanner` reubicado **en flujo** (`position: static`) entre la barra de pestañas y `<main>`, con sincronización instantánea por evento `chatsy:credential-vault-status-changed` (0 solapamientos en workbench, configuración general, proveedores y agentes).
+- **FIX-05 (`useAssistantCatalogPresets.ts`, `AssistantLibraryDialog.tsx`):** restaurado el catálogo completo de 780 asistentes para `es-MX` (eliminado retorno `[]`), con etiquetas de categorías en español (`SPANISH_GROUP_LABELS`) y búsqueda/filtrado funcionales.
+- **FIX-06 (`MobileAppShowcase.tsx`, `es-mx.json`, `es-es.json`):** retiradas las imágenes heredadas `mobile-chat.webp`, `mobile-agent.webp` y `mobile-image.webp` (reducen ~0.9 MB del ZIP) y sustituidas por vista neutral LAN/VPN de CHATSY STUDIO; corregida `settings.tray.show` → **`Mostrar icono en la bandeja del sistema`**.
+
+## 0.4.1 — 2026-12-22 (MISIÓN 027)
 
 > Pulido funcional, recuperación del Vault y portabilidad integral **ALWAYS PORTABLE** sobre **CHATSY STUDIO v0.4.0**
 > (`a0cb1b1728388aee6f8427f55c0c64dfe2d83e8d`), conforme a la MISIÓN 027.

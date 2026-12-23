@@ -16,6 +16,7 @@ import { AppShellTabBar } from '@renderer/components/layout/AppShellTabBar'
 import { TabRouter } from '@renderer/components/layout/TabRouter'
 import MiniAppTabsPool from '@renderer/components/MiniApp/MiniAppTabsPool'
 import { NotificationCenterProvider } from '@renderer/components/NotificationCenter'
+import { CredentialVaultBanner } from '@renderer/components/credentials/CredentialVaultPanel'
 import { ResourceViewSourceProvider } from '@renderer/components/ResourceViewSourceProvider'
 import { getSidebarLayout } from '@renderer/components/Sidebar'
 import { useCommandHandler, useCommandRuntime } from '@renderer/hooks/command'
@@ -315,6 +316,7 @@ const AppShellContent = () => {
   const contentColumn = (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       {tabBar}
+      <CredentialVaultBanner />
       {contentArea}
     </div>
   )

@@ -11,7 +11,6 @@ import {
 import { CodeStyleProvider } from '@renderer/components/CodeStyleProvider'
 import { CommandContextKeyProvider, CommandProvider } from '@renderer/components/command'
 import { ConversationNotificationRuntime } from '@renderer/components/ConversationNotificationRuntime'
-import { CredentialVaultBanner } from '@renderer/components/credentials/CredentialVaultPanel'
 import { DictationShortcutHost } from '@renderer/components/DictationShortcutHost'
 import { ErrorBoundary } from '@renderer/components/ErrorBoundary'
 import { FileEditSessionProvider } from '@renderer/components/FileEditSessionProvider'
@@ -166,7 +165,6 @@ export function MainWindowContent(): React.ReactElement {
           <VoicePlaybackHost />
           {providerSetupStatus === 'pending' ? null : <PrivacyPolicyUpdateGate />}
           <QuitConfirmationHost />
-          <CredentialVaultBanner />
           {providerSetupStatus === 'pending' ? null : <OnboardingGuideHost guides={MAIN_WINDOW_ONBOARDING_GUIDES} />}
         </MandatoryGateProvider>
       </SidebarShortcutRegistryProvider>

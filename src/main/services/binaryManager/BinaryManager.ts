@@ -12,6 +12,7 @@ import { valid as semverValid } from 'semver'
 import { application } from '@application'
 import { loggerService } from '@logger'
 import { BaseService, Injectable, Phase, ServicePhase } from '@main/core/lifecycle'
+import { isPortableDeployment } from '@main/core/paths/constants'
 import { isWin } from '@main/core/platform'
 import { t } from '@main/i18n'
 import { regionService } from '@main/services/RegionService'
@@ -19,6 +20,7 @@ import {
   dedupePathSegments,
   getBinaryIsolatedHomeEnv,
   getBinaryShimsDir,
+  getPortableToolBinDirs,
   mergeBinaryExecutionEnv,
   mergePathSuffixes
 } from '@main/utils/binaryEnv'
@@ -348,7 +350,10 @@ const FIXED_CATALOG: ReadonlyMap<string, FixedToolDefinition> = new Map<string, 
       ...(preset.npmAllowBuilds?.length ? { npmAllowBuilds: preset.npmAllowBuilds } : {}),
       ...(preset.latestVersionPrefix ? { latestVersionPrefix: preset.latestVersionPrefix } : {})
     }
-  ])
+  ]),
+  // Managed runtime interpreters exposed for portable on-demand installation from Settings -> Tools.
+  ['python', { name: 'python', tool: RUNTIME_DEPS.pipx }],
+  ['node', { name: 'node', tool: RUNTIME_DEPS.npm }]
 ])
 // Re-exported for main-process callers and tests.
 export { validateBinaryToolDefinition }
@@ -499,6 +504,32 @@ export class BinaryManager extends BaseService {
       }
     }
     return result
+  }
+
+  /**
+   * Probe CHATSY-managed portable tool bin directories (`portable-tools/{uv,npm}/bin`)
+   * so tools installed via `uv tool install` or `npm install -g` in portable mode are
+   * detected immediately after installation, restart, and folder relocation.
+   */
+  private probePortableTools(names: string[]): Record<string, string> {
+    if (!isPortableDeployment() || names.length === 0) return {}
+    const dirs = getPortableToolBinDirs()
+    if (!dirs.length) return {}
+    const extensions = isWin ? ['.exe', '.cmd', '.bat'] : ['']
+    const found: Record<string, string> = {}
+    for (const name of names) {
+      for (const dir of dirs) {
+        for (const ext of extensions) {
+          const candidate = path.join(dir, `${name}${ext}`)
+          if (fs.existsSync(candidate)) {
+            found[name] = candidate
+            break
+          }
+        }
+        if (found[name]) break
+      }
+    }
+    return found
   }
 
   /**
@@ -718,14 +749,18 @@ export class BinaryManager extends BaseService {
     }
 
     const derived = new Map(await Promise.all([...names].map(async (name) => [name, await derive(name)] as const)))
+    const portable = this.probePortableTools([...names])
     const system = await this.probeSystem(
-      [...names].filter((name) => agentCommands.has(name) || (!derived.get(name)?.mise && !(name in bundled))),
-      new Set([...names].filter((name) => derived.get(name)?.mise || name in bundled))
+      [...names].filter(
+        (name) => agentCommands.has(name) || (!derived.get(name)?.mise && !portable[name] && !(name in bundled))
+      ),
+      new Set([...names].filter((name) => derived.get(name)?.mise || portable[name] || name in bundled))
     )
     const snapshots: Record<string, BinaryToolSnapshot> = {}
     for (const name of names) {
       const derivedTool = derived.get(name)!
       const mise = derivedTool.mise
+      const portablePath = portable[name]
       const availability: BinaryAvailability =
         agentCommands.has(name) && system[name]
           ? { source: 'system', path: system[name] }
@@ -735,15 +770,20 @@ export class BinaryManager extends BaseService {
                 path: mise.path,
                 ...(mise.version ? { version: mise.version } : {})
               }
-            : name in bundled
+            : portablePath
               ? {
-                  source: 'bundled',
-                  path: application.getPath('cherry.bin', getBinaryName(name)),
-                  ...(bundled[name] ? { version: bundled[name] } : {})
+                  source: 'mise',
+                  path: portablePath
                 }
-              : system[name]
-                ? { source: 'system', path: system[name] }
-                : { source: 'none' }
+              : name in bundled
+                ? {
+                    source: 'bundled',
+                    path: application.getPath('cherry.bin', getBinaryName(name)),
+                    ...(bundled[name] ? { version: bundled[name] } : {})
+                  }
+                : system[name]
+                  ? { source: 'system', path: system[name] }
+                  : { source: 'none' }
       const operation = operations[name]
       // External availability satisfies only untargeted failures; targeted
       // failures must remain visible so Retry repeats the requested version.

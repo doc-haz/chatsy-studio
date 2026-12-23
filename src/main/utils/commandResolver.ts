@@ -6,6 +6,7 @@ import path from 'path'
 
 import which from 'which'
 
+import { application } from '@application'
 import { loggerService } from '@logger'
 import { isWin } from '@main/core/platform'
 
@@ -41,11 +42,30 @@ function toWindowsPathExt(extensions: string[]): string {
     .join(WINDOWS_PATH_DELIMITER)
 }
 
+function getTrustedWindowsManagedRoots(): string[] {
+  const roots: string[] = []
+  for (const key of ['cherry.bin', 'feature.binary.data'] as const) {
+    try {
+      const value = application.getPath(key)
+      if (value) roots.push(path.win32.resolve(value).toLowerCase())
+    } catch {
+      // Application paths may not be initialized in isolated unit tests.
+    }
+  }
+  return roots
+}
+
+function isInsideWindowsDirectory(target: string, dir: string): boolean {
+  const rel = path.win32.relative(dir, target)
+  return rel === '' || (!rel.startsWith(`..${path.win32.sep}`) && rel !== '..' && !path.win32.isAbsolute(rel))
+}
+
 function filterWindowsCommandCandidates(candidates: readonly string[], extensions: string[]): string[] {
   const allowedExtensions = new Set(
     extensions.map((extension) => (extension.startsWith('.') ? extension : `.${extension}`).toLowerCase())
   )
   const currentDirectory = path.win32.resolve(process.cwd()).toLowerCase()
+  const trustedRoots = getTrustedWindowsManagedRoots()
   const seen = new Set<string>()
   const result: string[] = []
 
@@ -56,13 +76,9 @@ function filterWindowsCommandCandidates(candidates: readonly string[], extension
       continue
     }
 
-    const relativeToCurrentDirectory = path.win32.relative(currentDirectory, lowerPath)
-    const isInCurrentDirectory =
-      relativeToCurrentDirectory === '' ||
-      (!relativeToCurrentDirectory.startsWith(`..${path.win32.sep}`) &&
-        relativeToCurrentDirectory !== '..' &&
-        !path.win32.isAbsolute(relativeToCurrentDirectory))
-    if (isInCurrentDirectory) {
+    const isInCurrentDirectory = isInsideWindowsDirectory(lowerPath, currentDirectory)
+    const isTrustedManaged = trustedRoots.some((root) => isInsideWindowsDirectory(lowerPath, root))
+    if (isInCurrentDirectory && !isTrustedManaged) {
       logger.warn('Skipping potentially malicious executable in current directory', { path: resolvedPath })
       continue
     }

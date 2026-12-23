@@ -73,7 +73,7 @@ export function AssistantLibraryDialog({
   onAssistantAdded,
   onOpenAssistantChat
 }: AssistantLibraryDialogProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { createAssistant } = useAssistantMutations()
   const { isLoading, presets: rawPresets } = useAssistantCatalogPresets({ enabled: open })
   const [search, setSearch] = useState('')
@@ -86,11 +86,11 @@ export function AssistantLibraryDialog({
 
   // "全部" first, then the preset categories (drop the catalog's "我的" tab — its list lives on the page).
   const tabs = useMemo(() => {
-    const categoryTabs = buildAssistantCatalogTabs(rawPresets, 0, '').filter(
+    const categoryTabs = buildAssistantCatalogTabs(rawPresets, 0, '', i18n.language).filter(
       (tab) => tab.id !== ASSISTANT_CATALOG_MY_TAB
     )
     return [{ id: LIBRARY_ALL_TAB, label: t('common.all'), count: rawPresets.length }, ...categoryTabs]
-  }, [rawPresets, t])
+  }, [i18n.language, rawPresets, t])
 
   // Repair the active tab if the selected category disappears (e.g. the catalog reloads).
   useEffect(() => {

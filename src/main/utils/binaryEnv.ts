@@ -123,6 +123,12 @@ export function getPortableUvEnv(baseEnv: Record<string, string>): Record<string
     UV_TOOL_BIN_DIR: uv.bin,
     UV_CACHE_DIR: uv.cache,
     UV_PYTHON_INSTALL_DIR: uv.python,
+    // Always keep Python inside the portable distribution instead of binding pyvenv.cfg to host Python.
+    UV_MANAGED_PYTHON: '1',
+    // Pin Python 3.13 so Windows packages (e.g. mistral-vibe / tree-sitter / pyyaml) use prebuilt wheels without MSVC.
+    UV_PYTHON: '3.13',
+    // Trust the OS certificate store so downloads work behind Windows system TLS roots.
+    UV_SYSTEM_CERTS: 'true',
     XDG_DATA_HOME: path.join(uv.root, 'xdg-data'),
     XDG_CACHE_HOME: uv.cache
   }

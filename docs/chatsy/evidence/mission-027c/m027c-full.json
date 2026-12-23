@@ -1,0 +1,82 @@
+{
+  "bannerWorkbench": {
+    "label": "workbench",
+    "bannerPresent": true,
+    "bannerRect": {
+      "x": 54,
+      "y": 42,
+      "w": 1328,
+      "h": 46
+    },
+    "bannerPosition": "static",
+    "overlapCount": 0,
+    "overlaps": []
+  },
+  "assistantCatalog": {
+    "hasSpanishTabs": false,
+    "hasProductManager": true,
+    "textLength": 1282,
+    "snippet": "Agregar asistente Conversaciones diarias y preguntas y respuestas rápidas Nuevo Asistente CHATSY 👨‍💼 👨‍💼 Product Manager 🎯 🎯 Strategy Product Manager 👥 👥 Community Operations ✍️ ✍️ Content Operations 🛍️ 🛍️ Merchant Operations 🚀 🚀 Product Operations 💼 💼 Sales Operations 👨‍💻 👨‍💻 User Operations 📢 📢 Marketing 📈 📈 Business Data Analysis 🗂️ 🗂️ Project Management 🔎 🔎 SEO Expert 💻 💻 Website Operations Data Analysis 📈 📈 Data Analyst 🖥️ 🖥️ Frontend Engineer 🛠️ 🛠️ Operati",
+    "searchTranslatorHits": true
+  },
+  "bannerGeneral": {
+    "label": "settings-general",
+    "bannerPresent": true,
+    "bannerRect": {
+      "x": 6,
+      "y": 42,
+      "w": 1376,
+      "h": 46
+    },
+    "bannerPosition": "static",
+    "overlapCount": 0,
+    "overlaps": []
+  },
+  "trayLabel": {
+    "hasBandera": false,
+    "hasBandeja": true
+  },
+  "bannerProviders": {
+    "label": "settings-providers",
+    "bannerPresent": true,
+    "bannerRect": {
+      "x": 6,
+      "y": 42,
+      "w": 1376,
+      "h": 46
+    },
+    "bannerPosition": "static",
+    "overlapCount": 0,
+    "overlaps": []
+  },
+  "devicePreview": {
+    "hasNeutralPreview": true,
+    "hasCherryStudioText": false,
+    "hasLegacyWebp": false
+  },
+  "portableToolsSection": {
+    "present": true,
+    "hasUv": true,
+    "hasPython": true,
+    "hasNode": true,
+    "hasPath": true,
+    "snippet": "Herramientas portátiles Instalación portátil sin modificar el sistema anfitrión. chatsy-data\\profile\\Toolchain\\mise\\portable-tools\\ uv / uvx v0.13.6 C:\\Users\\doc_haz\\AppData\\Local\\Temp\\chatsy-m027c-def\\app\\resources\\app.asar.unpacked\\resources\\binaries\\win32-x64\\uv.exe Python No instalado C:\\Users\\doc_haz\\AppData\\Local\\Python\\bin\\python.exe Instalar localmente Node.js / npm / npx No instalado C:\\Program Files\\nodejs\\node.exe Instalar localmente"
+  },
+  "bannerVibe": {
+    "label": "settings-vibe",
+    "bannerPresent": true,
+    "bannerRect": {
+      "x": 6,
+      "y": 42,
+      "w": 1376,
+      "h": 46
+    },
+    "bannerPosition": "static",
+    "overlapCount": 0,
+    "overlaps": []
+  },
+  "vibeBeforeInstall": {
+    "installVisible": false,
+    "hasOldRedSystemUvError": false
+  }
+}

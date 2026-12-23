@@ -7,7 +7,11 @@ import {
 } from '@main/ai/runtime/cli/installedCli'
 import { readInstalledPackageVersion } from '@main/ai/runtime/cli/installedVersion'
 import { resolveLocalRuntimeCliPolicy, resolveLocalRuntimeTerminalAuth } from '@main/ai/runtime/LocalRuntimeDriver'
+import { isPortableDeployment } from '@main/core/paths/constants'
+import { getBinarySearchDirs, mergeBinaryExecutionEnv } from '@main/utils/binaryEnv'
+import { findExecutableInEnv } from '@main/utils/commandResolver'
 import { getEnvironmentValue, mergeEnvironment } from '@main/utils/env'
+import { repairPortableUvToolsIfRelocated } from '@main/utils/portableUv'
 import {
   LOCAL_CLI_AGENT_PRESETS,
   type LocalAgentConfiguration,
@@ -17,6 +21,14 @@ import {
 import type { InputFor } from '@shared/ipc/types'
 
 export async function detectLocalAgents(): Promise<LocalAgentDetection[]> {
+  if (isPortableDeployment()) {
+    const uvCommand = await findExecutableInEnv('uv', { env: mergeBinaryExecutionEnv({}, getBinarySearchDirs()) }).catch(
+      () => undefined
+    )
+    if (uvCommand) {
+      await repairPortableUvToolsIfRelocated(uvCommand).catch(() => undefined)
+    }
+  }
   const snapshots = await application
     .get('BinaryManager')
     .getToolSnapshots(

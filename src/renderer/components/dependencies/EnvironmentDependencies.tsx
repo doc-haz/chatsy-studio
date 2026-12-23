@@ -104,6 +104,12 @@ type CleanupBlockedResult = Extract<BinaryRemoveResult, { status: 'cleanup_block
 // one hands back a build Cherry's BabelDOC progress parser predates — which the
 // next availability check flags as outdated, costing a second full download.
 // Explicit updates still target latest.
+const PORTABLE_RUNTIME_ITEMS = [
+  { name: 'uv', label: 'uv / uvx' },
+  { name: 'python', label: 'Python' },
+  { name: 'node', label: 'Node.js / npm / npx' }
+] as const
+
 const FRESH_INSTALL_VERSIONS: Record<string, string> = { [BABELDOC_TOOL_NAME]: BABELDOC_MINIMUM_VERSION }
 
 // Tools whose brand mark isn't in an icon font (iconify) ship a bundled image instead, keyed by
@@ -204,10 +210,10 @@ const EnvironmentDependencies: FC<EnvironmentDependenciesProps> = ({
     const sizeGeneration = ++sizeGenerationRef.current
     setInstalledSizes({})
     try {
-      const nextSnapshots = await ipcApi.request(
-        'binary.get_tool_snapshots',
-        PRESETS_BINARY_TOOLS.map((tool) => tool.name)
-      )
+      const nextSnapshots = await ipcApi.request('binary.get_tool_snapshots', [
+        ...PRESETS_BINARY_TOOLS.map((tool) => tool.name),
+        ...PORTABLE_RUNTIME_ITEMS.map((item) => item.name)
+      ])
       if (!mountedRef.current || requestId !== resolutionRequestIdRef.current) return false
       setSnapshots(nextSnapshots)
       setResolutionsReady(true)
@@ -468,6 +474,58 @@ const EnvironmentDependencies: FC<EnvironmentDependenciesProps> = ({
           action={headerActions}
         />
       )}
+      <section
+        data-testid="portable-runtimes-section"
+        className="mb-4 rounded-xl border border-border-subtle bg-muted/20 p-3.5">
+        <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-medium text-foreground">{t('settings.dependencies.portable.title')}</h3>
+            <p className="text-xs text-muted-foreground">{t('settings.dependencies.portable.description')}</p>
+          </div>
+          <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
+            chatsy-data\profile\Toolchain\mise\portable-tools\
+          </code>
+        </div>
+        <div className="divide-y divide-border-subtle">
+          {PORTABLE_RUNTIME_ITEMS.map((item) => {
+            const snapshot = snapshots[item.name]
+            const view = interpretBinarySnapshot(snapshot)
+            const isPortableInstalled = view.source === 'mise' || view.source === 'bundled'
+            const isInstalling = snapshot?.operation?.status === 'installing'
+            return (
+              <div key={item.name} className="flex flex-wrap items-center justify-between gap-3 py-2 text-xs">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium text-foreground">{item.label}</span>
+                    <Badge variant={isPortableInstalled ? 'default' : 'outline'} className="h-5 text-[11px]">
+                      {isPortableInstalled
+                        ? view.installedVersion
+                          ? `v${view.installedVersion}`
+                          : t('settings.dependencies.portable.installed')
+                        : t('settings.dependencies.portable.not_installed')}
+                    </Badge>
+                  </div>
+                  {view.resolvedPath && (
+                    <p className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">{view.resolvedPath}</p>
+                  )}
+                </div>
+                {!isPortableInstalled && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 shrink-0 text-xs"
+                    disabled={isInstalling}
+                    onClick={() => void installTool(item.name)}>
+                    {isInstalling && <Loader2 className="size-3.5 animate-spin" />}
+                    {t('settings.dependencies.portable.install_local')}
+                  </Button>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      </section>
       <SettingGroup
         role="list"
         variant="plain"

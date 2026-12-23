@@ -79,10 +79,47 @@ function sortGroups(a: string, b: string) {
   return a.localeCompare(b, 'zh')
 }
 
+const SPANISH_GROUP_LABELS: Record<string, string> = {
+  Featured: 'Destacados',
+  Career: 'Carrera',
+  Business: 'Negocios',
+  Tools: 'Herramientas',
+  Language: 'Idioma',
+  Office: 'Oficina',
+  General: 'General',
+  Writing: 'Escritura',
+  Programming: 'Programación',
+  Emotion: 'Emoción',
+  Education: 'Educación',
+  Creative: 'Creativo',
+  Academic: 'Académico',
+  Design: 'Diseño',
+  Art: 'Arte',
+  Entertainment: 'Entretenimiento',
+  Life: 'Vida',
+  Medical: 'Medicina',
+  Games: 'Juegos',
+  Translation: 'Traducción',
+  Music: 'Música',
+  Review: 'Reseñas',
+  Copywriting: 'Redacción',
+  Encyclopedia: 'Enciclopedia',
+  Health: 'Salud',
+  Marketing: 'Marketing',
+  Science: 'Ciencia',
+  Analysis: 'Análisis',
+  Legal: 'Legal',
+  Consulting: 'Consultoría',
+  Finance: 'Finanzas',
+  Travel: 'Viajes',
+  Management: 'Gestión'
+}
+
 export function buildAssistantCatalogTabs(
   presets: AssistantCatalogPreset[],
   mineCount: number,
-  mineLabel: string
+  mineLabel: string,
+  language?: string
 ): AssistantCatalogTab[] {
   const counts = new Map<string, number>()
 
@@ -90,11 +127,12 @@ export function buildAssistantCatalogTabs(
     getPresetGroups(preset).forEach((group) => counts.set(group, (counts.get(group) ?? 0) + 1))
   })
 
+  const useSpanish = language?.toLowerCase().startsWith('es') ?? false
   const systemTabs = Array.from(counts.entries())
     .sort(([a], [b]) => sortGroups(a, b))
     .map(([id, count]) => ({
       id,
-      label: id,
+      label: useSpanish ? (SPANISH_GROUP_LABELS[id] ?? id) : id,
       count
     }))
 
@@ -145,10 +183,6 @@ export function toCreateAssistantDtoFromCatalogPreset(preset: AssistantCatalogPr
 }
 
 async function loadCatalogPresets(resourcesPath: string, language: string) {
-  const normalized = language.toLowerCase()
-  if (normalized.startsWith('es')) {
-    return []
-  }
   const fileName = language === 'zh-CN' ? 'agents-zh.json' : 'agents-en.json'
   const content = await readTextFile(`${resourcesPath}/data/${fileName}`)
   return normalizePresets(JSON.parse(content))
