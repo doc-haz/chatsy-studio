@@ -264,8 +264,8 @@ async function main(argv = process.argv.slice(2)) {
     throw new Error('Expected [--tts] [--asr] [--packaged app-directory] [--require-signature]')
   }
   const helperPath = appPath
-    ? join(appPath, 'resources', 'system-speech', 'cherry-system-speech.exe')
-    : resolve(__dirname, '../dist/native/win32-x64/cherry-system-speech.exe')
+    ? join(appPath, 'resources', 'system-speech', 'chatsy-speech.exe')
+    : resolve(__dirname, '../dist/native/win32-x64/chatsy-speech.exe')
   inspectPeArchitecture(readFileSync(helperPath))
   if (appPath) inspectPeArchitecture(readFileSync(join(appPath, 'Cherry Studio.exe')))
   const signatureVerified = args.includes('--require-signature')

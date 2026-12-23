@@ -15,12 +15,20 @@ import { resolveLocalContext } from '@main/ai/agentSession/localContext'
 import { inspectAgentInstallation, selectAvailableInstallation } from '@main/ai/runtime/cli/installedCli'
 import { readInstalledPackageVersion, resolveInstalledExecutable } from '@main/ai/runtime/cli/installedVersion'
 import { resolveRequiredRuntime } from '@main/ai/runtime/cli/runtimeDependency'
+import { isPortableDeployment } from '@main/core/paths/constants'
 import { BaseService, DependsOn, Injectable, Phase, ServicePhase } from '@main/core/lifecycle'
 import { stripInheritedCherryProxyMarkers } from '@main/services/proxy/agentProxyEnvironment'
 import { withWindowsPowerShellProxy } from '@main/services/proxy/powerShellProxy'
 import { getProxyEnvironment } from '@main/services/proxy/proxyEnv'
 import { regionService } from '@main/services/RegionService'
-import { mergeBinaryExecutionEnv, mergePathPrefixes } from '@main/utils/binaryEnv'
+import {
+  getBinarySearchDirs,
+  getPortableNpmEnv,
+  getPortableToolBinDirs,
+  getPortableUvEnv,
+  mergeBinaryExecutionEnv,
+  mergePathPrefixes
+} from '@main/utils/binaryEnv'
 import { isManagedBinaryPath } from '@main/utils/binaryResolver'
 import { findExecutableInEnv } from '@main/utils/commandResolver'
 import { CHINA_NPM_REGISTRY, CHINA_PIP_INDEXES, OFFICIAL_NPM_REGISTRY } from '@main/utils/packageRegistry'
@@ -615,8 +623,13 @@ export class LocalAgentInstallService extends BaseService {
       let env = mergeInstallProxyEnv(await getRawShellEnv(this.abort.signal))
       let resolvedRuntime: Awaited<ReturnType<typeof resolveRequiredRuntime>>
       const verificationEnv = (source?: string) => {
+        const portableBins = getPortableToolBinDirs()
         let probeEnv =
-          source && source !== 'system' ? mergeBinaryExecutionEnv(env, [application.getPath('cherry.bin')]) : env
+          source && source !== 'system'
+            ? mergeBinaryExecutionEnv(env, [application.getPath('cherry.bin'), ...portableBins])
+            : portableBins.length
+              ? mergeBinaryExecutionEnv(env, portableBins)
+              : env
         if (resolvedRuntime) {
           const directories = [path.dirname(resolvedRuntime.path)]
           probeEnv =
@@ -804,6 +817,9 @@ export class LocalAgentInstallService extends BaseService {
     recipe: Extract<CliInstallPlan, { manager: 'npm' | 'uv' }>,
     env: Record<string, string>
   ): Promise<LocalAgentInstallResult | undefined> {
+    if (isPortableDeployment()) {
+      return this.installPackagePortable(recipe, env)
+    }
     const command = await findExecutableInEnv(recipe.manager, { env })
     if (!command) return { ok: false, reason: 'missing_runtime', manager: recipe.manager }
     if (await this.isManagedPath(command)) return { ok: false, reason: 'managed_runtime', manager: recipe.manager }
@@ -825,6 +841,58 @@ export class LocalAgentInstallService extends BaseService {
         this.abort.signal.throwIfAborted()
         if (index === environments.length - 1) throw error
         logger.info('Agent package mirror failed; trying next source', {
+          package: recipe.package,
+          manager: recipe.manager
+        })
+      }
+    }
+    return undefined
+  }
+
+  /**
+   * ALWAYS PORTABLE installer: prefers CHATSY-managed runtimes (auto-installing
+   * `uv` / `node` via BinaryManager + mise on demand) and redirects tool storage
+   * strictly inside the portable directory.
+   */
+  private async installPackagePortable(
+    recipe: Extract<CliInstallPlan, { manager: 'npm' | 'uv' }>,
+    env: Record<string, string>
+  ): Promise<LocalAgentInstallResult | undefined> {
+    const portableEnv = recipe.manager === 'uv' ? getPortableUvEnv(env) : getPortableNpmEnv(env)
+    const findManaged = async () => {
+      const managedDirs = getBinarySearchDirs()
+      const scopedEnv = mergeBinaryExecutionEnv({}, managedDirs)
+      return findExecutableInEnv(recipe.manager, { env: scopedEnv })
+    }
+    let command = await findManaged()
+    if (!command) {
+      const toolToInstall = recipe.manager === 'npm' ? 'node' : recipe.manager
+      logger.info('Installing portable runtime dependency via BinaryManager', { tool: toolToInstall })
+      try {
+        await application.get('BinaryManager').installByName({ name: toolToInstall })
+        await refreshShellEnv()
+      } catch (error) {
+        const detail = formatInstallErrorDetail(error instanceof Error ? error.message : String(error))
+        logger.warn('Failed to provision portable runtime dependency', { tool: toolToInstall, detail })
+        return { ok: false, reason: 'missing_runtime', manager: recipe.manager, detail }
+      }
+      command = await findManaged()
+    }
+    if (!command) return { ok: false, reason: 'missing_runtime', manager: recipe.manager }
+    logger.info('Installing local agent inside portable runtime', {
+      manager: recipe.manager,
+      package: recipe.package,
+      command
+    })
+    const environments = await this.installEnvironments(recipe.manager, command, portableEnv)
+    for (const [index, installEnv] of environments.entries()) {
+      try {
+        await this.run(command, recipe.args, installEnv, installEnv === portableEnv ? 15 * 60_000 : 3 * 60_000)
+        break
+      } catch (error) {
+        this.abort.signal.throwIfAborted()
+        if (index === environments.length - 1) throw error
+        logger.info('Portable agent package mirror failed; trying next source', {
           package: recipe.package,
           manager: recipe.manager
         })

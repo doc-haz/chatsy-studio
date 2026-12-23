@@ -54,7 +54,7 @@ export const providerHandlers: HandlersFor<ProviderSchemas> = {
   '/providers/:providerId/api-keys': {
     GET: async ({ params, query }) => {
       const parsed = ListProviderApiKeysQuerySchema.parse(query ?? {})
-      const keys = providerService.getApiKeys(params.providerId, parsed)
+      const keys = providerService.getApiKeys(params.providerId, { ...parsed, allowLockedMetadata: true })
       return { keys }
     },
 

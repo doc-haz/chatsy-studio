@@ -27,6 +27,7 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
   const [newPassword, setNewPassword] = useState('')
   const [newPasswordConfirm, setNewPasswordConfirm] = useState('')
   const [backupPassword, setBackupPassword] = useState('')
+  const [rememberPassword, setRememberPassword] = useState(false)
   const [backups, setBackups] = useState<BackupEntry[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -85,17 +86,25 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
         setError(t('settings.credential_vault.password_mismatch'))
         return
       }
-      const result = await ipcApi.request('credential_vault.initialize', { password })
+      const result = await ipcApi.request('credential_vault.initialize', {
+        password,
+        ...(rememberPassword ? { remember: true } : {})
+      })
       setPassword('')
       setConfirmPassword('')
+      setRememberPassword(false)
       applyStatus(result.status)
       setNotice(t('settings.credential_vault.initialized'))
     })
 
   const unlock = () =>
     run(async () => {
-      const result = await ipcApi.request('credential_vault.unlock', { password })
+      const result = await ipcApi.request('credential_vault.unlock', {
+        password,
+        ...(rememberPassword ? { remember: true } : {})
+      })
       setPassword('')
+      setRememberPassword(false)
       applyStatus(result.status)
       setNotice(t('settings.credential_vault.unlocked_notice'))
     })
@@ -105,6 +114,13 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
       const next = await ipcApi.request('credential_vault.lock')
       applyStatus(next)
       setNotice(t('settings.credential_vault.locked_notice'))
+    })
+
+  const forgetRemembered = () =>
+    run(async () => {
+      const next = await ipcApi.request('credential_vault.forget_remembered')
+      applyStatus(next)
+      setNotice(t('settings.credential_vault.remembered_forgotten'))
     })
 
   const changePassword = () =>
@@ -206,6 +222,23 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
             onChange={(event) => setConfirmPassword(event.target.value)}
             className="h-8"
           />
+          <label className="flex items-start gap-2 pt-1 text-xs text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={rememberPassword}
+              disabled={busy || !status.rememberAvailable}
+              onChange={(event) => setRememberPassword(event.target.checked)}
+              className="mt-0.5"
+            />
+            <span>
+              <span className="font-medium text-foreground">{t('settings.credential_vault.remember_password')}</span>
+              <span className="block text-[11px] leading-relaxed">
+                {status.rememberAvailable
+                  ? t('settings.credential_vault.remember_password_hint')
+                  : t('settings.credential_vault.remember_password_unavailable')}
+              </span>
+            </span>
+          </label>
           <div>
             <Button type="submit" size="sm" className="h-8" disabled={busy} loading={busy}>
               <ShieldCheck className="size-4" />
@@ -238,6 +271,23 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
             onChange={(event) => setPassword(event.target.value)}
             className="h-8"
           />
+          <label className="flex items-start gap-2 pt-1 text-xs text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={rememberPassword}
+              disabled={busy || !status.rememberAvailable}
+              onChange={(event) => setRememberPassword(event.target.checked)}
+              className="mt-0.5"
+            />
+            <span>
+              <span className="font-medium text-foreground">{t('settings.credential_vault.remember_password')}</span>
+              <span className="block text-[11px] leading-relaxed">
+                {status.rememberAvailable
+                  ? t('settings.credential_vault.remember_password_hint')
+                  : t('settings.credential_vault.remember_password_unavailable')}
+              </span>
+            </span>
+          </label>
           <div>
             <Button type="submit" size="sm" className="h-8" disabled={busy} loading={busy}>
               <LockOpen className="size-4" />
@@ -249,7 +299,7 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
 
       {status.status === 'unlocked' ? (
         <>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
               variant="outline"
@@ -260,7 +310,21 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
               <Lock className="size-4" />
               {t('settings.credential_vault.lock')}
             </Button>
+            {status.remembered ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-8"
+                disabled={busy}
+                onClick={() => void forgetRemembered()}>
+                {t('settings.credential_vault.forget_password')}
+              </Button>
+            ) : null}
           </div>
+          {status.remembered ? (
+            <p className="text-[11px] text-muted-foreground">{t('settings.credential_vault.remembered_active')}</p>
+          ) : null}
 
           <div className="flex flex-col gap-2 border-t border-border-subtle pt-3">
             <div className="text-xs font-medium">{t('settings.credential_vault.change_password')}</div>
@@ -391,7 +455,7 @@ export function CredentialVaultBanner() {
   return (
     <>
       <div
-        className="fixed right-4 bottom-4 z-40 flex max-w-sm flex-col gap-2 rounded-xl border border-border bg-background p-3 text-xs shadow-lg"
+        className="fixed top-12 right-4 z-40 flex max-w-sm flex-col gap-2 rounded-xl border border-border bg-background p-3 text-xs shadow-lg"
         data-testid="credential-vault-banner">
         <div className="flex items-center gap-2 font-medium">
           <Lock className="size-3.5" aria-hidden="true" />

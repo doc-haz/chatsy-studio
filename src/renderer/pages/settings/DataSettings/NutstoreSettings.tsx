@@ -93,7 +93,7 @@ const NutstoreSettings: FC = () => {
           setNutstoreUsername(decrypted.username)
           setNutstorePass(decrypted.access_token)
           if (!nutstorePath) {
-            void setNutstorePath('/cherry-studio')
+            void setNutstorePath('/chatsy-studio')
             // setStoragePath('/cherry-studio')
           }
         }

@@ -8,6 +8,8 @@ const vaultStatusSchema = z.object({
   status: z.enum(['uninitialized', 'locked', 'unlocked']),
   hasVaultFile: z.boolean(),
   portable: z.boolean(),
+  remembered: z.boolean(),
+  rememberAvailable: z.boolean(),
   minPasswordLength: z.number().int().positive(),
   generation: z.number().int().positive().optional(),
   updatedAt: z.string().optional(),
@@ -41,12 +43,16 @@ export const credentialVaultRequestSchemas = {
     output: vaultStatusSchema
   }),
   'credential_vault.initialize': defineRoute({
-    input: z.strictObject({ password: vaultPasswordSchema }),
+    input: z.strictObject({ password: vaultPasswordSchema, remember: z.boolean().optional() }),
     output: z.object({ status: vaultStatusSchema, migration: migrationSummarySchema })
   }),
   'credential_vault.unlock': defineRoute({
-    input: z.strictObject({ password: z.string().min(1).max(1024) }),
+    input: z.strictObject({ password: z.string().min(1).max(1024), remember: z.boolean().optional() }),
     output: z.object({ status: vaultStatusSchema, migration: migrationSummarySchema })
+  }),
+  'credential_vault.forget_remembered': defineRoute({
+    input: z.void(),
+    output: vaultStatusSchema
   }),
   'credential_vault.lock': defineRoute({
     input: z.void(),

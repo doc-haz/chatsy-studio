@@ -29,8 +29,7 @@ const NotificationSettings: FC = () => {
   const { t } = useTranslation()
   const categoryLabels = {
     system: t('notification.center.system'),
-    usage: t('notification.center.usage'),
-    official: t('notification.center.official')
+    usage: t('notification.center.usage')
   }
   const { theme } = useTheme()
 
@@ -73,7 +72,7 @@ const NotificationSettings: FC = () => {
           {t('settings.notification.center')}
         </SettingTitle>
         <SettingDivider className={settingsFlatDividerClassName} />
-        {(['system', 'usage', 'official'] as const).map((category) => (
+        {(['system', 'usage'] as const).map((category) => (
           <Fragment key={category}>
             <SettingRow id={`setting-notifications-${category}-center`} className="scroll-mt-6">
               <SettingRowTitle>{categoryLabels[category]}</SettingRowTitle>

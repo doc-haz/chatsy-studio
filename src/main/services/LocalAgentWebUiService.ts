@@ -28,7 +28,7 @@ interface WebUiProcess {
 }
 
 @Injectable('LocalAgentWebUiService')
-@ServicePhase(Phase.Background)
+@ServicePhase(Phase.WhenReady)
 @DependsOn(['BinaryManager', 'LocalAgentInstallService', 'ProcessManager'])
 export class LocalAgentWebUiService extends BaseService {
   private readonly processes = new Map<LocalAgentWebUiId, WebUiProcess>()

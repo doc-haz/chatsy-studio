@@ -1,0 +1,44 @@
+{
+  "startup": {
+    "cdpReadyMs": 2446,
+    "wsConnectedMs": 2459,
+    "capturedMs": 14691,
+    "counts": {
+      "request": 1058,
+      "console": 4
+    }
+  },
+  "coreFlows": {
+    "dropped": {
+      "droppedSessions": 1,
+      "droppedEvents": 1
+    },
+    "steps": [
+      "settingsSearch",
+      "chat",
+      "modelSelector",
+      "composer",
+      "addAssistant",
+      "addAgent",
+      "scheduledTasks",
+      "extensions"
+    ],
+    "errors": [],
+    "nonFileNetworkEvents": [],
+    "events": []
+  },
+  "settingsTraversal": {
+    "pagesCount": 27,
+    "pagesMissing": [],
+    "brokenImages": 0,
+    "i18nKeyPages": [],
+    "cherryPages": [],
+    "events": [
+      {
+        "page": "gen-ui",
+        "type": "console.warning",
+        "text": "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently"
+      }
+    ]
+  }
+}

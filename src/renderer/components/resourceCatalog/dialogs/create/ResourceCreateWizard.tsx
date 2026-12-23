@@ -677,6 +677,7 @@ export function ResourceCreateWizard({
         }}>
         <DialogContent
           ref={setDialogContentElement}
+          closeLabel={t('common.close')}
           guardDismiss={submitting || hasDraft}
           closeOnOverlayClick={!submitting && !hasDraft}
           size="xl"

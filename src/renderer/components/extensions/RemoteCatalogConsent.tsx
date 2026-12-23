@@ -7,7 +7,6 @@ import { usePreference } from '@data/hooks/usePreference'
 
 /** Destinations contacted only after explicit consent in the UI. */
 export const REMOTE_CATALOG_DESTINATIONS = [
-  'skills.cherryin.ai',
   'skills.sh',
   'api.claude-plugins.dev',
   'clawhub.ai',
@@ -15,8 +14,7 @@ export const REMOTE_CATALOG_DESTINATIONS = [
   'raw.githubusercontent.com',
   'avatars.githubusercontent.com',
   'www.modelscope.cn',
-  'dashscope.aliyuncs.com',
-  'custom subscription URLs added by the user'
+  'dashscope.aliyuncs.com'
 ] as const
 
 export function RemoteCatalogConsentGate({
@@ -60,6 +58,7 @@ export function RemoteCatalogConsentGate({
           {REMOTE_CATALOG_DESTINATIONS.map((host) => (
             <li key={host}>{host}</li>
           ))}
+          <li className="font-sans">{t('extensions.remote_catalog.custom_subscription_urls')}</li>
         </ul>
       </div>
       <div>

@@ -1,6 +1,7 @@
 import path from 'path'
 
 import { application } from '@application'
+import { isPortableDeployment } from '@main/core/paths/constants'
 import { isMac, isWin } from '@main/core/platform'
 
 import { getBundledGitDir } from './bundledGit'
@@ -72,16 +73,80 @@ export function getBinaryShimsDir(): string {
   return path.join(binaryDataDir(), 'shims')
 }
 
+function isPortableRuntime(): boolean {
+  return isPortableDeployment()
+}
+
+/** Root dir for portable CLI tool installs (uv tools, npm global prefix, caches). */
+export function getPortableToolsRoot(): string {
+  return path.join(binaryDataDir(), 'portable-tools')
+}
+
+export function getPortableUvDirs(): {
+  root: string
+  tools: string
+  bin: string
+  cache: string
+  python: string
+} {
+  const root = path.join(getPortableToolsRoot(), 'uv')
+  return {
+    root,
+    tools: path.join(root, 'tools'),
+    bin: path.join(root, 'bin'),
+    cache: path.join(root, 'cache'),
+    python: path.join(root, 'python')
+  }
+}
+
+export function getPortableNpmDirs(): { root: string; prefix: string; bin: string; cache: string } {
+  const root = path.join(getPortableToolsRoot(), 'npm')
+  const prefix = path.join(root, 'prefix')
+  return {
+    root,
+    prefix,
+    bin: isWin ? prefix : path.join(prefix, 'bin'),
+    cache: path.join(root, 'cache')
+  }
+}
+
+export function getPortableToolBinDirs(): string[] {
+  if (!isPortableRuntime()) return []
+  return [getPortableUvDirs().bin, getPortableNpmDirs().bin]
+}
+
+export function getPortableUvEnv(baseEnv: Record<string, string>): Record<string, string> {
+  const uv = getPortableUvDirs()
+  return {
+    ...mergeBinaryExecutionEnv(baseEnv, [uv.bin]),
+    UV_TOOL_DIR: uv.tools,
+    UV_TOOL_BIN_DIR: uv.bin,
+    UV_CACHE_DIR: uv.cache,
+    UV_PYTHON_INSTALL_DIR: uv.python,
+    XDG_DATA_HOME: path.join(uv.root, 'xdg-data'),
+    XDG_CACHE_HOME: uv.cache
+  }
+}
+
+export function getPortableNpmEnv(baseEnv: Record<string, string>): Record<string, string> {
+  const npm = getPortableNpmDirs()
+  return {
+    ...mergeBinaryExecutionEnv(baseEnv, [npm.bin]),
+    NPM_CONFIG_PREFIX: npm.prefix,
+    NPM_CONFIG_CACHE: npm.cache
+  }
+}
+
 /**
  * Directories that hold Cherry-managed binaries, in resolution order:
- * mise shims first (user-installed wins), then `cherry.bin` (bundled fallback).
+ * portable user-installed tool bins (if portable), mise shims, then `cherry.bin` (bundled fallback).
  *
  * Single source of truth for the binary path layout — `getBinaryPath()`
  * (binaryResolver.ts) and the PATH-appending logic in `shellEnv.ts` consume this. Do not hand-join
  * `cherry.bin` / `feature.binary.data` elsewhere.
  */
 export function getBinarySearchDirs(): string[] {
-  return [getBinaryShimsDir(), application.getPath('cherry.bin')]
+  return [...getPortableToolBinDirs(), getBinaryShimsDir(), application.getPath('cherry.bin')]
 }
 
 /**

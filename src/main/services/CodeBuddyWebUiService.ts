@@ -18,7 +18,7 @@ import type { CodeBuddyWebUiStatus } from '@shared/types/managedTool'
 const PROCESS_ID = 'codebuddy-web-ui'
 
 @Injectable('CodeBuddyWebUiService')
-@ServicePhase(Phase.Background)
+@ServicePhase(Phase.WhenReady)
 @DependsOn(['BinaryManager', 'LocalAgentInstallService', 'ProcessManager'])
 export class CodeBuddyWebUiService extends BaseService {
   private readonly mutex = new Mutex()

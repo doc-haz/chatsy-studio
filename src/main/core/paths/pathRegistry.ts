@@ -60,7 +60,7 @@ export function buildPathRegistry() {
   const appExtraResources = process.resourcesPath
   // `resources/` inside asar (bundled assets) — distinct from appExtraResources
   const appRootResources = path.join(app.getAppPath(), 'resources')
-  const voiceHelperFilename = process.platform === 'win32' ? 'cherry-system-speech.exe' : 'cherry-system-speech'
+  const voiceHelperFilename = process.platform === 'win32' ? 'chatsy-speech.exe' : 'cherry-system-speech'
   const portableBundledBinaries = path.join(
     app.getAppPath().replace(/\.asar$/, '.asar.unpacked'),
     'resources',

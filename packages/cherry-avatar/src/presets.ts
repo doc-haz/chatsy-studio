@@ -28,11 +28,11 @@ const CHERRY_IP_OUTFIT_ID_SET = new Set<string>(CHERRY_IP_OUTFIT_IDS)
  * Curated flat studio color palettes for Cherry IP avatars.
  * First 3 match minimal-face.html (cherry, cobalt, ink); 5 more vibrant flat options follow.
  */
-export const CHERRY_IP_COLOR_IDS = ['cherry', 'cobalt', 'ink', 'emerald', 'amber', 'violet', 'cyan', 'pink'] as const
+export const CHERRY_IP_COLOR_IDS = ['cobalt', 'cherry', 'ink', 'emerald', 'amber', 'violet', 'cyan', 'pink'] as const
 
 export type CherryIpColorId = (typeof CHERRY_IP_COLOR_IDS)[number]
 
-export const DEFAULT_CHERRY_IP_COLOR: CherryIpColorId = 'cherry'
+export const DEFAULT_CHERRY_IP_COLOR: CherryIpColorId = 'cobalt'
 
 const CHERRY_IP_COLOR_ID_SET = new Set<string>(CHERRY_IP_COLOR_IDS)
 

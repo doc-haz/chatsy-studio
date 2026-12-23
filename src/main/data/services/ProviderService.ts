@@ -740,13 +740,13 @@ class ProviderService {
    * iteration, rotation consumers); omit it to get all keys (settings management
    * UI that needs to preserve disabled entries).
    */
-  getApiKeys(providerId: string, options: { enabled?: boolean } = {}): ApiKeyEntry[] {
+  getApiKeys(providerId: string, options: { enabled?: boolean; allowLockedMetadata?: boolean } = {}): ApiKeyEntry[] {
     const db = application.get('DbService').getDb()
     const [row] = db.select().from(userProviderTable).where(eq(userProviderTable.providerId, providerId)).limit(1).all()
 
     assertProviderAvailable(row, providerId)
 
-    const apiKeys = decodeProviderApiKeys(providerId, row.apiKeys)
+    const apiKeys = decodeProviderApiKeys(providerId, row.apiKeys, options.allowLockedMetadata ?? false)
     return options.enabled ? apiKeys.filter((k) => k.isEnabled) : apiKeys
   }
 

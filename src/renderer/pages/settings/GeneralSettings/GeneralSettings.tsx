@@ -21,6 +21,7 @@ import { useMultiplePreferences, usePreference } from '@data/hooks/usePreference
 import { CherryCloudModelSelector as ModelSelector } from '@renderer/components/cherryCloud/CherryCloudModelSelector'
 import { useCherryCloudModelSelectorData } from '@renderer/components/cherryCloud/useCherryCloudModelSelectorData'
 import CopyButton from '@renderer/components/CopyButton'
+import { CredentialVaultPanel } from '@renderer/components/credentials/CredentialVaultPanel'
 import {
   countStaleSelectedModelIds,
   hasStaleSelectedModelIds,
@@ -593,16 +594,25 @@ const GeneralSettings: FC = () => {
       </SettingGroup>
       <SettingGroup theme={theme} variant="plain" className={settingsFlatGroupClassName}>
         <SettingTitle role="heading" aria-level={2}>
-          {t('settings.privacy.remote_catalogs.section')}
+          {t('settings.credential_vault.title')}
         </SettingTitle>
-        <SettingRow>
+        <SettingDivider className={settingsFlatDividerClassName} />
+        <div id="setting-general-credential-vault" className="scroll-mt-6 px-1 py-3">
+          <CredentialVaultPanel />
+        </div>
+      </SettingGroup>
+      <SettingGroup theme={theme} variant="plain" className={settingsFlatGroupClassName}>
+        <SettingTitle role="heading" aria-level={2}>
+          {t('settings.general.sections.remote_catalog')}
+        </SettingTitle>
+        <SettingDivider className={settingsFlatDividerClassName} />
+        <SettingRow id="setting-general-remote-catalogs" className="scroll-mt-6">
           <SettingRowTitle>
-            {t('settings.privacy.remote_catalogs.title')}
-            <HelpTooltip content={t('settings.privacy.remote_catalogs.description')} />
+            <span>{t('extensions.remote_catalog.setting_label')}</span>
+            <HelpTooltip content={t('extensions.remote_catalog.description')} placement="right" />
           </SettingRowTitle>
           <Switch
-            className="ml-auto shrink-0"
-            aria-label={t('settings.privacy.remote_catalogs.title')}
+            aria-label={t('extensions.remote_catalog.setting_label')}
             checked={remoteCatalogsEnabled}
             onCheckedChange={(checked) => void setRemoteCatalogsEnabled(checked)}
           />

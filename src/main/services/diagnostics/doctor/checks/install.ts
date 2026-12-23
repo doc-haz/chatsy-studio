@@ -11,6 +11,7 @@ import {
   readProviderRegistry
 } from '@cherrystudio/provider-registry/node'
 import { providerRegistryService } from '@data/services/ProviderRegistryService'
+import { isPortableDeployment } from '@main/core/paths/constants'
 import { isPortable } from '@main/core/platform'
 import { probeOverrideSnapshot, resolveRegistryPaths } from '@main/data/services/utils/registryDataPaths'
 import { loadNativeCaptureBackend } from '@main/services/screenshot'
@@ -166,7 +167,7 @@ function unreadableRegistry(
       { key: 'bundledRoot', value: bundledRoot, dataClass: 'local_only' },
       { key: 'usingBundledFallback', value: true, dataClass: 'public' },
       { key: 'resourcesUnderTempDir', value: isUnderTempDir(bundledRoot), dataClass: 'public' },
-      { key: 'portable', value: isPortable, dataClass: 'public' },
+      { key: 'portable', value: isPortableDeployment() || isPortable, dataClass: 'public' },
       { key: 'cause', value: cause, dataClass: 'consent_required' }
     ]
   }

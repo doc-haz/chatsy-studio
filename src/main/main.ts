@@ -113,6 +113,14 @@ const startApp = async () => {
   // Wait for lifecycle bootstrap (all core services are now ready)
   await bootstrapPromise
 
+  // Attempt non-fatal OS-keystore auto-unlock if the user opted to remember the Vault password on this computer.
+  try {
+    const { credentialVault } = await import('@main/services/credentials/credentialVault')
+    credentialVault.tryAutoUnlockRemembered()
+  } catch (error) {
+    logger.warn('Vault auto-unlock skipped', error as Error)
+  }
+
   // Record current version for upgrade-path tracking
   versionService.recordCurrentVersion()
 

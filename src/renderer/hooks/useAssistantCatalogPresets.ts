@@ -145,6 +145,10 @@ export function toCreateAssistantDtoFromCatalogPreset(preset: AssistantCatalogPr
 }
 
 async function loadCatalogPresets(resourcesPath: string, language: string) {
+  const normalized = language.toLowerCase()
+  if (normalized.startsWith('es')) {
+    return []
+  }
   const fileName = language === 'zh-CN' ? 'agents-zh.json' : 'agents-en.json'
   const content = await readTextFile(`${resourcesPath}/data/${fileName}`)
   return normalizePresets(JSON.parse(content))

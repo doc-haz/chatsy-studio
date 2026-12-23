@@ -1,5 +1,45 @@
 # CHATSY STUDIO — Changelog
 
+## 0.4.1 — 2026-12-22
+
+> Pulido funcional, recuperación del Vault y portabilidad integral **ALWAYS PORTABLE** sobre **CHATSY STUDIO v0.4.0**
+> (`a0cb1b1728388aee6f8427f55c0c64dfe2d83e8d`), conforme a la MISIÓN 027.
+> Rama: `mission027-functional-portable` (`C:\Azuara\Chatsy Studio-v040`).
+> Artefacto final: `dist/CHATSY-STUDIO-0.4.1-win-x64-portable.zip` (**450,392,556 bytes**;
+> SHA-256 `5b2dadb690b852a61deb8caf9fdd4fc09f6f09f5a568d92c83ad30859e9a82d6`;
+> SHA-512 `76b13d72a561000ef97055f3d1c0b3643a8a6b581270a0ec3fd33eaf21d731b0c4592dd92b03b8a3b07bc06ca803b99f09b256e0634335fac4711ac6ffba6fe0`).
+> `CHATSY_APP_UPDATES_ENABLED=false`; sin push ni publicación pública; instalación personal del propietario, Q17 e históricos intactos.
+
+### Correcciones funcionales (FT-01 a FT-09)
+
+- **FT-01:** Reemplazadas las claves faltantes `settings.privacy.remote_catalogs.*` en `GeneralSettings.tsx` por las claves localizadas existentes y completada la descripción en `es-MX` / `es-ES`.
+- **FT-02:** `useAssistantCatalogPresets.ts` retorna `[]` para idiomas `es*` (evita cargar 780 presets en inglés y elimina el `ENOENT` de `resources\data\agents-es.json` en `app-error.log`); corregidas `selector.assistant.filter` y `selector.assistant.search_placeholder`.
+- **FT-03:** Retirada la entrada `id: "cherryin"` de `packages/provider-registry/data/providers.json` (`71 → 70` proveedores).
+- **FT-04:** Retirado `skills.cherryin.ai` de `REMOTE_CATALOG_DESTINATIONS` en `RemoteCatalogConsent.tsx` y localizada la línea de URLs de suscripción personalizadas en los 19 idiomas.
+- **FT-05:** Deshabilitado `OfficialAnnouncementService.configure()` (no contacta `api.cherry-ai.com`) y retirado el interruptor `official` de `NotificationSettings.tsx`.
+- **FT-06:** Reubicado `CredentialVaultBanner` de `fixed right-4 bottom-4 z-40` a `fixed top-12 right-4 z-40`, despejando el composer, el selector de modelos y el botón Enviar.
+- **FT-07:** Añadido `allowLockedMetadata?: boolean` a `ProviderService.getApiKeys()` y activado en `GET /providers/:providerId/api-keys` para devolver metadatos sin lanzar errores cuando el Vault está bloqueado o no inicializado.
+- **FT-08:** Corregidos `closeLabel` en `ResourceCreateWizard.tsx`, `settings.about.feedback.button` → `"Enviar comentarios"` y `library.config.agent.field.runtime.option.pi_durable` → `"Motor integrado (Pi Durable)"`.
+- **FT-09:** Elevados `CodeBuddyWebUiService` y `LocalAgentWebUiService` de `Phase.Background` a `Phase.WhenReady`.
+
+### Vault y recordar contraseña
+
+- Restaurado `<CredentialVaultPanel />` en `Configuración general` (`setting-general-credential-vault`), preservando el formato criptográfico Vault v1, AAD y compatibilidad con v0.3.1/v0.4.0.
+- Añadida opción **Recordar contraseña en este equipo** usando DPAPI de Windows mediante Electron `safeStorage` (`chatsy-data/credentials/remembered-key.bin`, nunca en texto plano), con aviso explícito de que la persistencia es específica del equipo/usuario y botón **Dejar de recordar contraseña**. Re-cifra automáticamente al cambiar la contraseña maestra y ejecuta desbloqueo silencioso opcional al iniciar.
+
+### ALWAYS PORTABLE y runtimes gestionados
+
+- `DoctorService.ts` y `checks/install.ts`: corregida la detección `Aplicación portátil: No` utilizando `isPortableDeployment() || isPortable` (layout real `chatsy-portable.json` / `PORTABLE_PATHS`).
+- `binaryEnv.ts` y `LocalAgentInstallService.ts`: añadido flujo `installPackagePortable()` para instalaciones en modo portable que busca primero runtimes gestionados (`uv`/`node`), los aprovisiona bajo demanda vía `BinaryManager.installByName()` y redirige directorios y cachés a `chatsy-data/profile/Data/Toolchain/portable-tools/{uv,npm}/` (resuelve la causa raíz del fallo de `uv` en Mistral Vibe sin requerir instalaciones globales).
+
+### Identidad, voz, respaldos y servicios
+
+- Renombrado el ejecutable auxiliar propio `cherry-system-speech.exe` → **`chatsy-speech.exe`** (`native/system-speech/dist/native/win32-x64/chatsy-speech.exe`, 349,696 bytes, `/W4 /WX`).
+- Avatares de agentes (`packages/cherry-avatar/src/presets.ts`): **azul oficial (`cobalt`)** colocado como primera opción y color predeterminado, conservando los otros 7 colores y la selección aleatoria.
+- Rutas predeterminadas de respaldo WebDAV / Nutstore / S3 actualizadas a `/chatsy-studio` (sin alterar configuraciones previas del usuario).
+- `DeviceDownloadStep.tsx`: retirados enlaces y QR de apps móviles Cherry, sustituidos por aviso honesto de que CHATSY MOBILE aún no está disponible (conservando conexión LAN/VPN).
+- `DiagnosticBundlePanel.tsx`: retirado `support@cherry-ai.com` y acciones de correo (conservando exportación local del paquete diagnóstico).
+
 ## 0.4.0 — 2026-12-22
 
 > Actualización mayor sobre base limpia **Cherry Studio v2.2.10** (`0621bfa4faa18e20ebb053825ed73731bf60d126`),

@@ -17,6 +17,8 @@ function publicStatus() {
     status: status.status,
     hasVaultFile: status.hasVaultFile,
     portable: status.portable,
+    remembered: status.remembered,
+    rememberAvailable: status.rememberAvailable,
     minPasswordLength: status.minPasswordLength,
     ...(status.generation !== undefined ? { generation: status.generation } : {}),
     ...(status.updatedAt !== undefined ? { updatedAt: status.updatedAt } : {}),
@@ -39,13 +41,19 @@ function summarizeMigration(summary: Awaited<ReturnType<typeof initializeCredent
 
 export const credentialVaultHandlers: IpcHandlersFor<typeof credentialVaultRequestSchemas> = {
   'credential_vault.status.get': async () => publicStatus(),
-  'credential_vault.initialize': async ({ password }) => {
+  'credential_vault.initialize': async ({ password, remember }) => {
     const result = await initializeCredentialVault(password)
+    if (remember) credentialVault.saveRememberedPassword(password)
     return { status: publicStatus(), migration: summarizeMigration(result.migration) }
   },
-  'credential_vault.unlock': async ({ password }) => {
+  'credential_vault.unlock': async ({ password, remember }) => {
     const result = await unlockCredentialVault(password)
+    if (remember) credentialVault.saveRememberedPassword(password)
     return { status: publicStatus(), migration: summarizeMigration(result.migration) }
+  },
+  'credential_vault.forget_remembered': async () => {
+    credentialVault.forgetRememberedPassword()
+    return publicStatus()
   },
   'credential_vault.lock': async () => {
     await lockCredentialVault()

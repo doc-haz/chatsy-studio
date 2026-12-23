@@ -1,4 +1,4 @@
-import { app, BrowserWindow, net } from 'electron'
+import { app, net } from 'electron'
 import * as z from 'zod'
 
 import { application } from '@application'
@@ -10,7 +10,6 @@ import { announcementPlainText } from '@shared/utils/announcementMarkdown'
 const logger = loggerService.withContext('OfficialAnnouncementService')
 const SCHEDULE_ID = 'official-announcement:poll'
 const CHECK_INTERVAL_MS = 30 * 60 * 1000
-const FOREGROUND_COOLDOWN_MS = 5 * 60 * 1000
 const RETENTION_MS = 30 * 24 * 60 * 60 * 1000
 const PAGE_SIZE = 100
 const AnnouncementPageSchema = z.object({
@@ -37,25 +36,16 @@ const AnnouncementPageSchema = z.object({
 @ServicePhase(Phase.WhenReady)
 @DependsOn(['NotificationService', 'SchedulerService'])
 export class OfficialAnnouncementService extends BaseService {
-  private ready = false
-  private hasChecked = false
-  private lastCheckAt?: number
   private controller?: AbortController
   private runningController?: AbortController
   private removeFocusListeners?: () => void
 
   protected onInit(): void {
-    const preferences = application.get('PreferenceService')
     this.registerDisposable(() => this.cancel())
-    this.registerDisposable(
-      preferences.subscribeChange('app.notification.center.official.enabled', () => this.configure())
-    )
-    this.registerDisposable(preferences.subscribeChange('app.language', () => this.configure(0)))
     this.configure()
   }
 
   protected onAllReady(): void {
-    this.ready = true
     this.configure()
   }
 
@@ -67,43 +57,10 @@ export class OfficialAnnouncementService extends BaseService {
     application.get('SchedulerService').unregister(SCHEDULE_ID)
   }
 
-  private configure(delayMs = 5000): void {
+  private configure(_delayMs = 5000): void {
     this.cancel()
-    if (!this.ready || !application.get('PreferenceService').get('app.notification.center.official.enabled')) return
-    this.hasChecked = false
-    this.controller = new AbortController()
-    this.observeFocus(this.controller)
-    this.schedule(this.controller, delayMs)
-  }
-
-  private observeFocus(controller: AbortController): void {
-    let foreground = BrowserWindow.getFocusedWindow() !== null
-    let hasFocused = foreground
-    let blurTimer: ReturnType<typeof setTimeout> | undefined
-    const onBlur = () => {
-      if (blurTimer) clearTimeout(blurTimer)
-      blurTimer = setTimeout(() => {
-        blurTimer = undefined
-        foreground = BrowserWindow.getFocusedWindow() !== null
-      }, 0)
-    }
-    const onFocus = () => {
-      if (blurTimer) clearTimeout(blurTimer)
-      blurTimer = undefined
-      const returned = (hasFocused || this.hasChecked) && !foreground
-      foreground = true
-      hasFocused = true
-      if (returned && (this.lastCheckAt === undefined || Date.now() - this.lastCheckAt >= FOREGROUND_COOLDOWN_MS)) {
-        void this.check(controller)
-      }
-    }
-    app.on('browser-window-blur', onBlur)
-    app.on('browser-window-focus', onFocus)
-    this.removeFocusListeners = () => {
-      if (blurTimer) clearTimeout(blurTimer)
-      app.removeListener('browser-window-blur', onBlur)
-      app.removeListener('browser-window-focus', onFocus)
-    }
+    // Official CherryHQ announcements (api.cherry-ai.com) are disabled in CHATSY STUDIO.
+    void _delayMs
   }
 
   private schedule(controller: AbortController, delayMs: number): void {
@@ -115,8 +72,6 @@ export class OfficialAnnouncementService extends BaseService {
 
   private async check(controller: AbortController): Promise<void> {
     if (controller.signal.aborted || this.runningController === controller) return
-    this.hasChecked = true
-    this.lastCheckAt = Date.now()
     this.runningController = controller
     application.get('SchedulerService').unregister(SCHEDULE_ID)
     const cutoff = Date.now() - RETENTION_MS

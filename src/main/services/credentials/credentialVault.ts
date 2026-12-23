@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { app } from 'electron'
+import { app, safeStorage } from 'electron'
 
 import { application } from '@application'
 import { loggerService } from '@logger'
@@ -37,6 +37,8 @@ export interface CredentialVaultPublicStatus {
   readonly backupDir: string
   readonly hasVaultFile: boolean
   readonly portable: boolean
+  readonly remembered: boolean
+  readonly rememberAvailable: boolean
   readonly minPasswordLength: number
   readonly lastError?: string
   readonly generation?: number
@@ -154,9 +156,83 @@ export class CredentialVaultManager {
       backupDir: paths.backupDir,
       hasVaultFile: this.vaultFile !== null,
       portable: isPackaged() && isPortableLayout(),
+      remembered: this.hasRememberedPassword(),
+      rememberAvailable: this.isRememberAvailable(),
       minPasswordLength: MIN_MASTER_PASSWORD_LENGTH,
       ...(this.lastError ? { lastError: this.lastError } : {}),
       ...(this.vaultFile ? { generation: this.vaultFile.generation, updatedAt: this.vaultFile.updatedAt } : {})
+    }
+  }
+
+  private getRememberedKeyPath(): string {
+    return path.join(path.dirname(this.getPaths().vaultFile), 'remembered-key.bin')
+  }
+
+  /** Uses OS keystore (Windows DPAPI) via Electron safeStorage; never stores plaintext. */
+  public isRememberAvailable(): boolean {
+    try {
+      return (
+        typeof safeStorage?.isEncryptionAvailable === 'function' &&
+        safeStorage.isEncryptionAvailable() &&
+        typeof safeStorage.encryptString === 'function' &&
+        typeof safeStorage.decryptString === 'function'
+      )
+    } catch {
+      return false
+    }
+  }
+
+  public hasRememberedPassword(): boolean {
+    try {
+      return fs.existsSync(this.getRememberedKeyPath())
+    } catch {
+      return false
+    }
+  }
+
+  public saveRememberedPassword(password: string): boolean {
+    if (!this.isRememberAvailable()) return false
+    const filePath = this.getRememberedKeyPath()
+    fs.mkdirSync(path.dirname(filePath), { recursive: true })
+    const encrypted = safeStorage.encryptString(password)
+    const temp = `${filePath}.${process.pid}.${Date.now()}.tmp`
+    fs.writeFileSync(temp, encrypted, { mode: 0o600 })
+    fs.renameSync(temp, filePath)
+    try {
+      fs.chmodSync(filePath, 0o600)
+    } catch {
+      // ignore chmod on filesystems that don't enforce POSIX modes
+    }
+    this.emit()
+    return true
+  }
+
+  public forgetRememberedPassword(): CredentialVaultPublicStatus {
+    const filePath = this.getRememberedKeyPath()
+    try {
+      if (fs.existsSync(filePath)) fs.unlinkSync(filePath)
+    } catch (error) {
+      logger.warn('Failed to remove remembered vault key', error as Error)
+    }
+    this.emit()
+    return this.getPublicStatus()
+  }
+
+  /** Safe startup auto-unlock; fails closed to locked state if moved to another PC/user. */
+  public tryAutoUnlockRemembered(): boolean {
+    if (this.getStatus() !== 'locked') return false
+    if (!this.hasRememberedPassword()) return false
+    if (!this.isRememberAvailable()) return false
+    try {
+      const encrypted = fs.readFileSync(this.getRememberedKeyPath())
+      const password = safeStorage.decryptString(encrypted)
+      if (!password) return false
+      this.unlock(password)
+      logger.info('Credential vault auto-unlocked via OS keystore')
+      return true
+    } catch {
+      logger.warn('Remembered vault key could not be decrypted on this machine; vault remains locked')
+      return false
     }
   }
 
@@ -267,6 +343,9 @@ export class CredentialVaultManager {
     const updated = rewrapVaultFile(this.vaultFile, dek, newPassword)
     this.persistVaultFile(updated)
     this.vaultFile = updated
+    if (this.hasRememberedPassword()) {
+      this.saveRememberedPassword(newPassword)
+    }
     this.lastError = undefined
     logger.info('Credential vault master password changed')
     this.emit()

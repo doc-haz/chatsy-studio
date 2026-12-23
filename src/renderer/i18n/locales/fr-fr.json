@@ -7966,5 +7966,12 @@
   "settings.about.nativeUpdater.recoveryRequired": "Manual recovery required; your data was preserved.",
   "settings.about.nativeUpdater.error": "Error: {{code}} — {{message}}",
   "settings.doctor.checks.provider-local-account.title": "Default local account",
-  "settings.doctor.checks.provider-local-account.detail.signed_out": "No default local account is signed in."
+  "settings.doctor.checks.provider-local-account.detail.signed_out": "No default local account is signed in.",
+  "extensions.remote_catalog.custom_subscription_urls": "Custom subscription URLs added by the user",
+  "settings.credential_vault.remember_password": "Remember password on this computer",
+  "settings.credential_vault.remember_password_hint": "Stored encrypted using your operating system keystore (Windows DPAPI). This is specific to this computer and user and does not transfer when moving the portable folder to another PC.",
+  "settings.credential_vault.remember_password_unavailable": "Operating system encryption (DPAPI / keychain) is unavailable in this environment.",
+  "settings.credential_vault.forget_password": "Stop remembering password",
+  "settings.credential_vault.remembered_active": "Password remembered on this computer (OS-encrypted).",
+  "settings.credential_vault.remembered_forgotten": "Cleared remembered password from this computer."
 }

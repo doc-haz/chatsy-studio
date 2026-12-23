@@ -21,7 +21,7 @@ function buildAppleHelper(arch) {
 function buildWindowsHelper(arch) {
   if (arch !== 'x64') throw new Error('Windows speech helper supports x64 only')
   const packageRoot = resolve(__dirname, '..')
-  const destination = join(packageRoot, 'dist', 'native', 'win32-x64', 'cherry-system-speech.exe')
+  const destination = join(packageRoot, 'dist', 'native', 'win32-x64', 'chatsy-speech.exe')
   const script = join(packageRoot, 'windows', 'build.cmd')
   const build = spawnSync(
     process.env.ComSpec || 'cmd.exe',

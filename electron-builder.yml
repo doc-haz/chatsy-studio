@@ -248,7 +248,7 @@ artifactBuildCompleted: scripts/packaging/artifact-build-completed.js
 releaseInfo:
   releaseNotes: |
     <!--LANG:en-->
-    CHATSY STUDIO 0.4.0 - Native Updater security and transactional hardening
+    CHATSY STUDIO 0.4.1 - Native Updater security and transactional hardening
 
     - POS-015-01 full data backup and rollback: every chatsy-data entry except updater-owned updates/recovery, backups, temp and crashDumps is copied and verified (unknown files and directories, modes, mtimes, SQLite db/WAL/SHM) into a schema v2 manifest; rollback quarantines the failed version's complete data set under chatsy-data/recovery/<tx>, restores and byte-verifies the previous tree, and aborts before installation changes when the backup cannot be guaranteed.
     - POS-015-02 production trust boundary: removed CHATSY_UPDATER_DEV_TEST and test feed/public-key environment overrides from the distributable runtime and UI state. Trust authority is compiled/pinned (empty until owner-provisioned keys); isolated harnesses inject ephemeral synthetic keys explicitly. CHATSY_APP_UPDATES_ENABLED remains false.
@@ -258,7 +258,7 @@ releaseInfo:
     - Upgrade/gates: continue using the manual portable procedure (close the app, verify hashes, extract into a new folder and preserve chatsy-data). Artifacts remain unsigned (Authenticode NotSigned); production keys/feed approval, Linux real validation, physical USB/another PC/clean VM and legal review remain pending. Historical artifacts untouched; no push or public release.
 
     <!--LANG:zh-CN-->
-    CHATSY STUDIO 0.4.0 - 原生更新器安全与事务加固
+    CHATSY STUDIO 0.4.1 - 原生更新器安全与事务加固
 
     - POS-015-01 完整数据备份与回滚：除更新器自有的 updates/recovery、backups、temp 与 crashDumps 外，chatsy-data 中的全部条目（未知文件与目录、权限、修改时间、SQLite 数据库/WAL/SHM）均复制并校验到 schema v2 清单；回滚将失败版本的完整数据隔离到 chatsy-data/recovery/<tx>，恢复并逐字节校验旧数据树；无法保证备份时在修改安装前中止。
     - POS-015-02 生产信任边界：从分发运行时与界面状态中移除 CHATSY_UPDATER_DEV_TEST 及测试 feed/公钥环境变量覆盖。信任根在编译/构造时固定（所有者提供真实密钥前为空）；隔离测试工具显式注入临时合成密钥。CHATSY_APP_UPDATES_ENABLED 保持 false。

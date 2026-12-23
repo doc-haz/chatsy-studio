@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from 'node:util'
 
 import { application } from '@application'
 import { BaseService, Injectable, Phase, ServicePhase } from '@main/core/lifecycle'
+import { isPortableDeployment } from '@main/core/paths/constants'
 import { isPortable } from '@main/core/platform'
 import { agentService } from '@main/data/services/AgentService'
 import { desktopRegionService } from '@main/services/DesktopRegionService'
@@ -479,7 +480,7 @@ export class DoctorService extends BaseService {
       osRelease: info.operatingSystem.release,
       runtime: info.runtime,
       isPackaged: info.application?.isPackaged ?? false,
-      isPortable,
+      isPortable: isPortableDeployment() || isPortable,
       userDataPath: application.getPath('app.userdata')
     }
   }
