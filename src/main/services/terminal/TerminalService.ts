@@ -147,6 +147,8 @@ interface Conversation {
 export class TerminalService extends BaseService {
   private readonly changes = new Emitter<TerminalConversationId>()
   readonly onDidChange = this.changes.event
+  private readonly resourceStates = new Emitter<TerminalResourceState>()
+  readonly onResourceState = this.resourceStates.event
   private readonly views = new Map<
     string,
     { owner: WindowId; ref: TerminalResourceRef; pending: boolean; lastOperation: number; offset: number }
@@ -168,8 +170,12 @@ export class TerminalService extends BaseService {
   private pending = 0
   private screenBytes = 0
 
+  protected override onDestroy(): void {
+    this.changes.dispose()
+    this.resourceStates.dispose()
+  }
+
   protected onInit(): void {
-    this.registerDisposable(this.changes)
     application.get('UtilityProcessManager').register(definition)
     this.accepting = true
     this.terminalExitedPublisher = internalEventRegistry.registerEvent({
@@ -636,6 +642,7 @@ export class TerminalService extends BaseService {
     })().then((receipt) => {
       if (receipt.kind === 'resource' && (!execution.state || execution.state.revision <= receipt.resource.revision))
         execution.state = receipt.resource
+      if (receipt.kind === 'resource' && execution.state) this.resourceStates.fire(execution.state)
       if (receipt.kind === 'rejected' && (!dispatched || receipt.reason !== 'outcome_unknown'))
         conversation.executions.delete(id)
       completion.resolve(receipt)
@@ -1280,7 +1287,10 @@ export class TerminalService extends BaseService {
         const execution = conversation.executions.get(receipt.resource.id)
         if (execution && (!execution.state || execution.state.revision <= receipt.resource.revision))
           execution.state = receipt.resource
-        if (execution) this.updateUsage(execution)
+        if (execution) {
+          this.updateUsage(execution)
+          if (execution.state) this.resourceStates.fire(execution.state)
+        }
         this.changes.fire(conversation.id)
       }
       return receipt
@@ -1396,6 +1406,7 @@ export class TerminalService extends BaseService {
                 })
               }
               this.updateUsage(execution)
+              if (execution.state) this.resourceStates.fire(execution.state)
               if (state.cleanup === 'confirmed' && state.outputCursor === execution.output.cursor) {
                 if (state.kind === 'pty' && state.screenAvailable !== false && !execution.screen) {
                   try {
@@ -1611,6 +1622,7 @@ export class TerminalService extends BaseService {
           ) {
             execution.state = state
             this.updateUsage(execution)
+            this.resourceStates.fire(execution.state)
           }
         }
       } catch (error) {

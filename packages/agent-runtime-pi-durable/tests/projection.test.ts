@@ -1078,7 +1078,7 @@ it('projects only dialogue entries and omits compaction summaries, resets and in
     userText(9, ENTRY_KINDS.goalRound, 'Autonomous goal round'),
     userText(10, ENTRY_KINDS.subagentNotification, 'Subagent completed notification'),
     userText(11, ENTRY_KINDS.subagentStatus, 'Subagent status marker'),
-    userText(12, ENTRY_KINDS.shellTaskNotification, 'Shell wakeup notification')
+    userText(12, ENTRY_KINDS.summaryUsage, 'Summary usage marker')
   ]
   const { projection } = setup(view(entries))
   const texts = projection.feed.snapshot.messages.flatMap((message) =>
