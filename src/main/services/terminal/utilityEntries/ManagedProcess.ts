@@ -4,6 +4,8 @@ import { createServer, type Socket } from 'node:net'
 import { spawn as spawnPty, type IPty } from 'node-pty'
 import * as z from 'zod'
 
+import { sanitizeSpawnEnv } from '@main/utils/env'
+
 import type { TerminalCleanup, TerminalLaunch, TerminalResourceId } from '../contracts'
 
 const nativeEvent = z.object({
@@ -71,10 +73,11 @@ export class ManagedProcess {
       if (address === null || typeof address === 'string') throw new Error('Terminal scope listener is unavailable')
       const { launch, helperFile, id } = this.options
       const args = [String(address.port), id, launch.kind, '--', launch.file, ...launch.args]
+      const launchEnv = sanitizeSpawnEnv(launch.env)
       if (launch.kind === 'pipe') {
         const child = spawn(helperFile, args, {
           cwd: launch.cwd,
-          env: launch.env,
+          env: launchEnv,
           detached: process.platform !== 'win32',
           windowsHide: true,
           stdio: 'pipe'
@@ -97,7 +100,7 @@ export class ManagedProcess {
         this.launched = true
         this.pty = spawnPty(helperFile, args, {
           cwd: launch.cwd,
-          env: launch.env,
+          env: launchEnv,
           cols: launch.cols,
           rows: launch.rows,
           name: 'xterm-256color',

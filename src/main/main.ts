@@ -24,6 +24,7 @@ import { configureChromiumFlags } from '@main/core/preboot/chromiumFlags'
 import { initCrashTelemetry } from '@main/core/preboot/crashTelemetry'
 import { runLegacyUpgradeGate } from '@main/core/preboot/legacyUpgradeGate'
 import { assertPortableStorageReady, showPortableStorageFatalError } from '@main/core/preboot/portableStorage'
+import { sanitizeProcessEnv } from '@main/core/preboot/sanitizeProcessEnv'
 import { requireSingleInstance } from '@main/core/preboot/singleInstance'
 import {
   completeUpdaterStartupHealth,
@@ -44,6 +45,8 @@ import { APP_NAME } from '@shared/utils/constants'
 import { registerIpc } from './ipc'
 import { versionService } from './services/VersionService'
 
+// Strip NUL bytes from inherited env before path resolution, bootstrap, or any child spawn.
+sanitizeProcessEnv()
 app.setName(APP_NAME)
 
 // Fail before any service opens files when the portable storage is unusable.
