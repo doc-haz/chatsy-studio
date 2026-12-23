@@ -3219,6 +3219,7 @@
   "local_agents.install_error.missing_runtime": "Zuerst {{manager}} im System installieren, dann erneut versuchen.",
   "local_agents.install_error.not_detected": "Installation abgeschlossen, Befehl nicht gefunden. PATH prüfen und erneut suchen.",
   "local_agents.install_error.package_resolution": "Es wurde keine passende Paketversion für die Installation gefunden. Prüfen Sie die Fehlerdetails und versuchen Sie es erneut.",
+  "local_agents.install_error.portable_unsupported": "Dieser externe Installer unterstützt keine Installation im portablen Ordner. Auf dem Hostsystem wurde nichts installiert.",
   "local_agents.install_error.registry": "Installationsinformationen konnten nicht geladen werden. Erneut versuchen.",
   "local_agents.install_error.stopping": "Installation beendet, da die Anwendung geschlossen wird.",
   "local_agents.install_error.unsupported": "Kein unterstützter Systeminstallationsbefehl verfügbar. Siehe Installationshilfe.",

@@ -448,10 +448,14 @@ export function buildPathRegistry() {
       'uv',
       'uv.toml'
     ),
-    'feature.acp.agents': isWin
-      ? path.join(process.env.LOCALAPPDATA || path.join(sysHome, 'AppData', 'Local'), 'Programs', 'ACP', 'agents')
-      : path.join(sysHome, '.local', 'share', 'acp', 'agents'),
-    'external.acp.bin': path.join(sysHome, '.local', 'bin'),
+    'feature.acp.agents': PORTABLE_PATHS
+      ? path.join(appUserDataToolchain, 'ACP', 'agents')
+      : isWin
+        ? path.join(process.env.LOCALAPPDATA || path.join(sysHome, 'AppData', 'Local'), 'Programs', 'ACP', 'agents')
+        : path.join(sysHome, '.local', 'share', 'acp', 'agents'),
+    'external.acp.bin': PORTABLE_PATHS
+      ? path.join(appUserDataToolchain, 'ACP', 'bin')
+      : path.join(sysHome, '.local', 'bin'),
     'external.codebuddy.web_ui_ports.file': path.join(sysHome, '.codebuddy', 'web-ui-port.json'),
     'external.cursor.sdk_auth.file': path.join(sysHome, '.cursor', 'sdk', 'auth.json'),
     'external.kiro.state.file': path.join(

@@ -15,8 +15,8 @@ import { resolveLocalContext } from '@main/ai/agentSession/localContext'
 import { inspectAgentInstallation, selectAvailableInstallation } from '@main/ai/runtime/cli/installedCli'
 import { readInstalledPackageVersion, resolveInstalledExecutable } from '@main/ai/runtime/cli/installedVersion'
 import { resolveRequiredRuntime } from '@main/ai/runtime/cli/runtimeDependency'
-import { isPortableDeployment } from '@main/core/paths/constants'
 import { BaseService, DependsOn, Injectable, Phase, ServicePhase } from '@main/core/lifecycle'
+import { isPortableDeployment } from '@main/core/paths/constants'
 import { stripInheritedCherryProxyMarkers } from '@main/services/proxy/agentProxyEnvironment'
 import { withWindowsPowerShellProxy } from '@main/services/proxy/powerShellProxy'
 import { getProxyEnvironment } from '@main/services/proxy/proxyEnv'
@@ -34,11 +34,7 @@ import { isManagedBinaryPath } from '@main/utils/binaryResolver'
 import { findExecutableInEnv } from '@main/utils/commandResolver'
 import { isSameOrInside } from '@main/utils/file'
 import { CHINA_NPM_REGISTRY, CHINA_PIP_INDEXES, OFFICIAL_NPM_REGISTRY } from '@main/utils/packageRegistry'
-import {
-  findPortableUvOwnerTool,
-  recordPortableUvRoot,
-  repairPortableUvToolsIfRelocated
-} from '@main/utils/portableUv'
+import { findPortableUvOwnerTool, recordPortableUvRoot, repairPortableUvToolsIfRelocated } from '@main/utils/portableUv'
 import {
   createOutputTail,
   crossPlatformSpawn,
@@ -450,6 +446,10 @@ export class LocalAgentInstallService extends BaseService {
   private async removalAction(target: InstallTarget, expectedPath: string, env: Record<string, string>) {
     const detected = await this.detect(target)
     if (detected.source === 'none' || detected.path !== expectedPath) return undefined
+    if (await getBinaryAgentInstallation(target.executable, expectedPath))
+      return async () => {
+        if (!(await uninstallBinaryAgent(target.executable, expectedPath))) throw new Error('Installation changed')
+      }
     if (detected.source === 'mise') {
       if (isPortableDeployment() && isSameOrInside(expectedPath, getPortableUvDirs().bin)) {
         const owner = await findPortableUvOwnerTool(expectedPath)
@@ -475,10 +475,6 @@ export class LocalAgentInstallService extends BaseService {
       }
     }
     if (detected.source !== 'system') return undefined
-    if (await getBinaryAgentInstallation(target.executable, expectedPath))
-      return async () => {
-        if (!(await uninstallBinaryAgent(target.executable, expectedPath))) throw new Error('Installation changed')
-      }
     const removeInstallation = await customRemoval(target.executable)
     if (removeInstallation)
       return removeInstallation(expectedPath, env, (args, timeout, includeStderr) =>
@@ -686,6 +682,7 @@ export class LocalAgentInstallService extends BaseService {
           const detected = await this.detect(target, { systemOnly })
           return (
             detected.source !== 'none' &&
+            !(isPortableDeployment() && detected.source === 'system') &&
             (await this.isRunnableExecutable(detected.path, verificationEnv(detected.source)))
           )
         }
@@ -725,6 +722,13 @@ export class LocalAgentInstallService extends BaseService {
         return { ok: false, reason: 'registry' }
       }
       if (!recipe) return { ok: false, reason: 'unsupported' }
+      if (recipe.manager === 'script' && isPortableDeployment()) {
+        logger.info('Refusing non-portable script installer in portable mode', {
+          presetId,
+          command: recipe.command
+        })
+        return { ok: false, reason: 'portable_unsupported' }
+      }
       if (
         targetVersion &&
         !preset.cli &&
@@ -831,7 +835,8 @@ export class LocalAgentInstallService extends BaseService {
     const available = await Promise.all(packages.map(installed))
     const missing = packages.filter((_, index) => !available[index])
     if (!missing.length) return
-    if (await this.isManagedPath(executable)) return { ok: false as const, reason: 'unsupported' as const }
+    if (!isPortableDeployment() && (await this.isManagedPath(executable)))
+      return { ok: false as const, reason: 'unsupported' as const }
     const failure = await this.installPackage(
       { manager: 'npm', package: missing[0], args: ['install', '--global', ...missing] },
       env

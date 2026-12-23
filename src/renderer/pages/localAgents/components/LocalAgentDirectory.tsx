@@ -93,6 +93,7 @@ const installErrorKeys = {
   unsupported: 'local_agents.install_error.unsupported',
   missing_runtime: 'local_agents.install_error.missing_runtime',
   managed_runtime: 'local_agents.install_error.managed_runtime',
+  portable_unsupported: 'local_agents.install_error.portable_unsupported',
   incompatible_runtime: 'local_agents.install_error.incompatible_runtime',
   package_resolution: 'local_agents.install_error.package_resolution',
   failed: 'local_agents.install_error.failed',
@@ -904,7 +905,9 @@ export function LocalAgentDetails({
       const response = await onInstall(preset.id, targetVersion, systemOnly)
       if (response.ok) setConnection(undefined)
       const isMissingPortableRuntime =
-        !response.ok && response.reason === 'missing_runtime' && (response.manager === 'uv' || response.manager === 'npm')
+        !response.ok &&
+        response.reason === 'missing_runtime' &&
+        (response.manager === 'uv' || response.manager === 'npm')
       setResult({
         ok: response.ok,
         installRetry: response.ok ? undefined : { targetVersion, systemOnly },
@@ -1142,10 +1145,7 @@ export function LocalAgentDetails({
         </div>
       </div>
       <div className="flex flex-wrap gap-2 pl-6">
-        <Button
-          size="sm"
-          disabled={installingRuntime || busy}
-          onClick={() => void installMissingRuntimeLocally()}>
+        <Button size="sm" disabled={installingRuntime || busy} onClick={() => void installMissingRuntimeLocally()}>
           {installingRuntime && <Loader2 className="size-3.5 animate-spin" />}
           {t('local_agents.missing_runtime.install_local', { manager: result.missingRuntime.manager })}
         </Button>

@@ -3219,6 +3219,7 @@
   "local_agents.install_error.missing_runtime": "Installez d’abord {{manager}} sur le système, puis réessayez.",
   "local_agents.install_error.not_detected": "Installation terminée, mais commande introuvable. Vérifiez PATH et relancez la détection.",
   "local_agents.install_error.package_resolution": "Aucune version compatible du paquet n’a été trouvée pour l’installation. Consultez les détails de l’erreur et réessayez.",
+  "local_agents.install_error.portable_unsupported": "Cet installateur externe ne prend pas en charge l’installation dans le dossier portable. Rien n’a été installé sur le système hôte.",
   "local_agents.install_error.registry": "Impossible de charger les informations d’installation. Réessayez.",
   "local_agents.install_error.stopping": "Installation arrêtée car l’application se ferme.",
   "local_agents.install_error.unsupported": "Aucune commande d’installation compatible. Consultez l’aide à l’installation.",

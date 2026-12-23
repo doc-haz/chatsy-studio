@@ -1,12 +1,19 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 
 import { resolveRequiredRuntime } from '@main/ai/runtime/cli/runtimeDependency'
+import type * as PathConstants from '@main/core/paths/constants'
 
 const state = vi.hoisted(() => ({
+  portable: false,
   system: '/user/bin/bun' as string | null,
   paths: [] as string[],
   versions: {} as Record<string, string>
 }))
+
+vi.mock('@main/core/paths/constants', async (importOriginal) => {
+  const actual = await importOriginal<typeof PathConstants>()
+  return { ...actual, isPortableDeployment: () => state.portable }
+})
 vi.mock('@application', async () => {
   const { mockApplicationFactory } = await import('@test-mocks/main/application')
   return mockApplicationFactory({
@@ -29,6 +36,7 @@ vi.mock('@main/utils/processRunner', () => ({
 }))
 
 beforeEach(() => {
+  state.portable = false
   state.paths = []
   state.system = '/user/bin/bun'
   state.versions = { '/user/bin/bun': '1.4.4', '/bundled/bun': '1.4.2' }
@@ -57,4 +65,10 @@ it('finds a newly installed compatible Bun behind an older binary on PATH', asyn
     source: 'system',
     path: '/npm/bin/bun'
   })
+})
+
+it('ignores an external compatible runtime in portable mode and falls back to the bundled runtime', async () => {
+  state.portable = true
+  state.versions = { '/user/bin/bun': '1.4.4', '/bundled/bun': '1.4.5' }
+  expect(await resolveRequiredRuntime(runtime, {})).toEqual({ source: 'bundled', path: '/bundled/bun' })
 })

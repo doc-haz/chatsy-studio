@@ -3219,6 +3219,7 @@
   "local_agents.install_error.missing_runtime": "Installa prima {{manager}} nel sistema, poi riprova.",
   "local_agents.install_error.not_detected": "L’installazione è terminata, ma il comando non è stato trovato. Controlla PATH e ripeti il rilevamento.",
   "local_agents.install_error.package_resolution": "Non è stata trovata una versione del pacchetto adatta all’installazione. Controlla i dettagli dell’errore e riprova.",
+  "local_agents.install_error.portable_unsupported": "Questo programma di installazione esterno non supporta l’installazione nella cartella portatile. Non è stato installato nulla nel sistema host.",
   "local_agents.install_error.registry": "Impossibile caricare le informazioni di installazione. Riprova.",
   "local_agents.install_error.stopping": "Installazione interrotta perché l’applicazione si sta chiudendo.",
   "local_agents.install_error.unsupported": "Nessun comando di installazione di sistema supportato disponibile. Usa il link alla guida all’installazione.",

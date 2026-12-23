@@ -6,7 +6,7 @@ import readCmdShim from 'read-cmd-shim'
 import { parse as parseToml } from 'smol-toml'
 
 import { application } from '@application'
-import { systemAgentEntry, systemAgentWrapper } from '@main/ai/runtime/cli/installedCli'
+import { systemAgentEntry, systemAgentWrapper, parseSystemAgentWrapper } from '@main/ai/runtime/cli/installedCli'
 import { isOutsidePath } from '@main/utils/file'
 import { executeCommand } from '@main/utils/processRunner'
 
@@ -72,13 +72,8 @@ export async function getBinaryAgentInstallation(executable: string, detectedPat
   const entry = systemAgentEntry(executable)
   if (!samePath(detectedPath, entry) || !(await fs.lstat(entry)).isFile()) return undefined
   const wrapper = await fs.readFile(entry, 'utf8')
-  const match =
-    process.platform === 'win32'
-      ? /^@echo off\r\n"([^\r\n]+)" %\*\r\n$/.exec(wrapper)
-      : /^#!\/bin\/sh\nexec '([^\n]+)' "\$@"\n$/.exec(wrapper)
-  if (!match) return undefined
-  const command = process.platform === 'win32' ? match[1].replace(/%%/g, '%') : match[1].replace(/'\\''/g, "'")
-  if (wrapper !== systemAgentWrapper(command)) return undefined
+  const command = parseSystemAgentWrapper(wrapper)
+  if (!command || wrapper !== systemAgentWrapper(command)) return undefined
   const installationRoot = application.getPath('feature.acp.agents')
   const root = await fs.realpath(installationRoot)
   const resolvedCommand = await fs.realpath(command)

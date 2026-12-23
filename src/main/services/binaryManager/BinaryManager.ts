@@ -765,10 +765,7 @@ export class BinaryManager extends BaseService {
       new Set(
         [...names].filter(
           (name) =>
-            derived.get(name)?.mise ||
-            portable[name] ||
-            (name === 'python' && managedPortablePython) ||
-            name in bundled
+            derived.get(name)?.mise || portable[name] || (name === 'python' && managedPortablePython) || name in bundled
         )
       )
     )
@@ -1691,7 +1688,9 @@ export class BinaryManager extends BaseService {
     targetVersion: string | undefined,
     definitions: CustomToolDefinition[]
   ): Promise<string> {
-    const requested = targetVersion ?? definition.requestedVersion ?? 'latest'
+    const runtimeSpec = isRuntimeDependency(definition.tool) ? definition.tool.replace(/^core:/, '') : undefined
+    const runtimeVersion = runtimeSpec?.split('@')[1]
+    const requested = targetVersion ?? definition.requestedVersion ?? runtimeVersion ?? 'latest'
     const backend = definition.tool.split(':')[0]
     const defaultRuntime = RUNTIME_DEPS[backend]
     const runtimeName = defaultRuntime?.split('@')[0]
@@ -1732,7 +1731,9 @@ export class BinaryManager extends BaseService {
     // of an older line can outrank the newer line's prerelease.
     const resolvedRequest =
       requested === 'latest' && definition.latestVersionPrefix ? definition.latestVersionPrefix : requested
-    const toolSpec = `${addNpmAllowBuildsOption(definition.tool, definition.npmAllowBuilds)}@${resolvedRequest}`
+    const toolSpec = runtimeSpec
+      ? `${runtimeSpec.split('@')[0]}@${resolvedRequest}`
+      : `${addNpmAllowBuildsOption(definition.tool, definition.npmAllowBuilds)}@${resolvedRequest}`
     const includePrerelease = MISE_PRERELEASE_TOOLS.has(definition.tool)
     const shellOutNpm = MISE_NPM_SHELL_OUT_TOOLS.has(definition.tool)
     const releaseAgeArgs = includePrerelease ? ['--minimum-release-age', '0s'] : []
@@ -2186,8 +2187,9 @@ export class BinaryManager extends BaseService {
    * conflict, or an unreadable backend reject without mutating; an already-applied
    * tool is a no-op (or a one-shot version update when a target is given); an
    * external copy is a logged no-op without a target or with an exact bundled
-   * semver match. Unmet/unprovable targets and backend failures record a failed
-   * operation and reject.
+   * semver match. Portable deployments explicitly install a managed copy even
+   * when a host copy exists. Unmet/unprovable targets and backend failures record
+   * a failed operation and reject.
    */
   installByName(request: BinaryInstallByNameRequest): Promise<void> {
     const { name, targetVersion } = request
@@ -2256,8 +2258,10 @@ export class BinaryManager extends BaseService {
             return { kind: 'failed', error: `Cannot determine ${name} state: ${reason}` }
           }
           if (status === 'applied' && !targetVersion) return { kind: 'done' }
-          // External copies must satisfy explicit targets without creating a managed shadow.
-          if (status === 'absent' && (source === 'bundled' || source === 'system')) {
+          // External copies satisfy explicit targets without creating a managed shadow,
+          // except in portable mode where an explicit install must stay inside the portable tree.
+          const portableSystemInstall = isPortableDeployment() && source === 'system'
+          if (status === 'absent' && (source === 'bundled' || (source === 'system' && !portableSystemInstall))) {
             if (targetVersion) {
               if (source === 'system') {
                 return {

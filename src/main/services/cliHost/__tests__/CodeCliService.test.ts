@@ -39,6 +39,8 @@ vi.mock('electron', () => ({
     getLocale: vi.fn(() => 'en-US'),
     getVersion: vi.fn(() => '2.0.9'),
     getAppPath: vi.fn(() => '/mock/app'),
+    getPath: vi.fn((key: string) => `/mock/${key}`),
+    setAppLogsPath: vi.fn(),
     isPackaged: false
   }
 }))

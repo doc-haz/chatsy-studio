@@ -7,48 +7,51 @@ import type * as NodePath from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type * as LifecycleModule from '@main/core/lifecycle'
+import type * as PathConstants from '@main/core/paths/constants'
 import { LOCAL_CLI_AGENT_PRESETS } from '@shared/ai/localAgent'
 import { CODE_CLI_TOOL_PRESET_BY_EXECUTABLE } from '@shared/data/presets/codeCliTools'
 
 const mockCreateRequire = vi.hoisted(() => vi.fn())
 const mockBitness = vi.hoisted(() => vi.fn(async (): Promise<32 | 64 | null> => null))
-const { manifestRef, mockExecFileAsync, mockFs, mockFsp, mockPreferenceService, platformMock } = vi.hoisted(() => ({
-  manifestRef: { value: [] as Array<{ name: string; tool: string; requestedVersion?: string }> },
-  platformMock: { isWin: false, isMac: false },
-  mockExecFileAsync: vi.fn(),
-  mockFs: {
-    existsSync: vi.fn(() => false),
-    readFileSync: vi.fn(),
-    writeFileSync: vi.fn(),
-    mkdirSync: vi.fn(),
-    mkdtempSync: vi.fn(() => '/tmp/cherry-mise-test'),
-    copyFileSync: vi.fn(),
-    chmodSync: vi.fn(),
-    unlinkSync: vi.fn(),
-    rmSync: vi.fn(),
-    renameSync: vi.fn(),
-    constants: { F_OK: 0, X_OK: 1 }
-  },
-  mockFsp: {
-    mkdir: vi.fn(async () => {}),
-    mkdtemp: vi.fn<(prefix: string) => Promise<string>>(async () => '/tmp/mise-backup-test'),
-    cp: vi.fn<(src: string, dest: string, options: { recursive: boolean }) => Promise<void>>(async () => {}),
-    rm: vi.fn<(file: string, options: { recursive: boolean; force: boolean }) => Promise<void>>(async () => {}),
-    copyFile: vi.fn(async () => {}),
-    chmod: vi.fn(async () => {}),
-    writeFile: vi.fn(async () => {}),
-    rename: vi.fn(async () => {}),
-    readdir: vi.fn(async () => []),
-    access: vi.fn(async () => {}),
-    realpath: vi.fn(async (candidate: string) => candidate)
-  },
-  mockPreferenceService: {
-    get: vi.fn(),
-    getMultiple: vi.fn(),
-    set: vi.fn(),
-    subscribeMultipleChanges: vi.fn(() => () => {})
-  }
-}))
+const { manifestRef, mockExecFileAsync, mockFs, mockFsp, mockPreferenceService, platformMock, portableMock } =
+  vi.hoisted(() => ({
+    manifestRef: { value: [] as Array<{ name: string; tool: string; requestedVersion?: string }> },
+    platformMock: { isWin: false, isMac: false },
+    portableMock: { value: false },
+    mockExecFileAsync: vi.fn(),
+    mockFs: {
+      existsSync: vi.fn<(candidate: string) => boolean>(() => false),
+      readFileSync: vi.fn(),
+      writeFileSync: vi.fn(),
+      mkdirSync: vi.fn(),
+      mkdtempSync: vi.fn(() => '/tmp/cherry-mise-test'),
+      copyFileSync: vi.fn(),
+      chmodSync: vi.fn(),
+      unlinkSync: vi.fn(),
+      rmSync: vi.fn(),
+      renameSync: vi.fn(),
+      constants: { F_OK: 0, X_OK: 1 }
+    },
+    mockFsp: {
+      mkdir: vi.fn(async () => {}),
+      mkdtemp: vi.fn<(prefix: string) => Promise<string>>(async () => '/tmp/mise-backup-test'),
+      cp: vi.fn<(src: string, dest: string, options: { recursive: boolean }) => Promise<void>>(async () => {}),
+      rm: vi.fn<(file: string, options: { recursive: boolean; force: boolean }) => Promise<void>>(async () => {}),
+      copyFile: vi.fn(async () => {}),
+      chmod: vi.fn(async () => {}),
+      writeFile: vi.fn(async () => {}),
+      rename: vi.fn(async () => {}),
+      readdir: vi.fn(async () => []),
+      access: vi.fn(async () => {}),
+      realpath: vi.fn(async (candidate: string) => candidate)
+    },
+    mockPreferenceService: {
+      get: vi.fn(),
+      getMultiple: vi.fn(),
+      set: vi.fn(),
+      subscribeMultipleChanges: vi.fn(() => () => {})
+    }
+  }))
 
 vi.mock('node:module', async (importOriginal) => {
   const actual = await importOriginal<typeof NodeModule>()
@@ -94,7 +97,7 @@ vi.mock('@main/services/binaryManager/windowsExecutable', () => ({
 }))
 
 vi.mock('node:os', () => ({
-  default: { tmpdir: () => '/tmp' }
+  default: { homedir: () => '/tmp/home', tmpdir: () => '/tmp' }
 }))
 
 vi.mock('node:child_process', () => ({
@@ -102,9 +105,19 @@ vi.mock('node:child_process', () => ({
 }))
 
 vi.mock('electron', () => ({
-  app: { getLocale: () => 'en-US' },
+  app: {
+    getLocale: () => 'en-US',
+    isPackaged: false,
+    getPath: (name: string) => `/tmp/${name}`,
+    setAppLogsPath: vi.fn()
+  },
   BrowserWindow: { getAllWindows: vi.fn(() => []) }
 }))
+
+vi.mock('@main/core/paths/constants', async (importOriginal) => {
+  const actual = await importOriginal<typeof PathConstants>()
+  return { ...actual, isPortableDeployment: () => portableMock.value }
+})
 
 vi.mock('@main/services/RegionService', () => ({
   regionService: { isInChina: vi.fn().mockResolvedValue(false) }
@@ -186,6 +199,7 @@ describe('BinaryManager', () => {
     mockCreateRequire.mockReset().mockReturnValue({ resolve: vi.fn(() => '/mock/resolved-package') })
     platformMock.isWin = false
     platformMock.isMac = false
+    portableMock.value = false
     mockFs.existsSync.mockReset().mockReturnValue(false)
     mockFs.readFileSync.mockReset()
     mockFsp.readdir.mockReset().mockResolvedValue([])
@@ -2753,6 +2767,38 @@ describe('BinaryManager', () => {
       await service.installByName({ name: 'fd' })
 
       expect(miseArgs()).not.toContainEqual(['use', '-g', 'fd@latest'])
+    })
+
+    it('installs a managed node runtime in portable mode even when a system node exists', async () => {
+      portableMock.value = true
+      let installed = false
+      const service = makeService()
+      vi.mocked(findCommandInShellEnv).mockImplementation(async (name) =>
+        name === 'node' ? '/usr/local/bin/node' : null
+      )
+      mockFs.existsSync.mockImplementation(
+        (candidate: string) => installed && candidate.includes('/feature.binary.data/shims/node')
+      )
+      mockExecFileAsync.mockImplementation(async (_bin: string, args: string[]) => {
+        if (args[0] === 'use') installed = true
+        if (args[0] === 'ls' && args.length === 2) return { stdout: '{}', stderr: '' }
+        if (args[0] === 'ls') {
+          if (!installed) return { stdout: '{}', stderr: '' }
+          return {
+            stdout: JSON.stringify({
+              node: [{ version: '22.23.2', active: true, install_path: '/mock/managed/node' }]
+            }),
+            stderr: ''
+          }
+        }
+        if (args[0] === 'which') return { stdout: installed ? '/mock/managed/node/bin/node\n' : '', stderr: '' }
+        return { stdout: '', stderr: '' }
+      })
+
+      await service.installByName({ name: 'node' })
+
+      expect(miseArgs()).toContainEqual(['use', '-g', 'node@22'])
+      expect(miseArgs()).not.toContainEqual(['use', '-g', 'node@22@latest'])
     })
 
     describe('external version targets', () => {

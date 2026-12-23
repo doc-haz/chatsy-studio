@@ -15,6 +15,7 @@ import { resolveAcpLaunch } from '@main/ai/runtime/acp/acpLaunch'
 import { resolveRequiredRuntime } from '@main/ai/runtime/cli/runtimeDependency'
 import { resolveCodexLaunch } from '@main/ai/runtime/codex/codexLaunch'
 import { BaseService } from '@main/core/lifecycle'
+import type * as PathConstants from '@main/core/paths/constants'
 import { detectLocalAgents } from '@main/services/localRuntime/localAgentCli'
 import type { LocalAgentConfiguration, LocalAgentRuntime } from '@shared/ai/localAgent'
 
@@ -23,6 +24,9 @@ import { formatInstallErrorDetail, LocalAgentInstallService, mergeInstallProxyEn
 vi.mock('@main/ai/runtime/cli/runtimeDependency', () => ({ resolveRequiredRuntime: vi.fn() }))
 
 const state = vi.hoisted(() => ({
+  portable: false,
+  portableManaged: {} as Record<string, string>,
+  installedByName: [] as string[],
   runtimeAvailable: true,
   root: '',
   name: 'kilo',
@@ -39,6 +43,11 @@ const state = vi.hoisted(() => ({
   registry: 'https://registry.npmjs.org/',
   env: {} as Record<string, string>
 }))
+
+vi.mock('@main/core/paths/constants', async (importOriginal) => {
+  const actual = await importOriginal<typeof PathConstants>()
+  return { ...actual, isPortableDeployment: () => state.portable }
+})
 vi.mock('@application', async () => {
   const { mockApplicationFactory } = await import('@test-mocks/main/application')
   const fs = await import('node:fs')
@@ -66,7 +75,11 @@ vi.mock('@application', async () => {
                       : { source: 'none' }
             }
           ])
-        )
+        ),
+      installByName: async ({ name }: { name: string }) => {
+        state.installedByName.push(name)
+        if (state.portable && name === 'node' && state.manager) state.portableManaged.npm = state.manager
+      }
     },
     AgentSessionRuntimeService: {
       getConnectedLocalRuntime: (sessionId: string) => state.liveSessions[sessionId],
@@ -100,8 +113,11 @@ vi.mock('@main/utils/shellEnv', () => ({
   })
 }))
 vi.mock('@main/utils/commandResolver', () => ({
-  findExecutableInEnv: async (name: string) =>
-    name === 'bun'
+  findExecutableInEnv: async (name: string, options?: { env?: Record<string, string> }) => {
+    if (state.portable && options?.env && 'MISE_DATA_DIR' in options.env) {
+      return state.portableManaged[name] || null
+    }
+    return name === 'bun'
       ? state.runtimeAvailable || fs.existsSync(path.join(state.root, 'bun'))
         ? '/user/bin/bun'
         : null
@@ -110,6 +126,7 @@ vi.mock('@main/utils/commandResolver', () => ({
           ? path.join(state.root, 'amp')
           : null
         : state.manager || null
+  }
 }))
 
 describe('local agent system installation', () => {
@@ -117,6 +134,9 @@ describe('local agent system installation', () => {
 
   beforeEach(async () => {
     BaseService.resetInstances()
+    state.portable = false
+    state.portableManaged = {}
+    state.installedByName = []
     state.runtimeAvailable = true
     state.name = 'kilo'
     state.root = await mkdtemp(path.join(os.tmpdir(), 'agent system install '))
@@ -142,7 +162,10 @@ describe('local agent system installation', () => {
             : undefined
     )
     vi.mocked(application.getPath).mockImplementation((key, filename) =>
-      path.join(key === 'sys.home' ? state.root : path.join(state.root, key), ...(filename ? [filename] : []))
+      path.join(
+        key === 'sys.home' || key === 'app.portable.root' ? state.root : path.join(state.root, key),
+        ...(filename ? [filename] : [])
+      )
     )
     await writeFile(
       state.manager,
@@ -154,6 +177,7 @@ else if (process.argv[2] === 'root' || process.argv[2] === 'prefix') { process.s
 else {
 fs.appendFileSync(root + '/sources', (process.env.NPM_CONFIG_REGISTRY || process.env.UV_DEFAULT_INDEX || 'original') + '\\n');
 fs.appendFileSync(root + '/proxy-env', JSON.stringify({ HTTP_PROXY: process.env.HTTP_PROXY, HTTPS_PROXY: process.env.HTTPS_PROXY, NO_PROXY: process.env.NO_PROXY, CHERRY_STUDIO_NODE_PROXY_RULES: process.env.CHERRY_STUDIO_NODE_PROXY_RULES }) + '\\n');
+if (process.env.NPM_CONFIG_PREFIX) fs.appendFileSync(root + '/npm-prefix', process.env.NPM_CONFIG_PREFIX + '\\n');
 if (process.env.FAIL_MIRROR && (process.env.NPM_CONFIG_REGISTRY || process.env.UV_DEFAULT_INDEX)) process.exit(1);
 fs.appendFileSync(root + '/calls', JSON.stringify(process.argv.slice(2)) + '\\n');
 if (process.argv[2] === 'uninstall') { const pkg = process.argv[4]; if (process.env.KEEP_PACKAGE !== pkg) { const meta = JSON.parse(fs.readFileSync(process.env.INSTALL_TARGET + '/' + pkg + '/package.json')); for (const name of Object.keys(meta.bin)) fs.unlinkSync(root + '/' + name); if (process.env.KEEP_PACKAGE_FILES !== pkg) fs.rmSync(process.env.INSTALL_TARGET + '/' + pkg, {recursive:true}); } }
@@ -1268,5 +1292,46 @@ else process.exit(1);
       detail: state.env.VENDOR_NOTICE
     })
     expect(await readFile(existingPath, 'utf8')).toBe('broken placeholder')
+  })
+
+  it('refuses external script installers in portable mode without touching the host', async () => {
+    state.portable = true
+    state.name = 'agy'
+    const result = await new LocalAgentInstallService().install('antigravity-acp')
+    expect(result).toEqual({ ok: false, reason: 'portable_unsupported' })
+    expect(fs.existsSync(path.join(state.root, 'calls'))).toBe(false)
+  })
+
+  it('provisions managed Node/npm once and installs npm agents inside the portable prefix', async () => {
+    state.portable = true
+    state.name = 'auggie'
+    state.portableManaged = {}
+    const service = new LocalAgentInstallService()
+
+    const result = await service.install('auggie')
+
+    expect(result).toEqual({ ok: true, reused: false, path: path.join(state.root, 'auggie') })
+    expect(state.installedByName).toEqual(['node'])
+    expect(await readFile(path.join(state.root, 'calls'), 'utf8')).toContain('@augmentcode/auggie')
+    expect((await readFile(path.join(state.root, 'npm-prefix'), 'utf8')).trim()).toBe(
+      path.join(state.root, 'feature.binary.data', 'portable-tools', 'npm', 'prefix')
+    )
+  })
+
+  it('installs DeepAgents model dependencies inside the portable npm prefix', async () => {
+    state.portable = true
+    state.portableManaged.npm = state.manager
+    const executable = await writeRunnableStub(path.join(state.root, 'managed-bin', 'deepagents-acp'))
+    state.managed['deepagents-acp'] = executable
+
+    const result = await new LocalAgentInstallService().install('deepagents')
+
+    expect(result).toMatchObject({ ok: true, reused: true })
+    expect(await readFile(path.join(state.root, 'calls'), 'utf8')).toBe(
+      '["install","--global","@langchain/anthropic","@langchain/openai"]\n'
+    )
+    expect((await readFile(path.join(state.root, 'npm-prefix'), 'utf8')).trim()).toBe(
+      path.join(state.root, 'feature.binary.data', 'portable-tools', 'npm', 'prefix')
+    )
   })
 })
