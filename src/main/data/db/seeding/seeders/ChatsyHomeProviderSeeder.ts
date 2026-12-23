@@ -30,7 +30,7 @@ function createChatsyHomeProviderRow(): ChatsyHomeProviderRow {
     apiKeys: [],
     authConfig: null,
     providerSettings: null,
-    isEnabled: true
+    isEnabled: false
   }
 }
 

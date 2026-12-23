@@ -1380,7 +1380,9 @@ export function LocalAgentDetails({
                                   : detection?.path
                                     ? detection.source === 'bundled'
                                       ? t('settings.dependencies.source.bundled')
-                                      : t('local_agents.detected')
+                                      : detection.source === 'system'
+                                        ? t('local_agents.source.external')
+                                        : t('local_agents.source.portable')
                                     : incompatiblePath
                                       ? t('local_agents.incompatible')
                                       : installationUnknown
@@ -1416,6 +1418,21 @@ export function LocalAgentDetails({
                 {!available && detection?.terminalPath && terminalButton}
                 {available ? (
                   <>
+                    {preset && !initial.executableOverride && detection?.source === 'system' && (
+                      <Button
+                        size="sm"
+                        className="h-8 shrink-0 rounded-lg border border-transparent text-xs shadow-none"
+                        disabled={busy}
+                        data-testid="local-agent-install-portable"
+                        onClick={() => void install()}>
+                        {installing ? (
+                          <Loader2 className="lucide-custom size-3.5 animate-spin text-muted-foreground" />
+                        ) : (
+                          <Download className="size-3.5" />
+                        )}
+                        {t('local_agents.install_portable')}
+                      </Button>
+                    )}
                     {preset?.credentialScope !== 'provider' && (sdk || isAcp || preset?.loginArgs) && (
                       <LocalAgentLogin
                         config={initial}

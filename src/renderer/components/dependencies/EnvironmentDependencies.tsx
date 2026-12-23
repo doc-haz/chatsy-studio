@@ -500,9 +500,11 @@ const EnvironmentDependencies: FC<EnvironmentDependenciesProps> = ({
                     <Badge variant={isPortableInstalled ? 'default' : 'outline'} className="h-5 text-[11px]">
                       {isPortableInstalled
                         ? view.installedVersion
-                          ? `v${view.installedVersion}`
-                          : t('settings.dependencies.portable.installed')
-                        : t('settings.dependencies.portable.not_installed')}
+                          ? `${t('settings.dependencies.portable.source_portable')} · v${view.installedVersion}`
+                          : t('settings.dependencies.portable.source_portable')
+                        : view.source === 'system'
+                          ? t('settings.dependencies.portable.source_external')
+                          : t('settings.dependencies.portable.not_installed')}
                     </Badge>
                   </div>
                   {view.resolvedPath && (

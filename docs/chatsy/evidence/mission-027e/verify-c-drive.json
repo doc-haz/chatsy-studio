@@ -1,0 +1,17 @@
+{
+  "mode": "verify",
+  "vibe": {
+    "displayedPath": null,
+    "hasPortable": false,
+    "hasExternal": false,
+    "hasInstallPortableBtn": false,
+    "versionMatch": "v3.2.8"
+  },
+  "tools": {
+    "present": true,
+    "text": "Herramientas portátiles Instalación portátil sin modificar el sistema anfitrión. chatsy-data\\profile\\Toolchain\\mise\\portable-tools\\ uv / uvx Portable · v0.13.6 C:\\Users\\doc_haz\\AppData\\Local\\Temp\\chatsy-m027e\\app-clean\\resources\\app.asar.unpacked\\resources\\binaries\\win32-x64\\uv.exe Python Portable · v3.13.18 C:\\Users\\doc_haz\\AppData\\Local\\Temp\\chatsy-m027e\\app-clean\\chatsy-data\\profile\\Toolchain\\mise\\portable-tools\\uv\\python\\cpython-3.13.18-windows-x86_64-none\\python.exe Node.js / npm / npx Externo C:\\Program Files\\nodejs\\node.exe Instalar localmente",
+    "installButtons": [
+      "Instalar localmente"
+    ]
+  }
+}

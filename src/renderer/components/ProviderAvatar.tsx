@@ -4,9 +4,11 @@ import type { CompoundIcon } from '@cherrystudio/ui'
 import { Avatar, AvatarFallback, AvatarImage } from '@cherrystudio/ui'
 import { getProviderIconAssetMetrics, resolveProviderIconRef, useIcon } from '@cherrystudio/ui/icons'
 import { cn } from '@cherrystudio/ui/lib/utils'
+import chatsyHomeLogo from '@renderer/assets/images/chatsy-mark.png'
 import { getIconDisplayConfig, type IconDisplayConfig } from '@renderer/components/icons/iconDisplayConfig'
 import { getFirstCharacter } from '@renderer/utils/naming'
 import { generateColorFromChar, getForegroundColor } from '@renderer/utils/style'
+import { CHATSY_HOME_PROVIDER_ID } from '@shared/data/presets/chatsyHome'
 
 export type ProviderAvatarDisplayContext = 'provider-list' | 'sidebar' | 'toolbar'
 
@@ -41,8 +43,9 @@ export const ProviderAvatarPrimitive: React.FC<ProviderAvatarPrimitiveProps> = (
   const backgroundColor = generateColorFromChar(providerName)
   const color = providerName ? getForegroundColor(backgroundColor) : 'white'
   const fallbackContent = getFirstCharacter(providerName)
-  // Resolve the icon: prefer `logo` prop, fall back to `logoSrc` for backwards compat
-  const resolvedLogo = logo ?? logoSrc
+  // Resolve the icon: prefer `logo` prop, fall back to `logoSrc` for backwards compat,
+  // and always use the official CHATSY mark for CHATSY HOME when no custom logo is stored.
+  const resolvedLogo = logo ?? logoSrc ?? (providerId === CHATSY_HOME_PROVIDER_ID ? chatsyHomeLogo : undefined)
 
   // A logo stored as `icon:<providerId>` references a built-in brand icon from the
   // registry (chosen via the avatar picker). Resolve it back to the CompoundIcon so a

@@ -1,0 +1,3 @@
+{"command":"C:\\Users\\doc_haz\\AppData\\Local\\Temp\\chatsy-m027e\\app-clean\\resources\\app.asar.unpacked\\resources\\binaries\\win32-x64\\uv.exe","level":"info","manager":"uv","message":"Installing local agent inside portable runtime","module":"LocalAgentInstallService","package":"mistral-vibe","process":"main","timestamp":"2026-12-23 01:58:01"}
+{"level":"info","message":"Repairing relocated portable uv tool using local cache","module":"PortableUv","process":"main","requirement":"mistral-vibe","timestamp":"2026-12-23 02:03:11","tool":"mistral-vibe"}
+{"level":"info","message":"Repaired relocated portable uv tool","module":"PortableUv","process":"main","timestamp":"2026-12-23 02:03:14","tool":"mistral-vibe"}

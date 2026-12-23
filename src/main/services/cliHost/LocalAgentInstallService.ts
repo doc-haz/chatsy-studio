@@ -708,6 +708,7 @@ export class LocalAgentInstallService extends BaseService {
       }
       if (
         existing.source !== 'none' &&
+        !(isPortableDeployment() && existing.source === 'system') &&
         !targetVersion &&
         (await this.isRunnableExecutable(existing.path, verificationEnv(existing.source)))
       ) {

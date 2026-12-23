@@ -1,0 +1,8 @@
+[tool]
+requirements = [{ name = "mistral-vibe" }]
+python = "3.13"
+entrypoints = [
+    { name = "vibe", install-path = "C:/Users/doc_haz/AppData/Local/Temp/chatsy-m027e/app-clean/chatsy-data/profile/Toolchain/mise/portable-tools/uv/bin/vibe.exe", from = "mistral-vibe" },
+    { name = "vibe-acp", install-path = "C:/Users/doc_haz/AppData/Local/Temp/chatsy-m027e/app-clean/chatsy-data/profile/Toolchain/mise/portable-tools/uv/bin/vibe-acp.exe", from = "mistral-vibe" },
+    { name = "vibe-app-server", install-path = "C:/Users/doc_haz/AppData/Local/Temp/chatsy-m027e/app-clean/chatsy-data/profile/Toolchain/mise/portable-tools/uv/bin/vibe-app-server.exe", from = "mistral-vibe" },
+]

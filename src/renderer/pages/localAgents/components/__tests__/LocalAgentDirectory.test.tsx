@@ -699,7 +699,7 @@ describe('local agent settings navigation', () => {
     expect(within(program).getByRole('status')).toHaveTextContent('1.2.3')
     fireEvent.mouseLeave(program)
     void act(() => vi.advanceTimersByTime(4200))
-    expect(within(program).getByRole('status')).toHaveTextContent('已安装')
+    expect(within(program).getByRole('status')).toHaveTextContent('Portable')
   })
 
   it('can enable Cursor and check its SDK connection on a machine without agent CLIs', async () => {

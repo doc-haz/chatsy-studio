@@ -1,0 +1,12 @@
+{
+  "mode": "restart",
+  "state": {
+    "pathText": "",
+    "hasInstallPortableBtn": true,
+    "hasPortableBadge": false,
+    "hasExternalBadge": false,
+    "isPortablePath": false,
+    "isGlobalPath": false,
+    "versionMatch": "v3.2.8"
+  }
+}

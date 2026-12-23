@@ -1,0 +1,10 @@
+{
+  "mode": "driveD",
+  "vibe": {
+    "displayedPath": null,
+    "hasPortable": false,
+    "hasExternal": false,
+    "hasInstallPortableBtn": false,
+    "versionMatch": "v3.2.8"
+  }
+}

@@ -160,6 +160,36 @@ export async function repairPortableUvToolsIfRelocated(uvExecutable: string): Pr
 }
 
 /**
+ * Probe a uv-managed Python installation stored inside `portable-tools/uv/python/`
+ * so Settings -> Tools reports Python accurately without downloading a duplicate copy.
+ */
+export function probePortableManagedPython(): { path: string; version?: string } | null {
+  if (!isPortableDeployment()) return null
+  const pythonRoot = getPortableUvDirs().python
+  if (!fs.existsSync(pythonRoot)) return null
+  try {
+    const entries = fs
+      .readdirSync(pythonRoot, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && /^(cpython|pypy)-/i.test(entry.name))
+      .sort((a, b) => b.name.localeCompare(a.name, undefined, { numeric: true }))
+    for (const entry of entries) {
+      const dir = path.join(pythonRoot, entry.name)
+      const exe =
+        process.platform === 'win32'
+          ? path.join(dir, 'python.exe')
+          : path.join(dir, 'bin', 'python3')
+      if (fs.existsSync(exe)) {
+        const versionMatch = entry.name.match(/(\d+\.\d+\.\d+)/)
+        return { path: exe, ...(versionMatch ? { version: versionMatch[1] } : {}) }
+      }
+    }
+  } catch {
+    // Ignore unreadable directory during concurrent installs
+  }
+  return null
+}
+
+/**
  * Read a tool name installed inside `portable-tools/uv/tools/` that owns the
  * given executable inside `portable-tools/uv/bin/`.
  */

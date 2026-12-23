@@ -5,6 +5,7 @@ import { lt, valid } from 'semver'
 
 import { application } from '@application'
 import type { InstalledCli } from '@cherrystudio/agent-runtime/cli'
+import { isPortableDeployment } from '@main/core/paths/constants'
 import { isManagedBinaryPath } from '@main/utils/binaryResolver'
 import type { LocalCliAgentPreset } from '@shared/ai/localAgent'
 import type { BinaryAvailability, BinaryToolSnapshot } from '@shared/types/binary'
@@ -40,6 +41,13 @@ async function selectInstallation(preset: AgentCommand, snapshots: Record<string
       return candidate
     })
   )
+  if (isPortableDeployment()) {
+    return (
+      candidates.find((value) => value?.source === 'mise' || value?.source === 'bundled') ??
+      candidates.find((value) => value?.source === 'system') ??
+      candidates.find((value) => value && value.source !== 'none') ?? { source: 'none' as const }
+    )
+  }
   return (
     candidates.find((value) => value?.source === 'system') ??
     candidates.find((value) => value && value.source !== 'none') ?? { source: 'none' as const }

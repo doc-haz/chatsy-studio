@@ -1,5 +1,21 @@
 # CHATSY STUDIO — Changelog
 
+## 0.4.1 — 2026-12-23 (MISIÓN 027-E — Final Portable Convergence)
+
+> Convergencia portable definitiva sobre **CHATSY STUDIO v0.4.1** (`3d3c215151c02d07b5932329e269809f747634af`),
+> atendiendo los cuatro puntos requeridos por COMMAND tras la aceptación 027-D de EXTRA.
+> Rama: `mission027-functional-portable` (`C:\Azuara\Chatsy Studio-v040`).
+> Artefacto definitivo: `dist/CHATSY-STUDIO-0.4.1-win-x64-portable.zip` (**449,461,204 bytes**;
+> SHA-256 `960e0e766ff7ae238b784f32f8b701652819fc81449fc8a84f9e6f845b8fd58d`;
+> SHA-512 `1e8db7af9691b35cf10b226169ffc0878dcdda9135e4685c73b0e3639f34940df4ec66fa5b81c1e65b7c31c4d36fb1d155b8217da5a6ff628a0ff643ca5c1570`).
+> Artefacto previo 027-C preservado: `dist/CHATSY-STUDIO-0.4.1-win-x64-portable.validated-027c.zip`
+> (449,461,561 bytes; SHA-256 `ceb5b6bfde6edc2df1b410327172f41dcd2fbc484494645e5af52479707a1b8b`).
+
+- **PORTABLE-01:** en modo portable, `BinaryManager.getToolSnapshots()` e `installedCli.selectInstallation()` priorizan siempre ejecutables gestionados (`mise` / `portable-tools` / `bundled`) sobre instalaciones globales (`system`); `LocalAgentInstallService.performInstall()` no reutiliza un global cuando se solicita instalación portable; `LocalAgentDirectory.tsx` identifica claramente origen `Portable` vs `Externo` vs incluida y ofrece **`Instalar en portable`** incluso cuando existe un ejecutable global en el host (probado con `C:\Users\doc_haz\.local\bin\vibe-acp.exe` intacto y traslado real entre unidades `C:\ → D:\`).
+- **PORTABLE-02:** `probePortableManagedPython()` detecta Python gestionado dentro de `portable-tools\uv\python\cpython-*\`; `Configuración → Herramientas → Herramientas locales` muestra **`Python · Portable · v3.13.18`** sin botón duplicado de instalación y **`Node.js · Externo`** con **`Instalar localmente`**.
+- **HOME-01:** retirado el botón y flujo especial «Conectar con CHATSY HOME» de la pantalla de bienvenida (`OnboardingPage.tsx`); `ChatsyHomeProviderSeeder.ts` crea `chatsy-home` con `isEnabled: false` en perfiles nuevos (conservando configuraciones existentes en actualizaciones).
+- **HOME-02:** `ProviderAvatarPrimitive` aplica el logotipo oficial existente `src/renderer/assets/images/chatsy-mark.png` (C luminosa azul/violeta con cerebro central) para `chatsy-home` en lista de proveedores, configuración y selectores de modelos.
+
 ## 0.4.1 — 2026-12-23 (MISIÓN 027-C — Functional Convergence)
 
 > Convergencia funcional sobre **CHATSY STUDIO v0.4.1** (`e722e948cadfc7d7e0357472a733e55c3630d0d2`)

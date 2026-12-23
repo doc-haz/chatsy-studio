@@ -1,0 +1,5 @@
+home = C:\Users\doc_haz\AppData\Local\Temp\chatsy-m027e\app-clean\chatsy-data\profile\Toolchain\mise\portable-tools\uv\python\cpython-3.13.18-windows-x86_64-none
+implementation = CPython
+uv = 0.13.6
+version_info = 3.13.18
+include-system-site-packages = false

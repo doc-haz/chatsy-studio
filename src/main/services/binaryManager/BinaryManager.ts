@@ -33,6 +33,7 @@ import {
 } from '@main/utils/commandResolver'
 import { isOutsidePath, isSameOrInside } from '@main/utils/file'
 import { CHINA_PIP_INDEXES, OFFICIAL_PIP_INDEX, CHINA_NPM_REGISTRY } from '@main/utils/packageRegistry'
+import { probePortableManagedPython } from '@main/utils/portableUv'
 import { getInteractiveShellEnv, getRawShellEnv, refreshShellEnv } from '@main/utils/shellEnv'
 import { LOCAL_CLI_AGENT_PRESETS } from '@shared/ai/localAgent'
 import type { CustomToolDefinition } from '@shared/data/preference/preferenceTypes'
@@ -750,40 +751,60 @@ export class BinaryManager extends BaseService {
 
     const derived = new Map(await Promise.all([...names].map(async (name) => [name, await derive(name)] as const)))
     const portable = this.probePortableTools([...names])
+    const managedPortablePython = names.has('python') ? probePortableManagedPython() : null
+    const isPortable = isPortableDeployment()
     const system = await this.probeSystem(
       [...names].filter(
-        (name) => agentCommands.has(name) || (!derived.get(name)?.mise && !portable[name] && !(name in bundled))
+        (name) =>
+          agentCommands.has(name) ||
+          (!derived.get(name)?.mise &&
+            !portable[name] &&
+            !(name === 'python' && managedPortablePython) &&
+            !(name in bundled))
       ),
-      new Set([...names].filter((name) => derived.get(name)?.mise || portable[name] || name in bundled))
+      new Set(
+        [...names].filter(
+          (name) =>
+            derived.get(name)?.mise ||
+            portable[name] ||
+            (name === 'python' && managedPortablePython) ||
+            name in bundled
+        )
+      )
     )
     const snapshots: Record<string, BinaryToolSnapshot> = {}
     for (const name of names) {
       const derivedTool = derived.get(name)!
       const mise = derivedTool.mise
       const portablePath = portable[name]
-      const availability: BinaryAvailability =
-        agentCommands.has(name) && system[name]
-          ? { source: 'system', path: system[name] }
-          : mise
+      const portablePython = name === 'python' ? managedPortablePython : null
+      const managedAvailability: BinaryAvailability | null = mise
+        ? {
+            source: 'mise',
+            path: mise.path,
+            ...(mise.version ? { version: mise.version } : {})
+          }
+        : portablePath
+          ? { source: 'mise', path: portablePath }
+          : portablePython
             ? {
                 source: 'mise',
-                path: mise.path,
-                ...(mise.version ? { version: mise.version } : {})
+                path: portablePython.path,
+                ...(portablePython.version ? { version: portablePython.version } : {})
               }
-            : portablePath
+            : name in bundled
               ? {
-                  source: 'mise',
-                  path: portablePath
+                  source: 'bundled',
+                  path: application.getPath('cherry.bin', getBinaryName(name)),
+                  ...(bundled[name] ? { version: bundled[name] } : {})
                 }
-              : name in bundled
-                ? {
-                    source: 'bundled',
-                    path: application.getPath('cherry.bin', getBinaryName(name)),
-                    ...(bundled[name] ? { version: bundled[name] } : {})
-                  }
-                : system[name]
-                  ? { source: 'system', path: system[name] }
-                  : { source: 'none' }
+              : null
+      // In portable mode, managed/portable tools always take precedence over host globals.
+      const availability: BinaryAvailability = isPortable
+        ? (managedAvailability ?? (system[name] ? { source: 'system', path: system[name] } : { source: 'none' }))
+        : agentCommands.has(name) && system[name]
+          ? { source: 'system', path: system[name] }
+          : (managedAvailability ?? (system[name] ? { source: 'system', path: system[name] } : { source: 'none' }))
       const operation = operations[name]
       // External availability satisfies only untargeted failures; targeted
       // failures must remain visible so Retry repeats the requested version.

@@ -33,7 +33,7 @@ describe('Mission 004 seeders', () => {
       name: 'CHATSY HOME',
       presetProviderId: null,
       defaultChatEndpoint: 'openai-chat-completions',
-      isEnabled: true
+      isEnabled: false
     })
     expect(provider?.endpointConfigs?.['openai-chat-completions']?.baseUrl).toBe('http://localhost:3000/v1')
   })
