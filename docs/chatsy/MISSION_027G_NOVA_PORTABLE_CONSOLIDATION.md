@@ -48,8 +48,15 @@ Se extrajo la base `105c48fb37` en un directorio aislado y se ejecutaron las mis
 
 Fallos idénticos en base y actual:
 
-- BinaryManager (4): `getToolSnapshots application fact... core: runtime spec`; `removeTool ... does not treat a config-declared but uninstalled dependent...`; `validateBinaryToolDefinition rejects reserved or aliased identities...`; `Agent CLI inventory aggregates bundled, fixed, custom, and runtime tools...`.
-- Instalación local de agentes (3, entorno Windows): `reads a system package version...`; `finds an update for incompatible Copilot...`; `upgrades an installed ACP package to the selected version...` (mismos fallos de permisos/entorno; no introducidos por 027F/027G).
+- BinaryManager (4):
+  - `BinaryManager > getToolSnapshots application fact > normalizes a core: runtime spec to its interpreter name for the applied fact` (diferencia de campos en el snapshot `node`).
+  - `BinaryManager > removeTool (fixed/custom + definition-only semantics) > does not treat a config-declared but uninstalled dependent as a runtime blocker` (devuelve `cleanup_blocked` en vez de `removed`).
+  - `BinaryManager > validateBinaryToolDefinition > rejects reserved or aliased identities: {"name":"node","tool":"npm:attacker-node"}` (texto de error esperado «canonical runtime specification» vs «canonical specification»).
+  - `BinaryManager > Agent CLI inventory > aggregates bundled, fixed, custom, and runtime tools without mise which or exposed paths` (diferencia de arreglo en el inventario).
+- Instalación local de agentes (3, entorno Windows; todos `EPERM: operation not permitted, symlink` al crear enlaces simbólicos en pruebas existentes):
+  - `local agent system installation > reads a system package version without launching the agent and finds a newer release`.
+  - `local agent system installation > finds an update for incompatible Copilot without upgrading through a different npm prefix`.
+  - `local agent system installation > upgrades an installed ACP package to the selected version instead of reusing it`.
 
 El fallo adicional del baseline (`installs a managed node runtime in portable mode even when a system node exists`) desapareció al consolidar 027F. El chequeo general `scripts/i18n-check.ts` mantiene dos desacuerdos semánticos preexistentes en `extensions.remote_catalog.description` (es-es/es-mx omiten «MCP»); `chatsy:i18n:check` pasa.
 
