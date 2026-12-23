@@ -133,6 +133,69 @@ describe('PresetProviderSeeder.run — insert-only behavior', () => {
     expect(rows.every((r) => r.endpointConfigs === null)).toBe(true)
   })
 
+  it('seeds OpenDesign disabled until configured', async () => {
+    vi.spyOn(RegistryLoader.prototype, 'loadProviders').mockReturnValueOnce([
+      {
+        id: 'opendesign',
+        name: 'OpenDesign',
+        endpointConfigs: {
+          'openai-chat-completions': {
+            adapterFamily: 'openai-compatible',
+            baseUrl: 'https://amr-link.open-design.ai/v1'
+          }
+        },
+        defaultChatEndpoint: 'openai-chat-completions'
+      } as never
+    ])
+
+    const seed = new PresetProviderSeeder()
+    seed.run(dbh.db)
+
+    const rows = await dbh.db.select().from(userProviderTable)
+    expect(rows.find((row) => row.providerId === 'opendesign')).toMatchObject({
+      providerId: 'opendesign',
+      presetProviderId: 'opendesign',
+      name: 'OpenDesign',
+      isEnabled: false,
+      endpointConfigs: null
+    })
+  })
+
+  it('does not duplicate an existing custom OpenDesign provider with the same endpoint', async () => {
+    await dbh.db.insert(userProviderTable).values({
+      providerId: 'custom-opendesign',
+      presetProviderId: null,
+      name: 'My OpenDesign',
+      endpointConfigs: {
+        'openai-chat-completions': {
+          baseUrl: 'https://amr-link.open-design.ai/v1/'
+        }
+      },
+      isEnabled: true,
+      orderKey: generateOrderKeyBetween(null, null)
+    })
+    vi.spyOn(RegistryLoader.prototype, 'loadProviders').mockReturnValueOnce([
+      {
+        id: 'opendesign',
+        name: 'OpenDesign',
+        endpointConfigs: {
+          'openai-chat-completions': {
+            adapterFamily: 'openai-compatible',
+            baseUrl: 'https://amr-link.open-design.ai/v1'
+          }
+        },
+        defaultChatEndpoint: 'openai-chat-completions'
+      } as never
+    ])
+
+    const seed = new PresetProviderSeeder()
+    seed.run(dbh.db)
+
+    const rows = await dbh.db.select().from(userProviderTable)
+    expect(rows.some((row) => row.providerId === 'opendesign')).toBe(false)
+    expect(rows.find((row) => row.providerId === 'custom-opendesign')?.isEnabled).toBe(true)
+  })
+
   it('should not insert anything when all registry providers already exist', async () => {
     const [openaiKey, anthropicKey, azureKey, vertexKey, bedrockKey] = generateOrderKeySequence(5)
     await dbh.db.insert(userProviderTable).values([

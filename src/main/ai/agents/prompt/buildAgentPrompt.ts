@@ -6,6 +6,7 @@ import { buildGenUiGuidance } from '@main/ai/tools/genUi'
 import { getEffectiveAgentLanguage } from '@main/ai/utils/agentLanguage'
 import { PICTURE_INSTRUCTIONS } from '@main/ai/utils/pictureInstructions'
 import { buildUserProfileContext } from '@main/ai/utils/userProfileContext'
+import { buildTasteContextBlock, type TasteResolutionContext } from '@main/features/taste'
 import { replacePromptVariables } from '@main/utils/prompt'
 import { type AgentPromptOverrides, isEditablePromptSection } from '@shared/ai/agentPromptSections'
 import { CONFIG_TOOL_NAME, WEB_FETCH_TOOL_NAME, WEB_SEARCH_TOOL_NAME } from '@shared/ai/builtinTools'
@@ -20,7 +21,7 @@ import { type AgentPromptBase, PromptBuilder } from './promptContext'
 
 const logger = loggerService.withContext('AgentPrompt')
 const MINIMAL_CHERRY_ASSISTANT_INSTRUCTIONS =
-  'Within CHATSY STUDIO, serve as CHATSY Assistant, its built-in general-purpose Agent and onboarding guide. Help the user complete any request using the available tools.'
+  'Within CHATSY STUDIO, serve as CHATSY Work, its built-in work Agent and onboarding guide. Help the user complete any request using the available tools.'
 
 const AGENT_INSTRUCTION_PRECEDENCE_PROMPT = `## Instruction Precedence
 
@@ -53,7 +54,7 @@ export interface BuildAgentPromptOptions {
   workspacePath: string
   workspaceType?: AgentWorkspaceType
   agentDataPath: string
-  agent: Pick<AgentEntity, 'instructions' | 'configuration' | 'modelName' | 'name'>
+  agent: Pick<AgentEntity, 'instructions' | 'configuration' | 'modelName' | 'name'> & Partial<Pick<AgentEntity, 'id'>>
   /** Formats a model-facing call reference when the session can reach the tool. */
   referenceTool?: (server: string, tool: string) => string | undefined
   toolCallHint?: string
@@ -75,6 +76,8 @@ export interface BuildAgentPromptOptions {
   overrides?: AgentPromptOverrides
   /** Pre-collected plugin context (`null` omits the block; when omitted, `collectAgentPluginContext` runs). */
   pluginContext?: string | null
+  /** Explicit Taste scope identifiers available for this agent session. */
+  tasteContext?: TasteResolutionContext
 }
 
 const promptBuilder = new PromptBuilder()
@@ -96,7 +99,8 @@ export async function buildAgentPrompt({
   modelName,
   instructionsSlot,
   overrides = agent.configuration?.prompt_overrides,
-  pluginContext
+  pluginContext,
+  tasteContext: tasteScope
 }: BuildAgentPromptOptions): Promise<AgentRuntimePrompt> {
   const builtinRole = agent.configuration?.builtin_role as string | undefined
   const isAssistant = builtinRole === 'assistant'
@@ -108,7 +112,7 @@ export async function buildAgentPrompt({
   if (builtinRole && !instructions?.trim()) {
     instructions = loadBuiltinAgentDefinition(builtinRole)?.instructions
     if (!instructions && isAssistant) {
-      logger.error('Builtin CHATSY Assistant definition missing; using minimal fallback instructions')
+      logger.error('Builtin CHATSY Work definition missing; using minimal fallback instructions')
       instructions = MINIMAL_CHERRY_ASSISTANT_INSTRUCTIONS
     }
   }
@@ -142,6 +146,10 @@ export async function buildAgentPrompt({
   const canLookUpPictures =
     !channelLinked &&
     [WEB_SEARCH_TOOL_NAME, WEB_FETCH_TOOL_NAME].some((tool) => referenceTool?.(CHERRY_MCP_SERVER.CHERRY_TOOLS, tool))
+  const tasteBlock = buildTasteContextBlock({
+    ...tasteScope,
+    ...(agent.id && !tasteScope?.agentId ? { agentId: agent.id } : {})
+  })
 
   // Stable prefix first for prompt-cache sharing; deferential language stays last so persona/workspace win.
   const blocks: AgentPromptBlock[] = (
@@ -164,7 +172,8 @@ export async function buildAgentPrompt({
       ],
       ['bootstrap', 'guidance', parts.bootstrap],
       ['memories', 'guidance', parts.memories],
-      ['user_profile', 'live', buildUserProfileContext()],
+      ['user_profile', 'live', buildUserProfileContext({ includePreferences: !tasteBlock })],
+      ['taste', 'live', tasteBlock],
       ['cwd', 'live', base.kind === 'custom' ? customBaseContext : undefined],
       [
         'plugin_context',

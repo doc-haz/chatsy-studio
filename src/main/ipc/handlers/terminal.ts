@@ -35,6 +35,11 @@ export const terminalHandlers: IpcHandlersFor<typeof terminalRequestSchemas> = {
     owner(senderId)
     return application.get('AgentLifecycleService').retryWorkspaceCleanup(id)
   },
+  'terminal.cleanup.dismiss': async ({ id }, { senderId }) => {
+    owner(senderId)
+    const dismissed = application.get('AgentWorkspaceStorageService').dismissUnconfirmedUsage(id)
+    return { status: dismissed ? 'dismissed' : 'unavailable' }
+  },
   'terminal.list': async ({ sessionId, selectedId, call }, { senderId }) => {
     owner(senderId)
     agentSessionService.getById(sessionId)

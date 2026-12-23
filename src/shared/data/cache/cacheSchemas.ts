@@ -209,6 +209,8 @@ export type UseCacheSchema = {
   'agent.composer_draft.${sessionId}': CacheValueTypes.CacheAgentComposerDraft
   // Unsubmitted AskUserQuestion answers. Renderer memory only; cleared on submit/dismiss.
   'agent.ask_user_question_draft.${approvalId}': CacheValueTypes.CacheAskUserQuestionDraft
+  // Dismissed cleanup warning keys (record IDs and terminal resource owners). Memory-only.
+  'terminal.dismissed_cleanup_notices': string[]
 
   // Translate page state management
   /** Input text */
@@ -311,6 +313,7 @@ export const DefaultUseCache: UseCacheSchema = {
   'agent.session.waiting_id_map': {},
   'local_agent.versions': {},
   'code_cli.versions': {},
+  'terminal.dismissed_cleanup_notices': [],
   'agent.prompt_suggestion.${sessionId}': null,
   'agent.composer_draft.${sessionId}': {
     text: '',

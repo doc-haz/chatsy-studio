@@ -1,9 +1,10 @@
 {
   "name": "chatsy-studio",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "private": true,
   "description": "Estación de trabajo de inteligencia artificial local y en la nube para CHATSY STUDIO.",
   "homepage": "https://github.com/doc-haz/chatsy-studio",
+  "license": "AGPL-3.0-or-later",
   "author": "CHATSY STUDIO",
   "main": "./out/main/main.js",
   "scripts": {
@@ -40,6 +41,13 @@
     "changeset:publish": "changeset publish",
     "changeset:status": "changeset status",
     "changeset:version": "changeset version && pnpm format",
+    "chatsy:artifacts:check": "node scripts/chatsy/check-chatsy-artifacts.mjs",
+    "chatsy:branding:check": "node scripts/chatsy/generate-branding-assets.mjs --check",
+    "chatsy:branding:generate": "node scripts/chatsy/generate-branding-assets.mjs",
+    "chatsy:i18n:check": "node scripts/chatsy/check-es-mx-i18n.mjs",
+    "chatsy:portable:build": "node scripts/chatsy/check-version-consistency.mjs && pnpm build && node scripts/chatsy/build-portable-zip.mjs",
+    "chatsy:providers:check": "node scripts/chatsy/check-providers.mjs",
+    "chatsy:version:check": "node scripts/chatsy/check-version-consistency.mjs",
     "check": "node scripts/validation/run.mjs",
     "check:all": "pnpm check --all",
     "check:case-collisions": "tsx scripts/check-case-sensitive-collisions.ts",
@@ -137,14 +145,7 @@
     "website-docs:build": "node scripts/websiteDocs/render.mjs build",
     "website-docs:check": "node scripts/websiteDocs/render.mjs check",
     "website-docs:dev": "node scripts/websiteDocs/render.mjs dev",
-    "website-docs:sync": "node scripts/websiteDocs/sync.mjs",
-    "chatsy:artifacts:check": "node scripts/chatsy/check-chatsy-artifacts.mjs",
-    "chatsy:branding:check": "node scripts/chatsy/generate-branding-assets.mjs --check",
-    "chatsy:branding:generate": "node scripts/chatsy/generate-branding-assets.mjs",
-    "chatsy:i18n:check": "node scripts/chatsy/check-es-mx-i18n.mjs",
-    "chatsy:portable:build": "node scripts/chatsy/check-version-consistency.mjs && pnpm build && node scripts/chatsy/build-portable-zip.mjs",
-    "chatsy:providers:check": "node scripts/chatsy/check-providers.mjs",
-    "chatsy:version:check": "node scripts/chatsy/check-version-consistency.mjs"
+    "website-docs:sync": "node scripts/websiteDocs/sync.mjs"
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "0.3.350",
@@ -657,6 +658,5 @@
   },
   "packageManager": "pnpm@12.6.0+sha512.3ef68f951cb111ac204b4a5a16f0b2ddf0da56a96e0413e81d855d9f0b55ef926714709028e1cd00c405c2c5fb7b9e8ec4dc46777c805d0373c2f2ff00fd20ec",
   "desktopName": "chatsy-studio.desktop",
-  "license": "AGPL-3.0-or-later",
   "productName": "CHATSY STUDIO"
 }

@@ -44,6 +44,23 @@ describe(`workspace storage protocol (${process.platform})`, () => {
     expect(service.cleanupStatus()).toMatchObject({ count: 0 })
   })
 
+  it('dismisses an unconfirmed notice without releasing process-tracking state', async () => {
+    const id = await service.acquireUsage({
+      sessionId: workspace.id,
+      cwd: root,
+      owner: { kind: 'runtime', contextId: 'test' }
+    })
+    service.markUsageUnconfirmed(id)
+    expect(service.dismissUnconfirmedUsage(id)).toBe(true)
+    expect(service.dismissUnconfirmedUsage(id)).toBe(true)
+    expect(service.cleanupStatus()).toMatchObject({ count: 0 })
+    expect(service.listUnconfirmedUsage()).toEqual([])
+    expect(service.listUnconfirmedUsage(undefined, true)).toMatchObject([{ id }])
+    expect(service.getUnconfirmedUsage(id)).toMatchObject({ id })
+    service.releaseUsage(id)
+    expect(service.getUnconfirmedUsage(id)).toBeUndefined()
+  })
+
   it('keeps the reservation during shutdown and rechecks eligibility before packing', async () => {
     let archived = true
     const result = await service.archiveWorkspace(

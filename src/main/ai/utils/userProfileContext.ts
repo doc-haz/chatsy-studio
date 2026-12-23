@@ -4,11 +4,16 @@ type PreferenceReader = {
   get: (key: string) => unknown
 }
 
+export interface UserProfileContextOptions {
+  /** Omit preference fields already governed by an active Taste context block. */
+  includePreferences?: boolean
+}
+
 /**
  * Build an opt-in personal profile context block for AI prompts.
  * Returns undefined unless the user explicitly enabled profile context.
  */
-export function buildUserProfileContext(): string | undefined {
+export function buildUserProfileContext(options: UserProfileContextOptions = {}): string | undefined {
   let preferences: PreferenceReader
   try {
     preferences = application.get('PreferenceService') as unknown as PreferenceReader
@@ -32,14 +37,16 @@ export function buildUserProfileContext(): string | undefined {
   add('Username', 'app.user.username')
   add('Profession', 'app.user.profession')
   add('About', 'app.user.about')
-  add('Personal preferences', 'app.user.personal_preferences')
-  add('Custom instructions', 'app.user.custom_instructions')
-  add('Preferred language', 'agent.language')
   add('Time zone', 'app.user.timezone')
   add('Regional format', 'app.user.regional_format')
-  add('Response tone', 'app.user.response_tone')
-  add('Response length', 'app.user.response_length')
-  add('Response style', 'app.user.response_style')
+  if (options.includePreferences !== false) {
+    add('Personal preferences', 'app.user.personal_preferences')
+    add('Custom instructions', 'app.user.custom_instructions')
+    add('Preferred language', 'agent.language')
+    add('Response tone', 'app.user.response_tone')
+    add('Response length', 'app.user.response_length')
+    add('Response style', 'app.user.response_style')
+  }
 
   if (lines.length === 0) return undefined
 

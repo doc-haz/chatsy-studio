@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { AccountSignOutButton } from '@renderer/components/AccountSignOutButton'
 import { PersonalProfileFields } from '@renderer/components/PersonalProfileFields'
 import { SettingsContentColumn } from '@renderer/components/SettingsPrimitives'
+import { TastePreferencesPanel } from '@renderer/components/TastePreferencesPanel'
 import { UserProfileEditor } from '@renderer/components/UserProfileEditor'
 
 export function ProfileSettings() {
@@ -17,6 +18,9 @@ export function ProfileSettings() {
         </div>
         <div id="setting-profile-personal">
           <PersonalProfileFields />
+        </div>
+        <div id="setting-profile-taste">
+          <TastePreferencesPanel />
         </div>
         <AccountSignOutButton />
       </div>

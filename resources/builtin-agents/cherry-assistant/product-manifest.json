@@ -2,19 +2,19 @@
   "schemaVersion": 1,
   "package": {
     "name": "chatsy-studio",
-    "version": "0.4.1",
+    "version": "0.4.2",
     "description": "Estación de trabajo de inteligencia artificial local y en la nube para CHATSY STUDIO.",
     "homepage": "https://github.com/doc-haz/chatsy-studio"
   },
   "routes": {
     "primary": [
       {
-        "id": "agents",
-        "path": "/app/agents"
-      },
-      {
         "id": "assistants",
         "path": "/app/chat"
+      },
+      {
+        "id": "agents",
+        "path": "/app/agents"
       },
       {
         "id": "scheduled_tasks",
@@ -57,6 +57,10 @@
         "path": "/app/api-gateway"
       },
       {
+        "id": "phone_remote",
+        "path": "/app/phone-remote"
+      },
+      {
         "id": "usage",
         "path": "/app/usage"
       }
@@ -76,6 +80,7 @@
       "/app/local-agents",
       "/app/marketplace",
       "/app/notes",
+      "/app/phone-remote",
       "/app/release-notes",
       "/app/scheduled-tasks",
       "/app/translate",
@@ -94,6 +99,7 @@
       "/settings/file-processing",
       "/settings/gen-ui",
       "/settings/general",
+      "/settings/labs",
       "/settings/local-agents",
       "/settings/local-models",
       "/settings/mcp",
@@ -600,7 +606,8 @@
         "defaultBinding": [
           "CommandOrControl",
           "N"
-        ]
+        ],
+        "when": "!input.focused"
       }
     },
     {
@@ -988,13 +995,9 @@
     }
   ],
   "providers": {
-    "version": "214a6ee6b4f79ad7",
+    "version": "eba3281f90ae7ced",
     "count": 71,
     "entries": [
-      {
-        "id": "cherryin",
-        "name": "CherryIN"
-      },
       {
         "id": "silicon",
         "name": "SiliconFlow"
@@ -1274,6 +1277,10 @@
       {
         "id": "silicon-cn",
         "name": "SiliconFlow CN"
+      },
+      {
+        "id": "opendesign",
+        "name": "OpenDesign"
       }
     ]
   },

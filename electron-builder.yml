@@ -248,6 +248,27 @@ artifactBuildCompleted: scripts/packaging/artifact-build-completed.js
 releaseInfo:
   releaseNotes: |
     <!--LANG:en-->
+    CHATSY STUDIO 0.4.2 - Taste Engine recovery and daily-use polish
+
+    - Portable agent installation: managed Node.js/npm install inside chatsy-data even when a host Node exists; acp binary agents and wrappers stay inside the portable folder and are repaired after moving it; external script installers that cannot stay portable are refused with a clear message.
+    - OpenDesign default provider: OpenAI Chat Completions compatible at https://amr-link.open-design.ai/v1 with dynamic model discovery, verified model deepseek-v4.1-flash-1214, official icon, user-provided credentials, disabled until configured, and deduplicated against existing custom OpenDesign providers.
+    - CHATSY Work replaces the built-in CHATSY Assistant identity/prompt; Work sits directly below Chat in default sidebar order and stock profiles migrate while custom profiles are preserved. CHATSY Support/Doctor and Pi Durable remain.
+    - Session cleanup: idempotent retry with visible feedback, duplicate notices removed, dismissible warnings that keep file protection and process tracking, fail-closed handling for close errors.
+    - Taste Engine recovered from mission023-taste-engine (d8ab9904): encrypted portable store, explicit engine/learning/registry activation, explicit preferences and owner corrections with candidate confirmation, prompt application in Chat and CHATSY Work/Pi Durable, scope support, real SHA-256 history hashes, single revocation history, 19-locale parity and Credential Vault fail-closed behavior.
+    - Preserved: existing skills/MCP/Python Pyodide, no new dependencies, no automatic external installs, full access is not the default. Artifacts remain unsigned (Authenticode NotSigned); v0.4.1 artifact untouched; manual portable upgrade preserves chatsy-data.
+
+    <!--LANG:zh-CN-->
+    CHATSY STUDIO 0.4.2 - Taste Engine 恢复与日常使用打磨
+
+    - 便携代理安装：即使主机已有 Node.js，托管的 Node.js/npm 仍安装在 chatsy-data 内；acp 二进制代理和包装器保留在便携目录中，移动目录后自动修复；无法保持便携的外部脚本安装器会被明确拒绝。
+    - OpenDesign 默认服务商：兼容 OpenAI Chat Completions（https://amr-link.open-design.ai/v1），支持动态模型发现、已验证模型 deepseek-v4.1-flash-1214、官方图标、用户自备凭据，配置前默认禁用，并与已有自定义 OpenDesign 服务商去重。
+    - CHATSY Work 取代内置 CHATSY Assistant 的身份与提示词；默认侧边栏中 Work 位于 Chat 正下方，原版配置自动迁移且保留自定义配置。保留 CHATSY Support/Doctor 与 Pi Durable。
+    - 会话清理：重试幂等并显示可见反馈，消除重复提示，可在保留文件保护与进程跟踪的前提下忽略提示，关闭错误保持 fail-closed。
+    - 从 mission023-taste-engine（d8ab9904）恢复 Taste Engine：加密便携存储、界面显式启用引擎/学习/注册表、显式偏好与所有者纠正生成候选并确认、在 Chat 与 CHATSY Work/Pi Durable 中应用提示词、支持作用域、真实 SHA-256 历史哈希、单次撤销历史、19 种语言一致及凭据保险库锁定时的 fail-closed。
+    - 保留现有技能/MCP/Python Pyodide，无新增依赖，不自动启用外部安装，完整访问权限不是默认值。制品仍未签名（Authenticode NotSigned）；v0.4.1 制品保持不变；手动便携升级保留 chatsy-data。
+    <!--LANG:END-->
+
+    <!--LANG:en-->
     CHATSY STUDIO 0.4.1 - Native Updater security and transactional hardening
 
     - POS-015-01 full data backup and rollback: every chatsy-data entry except updater-owned updates/recovery, backups, temp and crashDumps is copied and verified (unknown files and directories, modes, mtimes, SQLite db/WAL/SHM) into a schema v2 manifest; rollback quarantines the failed version's complete data set under chatsy-data/recovery/<tx>, restores and byte-verifies the previous tree, and aborts before installation changes when the backup cannot be guaranteed.

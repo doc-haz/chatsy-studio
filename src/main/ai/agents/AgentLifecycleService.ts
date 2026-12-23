@@ -73,6 +73,7 @@ export class AgentLifecycleService extends BaseService {
   private readonly sessionLocks = new KeyedMutex()
   private readonly ingressHolds = new Set<symbol>()
   private readonly inFlight = new Map<Promise<unknown>, string>()
+  private readonly cleanupRetries = new Map<string, Promise<{ status: 'confirmed' | 'unconfirmed' | 'unavailable' }>>()
   private isShuttingDown = false
 
   protected override onInit(): void {
@@ -270,12 +271,43 @@ export class AgentLifecycleService extends BaseService {
     )
   }
 
-  async retryWorkspaceCleanup(id: string): Promise<{ status: 'confirmed' | 'unconfirmed' | 'unavailable' }> {
+  retryWorkspaceCleanup(id: string): Promise<{ status: 'confirmed' | 'unconfirmed' | 'unavailable' }> {
+    const existing = this.cleanupRetries.get(id)
+    if (existing) return existing
+    const pending = this.retryWorkspaceCleanupInternal(id)
+      .catch((error) => {
+        logger.warn('Workspace cleanup retry failed', {
+          id,
+          errorName: error instanceof Error ? error.name : undefined
+        })
+        return { status: 'unconfirmed' as const }
+      })
+      .finally(() => {
+        if (this.cleanupRetries.get(id) === pending) this.cleanupRetries.delete(id)
+      })
+    this.cleanupRetries.set(id, pending)
+    return pending
+  }
+
+  private async retryWorkspaceCleanupInternal(
+    id: string
+  ): Promise<{ status: 'confirmed' | 'unconfirmed' | 'unavailable' }> {
     const storage = application.get('AgentWorkspaceStorageService')
-    const record = storage.listUnconfirmedUsage().find((item) => item.id === id)
+    const record = storage.getUnconfirmedUsage(id)
     if (!record) return { status: 'confirmed' }
     const owner = record.owner
-    if (owner.kind === 'runtime' && (await application.get('AgentSessionRuntimeService').retryWorkspaceCleanup(id))) {
+    if (owner.kind === 'runtime') {
+      let confirmed = false
+      try {
+        confirmed = await application.get('AgentSessionRuntimeService').retryWorkspaceCleanup(id)
+      } catch (error) {
+        logger.warn('Runtime cleanup retry did not confirm', {
+          id,
+          errorName: error instanceof Error ? error.name : undefined
+        })
+        return { status: 'unconfirmed' }
+      }
+      if (!confirmed) return { status: 'unconfirmed' }
       storage.releaseUsage(id)
       return { status: 'confirmed' }
     }
@@ -285,19 +317,27 @@ export class AgentLifecycleService extends BaseService {
         .list(terminalConversationId.parse(record.sessionId))
         .find((item) => item.id === owner.resourceId && item.host.generation === owner.generation)
       if (!resource) return { status: 'unavailable' }
-      const receipt = await terminal.mutate(
-        { host: resource.host, id: resource.id },
-        {
-          kind: 'stop',
-          id: resource.id,
-          actor: { kind: 'user' },
-          controlRevision: resource.controlRevision,
-          cancelRevision: resource.cancelRevision,
-          reason: 'user'
-        },
-        crypto.randomUUID()
-      )
-      if (receipt.kind !== 'resource' || receipt.resource.cleanup !== 'confirmed') return { status: 'unconfirmed' }
+      try {
+        const receipt = await terminal.mutate(
+          { host: resource.host, id: resource.id },
+          {
+            kind: 'stop',
+            id: resource.id,
+            actor: { kind: 'user' },
+            controlRevision: resource.controlRevision,
+            cancelRevision: resource.cancelRevision,
+            reason: 'user'
+          },
+          crypto.randomUUID()
+        )
+        if (receipt.kind !== 'resource' || receipt.resource.cleanup !== 'confirmed') return { status: 'unconfirmed' }
+      } catch (error) {
+        logger.warn('Terminal cleanup retry did not confirm', {
+          id,
+          errorName: error instanceof Error ? error.name : undefined
+        })
+        return { status: 'unconfirmed' }
+      }
       storage.releaseUsage(id)
       return { status: 'confirmed' }
     }

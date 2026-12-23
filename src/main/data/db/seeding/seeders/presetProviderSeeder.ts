@@ -10,6 +10,7 @@ import { generateOrderKeySequenceBetween } from '@data/services/utils/orderKey'
 import { resolveRegistryPaths } from '@data/services/utils/registryDataPaths'
 import { describeRegistryLoadFailure } from '@data/services/utils/registryLoadFailure'
 import { loggerService } from '@logger'
+import { OPENDESIGN_BASE_URL, OPENDESIGN_PROVIDER_ID, OPENDESIGN_PROVIDER_NAME } from '@shared/data/presets/opendesign'
 import type { AuthConfig } from '@shared/data/types/provider'
 
 import type { DbType, ISeeder } from '../../types'
@@ -53,6 +54,22 @@ function toDbRow(p: ProtoProviderConfig) {
     name: p.name,
     authConfig: getSeedAuthConfig(p.id)
   }
+}
+
+function normalizeBaseUrl(value: string): string {
+  return value.trim().replace(/\/+$/, '').toLowerCase()
+}
+
+function isExistingOpenDesignProvider(row: { providerId: string; name: string; endpointConfigs: unknown }): boolean {
+  if (row.providerId === OPENDESIGN_PROVIDER_ID) return false
+  if (row.name.trim().toLowerCase() === OPENDESIGN_PROVIDER_NAME.toLowerCase()) return true
+  if (!row.endpointConfigs || typeof row.endpointConfigs !== 'object') return false
+
+  return Object.values(row.endpointConfigs as Record<string, unknown>).some((endpoint) => {
+    if (!endpoint || typeof endpoint !== 'object') return false
+    const baseUrl = (endpoint as { baseUrl?: unknown }).baseUrl
+    return typeof baseUrl === 'string' && normalizeBaseUrl(baseUrl) === normalizeBaseUrl(OPENDESIGN_BASE_URL)
+  })
 }
 
 export class PresetProviderSeeder implements ISeeder {
@@ -118,8 +135,20 @@ export class PresetProviderSeeder implements ISeeder {
         logger.warn('Repaired legacy provider order keys', { count: invalidProviders.length })
       }
 
-      if (rows.length > 0) {
-        providerService.batchUpsertTx(tx, rows)
+      const existingProviderRows = tx
+        .select({
+          providerId: userProviderTable.providerId,
+          name: userProviderTable.name,
+          endpointConfigs: userProviderTable.endpointConfigs
+        })
+        .from(userProviderTable)
+        .all()
+      const rowsToInsert = existingProviderRows.some(isExistingOpenDesignProvider)
+        ? rows.filter((row) => row.providerId !== OPENDESIGN_PROVIDER_ID)
+        : rows
+
+      if (rowsToInsert.length > 0) {
+        providerService.batchUpsertTx(tx, rowsToInsert)
       }
     })
   }

@@ -12,6 +12,8 @@ import { ChatsyTranslateDefaultUpgradeSeeder } from '@data/db/seeding/seeders/Ch
 import { CHATSY_HOME_PROVIDER_ID } from '@shared/data/presets/chatsyHome'
 import { DEFAULT_ASSISTANT_SETTINGS } from '@shared/data/types/assistant'
 
+import assistantDefinition from '../../../../../../../resources/builtin-agents/cherry-assistant/agent.json'
+
 describe('Mission 004 seeders', () => {
   const dbh = setupTestDatabase()
 
@@ -82,7 +84,21 @@ describe('Mission 004 seeders', () => {
   })
 
   it('migrates only stock built-in names and avatars and preserves customizations', async () => {
+    const currentPrompt = assistantDefinition.instructions['en-US']
+    const legacyPrompt = currentPrompt
+      .replaceAll('CHATSY Work', 'CHATSY Assistant')
+      .replace('built-in work Agent', 'built-in general-purpose Agent')
     await dbh.db.insert(agentTable).values([
+      {
+        id: 'legacy-stock-work',
+        type: 'pi-durable',
+        name: 'CHATSY Assistant',
+        instructions: legacyPrompt,
+        configuration: { builtin_role: 'assistant', avatar: 'chatsy:assistant' },
+        orderKey: 'a05',
+        createdAt: Date.now(),
+        updatedAt: 1
+      },
       {
         id: 'legacy-assistant',
         type: 'pi-durable',
@@ -140,25 +156,26 @@ describe('Mission 004 seeders', () => {
 
     const agents = await dbh.db.select().from(agentTable)
     const byId = new Map(agents.map((agent) => [agent.id, agent]))
-    expect(byId.get('legacy-assistant')).toMatchObject({
-      name: 'CHATSY Assistant',
-      configuration: expect.objectContaining({ avatar: 'chatsy:assistant' })
-    })
-    expect(byId.get('custom-assistant')).toMatchObject({
-      name: 'Mi asistente',
-      instructions: 'custom',
-      configuration: expect.objectContaining({ avatar: '🦊' })
-    })
-    expect(byId.get('support')).toMatchObject({
-      name: 'CHATSY Support',
-      configuration: expect.objectContaining({ avatar: 'chatsy:support' })
-    })
-    expect(byId.get('uploaded-avatar')).toMatchObject({
-      name: 'CHATSY Doctor',
-      configuration: expect.objectContaining({ avatar: 'chatsy:doctor' })
-    })
+    const legacy = byId.get('legacy-assistant')
+    expect(legacy?.name).toBe('CHATSY Work')
+    expect((legacy?.configuration as { avatar?: string })?.avatar).toBe('chatsy:assistant')
+    const stock = byId.get('legacy-stock-work')
+    expect(stock?.name).toBe('CHATSY Work')
+    expect(stock?.instructions).toBe(currentPrompt)
+    expect((stock?.configuration as { avatar?: string })?.avatar).toBe('chatsy:assistant')
+    const custom = byId.get('custom-assistant')
+    expect(custom?.name).toBe('Mi asistente')
+    expect(custom?.instructions).toBe('custom')
+    expect((custom?.configuration as { avatar?: string })?.avatar).toBe('🦊')
+    const support = byId.get('support')
+    expect(support?.name).toBe('CHATSY Support')
+    expect((support?.configuration as { avatar?: string })?.avatar).toBe('chatsy:support')
+    const doctor = byId.get('uploaded-avatar')
+    expect(doctor?.name).toBe('CHATSY Doctor')
+    expect((doctor?.configuration as { avatar?: string })?.avatar).toBe('chatsy:doctor')
 
     const [assistant] = await dbh.db.select().from(assistantTable).where(eq(assistantTable.id, 'default-assistant'))
-    expect(assistant).toMatchObject({ name: 'CHATSY', emoji: 'chatsy:studio' })
+    expect(assistant?.name).toBe('CHATSY')
+    expect(assistant?.emoji).toBe('chatsy:studio')
   })
 })

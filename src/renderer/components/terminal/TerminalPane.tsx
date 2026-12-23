@@ -1,4 +1,4 @@
-import { TerminalSquare } from 'lucide-react'
+import { LoaderCircle, TerminalSquare } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -137,25 +137,54 @@ function CleanupRecord({ record }: { record: WorkspaceUsageRecord }) {
   const { t } = useTranslation()
   const terminal = useTerminalResources()
   const [status, setStatus] = useState<'confirmed' | 'unconfirmed' | 'unavailable'>('unconfirmed')
+  const [attempted, setAttempted] = useState(false)
   const [pending, setPending] = useState(false)
+  const [dismissing, setDismissing] = useState(false)
+  const pendingRef = useRef(false)
   const [error, setError] = useState<string | null>(null)
   const retry = async () => {
+    if (pendingRef.current) return
+    pendingRef.current = true
     setPending(true)
+    setError(null)
     try {
       const result = await ipcApi.request('terminal.cleanup.retry', { id: record.id })
       setStatus(result.status)
+      setAttempted(true)
       await terminal.cleanup.mutate()
-      setError(null)
-    } catch (cause) {
-      setError(String(cause))
+    } catch {
+      setAttempted(true)
+      setError(t('terminal.cleanup.retry_failed'))
     } finally {
+      pendingRef.current = false
       setPending(false)
     }
   }
+  const dismiss = async () => {
+    if (pendingRef.current || dismissing) return
+    setDismissing(true)
+    setError(null)
+    try {
+      await terminal.dismissCleanup(record)
+    } catch {
+      setError(t('terminal.cleanup.dismiss_failed'))
+    } finally {
+      setDismissing(false)
+    }
+  }
+  const statusMessage = pending
+    ? t('terminal.cleanup.retrying')
+    : status === 'confirmed'
+      ? t('terminal.cleanup.confirmed')
+      : status === 'unavailable' && attempted
+        ? t('terminal.cleanup.unavailable')
+        : attempted
+          ? t('terminal.cleanup.retry_unconfirmed')
+          : t('terminal.cleanup.unconfirmed')
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 p-4 text-sm">
       <p role="status" className={status === 'confirmed' ? 'text-muted-foreground' : 'text-warning'}>
-        {t(status === 'confirmed' ? 'terminal.cleanup.confirmed' : 'terminal.cleanup.unconfirmed')}
+        {statusMessage}
       </p>
       <p className="break-all font-mono text-xs text-muted-foreground">{record.cwd}</p>
       {status !== 'confirmed' && <p className="text-muted-foreground">{t('terminal.cleanup.protected')}</p>}
@@ -165,9 +194,32 @@ function CleanupRecord({ record }: { record: WorkspaceUsageRecord }) {
         </p>
       )}
       {status !== 'confirmed' && (
-        <Button className="self-start" variant="outline" size="sm" disabled={pending} onClick={() => void retry()}>
-          {t('terminal.retry_close')}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            className="self-start"
+            variant="outline"
+            size="sm"
+            disabled={pending || dismissing}
+            aria-label={t('terminal.retry_close')}
+            onClick={() => void retry()}>
+            {pending ? (
+              <>
+                <LoaderCircle className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />
+                {t('terminal.cleanup.retrying')}
+              </>
+            ) : (
+              t('terminal.retry_close')
+            )}
+          </Button>
+          <Button
+            className="self-start"
+            variant="ghost"
+            size="sm"
+            disabled={pending || dismissing}
+            onClick={() => void dismiss()}>
+            {t('terminal.cleanup.dismiss')}
+          </Button>
+        </div>
       )}
     </div>
   )

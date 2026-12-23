@@ -66,6 +66,7 @@ const providerKeyMap = {
   ollama: 'provider.ollama',
   omlx: 'provider.omlx',
   openai: 'provider.openai',
+  opendesign: 'provider.opendesign',
   'openai-codex': 'provider.openai-codex',
   openrouter: 'provider.openrouter',
   perplexity: 'provider.perplexity',

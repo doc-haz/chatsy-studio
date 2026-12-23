@@ -1033,7 +1033,8 @@ export function buildClaudeAgentPrompt({
   agent: Pick<
     AgentEntity,
     'type' | 'name' | 'instructions' | 'configuration' | 'modelName' | 'disabledTools' | 'knowledgeBaseIds'
-  >
+  > &
+    Partial<Pick<AgentEntity, 'id'>>
   cwd: string
   workspaceType?: AgentWorkspaceType
   agentDataPath: string

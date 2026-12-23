@@ -153,6 +153,10 @@ export const terminalRequestSchemas = {
     input: z.object({ id: z.uuid() }).strict(),
     output: z.object({ status: z.enum(['confirmed', 'unconfirmed', 'unavailable']) })
   }),
+  'terminal.cleanup.dismiss': defineRoute({
+    input: z.object({ id: z.uuid() }).strict(),
+    output: z.object({ status: z.enum(['dismissed', 'unavailable']) })
+  }),
   'terminal.list': defineRoute({
     input: z
       .object({

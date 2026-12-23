@@ -64,6 +64,25 @@ describe('buildUserProfileContext', () => {
     expect(context).toContain('</user_profile>')
   })
 
+  it('omits preference fields when Taste already governs them', () => {
+    values = {
+      'app.user.profile_context_enabled': true,
+      'app.user.name': 'Ana',
+      'app.user.personal_preferences': 'Respuestas concisas.',
+      'app.user.custom_instructions': 'Evita emojis.',
+      'app.user.response_tone': 'formal',
+      'agent.language': 'Español de México'
+    }
+
+    const context = buildUserProfileContext({ includePreferences: false })
+
+    expect(context).toContain('Name: Ana')
+    expect(context).not.toContain('Personal preferences:')
+    expect(context).not.toContain('Custom instructions:')
+    expect(context).not.toContain('Preferred language:')
+    expect(context).not.toContain('Response tone:')
+  })
+
   it('stops exposing profile context immediately when authorization is revoked', () => {
     values = {
       'app.user.profile_context_enabled': true,

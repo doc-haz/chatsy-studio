@@ -125,6 +125,16 @@ describe('SidebarShortcutMigrationSeeder', () => {
     expect(readPreference('ui.sidebar.favorites')).toEqual([])
   })
 
+  it('places Work immediately below Chat for the legacy default order while preserving custom orders', async () => {
+    const currentDefault = DefaultPreferences.default['ui.sidebar_shortcut']
+    const legacyDefault = [currentDefault[1], currentDefault[0], ...currentDefault.slice(2)]
+    dbh.db.insert(preferenceTable).values({ scope: 'default', key: 'ui.sidebar_shortcut', value: legacyDefault }).run()
+
+    new SidebarShortcutMigrationSeeder().run(dbh.db)
+
+    expect(readPreference()).toEqual(currentDefault)
+  })
+
   it('seeds independent old and new defaults on a fresh installation', () => {
     new SeedRunner(dbh.db).runAll(preferenceSeeders)
 

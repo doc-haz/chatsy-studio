@@ -75,6 +75,12 @@ const initialApi = window.api
 let resources: TerminalResourceView[]
 let requests: string[]
 let pendingCleanup: boolean
+let cleanupDismissed: boolean
+let cleanupList: Array<typeof record>
+let cleanupRetryResult: 'confirmed' | 'unconfirmed' | 'unavailable'
+let cleanupRetryFailure: Error | undefined
+let cleanupRetryGate: Promise<void> | undefined
+let cleanupDismissFailure: Error | undefined
 let bashRunning: boolean
 let creation: Promise<void> | undefined
 let limited: boolean
@@ -121,6 +127,12 @@ beforeEach(() => {
   requests = []
   bashRunning = false
   pendingCleanup = false
+  cleanupDismissed = false
+  cleanupList = [record]
+  cleanupRetryResult = 'unavailable'
+  cleanupRetryFailure = undefined
+  cleanupRetryGate = undefined
+  cleanupDismissFailure = undefined
   creation = undefined
   limited = false
   rejectCreation = undefined
@@ -164,11 +176,21 @@ beforeEach(() => {
         : resources
       return { ok: true, data: { resources: items, truncated: limited } }
     }
-    if (route === 'terminal.cleanup.status') return { ok: true, data: { count: pendingCleanup ? 1 : 0 } }
-    if (route === 'terminal.cleanup.list') return { ok: true, data: pendingCleanup ? [record] : [] }
+    if (route === 'terminal.cleanup.status')
+      return { ok: true, data: { count: pendingCleanup && !cleanupDismissed ? 1 : 0 } }
+    if (route === 'terminal.cleanup.list')
+      return { ok: true, data: pendingCleanup && !cleanupDismissed ? cleanupList : [] }
     if (route === 'terminal.cleanup.retry') {
       expect(payload).toEqual({ id: record.id })
-      return { ok: true, data: { status: 'unavailable' } }
+      await cleanupRetryGate
+      if (cleanupRetryFailure) throw cleanupRetryFailure
+      return { ok: true, data: { status: cleanupRetryResult } }
+    }
+    if (route === 'terminal.cleanup.dismiss') {
+      expect(payload).toEqual({ id: record.id })
+      if (cleanupDismissFailure) throw cleanupDismissFailure
+      cleanupDismissed = true
+      return { ok: true, data: { status: 'dismissed' } }
     }
     if (route === 'terminal.create' && rejectCreation) {
       expect(payload).toEqual({
@@ -1104,8 +1126,73 @@ it('keeps unconfirmed cleanup discoverable in the workbench More menu after conv
   await user.click(screen.getByRole('button', { name: t('terminal.retry_close') }))
   await waitFor(() => expect(screen.getByRole('button', { name: t('terminal.retry_close') })).toBeEnabled())
   expect(screen.getByText(t('terminal.cleanup.protected'))).toBeInTheDocument()
+  expect(screen.getByText(t('terminal.cleanup.unavailable'))).toBeInTheDocument()
   expect(requests).toContain('terminal.cleanup.retry')
   expect(requests).not.toContain('terminal.stop')
+})
+
+it('shows idempotent cleanup retry progress and visible unconfirmed feedback', async () => {
+  resources = []
+  pendingCleanup = true
+  cleanupRetryResult = 'unconfirmed'
+  const gate = Promise.withResolvers<void>()
+  cleanupRetryGate = gate.promise
+  const user = userEvent.setup()
+  mount()
+  await user.click(screen.getByTestId('workbench-more-button'))
+  await user.click(await screen.findByRole('menuitem', { name: record.cwd }))
+  const retry = await screen.findByRole('button', { name: t('terminal.retry_close') })
+  await user.click(retry)
+  expect(retry).toBeDisabled()
+  expect(screen.getByText(t('terminal.cleanup.retrying'), { selector: 'p[role="status"]' })).toBeInTheDocument()
+  gate.resolve()
+  await waitFor(() => expect(screen.getByText(t('terminal.cleanup.retry_unconfirmed'))).toBeInTheDocument())
+  expect(screen.getByRole('button', { name: t('terminal.retry_close') })).toBeEnabled()
+  expect(requests.filter((route) => route === 'terminal.cleanup.retry')).toHaveLength(1)
+  expect(screen.getByText(t('terminal.cleanup.protected'))).toBeInTheDocument()
+})
+
+it('treats an AbortError retry rejection as visible unconfirmed cleanup without exposing raw errors', async () => {
+  resources = []
+  pendingCleanup = true
+  cleanupRetryFailure = new DOMException('aborted', 'AbortError')
+  const user = userEvent.setup()
+  mount()
+  await user.click(screen.getByTestId('workbench-more-button'))
+  await user.click(await screen.findByRole('menuitem', { name: record.cwd }))
+  await user.click(await screen.findByRole('button', { name: t('terminal.retry_close') }))
+  expect(await screen.findByRole('alert')).toHaveTextContent(t('terminal.cleanup.retry_failed'))
+  expect(screen.queryByText(/AbortError/)).not.toBeInTheDocument()
+  expect(screen.getByText(t('terminal.cleanup.retry_unconfirmed'))).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: t('terminal.retry_close') })).toBeEnabled()
+  expect(screen.getByText(t('terminal.cleanup.protected'))).toBeInTheDocument()
+})
+
+it('dismisses the cleanup notice without retrying, deleting files, or releasing process tracking', async () => {
+  resources = []
+  pendingCleanup = true
+  const user = userEvent.setup()
+  mount()
+  await user.click(screen.getByTestId('workbench-more-button'))
+  await user.click(await screen.findByRole('menuitem', { name: record.cwd }))
+  expect(await screen.findByText(t('terminal.cleanup.protected'))).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: t('terminal.cleanup.dismiss') }))
+  await waitFor(() => expect(screen.getByLabelText('Cleanup warning')).toHaveTextContent('0'))
+  expect(screen.queryByText(t('terminal.cleanup.protected'))).not.toBeInTheDocument()
+  expect(pendingCleanup).toBe(true)
+  expect(requests).toContain('terminal.cleanup.dismiss')
+  expect(requests).not.toContain('terminal.cleanup.retry')
+  expect(requests).not.toContain('terminal.stop')
+})
+
+it('renders each duplicated cleanup record only once in the workbench warning menu', async () => {
+  resources = []
+  pendingCleanup = true
+  cleanupList = [record, { ...record }]
+  const user = userEvent.setup()
+  mount()
+  await user.click(screen.getByTestId('workbench-more-button'))
+  expect(await screen.findAllByText(record.cwd)).toHaveLength(1)
 })
 
 it('does not apply an old close receipt to another conversation', async () => {

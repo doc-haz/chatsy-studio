@@ -26,25 +26,36 @@ const compatibleProviders = providers.filter((provider) =>
 
 console.log(`Provider registry: ${providers.length} providers; ${compatibleProviders.length} OpenAI-compatible`)
 
-for (const id of ['openai', 'commandcode', 'opencode']) {
+for (const id of ['openai', 'commandcode', 'opencode', 'opendesign']) {
   const provider = byId.get(id)
   if (!provider) {
     fail(`missing provider "${id}"`)
     continue
   }
   pass(`provider "${id}" present (${provider.name})`)
-  if (id === 'commandcode' || id === 'opencode') {
+  if (id === 'commandcode' || id === 'opencode' || id === 'opendesign') {
     const chat = provider.endpointConfigs?.['openai-chat-completions']
     if (!chat) fail(`"${id}" missing openai-chat-completions endpoint`)
     else if (chat.adapterFamily !== 'openai-compatible') fail(`"${id}" chat endpoint is not openai-compatible`)
     else pass(`"${id}" OpenAI-compatible endpoint -> ${chat.baseUrl}`)
+    if (id === 'opendesign') {
+      if (provider.name !== 'OpenDesign') fail('opendesign provider name must be OpenDesign')
+      if (chat?.baseUrl !== 'https://amr-link.open-design.ai/v1') fail('opendesign base URL mismatch')
+      if (chat?.modelsApiUrls?.default !== 'https://amr-link.open-design.ai/v1/models') {
+        fail('opendesign dynamic model discovery URL mismatch')
+      }
+    }
   }
 }
 
 const opencodeModels = models.filter((model) => model?.providerId === 'opencode').length
 const commandcodeModels = models.filter((model) => model?.providerId === 'commandcode').length
+const openDesignVerifiedModel = models.find(
+  (model) => model?.providerId === 'opendesign' && model?.apiModelId === 'deepseek-v4.1-flash-1214'
+)
 console.log(`Provider models: opencode=${opencodeModels}, commandcode=${commandcodeModels}`)
 if (opencodeModels === 0) fail('no OpenCode models in provider-models.json')
+if (!openDesignVerifiedModel) fail('OpenDesign verified model deepseek-v4.1-flash-1214 missing')
 
 if (!customProvider.includes('ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS')) {
   fail('custom provider creation does not expose OpenAI chat completions')

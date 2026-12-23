@@ -6029,12 +6029,27 @@ export class AgentSessionRuntimeService extends BaseService {
     for (const [sessionId, connections] of this.failedClosures) {
       for (const connection of connections) {
         if (this.workspaceUsage.get(connection) !== usageId && !connection.ownsRecoveryUsage?.(usageId)) continue
-        await this.retryConnectionClose(connection, sessionId)
-        return true
+        try {
+          await this.retryConnectionClose(connection, sessionId)
+          return true
+        } catch (error) {
+          logger.warn('Runtime close retry did not confirm workspace cleanup', {
+            sessionId,
+            usageId,
+            errorName: error instanceof Error ? error.name : undefined
+          })
+        }
       }
     }
     for (const driver of runtimeDriverRegistry.getAgentSessionDrivers()) {
-      if (await driver.retryWorkspaceCleanup?.(usageId)) return true
+      try {
+        if (await driver.retryWorkspaceCleanup?.(usageId)) return true
+      } catch (error) {
+        logger.warn('Driver cleanup retry did not confirm workspace cleanup', {
+          usageId,
+          errorName: error instanceof Error ? error.name : undefined
+        })
+      }
     }
     return false
   }

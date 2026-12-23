@@ -77,10 +77,15 @@ export function WorkbenchHeaderTrailing({
   const skipResourceCloseFocusRef = useRef(false)
   const resourceCloseFocusRef = useRef<((event: Event) => void) | undefined>(undefined)
   const extraMenu = menuOpen && !showingLauncher ? (slot?.getActiveMoreMenu() ?? null) : null
-  const cleanupWarning = Boolean(terminal?.cleanupWarning || hasCleanupWarning)
+  const ownsCleanupWarning =
+    group === 'right'
+      ? Boolean(dockState.openByGroup.right)
+      : Boolean(dockState.openByGroup.bottom && !dockState.openByGroup.right)
+  const cleanupWarning = ownsCleanupWarning && Boolean(terminal?.cleanupWarning || hasCleanupWarning)
   const cleanup = useSWR(menuOpen && cleanupWarning ? 'terminal-cleanup-list' : null, () =>
     ipcApi.request('terminal.cleanup.list', {})
   )
+  const cleanupRecords = Array.from(new Map((cleanup.data ?? []).map((record) => [record.id, record])).values())
 
   const maximizeLabel = t(isMaximized ? 'common.minimize' : 'common.maximize')
   const MaximizeIcon = isMaximized ? Minimize2 : Maximize2
@@ -185,7 +190,7 @@ export function WorkbenchHeaderTrailing({
               <DropdownMenuLabel className="text-xs font-medium text-warning">
                 {t('terminal.cleanup.unconfirmed')}
               </DropdownMenuLabel>
-              {cleanup.data?.map((record) => (
+              {cleanupRecords.map((record) => (
                 <DropdownMenuItem
                   key={record.id}
                   onSelect={() => {

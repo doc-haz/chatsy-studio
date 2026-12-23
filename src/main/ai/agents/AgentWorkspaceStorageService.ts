@@ -111,6 +111,7 @@ export class AgentWorkspaceStorageService extends BaseService {
     { record: UsageRecord; realPath: string; current?: string; uncertain?: boolean }
   >()
   private readonly reclaiming = new Map<(cwd: string) => boolean, Promise<void>>()
+  private readonly dismissedUnconfirmed = new Set<string>()
 
   async acquireUsage(input: WorkspaceUsage, options?: { waitForReclaim: boolean }): Promise<string> {
     const record = usageRecord.parse({ ...input, id: randomUUID() })
@@ -132,12 +133,13 @@ export class AgentWorkspaceStorageService extends BaseService {
   releaseUsage(id: string): void {
     const lease = this.usage.get(id)
     this.usage.delete(id)
+    this.dismissedUnconfirmed.delete(id)
     if (lease?.uncertain) this.notifyCleanupChanged()
   }
 
   cleanupStatus() {
     let count = 0
-    for (const lease of this.usage.values()) if (lease.uncertain) count++
+    for (const [id, lease] of this.usage) if (lease.uncertain && !this.dismissedUnconfirmed.has(id)) count++
     return { count }
   }
 
@@ -148,6 +150,21 @@ export class AgentWorkspaceStorageService extends BaseService {
     this.notifyCleanupChanged()
   }
 
+  dismissUnconfirmedUsage(id: string): boolean {
+    const lease = this.usage.get(id)
+    if (!lease?.uncertain) return false
+    if (!this.dismissedUnconfirmed.has(id)) {
+      this.dismissedUnconfirmed.add(id)
+      this.notifyCleanupChanged()
+    }
+    return true
+  }
+
+  getUnconfirmedUsage(id: string): UsageRecord | undefined {
+    const lease = this.usage.get(id)
+    return lease?.uncertain ? { ...lease.record, owner: { ...lease.record.owner } } : undefined
+  }
+
   private notifyCleanupChanged(): void {
     try {
       application.get('IpcApiService').broadcast('agent.workspace.cleanup_changed', undefined)
@@ -156,9 +173,11 @@ export class AgentWorkspaceStorageService extends BaseService {
     }
   }
 
-  listUnconfirmedUsage(sessionId?: string): UsageRecord[] {
-    return [...this.usage.values()].flatMap(({ record, uncertain }) =>
-      uncertain && (sessionId === undefined || record.sessionId === sessionId)
+  listUnconfirmedUsage(sessionId?: string, includeDismissed = false): UsageRecord[] {
+    return [...this.usage.entries()].flatMap(([id, { record, uncertain }]) =>
+      uncertain &&
+      (includeDismissed || !this.dismissedUnconfirmed.has(id)) &&
+      (sessionId === undefined || record.sessionId === sessionId)
         ? [{ ...record, owner: { ...record.owner } }]
         : []
     )

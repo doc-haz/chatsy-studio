@@ -103,7 +103,9 @@ function getTabIconAndStatus(
       }
     case 'terminal': {
       const resource = terminal.resources.find((item) => item.id === tab.id)
-      const unconfirmed = resource?.cleanup === 'unconfirmed' || resource?.process?.kind === 'lost'
+      const unconfirmed =
+        (resource?.cleanup === 'unconfirmed' || resource?.process?.kind === 'lost') &&
+        !terminal.isCleanupResourceDismissed(resource)
       const agent = resource?.control?.kind === 'agent' && resource.process.kind === 'running'
       const closing = terminal.closingIds.includes(tab.id)
       return {

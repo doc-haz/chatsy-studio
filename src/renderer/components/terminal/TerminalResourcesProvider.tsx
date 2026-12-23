@@ -1,4 +1,4 @@
-import { createContext, use, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import useSWR from 'swr'
 
@@ -47,6 +47,8 @@ function useTerminalResourcesState(sessionId: string, active: boolean, extraVisi
   const [error, setError] = useState<string | null>(null)
   const [cleanupTabs, setCleanupTabs] = useState<WorkspaceUsageRecord[]>([])
   const [selectedCleanupId, setSelectedCleanupId] = useState<string | null>(null)
+  const [dismissedCleanupNotices, setDismissedCleanupNotices] = useCache('terminal.dismissed_cleanup_notices')
+  const dismissedCleanupKeys = useMemo(() => new Set(dismissedCleanupNotices), [dismissedCleanupNotices])
   const [previousSessionId, setPreviousSessionId] = useState(sessionId)
   const currentSession = useRef(sessionId)
   currentSession.current = sessionId
@@ -379,8 +381,29 @@ function useTerminalResourcesState(sessionId: string, active: boolean, extraVisi
       }
     }
   }
+  const cleanupRecordKey = (record: WorkspaceUsageRecord) => `record:${record.id}`
+  const cleanupResourceOwnerKey = (resource: Pick<TerminalResourceView, 'id' | 'host'>) =>
+    `terminal:${resource.id}:${resource.host.generation}`
+  const isCleanupResourceDismissed = (resource: Pick<TerminalResourceView, 'id' | 'host'> | undefined) =>
+    Boolean(resource && dismissedCleanupKeys.has(cleanupResourceOwnerKey(resource)))
+  const dismissCleanup = async (record: WorkspaceUsageRecord): Promise<'dismissed' | 'unavailable'> => {
+    const result = await ipcApi.request('terminal.cleanup.dismiss', { id: record.id })
+    const keys = [
+      cleanupRecordKey(record),
+      ...(record.owner.kind === 'terminal' ? [`terminal:${record.owner.resourceId}:${record.owner.generation}`] : [])
+    ]
+    setDismissedCleanupNotices((current) => [...new Set([...current, ...keys])])
+    setCleanupTabs((current) => current.filter((item) => item.id !== record.id))
+    setSelectedCleanupId((current) => (current === record.id ? null : current))
+    await cleanup.mutate()
+    return result.status
+  }
   const openCleanup = (record: WorkspaceUsageRecord, options?: { openPanel?: boolean }) => {
-    setCleanupTabs((current) => (current.some((item) => item.id === record.id) ? current : [...current, record]))
+    setCleanupTabs((current) =>
+      current.some((item) => item.id === record.id)
+        ? current.map((item) => (item.id === record.id ? record : item))
+        : [...current, record]
+    )
     setSelectedCleanupId(record.id)
     if (options?.openPanel !== false) {
       panel.requestOpen('terminal', { userInitiated: true })
@@ -389,7 +412,11 @@ function useTerminalResourcesState(sessionId: string, active: boolean, extraVisi
   return {
     sessionId,
     observeCall,
-    cleanupWarning: (cleanup.data?.count ?? 0) > 0 || resources.some((item) => item.cleanup === 'unconfirmed'),
+    cleanupWarning:
+      (cleanup.data?.count ?? 0) > 0 ||
+      resources.some(
+        (item) => item.cleanup === 'unconfirmed' && !dismissedCleanupKeys.has(cleanupResourceOwnerKey(item))
+      ),
     visible,
     presentation,
     resources,
@@ -410,6 +437,8 @@ function useTerminalResourcesState(sessionId: string, active: boolean, extraVisi
     cleanupTabs,
     selectedCleanupId,
     openCleanup,
+    dismissCleanup,
+    isCleanupResourceDismissed,
     closeCleanup: (id: string) => {
       setCleanupTabs((current) => current.filter((item) => item.id !== id))
       setSelectedCleanupId((current) => (current === id ? null : current))

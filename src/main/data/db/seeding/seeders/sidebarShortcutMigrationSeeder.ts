@@ -47,18 +47,39 @@ function createShortcut(target: SidebarShortcutTarget, fallbackLabel?: string): 
   }
 }
 
+function shortcutResourceId(value: StoredSidebarItem): string | undefined {
+  if (value.type !== 'shortcut') return undefined
+  const target = value.target
+  if (!isRecord(target) || target.kind !== 'resource' || !isRecord(target.locator)) return undefined
+  return typeof target.locator.resourceId === 'string' ? target.locator.resourceId : undefined
+}
+
+function migrateLegacyWorkOrder(db: DbType, value: unknown): void {
+  if (!Array.isArray(value) || value.length < 2) return
+  const [first, second] = value
+  if (!isRecord(first) || !isRecord(second)) return
+  if (shortcutResourceId(first) !== 'agents' || shortcutResourceId(second) !== 'assistants') return
+  db.update(preferenceTable)
+    .set({ value: [second, first, ...value.slice(2)] })
+    .where(and(eq(preferenceTable.scope, 'default'), eq(preferenceTable.key, SIDEBAR_SHORTCUT_KEY)))
+    .run()
+}
+
 export class SidebarShortcutMigrationSeeder implements ISeeder {
   readonly name = 'sidebar-shortcut-migration'
-  readonly version = '2'
-  readonly description = 'Copy legacy sidebar favorites to a separate resource shortcut preference'
+  readonly version = '3'
+  readonly description = 'Copy legacy sidebar favorites and place Work below Chat in the legacy default shortcut order'
 
   run(db: DbType): void {
-    const existing = db
-      .select({ key: preferenceTable.key })
+    const existingRow = db
+      .select({ key: preferenceTable.key, value: preferenceTable.value })
       .from(preferenceTable)
       .where(and(eq(preferenceTable.scope, 'default'), eq(preferenceTable.key, SIDEBAR_SHORTCUT_KEY)))
       .get()
-    if (existing) return
+    if (existingRow) {
+      migrateLegacyWorkOrder(db, existingRow.value)
+      return
+    }
 
     const [row] = db
       .select({ value: preferenceTable.value })

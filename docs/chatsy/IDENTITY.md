@@ -1,4 +1,4 @@
-# CHATSY STUDIO — Identidad de producto (v0.4.1 (anterior: v0.4.0, v0.3.1))
+# CHATSY STUDIO — Identidad de producto (v0.4.2 (anterior: v0.4.1, v0.4.0, v0.3.1))
 
 ## Valores oficiales
 

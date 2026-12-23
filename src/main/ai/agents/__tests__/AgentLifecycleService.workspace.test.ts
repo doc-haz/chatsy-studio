@@ -166,10 +166,33 @@ describe(`Agent lifecycle workspace persistence (${process.platform})`, () => {
     vi.mocked(application.get('AgentSessionRuntimeService').retryWorkspaceCleanup)
       .mockRejectedValueOnce(new Error('still closing'))
       .mockResolvedValueOnce(true)
-    await expect(lifecycle.retryWorkspaceCleanup(id)).rejects.toThrow('still closing')
+    await expect(lifecycle.retryWorkspaceCleanup(id)).resolves.toEqual({ status: 'unconfirmed' })
     expect(storage.listUnconfirmedUsage()).toMatchObject([{ id }])
     expect(await lifecycle.retryWorkspaceCleanup(id)).toEqual({ status: 'confirmed' })
     expect(storage.listUnconfirmedUsage()).toEqual([])
+  })
+
+  it('coalesces concurrent cleanup retries and retains dismissed usage for tracking', async () => {
+    const storage = agentWorkspaceStorageService
+    const id = await storage.acquireUsage({
+      sessionId: 'system',
+      cwd: path.join(root, '2026-10-12', 'system'),
+      owner: { kind: 'runtime', contextId: 'root' }
+    })
+    storage.markUsageUnconfirmed(id)
+    expect(storage.dismissUnconfirmedUsage(id)).toBe(true)
+    expect(storage.cleanupStatus()).toEqual({ count: 0 })
+    expect(storage.listUnconfirmedUsage()).toEqual([])
+    expect(storage.getUnconfirmedUsage(id)).toMatchObject({ id })
+    const retry = Promise.withResolvers<boolean>()
+    const runtimeRetry = vi.mocked(application.get('AgentSessionRuntimeService').retryWorkspaceCleanup)
+    runtimeRetry.mockReturnValueOnce(retry.promise)
+    const first = lifecycle.retryWorkspaceCleanup(id)
+    const second = lifecycle.retryWorkspaceCleanup(id)
+    expect(runtimeRetry).toHaveBeenCalledTimes(1)
+    retry.resolve(true)
+    await expect(Promise.all([first, second])).resolves.toEqual([{ status: 'confirmed' }, { status: 'confirmed' }])
+    expect(storage.getUnconfirmedUsage(id)).toBeUndefined()
   })
 
   afterEach(async () => {
