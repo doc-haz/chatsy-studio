@@ -1,0 +1,97 @@
+{
+  "mission": "028",
+  "product": "CHATSY STUDIO",
+  "version": "0.4.3",
+  "upstream": {
+    "version": "2.2.11",
+    "commit": "6db105e3e575aae1e969d04e8d0c827e26f1f48a",
+    "base": "0621bfa4faa18e20ebb053825ed73731bf60d126"
+  },
+  "artifact": {
+    "file": "dist/CHATSY-STUDIO-0.4.3-win-x64-portable.zip",
+    "bytes": 450323638,
+    "sha256": "df104fca70e0cc1521ee7253631e72ffdc69a2e86e4acbf111ab002bdba0d8da",
+    "sha512": "cac777855dd7e8db6982dac38b6759eb58dd20cb2b6ca0efd552ee79ccd5617a7a70c6f5bea81ebca1ab05b3a1f6df2748efc975605082c0c60ce884f959ec2d",
+    "checksums": ["dist/SHA256SUMS-0.4.3.txt", "dist/SHA512SUMS-0.4.3.txt"]
+  },
+  "environment": {
+    "os": "Windows 11 x64",
+    "shell_integrity": "Medium Mandatory Level (non-elevated; Administrators group is deny-only)",
+    "node": "v26.15.1",
+    "pnpm": "12.6.0",
+    "isolated_root": "C:/Users/doc_haz/AppData/Local/Temp/opencode/chatsy-m028",
+    "credentials": "synthetic only; no real provider credentials and no external service requests"
+  },
+  "smoke": {
+    "fresh_portable_launch": {
+      "extracted_from": "dist/CHATSY-STUDIO-0.4.3-win-x64-portable.zip",
+      "onboarding_shown": true,
+      "privacy_policy_accepted_and_continued_without_provider_config": true,
+      "main_ui_title": "CHATSY STUDIO",
+      "sidebar_order": ["Chat", "Trabajo"],
+      "work_page": "CHATSY Work and CHATSY Support visible",
+      "chat_page": "Nueva conversación and composer model selector visible",
+      "credential_vault": {
+        "created_with_synthetic_password": true,
+        "status_after_create": "Desbloqueado",
+        "vault_file": "chatsy-data/credentials/vault.json",
+        "vault_bytes": 439,
+        "plaintext_password_present_in_file": false
+      },
+      "taste_engine": {
+        "panel_present": true,
+        "enabled_flags": ["Motor Taste", "Aprendizaje de preferencias"],
+        "explicit_preference_saved": "language · global · \"es-MX\"",
+        "active_preferences_visible": true
+      },
+      "provider_list_observed": ["CHATSY HOME", "OpenRouter", "OpenDesign", "SiliconFlow", "Ollama", "LM Studio"],
+      "screenshots": [
+        "after-onboarding.png",
+        "chat.png",
+        "work.png",
+        "settings-general-vault.png",
+        "settings-taste-enabled.png",
+        "settings-taste-preference.png"
+      ]
+    },
+    "relocation_and_persistence": {
+      "procedure": "closed app-a, moved portable folder from app-a to app-b, relaunched from app-b",
+      "onboarding_skipped": true,
+      "vault_locked_after_restart": true,
+      "taste_fail_closed_when_vault_locked": "Desbloquea el Credential Vault para leer o cambiar preferencias.",
+      "vault_unlock_with_synthetic_password": true,
+      "taste_flags_persisted": ["Motor Taste", "Aprendizaje de preferencias"],
+      "active_preference_persisted": "language · global · \"es-MX\"",
+      "taste_store": {
+        "path": "chatsy-data/profile/taste/taste.store.json",
+        "bytes": 1476,
+        "format": "chatsy-taste-store",
+        "version": 2,
+        "sealed_records": true,
+        "plaintext_preference_present": false
+      },
+      "profile_database": "chatsy-data/profile/Data/cherrystudio.sqlite",
+      "app_error_log_bytes": 0,
+      "screenshots": ["app-b-relaunch.png"]
+    },
+    "fresh_profile_isolation": {
+      "procedure": "extracted fresh ZIP to app-c and launched while app-b data remained separate",
+      "chatsy_data_present_before_launch": false,
+      "onboarding_shown": true,
+      "vault_file_present": false,
+      "screenshots": ["app-c-onboarding.png"]
+    }
+  },
+  "preserved_artifacts": {
+    "dist/CHATSY-STUDIO-0.4.1-win-x64-portable.zip": {
+      "bytes": 449461204,
+      "sha256": "960e0e766ff7ae238b784f32f8b701652819fc81449fc8a84f9e6f845b8fd58d",
+      "unchanged": true
+    },
+    "dist/CHATSY-STUDIO-0.4.2-win-x64-portable.zip": {
+      "bytes": 449487837,
+      "sha256": "1f8e207997077b02e1ec30355de9fc68061701157976fe5ac184eb7d64b31368",
+      "unchanged": true
+    }
+  }
+}
