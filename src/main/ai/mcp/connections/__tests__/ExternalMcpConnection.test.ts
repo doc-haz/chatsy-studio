@@ -11,6 +11,9 @@ const { fetchMock, openMock } = vi.hoisted(() => ({ fetchMock: vi.fn(), openMock
 vi.mock('open', () => ({ default: openMock }))
 vi.mock('electron', () => ({
   app: {
+    isPackaged: false,
+    getPath: (name: string) => `C:/mock/${name}`,
+    setAppLogsPath: () => {},
     getLocale: () => 'en-US',
     getPreferredSystemLanguages: () => ['en-US']
   },
@@ -224,6 +227,18 @@ describe('ExternalMcpConnection transport fallback policy', () => {
     expect(
       externalMcpConnectionInternals.isTransportFallbackError(
         new SdkHttpError(SdkErrorCode.ClientHttpFailedToOpenStream, 'HTTP request failed', { status: 405 })
+      )
+    ).toBe(true)
+    expect(
+      externalMcpConnectionInternals.isTransportFallbackError(
+        new SdkHttpError(SdkErrorCode.SendFailed, 'Session not found', { status: 404 }),
+        'sse'
+      )
+    ).toBe(false)
+    expect(
+      externalMcpConnectionInternals.isTransportFallbackError(
+        new SdkHttpError(SdkErrorCode.SendFailed, 'Method not allowed', { status: 405 }),
+        'sse'
       )
     ).toBe(true)
     expect(
