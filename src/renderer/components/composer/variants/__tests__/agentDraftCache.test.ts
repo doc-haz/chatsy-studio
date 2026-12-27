@@ -5,10 +5,12 @@ import { cacheService } from '@data/CacheService'
 import type { ComposerSerializedToken } from '../../tokens'
 import {
   getAgentDraftCacheKey,
+  getAgentDraftCacheRevision,
   getAgentDraftTokens,
   getCachedSkillTokens,
   readAgentDraftCache,
-  writeAgentDraftCache
+  writeAgentDraftCache,
+  writeAgentDraftCacheIfCurrent
 } from '../agent/agentDraftCache'
 
 vi.mock('@data/CacheService', () => ({
@@ -210,5 +212,26 @@ describe('agentDraftCache', () => {
     expect(written).toEqual(expect.objectContaining({ shouldValidateSkills: true }))
     vi.mocked(cacheService.get).mockReturnValue(written)
     expect(readAgentDraftCache(getAgentDraftCacheKey('session-1'), scope).shouldValidateSkills).toBe(true)
+  })
+
+  it('advances a monotonic revision per session and rejects stale conditional writes', () => {
+    const firstKey = getAgentDraftCacheKey('session-revision-a')
+    const secondKey = getAgentDraftCacheKey('session-revision-b')
+    const baseDraft = {
+      text: 'draft A',
+      tokens: [],
+      files: [],
+      knowledgeBaseIds: [],
+      ...scope
+    }
+
+    expect(getAgentDraftCacheRevision(firstKey)).toBe(0)
+    expect(writeAgentDraftCache(firstKey, baseDraft)).toBe(1)
+    expect(writeAgentDraftCacheIfCurrent(firstKey, { ...baseDraft, text: 'stale write' }, 0)).toBeNull()
+    expect(writeAgentDraftCacheIfCurrent(firstKey, { ...baseDraft, text: 'draft B' }, 1)).toBe(2)
+    expect(getAgentDraftCacheRevision(firstKey)).toBe(2)
+    expect(cacheService.set).toHaveBeenCalledTimes(2)
+    expect(vi.mocked(cacheService.set).mock.calls[1][1]).toMatchObject({ text: 'draft B' })
+    expect(getAgentDraftCacheRevision(secondKey)).toBe(0)
   })
 })
