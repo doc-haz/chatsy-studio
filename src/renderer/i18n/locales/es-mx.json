@@ -464,6 +464,7 @@
   "agent.session.group.show_more": "Expandir pantalla",
   "agent.session.group.status.active": "Activo",
   "agent.session.group.status.done": "Hecho",
+  "agent.session.group.status.idle": "Inactivo",
   "agent.session.group.status.needs_you": "Requiere tu atención",
   "agent.session.group.tasks": "Tareas",
   "agent.session.group.this_week": "Esta semana",
