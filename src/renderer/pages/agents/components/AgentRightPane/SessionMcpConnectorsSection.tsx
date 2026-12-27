@@ -1,5 +1,5 @@
 import { AlertCircle, CheckCircle2, Loader2, X, XCircle } from 'lucide-react'
-import { createContext, type ReactNode, use, useEffect, useMemo, useRef, useState } from 'react'
+import { createContext, type ReactNode, use, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@cherrystudio/ui'
@@ -8,6 +8,7 @@ import { useDataChange, useQuery } from '@data/hooks/useDataApi'
 import { loggerService } from '@logger'
 import { McpTaskRespondDialog } from '@renderer/components/mcp/McpTaskRespondDialog'
 import { useAgent } from '@renderer/hooks/agent/useAgent'
+import { useIsActiveTab } from '@renderer/hooks/tab'
 import { useMcpServers } from '@renderer/hooks/useMcpServer'
 import { ipcApi } from '@renderer/ipc'
 import { toast } from '@renderer/services/toast'
@@ -123,6 +124,27 @@ export function SessionMcpActivityProvider({
   useDataChange('/mcp-event-subscriptions', () => {
     if (queryEnabled) void refetchWatches()
   })
+
+  // In this baseline, keep-alive route slots expose visibility through TabRouter's
+  // active-tab context instead of ActivityLifecycleContext. While Work is hidden, data-change
+  // listeners are inactive; force one fresh read when the tab/route becomes active again.
+  const isActiveTab = useIsActiveTab()
+  const suspendedWhileHiddenRef = useRef(false)
+  const refreshOnActivityResume = useEffectEvent(() => {
+    if (!queryEnabled) return
+    void refetchTasks()
+    void refetchWatches()
+  })
+  useEffect(() => {
+    if (!isActiveTab) {
+      suspendedWhileHiddenRef.current = true
+      return
+    }
+    if (suspendedWhileHiddenRef.current) {
+      suspendedWhileHiddenRef.current = false
+      refreshOnActivityResume()
+    }
+  }, [isActiveTab])
 
   const tasks = useMemo(
     () => (Array.isArray(activeTaskRows) ? activeTaskRows.filter((task) => isActiveTaskStatus(task.status)) : []),
