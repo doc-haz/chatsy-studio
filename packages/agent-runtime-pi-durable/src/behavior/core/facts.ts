@@ -56,9 +56,14 @@ export type GoalStopCode =
   | 'provider_error'
   | 'aborted'
   | 'paused_by_user'
+  | 'paused_by_human_input'
   | 'paused_each_round'
   | 'continuation_rejected'
   | 'unsupported_model'
+  | 'context_exhausted'
+  | 'verification_error'
+  | 'verification_exhausted'
+  | 'manual_stopped'
 export type GoalBudget = { readonly tokens?: number; readonly usd?: number }
 export type GoalStop = { readonly code: GoalStopCode; readonly message?: string; readonly at: number }
 /** Fields of today's `cherry.goal` data (agent-runtime-pi goalState.ts). */

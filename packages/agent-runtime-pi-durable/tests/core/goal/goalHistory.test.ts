@@ -4,13 +4,16 @@ import { deniedReason, NOBODY_TO_APPROVE, REPEATED_CALL } from '../../../src/beh
 import type { HistoryEntry, RoundDetails } from '../../../src/behavior/core/facts'
 import {
   blockedStreak,
+  completionFailureCount,
   goalProgress,
   goalForRequest,
   goalSubagents,
   goalUsage,
+  pendingRound,
   roundStopRequest,
   turnStarter
 } from '../../../src/behavior/core/goal/goalHistory'
+import { COMPLETION_FAILURE } from '../../../src/behavior/core/goal/goalState'
 import {
   assistant,
   callTo,
@@ -261,5 +264,44 @@ describe('turns and round stops', () => {
       round: 0,
       count: 0
     })
+  })
+
+  // Catches completion failures reset by unrelated tool progress or an admission snapshot.
+  it('counts completion failures across tools and admissions until a reset', () => {
+    const failure = (attempt: number) =>
+      result('update_goal', {
+        isError: true,
+        details: { [COMPLETION_FAILURE]: { code: 'stale_goal_revision', attempt } }
+      })
+    const history = [
+      goalEntry(goal()),
+      roundEntry(round(1)),
+      admit(1),
+      failure(1),
+      result('edit'),
+      goalEntry(goal({ revision: 3, roundsStarted: 1, admittedRound: 'r1' })),
+      failure(2)
+    ]
+    expect(completionFailureCount(history, 'g1')).toBe(2)
+    expect(completionFailureCount([...history, user()], 'g1')).toBe(0)
+    expect(completionFailureCount([...history, goalEntry(goal({ revision: 4, objective: 'other' }))], 'g1')).toBe(0)
+  })
+
+  // Catches a pending reservation taken from an older round, an admitted round, or a stopped turn.
+  it('finds only the latest started turn whose admission is still pending', () => {
+    const pending = round(1)
+    const open = [goalEntry(goal()), roundEntry(pending)]
+    expect(pendingRound(open, goal())).toEqual(pending)
+    expect(pendingRound([...open, result('read')], goal())).toEqual(pending)
+    expect(
+      pendingRound(
+        [...open, goalEntry(goal({ revision: 2, roundsStarted: 1, admittedRound: pending.id }))],
+        goal({ revision: 2, roundsStarted: 1, admittedRound: pending.id })
+      )
+    ).toBeUndefined()
+    expect(
+      pendingRound([...open, record({ type: 'turn-stop', value: { cause: 'reopen', at: 2 } })], goal())
+    ).toBeUndefined()
+    expect(pendingRound([...open, user()], goal())).toBeUndefined()
   })
 })

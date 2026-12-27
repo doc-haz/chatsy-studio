@@ -15,6 +15,8 @@ import type {
 import { armSeq } from '../keys'
 import { startsTurn, type Turn, turnKind } from '../turns'
 import {
+  type CompletionFailureReport,
+  COMPLETION_FAILURE,
   type GoalCounts,
   type GoalProgress,
   type GoalUsage,
@@ -66,6 +68,79 @@ export function admittedRounds(history: readonly HistoryEntry[]): ReadonlySet<st
     if (goal?.admittedRound) admitted.add(goal.admittedRound)
   }
   return admitted
+}
+
+/**
+ * The latest turn was started by a goal round whose admission is still pending. Only that turn's own reservation
+ * advances the goal; an older round, a stop-marked turn, or a changed goal is never pending.
+ */
+export function pendingRound(history: readonly HistoryEntry[], goal: GoalSnapshot): RoundDetails | undefined {
+  if (goal.phase !== 'active' || !goal.armed) return undefined
+  let at = -1
+  for (let index = 0; index < history.length; index++) if (startsTurn(history[index])) at = index
+  if (at < 0) return undefined
+  const round = roundOf(history[at])
+  if (
+    !round ||
+    round.goalId !== goal.id ||
+    round.revision !== goal.revision ||
+    round.round !== goal.roundsStarted + 1 ||
+    admittedRounds(history).has(round.id)
+  )
+    return undefined
+  for (let index = at + 1; index < history.length; index++) {
+    const entry = history[index]
+    if (entry.kind === 'record' && entry.record.type === 'turn-stop') return undefined
+  }
+  return round
+}
+
+/** The structured completion-failure report carried by a failed `update_goal` result. */
+export function completionFailureOf(details: JsonValue | undefined): CompletionFailureReport | undefined {
+  const report = fieldsOf(fieldsOf(details)?.[COMPLETION_FAILURE])
+  const code = stringField(report, 'code')
+  const attempt = numberField(report, 'attempt')
+  if (!code || !attempt || attempt < 1) return undefined
+  if (code !== 'stale_goal_revision' && code !== 'verification_not_met' && code !== 'verifier_unavailable')
+    return undefined
+  return { code, attempt }
+}
+
+/**
+ * Consecutive failed completion attempts since the last user message or meaningful goal change. Admission snapshots
+ * and successful unrelated tools do not reset the streak; editing, re-arming or pausing does.
+ */
+export function completionFailureCount(history: readonly HistoryEntry[], goalId: string): number {
+  let count = 0
+  let previous: GoalSnapshot | undefined
+  for (const entry of history) {
+    if (entry.kind === 'user') {
+      count = 0
+      continue
+    }
+    const goal = goalOf(entry)
+    if (goal !== undefined) {
+      const snapshot = snapshotOf(goal)
+      if (
+        !snapshot ||
+        snapshot.id !== goalId ||
+        !previous ||
+        previous.id !== snapshot.id ||
+        edited(previous, snapshot) ||
+        (!previous.armed && snapshot.armed) ||
+        previous.phase !== 'active' ||
+        snapshot.phase !== 'active'
+      )
+        count = 0
+      previous = snapshot
+      continue
+    }
+    if (entry.kind === 'tool-result' && entry.tool === 'update_goal' && entry.isError) {
+      const report = completionFailureOf(entry.details)
+      if (report) count = report.attempt
+    }
+  }
+  return count
 }
 /** Whether goal `goalId` was armed (create, resume after a stop or a reopen) after entry `at`. */
 const armedAfter = (history: readonly HistoryEntry[], goalId: string, at: number): boolean =>

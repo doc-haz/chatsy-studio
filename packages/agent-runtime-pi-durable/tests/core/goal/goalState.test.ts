@@ -5,6 +5,7 @@ import {
   createGoal,
   editGoal,
   phaseForStop,
+  renderRoundPrompt,
   resumeGoal,
   stopGoal,
   toolCallKey
@@ -59,6 +60,20 @@ describe('goal state', () => {
     const goal = createGoal('g', 'x', defaults, { maxGoalRounds: 1 }, 1)
     expect(() => resumeGoal(admitRound(goal, { id: 'r', kind: 'work' }, 2), 3, none)).toThrow(/raise max_goal_rounds/)
     expect(resumeGoal({ ...goal, armed: false }, 3, none)).toEqual({ ...goal, armed: true })
+  })
+
+  // Catches a round prompt that omits the goal identity or gives the stale pre-admission revision.
+  it('renders the goal reference at the revision admission will publish', () => {
+    const goal = createGoal('goal:cmd:cmd-1', 'ship it', defaults, { maxGoalRounds: 4 }, 1)
+    const prompt = renderRoundPrompt(
+      goal,
+      { id: 'goal-round:goal:cmd:cmd-1:r1:v1:a1', goalId: goal.id, revision: 1, round: 1, kind: 'work' },
+      defaults.blockedAfter,
+      0
+    )
+    expect(prompt).toContain('goal_id "goal:cmd:cmd-1"')
+    expect(prompt).toContain('revision 2')
+    expect(prompt).toContain('stale_goal_revision')
   })
 
   // Catches a call key that depends on argument key order: the same call would escape the repeat count.

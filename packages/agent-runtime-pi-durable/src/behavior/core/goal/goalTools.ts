@@ -1,20 +1,33 @@
 import type { JsonValue } from '@cherrystudio/agent-runtime'
 
 import { fieldsOf, numberField, stringField } from '../args'
-import type { Step, TxOp } from '../decisions'
+import type { Effect, Step, TxOp } from '../decisions'
 import { ensureDriver } from '../driver/jobs'
 import type { CallKey, ConversationFacts, GoalBudget, GoalSnapshot, ToolResultFact } from '../facts'
 import type { CallInputs, VerifierVerdict } from '../hostFacts'
-import { type Key, keys } from '../keys'
-import { BLOCKED_REPORT, type BlockedStreak, blockedStreak, currentGoal, goalCounts, turnStarter } from './goalHistory'
+import { armSeq, type Key, keys } from '../keys'
 import {
+  BLOCKED_REPORT,
+  type BlockedStreak,
+  blockedStreak,
+  completionFailureCount,
+  currentGoal,
+  goalCounts,
+  pendingRound,
+  turnStarter
+} from './goalHistory'
+import {
+  admitRound,
   COMPLETE_INSTRUCTION,
+  COMPLETION_FAILURE,
+  type CompletionFailureCode,
   createGoal,
   editGoal,
   errorResult,
   GOAL_COMPLETE_MESSAGE,
   GoalError,
   goalView,
+  MAX_COMPLETION_FAILURES,
   refusing,
   resumeGoal,
   stopGoal,
@@ -57,18 +70,60 @@ export function requireGoal(facts: Facts): GoalSnapshot {
   if (!goal) throw new GoalError('No goal is set.')
   return goal
 }
-function requireRevision(facts: Facts, goalId: string | undefined, revision: number | undefined): GoalSnapshot {
-  const goal = requireGoal(facts)
-  if (goal.id !== goalId || goal.revision !== revision)
-    throw new GoalError(`Stale goal reference; current view: ${viewText(facts, goal)}`)
-  return goal
+function staleDetails(goal: GoalSnapshot): JsonValue {
+  return {
+    code: 'stale_goal_revision',
+    goal_id: goal.id,
+    revision: goal.revision,
+    ...(goal.lastStop ? { last_stop: goal.lastStop } : {})
+  }
+}
+function staleError(facts: Facts, goal: GoalSnapshot, completion: boolean): GoalError {
+  return new GoalError(
+    `Stale goal reference; current view: ${viewText(facts, goal)} Use goal_id "${goal.id}" and revision ${goal.revision}; do not reuse an earlier round reference.`,
+    { details: staleDetails(goal), ...(completion ? { completionFailure: 'stale_goal_revision' } : {}) }
+  )
 }
 function requireHumanTurn(facts: Facts, what: string): void {
   if (turnStarter(facts.history) !== 'human') throw new GoalError(`${what} needs a direct human request in this turn.`)
 }
 
-const step = (result: ToolResultFact, ops: readonly TxOp[] = []): Step<ToolResultFact> => ({ ops, effects: [], result })
-const refused = (text: string): Step<ToolResultFact> => step(errorResult(text))
+const step = (
+  result: ToolResultFact,
+  ops: readonly TxOp[] = [],
+  effects: readonly Effect[] = []
+): Step<ToolResultFact> => ({
+  ops,
+  effects,
+  result
+})
+
+function completionFailure(
+  facts: Facts,
+  goal: GoalSnapshot,
+  inputs: Pick<CallInputs, 'now'>,
+  code: CompletionFailureCode,
+  message: string,
+  extra: Record<string, JsonValue> = {}
+): Step<ToolResultFact> {
+  const attempt = completionFailureCount(facts.history, goal.id) + 1
+  const details: JsonValue = {
+    ...extra,
+    [COMPLETION_FAILURE]: { code, attempt }
+  }
+  if (attempt < MAX_COMPLETION_FAILURES || goal.phase !== 'active')
+    return step({ text: message, isError: true, details })
+  const stopped = stopGoal(goal, { code: 'verification_exhausted', message }, inputs.now)
+  return step(
+    {
+      text: `${message} The goal was blocked after ${attempt} failed completion attempts; no further automatic rounds will start.`,
+      isError: true,
+      details: { ...details, blocked: true, stop: { code: 'verification_exhausted' } }
+    },
+    [goalRecord(facts, stopped, keys.goalStop(goal.id, goal.revision, armSeq(facts.history, goal.id)))]
+  )
+}
+const refused = (error: GoalError): Step<ToolResultFact> => step(errorResult(error.message, error.details))
 /** A call that already wrote (a replay-safe rerun) answers with the current view, and the completion's instruction. */
 function rerun(facts: Facts, call: CallKey): Step<ToolResultFact> | undefined {
   const key = keys.goalCall(call)
@@ -112,73 +167,126 @@ export const decideCreateGoal = (facts: Facts, inputs: CallInputs, call: CallKey
 /** Phase 1 of `update_goal(complete)`: what the host verifier must judge; phase 2 passes its verdict in `CallInputs`. */
 export type VerifyDraft = {
   readonly verify: { readonly objective: string; readonly claim: { readonly evidence?: string } }
+  /** Present when this call safely admitted its pending round before verification. */
+  readonly reference?: { readonly goal_id: string; readonly revision: number }
 }
+
+type Write = (
+  next: GoalSnapshot,
+  text?: string,
+  more?: readonly TxOp[],
+  effects?: readonly Effect[]
+) => Step<ToolResultFact>
 
 /** `update_goal` (D5–D7): edit, pause, resume, complete (with the verifier's verdict) or blocked. */
 export const decideUpdateGoal = (facts: Facts, inputs: CallInputs, call: CallKey): Step<ToolResultFact | VerifyDraft> =>
   rerun(facts, call) ??
-  refusing<Step<ToolResultFact | VerifyDraft>>(() => {
-    requireMainAgent(facts)
-    const args = fieldsOf(inputs.args)
-    const goal = requireRevision(facts, stringField(args, 'goal_id'), numberField(args, 'revision'))
-    const action = stringField(args, 'action') as Action | undefined
-    if (!action || !ACTIONS.includes(action))
-      throw new GoalError('action must be one of edit, pause, resume, complete, blocked')
-    const objective = stringField(args, 'objective')
-    const max = numberField(args, 'max_goal_rounds')
-    const budget = budgetFrom(inputs.args)
-    const extras = hasText(objective) || hasNumber(max) || budget !== undefined
-    if (action !== 'edit' && extras) throw new GoalError('objective and limits are valid only with action edit')
-    if (action !== 'blocked' && hasText(stringField(args, 'blocked_reason')))
-      throw new GoalError('blocked_reason is valid only with action blocked')
-    if ((action === 'complete' || action === 'blocked') && goal.phase === 'complete')
-      throw new GoalError(GOAL_COMPLETE_MESSAGE)
-    const write = (next: GoalSnapshot, text?: string, more: readonly TxOp[] = []) =>
-      step({ text: text ?? viewText(facts, next), isError: false }, [
-        goalRecord(facts, next, keys.goalCall(call)),
-        ...more
-      ])
-    const usage = goalCounts(facts, goal.id).usage
-    switch (action) {
-      case 'edit': {
-        requireHumanTurn(facts, 'edit')
-        if (!extras) throw new GoalError('edit needs an objective, max_goal_rounds, budget_tokens or budget_usd')
-        const patch = {
-          ...(hasText(objective) ? { objective } : {}),
-          ...(hasNumber(max) ? { maxGoalRounds: max } : {}),
-          budget
+  refusing<Step<ToolResultFact | VerifyDraft>>(
+    () => {
+      requireMainAgent(facts)
+      const args = fieldsOf(inputs.args)
+      const requestedId = stringField(args, 'goal_id')
+      const requestedRevision = numberField(args, 'revision')
+      const base = requireGoal(facts)
+      const action = stringField(args, 'action') as Action | undefined
+      if (!action || !ACTIONS.includes(action))
+        throw new GoalError('action must be one of edit, pause, resume, complete, blocked')
+      const objective = stringField(args, 'objective')
+      const max = numberField(args, 'max_goal_rounds')
+      const budget = budgetFrom(inputs.args)
+      const extras = hasText(objective) || hasNumber(max) || budget !== undefined
+      if (action !== 'edit' && extras) throw new GoalError('objective and limits are valid only with action edit')
+      if (action !== 'blocked' && hasText(stringField(args, 'blocked_reason')))
+        throw new GoalError('blocked_reason is valid only with action blocked')
+      const countCompletion = action === 'complete' && inputs.verdict === undefined
+      if (requestedId !== base.id) throw staleError(facts, base, countCompletion)
+      // A new `complete` call on a complete goal is an idempotent no-op: no verifier, no revision change.
+      if (action === 'complete' && base.phase === 'complete')
+        return step({ text: `${viewText(facts, base)}\n${COMPLETE_INSTRUCTION}`, isError: false })
+      if (action === 'blocked' && base.phase === 'complete') throw new GoalError(GOAL_COMPLETE_MESSAGE)
+      const pending = pendingRound(facts.history, base)
+      const canAdmit =
+        pending !== undefined && (requestedRevision === base.revision || requestedRevision === base.revision + 1)
+      if (!canAdmit && requestedRevision !== base.revision) throw staleError(facts, base, countCompletion)
+      const goal = canAdmit && pending ? admitRound(base, pending, inputs.now) : base
+      const prepOps: TxOp[] = canAdmit && pending ? [goalRecord(facts, goal, keys.goalAdmit(pending.id))] : []
+      const prepEffects: Effect[] =
+        canAdmit && pending
+          ? [{ type: 'emit', event: { type: 'goal-round', thread: facts.thread, round: pending } }]
+          : []
+      const write: Write = (next, text, more = [], effects = []) =>
+        step(
+          { text: text ?? viewText(facts, next), isError: false },
+          [...prepOps, goalRecord(facts, next, keys.goalCall(call)), ...more],
+          [...prepEffects, ...effects]
+        )
+      const usage = goalCounts(facts, goal.id).usage
+      switch (action) {
+        case 'edit': {
+          requireHumanTurn(facts, 'edit')
+          if (!extras) throw new GoalError('edit needs an objective, max_goal_rounds, budget_tokens or budget_usd')
+          const patch = {
+            ...(hasText(objective) ? { objective } : {}),
+            ...(hasNumber(max) ? { maxGoalRounds: max } : {}),
+            budget
+          }
+          return write(editGoal(goal, patch, inputs.settings.goalDefaults.maxGoalRoundsCeiling, inputs.now, usage))
         }
-        return write(editGoal(goal, patch, inputs.settings.goalDefaults.maxGoalRoundsCeiling, inputs.now, usage))
+        case 'pause':
+          requireHumanTurn(facts, 'pause')
+          if (goal.phase === 'complete') throw new GoalError(GOAL_COMPLETE_MESSAGE)
+          if (goal.phase === 'paused') return step({ text: viewText(facts, goal), isError: false })
+          return write(stopGoal(goal, { code: 'paused_by_user' }, inputs.now))
+        case 'resume': {
+          requireHumanTurn(facts, 'resume')
+          const next = resumeGoal(goal, inputs.now, usage)
+          return next === goal
+            ? step({ text: viewText(facts, goal), isError: false })
+            : write(next, undefined, [ensureDriver(facts)])
+        }
+        case 'complete': {
+          const evidence = stringField(args, 'evidence')
+          const claim = hasText(evidence) ? { evidence: evidence.trim() } : {}
+          if (!inputs.verdict)
+            return {
+              ops: prepOps,
+              effects: prepEffects,
+              result: {
+                verify: { objective: goal.objective, claim },
+                ...(canAdmit ? { reference: { goal_id: goal.id, revision: goal.revision } } : {})
+              }
+            }
+          return completeGoal(facts, inputs, goal, inputs.verdict, write)
+        }
+        case 'blocked':
+          return blockGoal(facts, inputs, goal, stringField(args, 'blocked_reason'), write)
       }
-      case 'pause':
-        requireHumanTurn(facts, 'pause')
-        if (goal.phase === 'complete') throw new GoalError(GOAL_COMPLETE_MESSAGE)
-        if (goal.phase === 'paused') return step({ text: viewText(facts, goal), isError: false })
-        return write(stopGoal(goal, { code: 'paused_by_user' }, inputs.now))
-      case 'resume': {
-        requireHumanTurn(facts, 'resume')
-        const next = resumeGoal(goal, inputs.now, usage)
-        return next === goal
-          ? step({ text: viewText(facts, goal), isError: false })
-          : write(next, undefined, [ensureDriver(facts)])
+    },
+    (error) => {
+      if (error.completionFailure) {
+        const goal = currentGoal(facts.history)
+        if (goal) return completionFailure(facts, goal, inputs, error.completionFailure, error.message, error.details)
       }
-      case 'complete': {
-        const evidence = stringField(args, 'evidence')
-        const claim = hasText(evidence) ? { evidence: evidence.trim() } : {}
-        if (!inputs.verdict) return { ops: [], effects: [], result: { verify: { objective: goal.objective, claim } } }
-        return completeGoal(facts, goal, inputs.verdict, inputs.now, write)
-      }
-      case 'blocked':
-        return blockGoal(facts, inputs, goal, stringField(args, 'blocked_reason'), write)
+      return refused(error)
     }
-  }, refused)
+  )
 
-type Write = (next: GoalSnapshot, text?: string) => Step<ToolResultFact>
-function completeGoal(facts: Facts, goal: GoalSnapshot, verdict: VerifierVerdict, now: number, write: Write) {
-  if (verdict.verdict === 'not_met') throw new GoalError(`Not complete yet: ${verdict.reason}`)
+function completeGoal(
+  facts: Facts,
+  inputs: CallInputs,
+  goal: GoalSnapshot,
+  verdict: VerifierVerdict,
+  write: Write
+): Step<ToolResultFact> {
+  if (verdict.verdict === 'not_met')
+    return completionFailure(facts, goal, inputs, 'verification_not_met', `Not complete yet: ${verdict.reason}`, {
+      code: 'verification_not_met',
+      goal_id: goal.id,
+      revision: goal.revision
+    })
   if (verdict.verdict === 'impossible')
-    return write(stopGoal(goal, { code: 'model_blocked', message: verdict.reason }, now))
-  const next = stopGoal(goal, { code: 'complete' }, now)
+    return write(stopGoal(goal, { code: 'model_blocked', message: verdict.reason }, inputs.now))
+  const next = stopGoal(goal, { code: 'complete' }, inputs.now)
   return write(next, `${viewText(facts, next)}\n${COMPLETE_INSTRUCTION}`)
 }
 
@@ -202,6 +310,61 @@ function blockGoal(facts: Facts, inputs: CallInputs, goal: GoalSnapshot, reason:
   return write(stopGoal(goal, { code: 'model_blocked', message: reason.trim() }, inputs.now))
 }
 
-/** The result when the host verifier failed; nothing is written. */
+/** The result text when the host verifier failed. */
 export const unverifiedText = (reason: string): string =>
   `Completion could not be verified (${reason}); keep working or report a blocker.`
+
+export type VerifierFailureKind = 'context_exhausted' | 'verification_error' | 'verifier_unavailable'
+const CONTEXT_FAILURE =
+  /context[_ -]?length[_ -]?exceeded|context[ _-](?:window|limit|length)|maximum context|prompt (?:is )?too long|input (?:is )?too long|too many (?:input )?tokens|token limit/i
+const IRRECOVERABLE_VERIFIER_FAILURE =
+  /invalid api key|incorrect api key|authentication (?:failed|error)|unauthorized|forbidden|permission denied|\b(?:401|403)\b|model (?:not found|does not exist|not supported|unsupported)|unknown model|unsupported model|invalid model/i
+
+/** Classify a verifier failure: context overflow and hard auth/model errors block at once; others are bounded. */
+export function classifyVerifierFailure(reason: string): {
+  readonly code: VerifierFailureKind
+  readonly fatal: boolean
+} {
+  if (CONTEXT_FAILURE.test(reason)) return { code: 'context_exhausted', fatal: true }
+  if (IRRECOVERABLE_VERIFIER_FAILURE.test(reason)) return { code: 'verification_error', fatal: true }
+  return { code: 'verifier_unavailable', fatal: false }
+}
+
+/**
+ * Decide after the host verifier threw. A fatal failure blocks the active goal at once without marking it complete;
+ * a transient failure is counted independently of unrelated tool progress and blocks after the bounded attempts.
+ */
+export function decideVerifierFailure(
+  facts: Facts,
+  inputs: CallInputs,
+  _call: CallKey,
+  reason: string
+): Step<ToolResultFact> {
+  const goal = currentGoal(facts.history)
+  return refusing(() => {
+    requireMainAgent(facts)
+    if (!goal) throw new GoalError(`No goal is set; completion could not be verified (${reason}).`)
+    const args = fieldsOf(inputs.args)
+    if (stringField(args, 'goal_id') !== goal.id || numberField(args, 'revision') !== goal.revision)
+      throw staleError(facts, goal, false)
+    const failure = classifyVerifierFailure(reason)
+    const text = unverifiedText(reason)
+    if (failure.fatal) {
+      const stopped = stopGoal(goal, { code: failure.code, message: reason }, inputs.now)
+      return step(
+        errorResult(text, {
+          code: failure.code,
+          goal_id: goal.id,
+          revision: goal.revision,
+          blocked: true
+        }),
+        [goalRecord(facts, stopped, keys.goalStop(goal.id, goal.revision, armSeq(facts.history, goal.id)))]
+      )
+    }
+    return completionFailure(facts, goal, inputs, 'verifier_unavailable', text, {
+      code: 'verifier_unavailable',
+      goal_id: goal.id,
+      revision: goal.revision
+    })
+  }, refused)
+}

@@ -5,8 +5,18 @@ import type { JsonValue } from '@cherrystudio/agent-runtime'
 import type { HistoryEntry } from '../../../src/behavior/core/facts'
 import { decideGoalCommand } from '../../../src/behavior/core/goal/goalCommand'
 import { currentGoal } from '../../../src/behavior/core/goal/goalHistory'
-import { COMPLETE_INSTRUCTION } from '../../../src/behavior/core/goal/goalState'
-import { decideCreateGoal, decideUpdateGoal } from '../../../src/behavior/core/goal/goalTools'
+import {
+  COMPLETE_INSTRUCTION,
+  COMPLETION_FAILURE,
+  MAX_COMPLETION_FAILURES
+} from '../../../src/behavior/core/goal/goalState'
+import {
+  classifyVerifierFailure,
+  decideCreateGoal,
+  decideUpdateGoal,
+  decideVerifierFailure,
+  unverifiedText
+} from '../../../src/behavior/core/goal/goalTools'
 import { apply, assistant, call, facts, goal, goalEntry, inputs, MODELS, result, roundEntry, user } from '../history'
 
 const k = call('k1')
@@ -53,6 +63,180 @@ describe('goal tools', () => {
     })
     const edited = [...history, goalEntry(goal({ revision: 2, objective: 'more' }))]
     expect(update(edited, args, { verdict: { verdict: 'met', reason: 'ok' } }).ops).toEqual([])
+  })
+
+  // Catches a stale error without the current reference, or a stale completion retried forever across rounds.
+  it('returns structured stale details and stops after bounded completion failures despite tool progress', () => {
+    const stale = { goal_id: 'g1', revision: 99, action: 'complete' }
+    let history: HistoryEntry[] = [user(), goalEntry(goal())]
+    for (let attempt = 1; attempt < MAX_COMPLETION_FAILURES; attempt++) {
+      const outcome = update(history, stale, { args: stale })
+      expect(outcome.ops).toEqual([])
+      expect(outcome.result).toMatchObject({
+        isError: true,
+        text: expect.stringContaining('Stale goal reference'),
+        details: {
+          code: 'stale_goal_revision',
+          goal_id: 'g1',
+          revision: 1,
+          [COMPLETION_FAILURE]: { code: 'stale_goal_revision', attempt }
+        }
+      })
+      history = [
+        ...history,
+        result('edit'),
+        result('update_goal', { isError: true, details: (outcome.result as { details?: JsonValue }).details })
+      ]
+    }
+    const last = update(history, stale, { args: stale })
+    expect(last.result).toMatchObject({
+      isError: true,
+      details: {
+        blocked: true,
+        stop: { code: 'verification_exhausted' },
+        [COMPLETION_FAILURE]: { code: 'stale_goal_revision', attempt: MAX_COMPLETION_FAILURES }
+      }
+    })
+    expect(last.ops).toHaveLength(1)
+    expect(currentGoal(apply(history, last))).toMatchObject({
+      phase: 'blocked',
+      armed: false,
+      lastStop: { code: 'verification_exhausted' }
+    })
+  })
+
+  // Catches a new completion call on a complete goal being rejected instead of answering as a no-op.
+  it('treats a new complete call on an already complete goal as an idempotent no-op', () => {
+    const completed = goal({
+      phase: 'complete',
+      armed: false,
+      revision: 4,
+      lastStop: { code: 'complete', at: 9 }
+    })
+    const history = [user(), goalEntry(completed)]
+    const again = decideUpdateGoal(
+      facts(history),
+      inputs({ args: { goal_id: 'g1', revision: 3, action: 'complete', evidence: 'again' } }),
+      call('new-call')
+    )
+    expect(again.ops).toEqual([])
+    expect(again.effects).toEqual([])
+    expect(again.result).toMatchObject({
+      isError: false,
+      text: expect.stringContaining(COMPLETE_INSTRUCTION)
+    })
+  })
+
+  // Catches a pre-admission completion call being rejected or running on the old revision.
+  it('admits a pending round before completing, accepting either pre- or post-admission reference', () => {
+    const pending = { id: 'r1', goalId: 'g1', revision: 1, round: 1, kind: 'work' as const }
+    const history = [user(), goalEntry(goal()), roundEntry(pending)]
+    const draft = decideUpdateGoal(
+      facts(history),
+      inputs({ args: { goal_id: 'g1', revision: 1, action: 'complete', evidence: 'done' } }),
+      call('complete-early')
+    )
+    expect(draft.result).toEqual({
+      verify: { objective: 'ship it', claim: { evidence: 'done' } },
+      reference: { goal_id: 'g1', revision: 2 }
+    })
+    expect(draft.ops).toHaveLength(1)
+    const admitted = apply(history, draft)
+    expect(currentGoal(admitted)).toMatchObject({ revision: 2, roundsStarted: 1, admittedRound: 'r1' })
+    const done = decideUpdateGoal(
+      facts(admitted),
+      inputs({
+        args: { goal_id: 'g1', revision: 2, action: 'complete', evidence: 'done' },
+        verdict: { verdict: 'met', reason: 'verified' }
+      }),
+      call('complete-early')
+    )
+    expect(currentGoal(apply(admitted, done))).toMatchObject({
+      phase: 'complete',
+      lastStop: { code: 'complete' }
+    })
+  })
+
+  // Catches a verifier exception leaving the goal active through repeated rounds, or marking it complete.
+  it('blocks immediately on context overflow and bounds transient verifier failures', () => {
+    expect(classifyVerifierFailure('context_length_exceeded')).toEqual({ code: 'context_exhausted', fatal: true })
+    expect(classifyVerifierFailure('401 invalid api key')).toEqual({ code: 'verification_error', fatal: true })
+    expect(classifyVerifierFailure('verifier offline')).toEqual({ code: 'verifier_unavailable', fatal: false })
+
+    const history = [user(), goalEntry(goal())]
+    const args = { goal_id: 'g1', revision: 1, action: 'complete' }
+    const overflow = decideVerifierFailure(facts(history), inputs({ args }), k, 'context_length_exceeded')
+    expect(overflow.result).toMatchObject({
+      isError: true,
+      text: unverifiedText('context_length_exceeded'),
+      details: { code: 'context_exhausted', blocked: true }
+    })
+    expect(currentGoal(apply(history, overflow))).toMatchObject({
+      phase: 'blocked',
+      armed: false,
+      lastStop: { code: 'context_exhausted' }
+    })
+
+    let failing: HistoryEntry[] = history
+    for (let attempt = 1; attempt <= MAX_COMPLETION_FAILURES; attempt++) {
+      const outcome = decideVerifierFailure(
+        facts(failing),
+        inputs({ args }),
+        call(`verifier-${attempt}`),
+        'temporary outage'
+      )
+      if (attempt < MAX_COMPLETION_FAILURES) {
+        expect(outcome.ops).toEqual([])
+        expect(outcome.result).toMatchObject({
+          isError: true,
+          text: unverifiedText('temporary outage'),
+          details: { [COMPLETION_FAILURE]: { code: 'verifier_unavailable', attempt } }
+        })
+        failing = [
+          ...failing,
+          result('edit'),
+          result('update_goal', { isError: true, details: outcome.result.details })
+        ]
+      } else {
+        expect(outcome.result).toMatchObject({
+          isError: true,
+          details: {
+            blocked: true,
+            [COMPLETION_FAILURE]: { code: 'verifier_unavailable', attempt }
+          }
+        })
+        expect(currentGoal(apply(failing, outcome))).toMatchObject({
+          phase: 'blocked',
+          lastStop: { code: 'verification_exhausted' }
+        })
+      }
+    }
+  })
+
+  // Catches verifier `not_met` looping forever while successful side tools hide the completion streak.
+  it('bounds repeated not_met verdicts independently of other tool progress', () => {
+    let history: HistoryEntry[] = [user(), goalEntry(goal())]
+    const args = { ...ref, action: 'complete', evidence: 'done' }
+    for (let attempt = 1; attempt <= MAX_COMPLETION_FAILURES; attempt++) {
+      const outcome = update(history, args, { args, verdict: { verdict: 'not_met', reason: 'not yet' } })
+      if (attempt < MAX_COMPLETION_FAILURES) {
+        expect(outcome.ops).toEqual([])
+        expect(outcome.result).toMatchObject({
+          text: 'Not complete yet: not yet',
+          details: { [COMPLETION_FAILURE]: { code: 'verification_not_met', attempt } }
+        })
+        history = [
+          ...history,
+          result('edit'),
+          result('update_goal', { isError: true, details: outcome.result.details })
+        ]
+      } else {
+        expect(currentGoal(apply(history, outcome))).toMatchObject({
+          phase: 'blocked',
+          lastStop: { code: 'verification_exhausted' }
+        })
+      }
+    }
   })
 
   // Catches blocked accepted from the first goal round, or several reports in one round counted twice (X15).

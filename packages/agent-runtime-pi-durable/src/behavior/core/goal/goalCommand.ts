@@ -185,6 +185,6 @@ export function decideGoalCommand(
       const created = createGoal(keys.goalFromCommand(requestKey), input, goalDefaults, {}, inputs.now)
       return notice('Goal created.', 'info', [write(created), ensureDriver(facts)])
     },
-    (message) => notice(message, 'error')
+    (error) => notice(error.message, 'error')
   )
 }

@@ -1,4 +1,6 @@
-import { decideCreateGoal, decideGetGoal, decideUpdateGoal, unverifiedText } from '../../core/goal/goalTools'
+import type { JsonValue } from '@cherrystudio/agent-runtime'
+
+import { decideCreateGoal, decideGetGoal, decideUpdateGoal, decideVerifierFailure } from '../../core/goal/goalTools'
 import { keys } from '../../core/keys'
 import type { ToolCall, ToolDefinition, ToolOutcome } from '../../ports/harness'
 import type { HostPorts } from '../../ports/host'
@@ -45,6 +47,15 @@ async function updateGoal(context: Context, call: ToolCall): Promise<ToolOutcome
   const draft = await step(context, call.thread, (facts) => decideUpdateGoal(facts, inputs, call.key))
   if (!('verify' in draft.result)) return draft.result
   const { objective, claim } = draft.result.verify
+  const reference = draft.result.reference
+  const args: JsonValue =
+    reference && call.args && typeof call.args === 'object' && !Array.isArray(call.args)
+      ? {
+          ...call.args,
+          goal_id: reference.goal_id,
+          revision: reference.revision
+        }
+      : call.args
   const verdict = await context.ports.memory
     .remember(keys.verdictMemo(call.key), async () =>
       context.host
@@ -55,9 +66,14 @@ async function updateGoal(context: Context, call: ToolCall): Promise<ToolOutcome
         )
     )
     .catch((error: unknown) => reasonOf(error))
-  if (typeof verdict === 'string') return { text: unverifiedText(verdict), isError: true }
+  if (typeof verdict === 'string') {
+    const failed = await step(context, call.thread, (facts) =>
+      decideVerifierFailure(facts, { ...inputs, args }, call.key, verdict)
+    )
+    return failed.result
+  }
   // The verifier may take long: the clock and approvals the completion decides on are read after it answered.
-  const after = gatherInputs(context, call.thread, { args: call.args, verdict })
+  const after = gatherInputs(context, call.thread, { args, verdict })
   const decided = await step(context, call.thread, (facts) => decideUpdateGoal(facts, after, call.key))
   if ('verify' in decided.result) throw new Error('update_goal asked again for the verdict it was given')
   return decided.result
