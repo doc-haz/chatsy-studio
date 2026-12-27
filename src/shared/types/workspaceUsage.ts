@@ -14,3 +14,14 @@ export const workspaceUsageRecordSchema = z.strictObject({
 })
 
 export type WorkspaceUsageRecord = z.infer<typeof workspaceUsageRecordSchema>
+
+export const workspaceCleanupRetryResultSchema = z.discriminatedUnion('status', [
+  z.strictObject({ status: z.literal('confirmed') }),
+  z.strictObject({
+    status: z.literal('unconfirmed'),
+    reason: z.enum(['cleanup-not-confirmed', 'retry-rejected'])
+  }),
+  z.strictObject({ status: z.literal('unavailable'), reason: z.literal('no-live-operation') })
+])
+
+export type WorkspaceCleanupRetryResult = z.infer<typeof workspaceCleanupRetryResultSchema>

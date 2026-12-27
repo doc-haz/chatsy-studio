@@ -42,6 +42,16 @@ export function TerminalPane({
   const activeCleanupId = explicitTarget ? (cleanupId ?? null) : terminal.selectedCleanupId
   const resource = terminal.resources.find((item) => item.id === activeTerminalId)
   const cleanup = terminal.cleanupTabs.find((item) => item.id === activeCleanupId)
+  const cleanupActive = resource?.cleanup === 'unconfirmed'
+  const cleanupRecord = cleanupActive
+    ? terminal.cleanupRecords.find(
+        (record) =>
+          record.owner.kind === 'terminal' &&
+          record.owner.resourceId === resource?.id &&
+          record.owner.generation === resource?.host.generation
+      )
+    : undefined
+  const closeErrorIsCleanup = Boolean(terminal.closeErrorRef) && terminal.error === t('terminal.cleanup.protected')
   const lastTerminal = terminal.tabs.terminals
     .filter((item) => !terminal.tabs.hiddenTerminalIds.includes(item.id))
     .at(-1)
@@ -52,25 +62,22 @@ export function TerminalPane({
   }, [explicitTarget, active, terminal.tabs.selectedTerminalId, terminal.selectedCleanupId, lastTerminal, show])
   return (
     <div data-terminal-surface="true" className="flex size-full min-h-0 flex-col text-foreground">
-      {terminal.error && (
+      {terminal.error && !closeErrorIsCleanup && (
         <p role="alert" className="px-3 py-2 text-xs text-destructive">
           {terminal.error}
         </p>
       )}
+      {!cleanup && cleanupRecord && <CleanupNotice record={cleanupRecord} />}
+      {!cleanup && cleanupActive && !cleanupRecord && (
+        <p role="alert" className="px-3 py-2 text-xs text-warning">
+          {t('terminal.cleanup.protected')}
+        </p>
+      )}
       {cleanup ? (
-        <CleanupRecord key={cleanup.id} record={cleanup} />
+        <CleanupNotice key={cleanup.id} record={cleanup} detailed />
       ) : resource?.stopReason === 'history_unavailable' ? (
         <div role="alert" className="flex items-center gap-2 px-3 py-2 text-xs text-destructive">
           <span className="flex-1">{t('terminal.unavailable')}</span>
-          {resource.cleanup === 'unconfirmed' && (
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={terminal.closingIds.includes(resource.id)}
-              onClick={() => void terminal.close(resource.id)}>
-              {t('terminal.retry_close')}
-            </Button>
-          )}
         </div>
       ) : resource ? (
         <>
@@ -133,43 +140,70 @@ export function TerminalPane({
   )
 }
 
-function CleanupRecord({ record }: { record: WorkspaceUsageRecord }) {
+function CleanupNotice({ record, detailed = false }: { record: WorkspaceUsageRecord; detailed?: boolean }) {
   const { t } = useTranslation()
   const terminal = useTerminalResources()
-  const [status, setStatus] = useState<'confirmed' | 'unconfirmed' | 'unavailable'>('unconfirmed')
-  const [pending, setPending] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const retry = async () => {
-    setPending(true)
-    try {
-      const result = await ipcApi.request('terminal.cleanup.retry', { id: record.id })
-      setStatus(result.status)
-      await terminal.cleanup.mutate()
-      setError(null)
-    } catch (cause) {
-      setError(String(cause))
-    } finally {
-      setPending(false)
-    }
-  }
+  const attempt = terminal.cleanupRetryStates[record.id] ?? { pending: false }
+  const result = attempt.result
+  const confirmed = result?.status === 'confirmed'
+  const unavailable = result?.status === 'unavailable'
+  const explanation =
+    result?.status === 'unavailable'
+      ? t('terminal.cleanup.retry_unavailable')
+      : result?.status === 'unconfirmed'
+        ? t(
+            result.reason === 'retry-rejected'
+              ? 'terminal.cleanup.retry_rejected'
+              : 'terminal.cleanup.retry_still_unconfirmed'
+          )
+        : undefined
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3 p-4 text-sm">
-      <p role="status" className={status === 'confirmed' ? 'text-muted-foreground' : 'text-warning'}>
-        {t(status === 'confirmed' ? 'terminal.cleanup.confirmed' : 'terminal.cleanup.unconfirmed')}
-      </p>
-      <p className="break-all font-mono text-xs text-muted-foreground">{record.cwd}</p>
-      {status !== 'confirmed' && <p className="text-muted-foreground">{t('terminal.cleanup.protected')}</p>}
-      {error && (
-        <p role="alert" className="text-xs text-destructive">
-          {error}
+    <section
+      role="group"
+      data-cleanup-notice={record.id}
+      className={
+        detailed
+          ? 'flex min-h-0 flex-1 flex-col gap-3 p-4 text-sm'
+          : 'flex shrink-0 flex-col gap-1.5 border-b border-border px-3 py-2 text-xs'
+      }>
+      <div className="flex items-center gap-2">
+        <p
+          role="status"
+          aria-live="polite"
+          className={confirmed ? 'flex-1 text-muted-foreground' : 'flex-1 text-warning'}>
+          {t(
+            attempt.pending
+              ? 'terminal.cleanup.retrying'
+              : confirmed
+                ? 'terminal.cleanup.confirmed'
+                : 'terminal.cleanup.unconfirmed'
+          )}
+        </p>
+        {!confirmed && !unavailable && (
+          <Button
+            className={detailed ? 'self-start' : undefined}
+            variant="outline"
+            size="sm"
+            disabled={attempt.pending}
+            aria-busy={attempt.pending}
+            onClick={() => void terminal.retryCleanup(record.id)}>
+            {t('terminal.retry_close')}
+          </Button>
+        )}
+      </div>
+      {detailed && <p className="break-all font-mono text-xs text-muted-foreground">{record.cwd}</p>}
+      {!confirmed && <p className="text-muted-foreground">{t('terminal.cleanup.protected')}</p>}
+      {explanation && (
+        <p role="alert" className="text-xs text-warning">
+          {explanation}
         </p>
       )}
-      {status !== 'confirmed' && (
-        <Button className="self-start" variant="outline" size="sm" disabled={pending} onClick={() => void retry()}>
-          {t('terminal.retry_close')}
-        </Button>
+      {attempt.error && (
+        <p role="alert" className="text-xs text-destructive">
+          {attempt.error}
+        </p>
       )}
-    </div>
+    </section>
   )
 }
 

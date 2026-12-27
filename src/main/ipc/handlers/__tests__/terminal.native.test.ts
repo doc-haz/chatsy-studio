@@ -78,7 +78,10 @@ describe.skipIf(process.platform === 'win32')('terminal IPC with native scopes',
     storage.markUsageUnconfirmed(id)
     expect(await terminalHandlers['terminal.cleanup.status']({}, owner)).toMatchObject({ count: 1 })
     expect(await terminalHandlers['terminal.cleanup.list']({}, owner)).toMatchObject([{ id }])
-    await expect(terminalHandlers['terminal.cleanup.retry']({ id }, owner)).resolves.toEqual({ status: 'unavailable' })
+    await expect(terminalHandlers['terminal.cleanup.retry']({ id }, owner)).resolves.toEqual({
+      status: 'unavailable',
+      reason: 'no-live-operation'
+    })
     expect(
       service.list(terminalConversationId.parse(session.id)).find((item) => item.id === terminal.id)
     ).toMatchObject({

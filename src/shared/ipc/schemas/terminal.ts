@@ -1,7 +1,7 @@
 import * as z from 'zod'
 
 import type { TerminalReceipt, TerminalResourceView, TerminalViewFrame } from '@shared/types/terminal'
-import { workspaceUsageRecordSchema } from '@shared/types/workspaceUsage'
+import { workspaceCleanupRetryResultSchema, workspaceUsageRecordSchema } from '@shared/types/workspaceUsage'
 
 import { defineRoute } from '../define'
 
@@ -151,7 +151,7 @@ export const terminalRequestSchemas = {
   }),
   'terminal.cleanup.retry': defineRoute({
     input: z.object({ id: z.uuid() }).strict(),
-    output: z.object({ status: z.enum(['confirmed', 'unconfirmed', 'unavailable']) })
+    output: workspaceCleanupRetryResultSchema
   }),
   'terminal.list': defineRoute({
     input: z

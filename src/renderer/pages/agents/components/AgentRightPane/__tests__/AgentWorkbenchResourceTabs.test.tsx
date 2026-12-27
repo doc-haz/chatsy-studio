@@ -86,6 +86,8 @@ let stopCalls: number
 let stopCompleted: boolean
 let fileCloseWait: Promise<boolean> | undefined
 let fileCloseStarted: boolean
+let cleanupRetryWait: Promise<void> | undefined
+let cleanupRetryData: { status: 'confirmed' | 'unconfirmed' | 'unavailable'; reason?: string }
 
 const record = {
   id: '33333333-3333-4333-8333-333333333333',
@@ -131,6 +133,13 @@ beforeEach(() => {
   stopCompleted = false
   fileCloseWait = undefined
   fileCloseStarted = false
+  cleanupRetryWait = undefined
+  cleanupRetryData = { status: 'unavailable', reason: 'no-live-operation' }
+  record.owner = {
+    kind: 'terminal',
+    resourceId: original.id,
+    generation: original.host.generation
+  }
   window.api.file.select = vi.fn().mockResolvedValue(null)
   window.api.ipcApi.on = vi.fn(() => () => {})
   window.api.ipcApi.request = vi.fn(async (route, payload) => {
@@ -168,7 +177,9 @@ beforeEach(() => {
     if (route === 'terminal.cleanup.list') return { ok: true, data: pendingCleanup ? [record] : [] }
     if (route === 'terminal.cleanup.retry') {
       expect(payload).toEqual({ id: record.id })
-      return { ok: true, data: { status: 'unavailable' } }
+      await cleanupRetryWait
+      if (cleanupRetryData.status === 'confirmed') pendingCleanup = false
+      return { ok: true, data: cleanupRetryData }
     }
     if (route === 'terminal.create' && rejectCreation) {
       expect(payload).toEqual({
@@ -197,6 +208,7 @@ beforeEach(() => {
         return { ok: true, data: { kind: 'rejected', reason: 'busy' } }
       const effectiveOutcome = closeOutcomeById[target.id] ?? closeOutcome
       if (effectiveOutcome === 'rejected') return { ok: true, data: { kind: 'rejected', reason: 'stale_control' } }
+      if (effectiveOutcome === 'unconfirmed') pendingCleanup = true
       const closed: TerminalResourceView = {
         ...target,
         process: { kind: 'exited', exitCode: 0, signal: null },
@@ -1093,7 +1105,7 @@ it('promotes a pending Bash call without opening a tab or re-executing the comma
   expect(requests).not.toContain('terminal.create')
 })
 
-it('keeps unconfirmed cleanup discoverable in the workbench More menu after conversation purge and retry unavailable', async () => {
+it('keeps unconfirmed cleanup discoverable and explains why an unavailable retry cannot continue', async () => {
   resources = []
   pendingCleanup = true
   const user = userEvent.setup()
@@ -1102,10 +1114,49 @@ it('keeps unconfirmed cleanup discoverable in the workbench More menu after conv
   await user.click(await screen.findByRole('menuitem', { name: record.cwd }))
   expect(await screen.findByText(t('terminal.cleanup.protected'))).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: t('terminal.retry_close') }))
-  await waitFor(() => expect(screen.getByRole('button', { name: t('terminal.retry_close') })).toBeEnabled())
+  expect(await screen.findByText(t('terminal.cleanup.retry_unavailable'))).toBeInTheDocument()
   expect(screen.getByText(t('terminal.cleanup.protected'))).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: t('terminal.retry_close') })).not.toBeInTheDocument()
   expect(requests).toContain('terminal.cleanup.retry')
+  expect(requests.filter((route) => route === 'terminal.cleanup.retry')).toHaveLength(1)
   expect(requests).not.toContain('terminal.stop')
+})
+
+it('shows a single cleanup notice while retry is pending and displays the confirmed result', async () => {
+  resources = []
+  pendingCleanup = true
+  const gate = Promise.withResolvers<void>()
+  cleanupRetryWait = gate.promise
+  cleanupRetryData = { status: 'confirmed' }
+  const user = userEvent.setup()
+  mount()
+  await user.click(screen.getByTestId('workbench-more-button'))
+  await user.click(await screen.findByRole('menuitem', { name: record.cwd }))
+  const retry = await screen.findByRole('button', { name: t('terminal.retry_close') })
+  expect(screen.getAllByRole('button', { name: t('terminal.retry_close') })).toHaveLength(1)
+  await user.click(retry)
+  await waitFor(() => expect(screen.getByRole('button', { name: t('terminal.retry_close') })).toBeDisabled())
+  const notice = screen.getByText(t('terminal.cleanup.retrying')).closest('[data-cleanup-notice]') as HTMLElement
+  expect(within(notice).getByRole('status')).toHaveTextContent(t('terminal.cleanup.retrying'))
+  expect(screen.getByRole('button', { name: t('terminal.retry_close') })).toHaveAttribute('aria-busy', 'true')
+  expect(requests.filter((route) => route === 'terminal.cleanup.retry')).toHaveLength(1)
+  gate.resolve()
+  expect(await screen.findByText(t('terminal.cleanup.confirmed'))).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: t('terminal.retry_close') })).not.toBeInTheDocument()
+  expect(screen.queryByText(t('terminal.cleanup.protected'))).not.toBeInTheDocument()
+})
+
+it('renders one truthful cleanup notice after an unconfirmed terminal close', async () => {
+  closeOutcome = 'unconfirmed'
+  const user = userEvent.setup()
+  mount()
+  await user.click(await screen.findByRole('tab', { name: 'zsh 1' }))
+  await user.click(screen.getByRole('button', { name: `${t('common.close')} zsh 1` }))
+  await waitFor(() => expect(document.querySelectorAll('[data-cleanup-notice]')).toHaveLength(1))
+  const notice = document.querySelector('[data-cleanup-notice]') as HTMLElement
+  expect(within(notice).getAllByText(t('terminal.cleanup.protected'))).toHaveLength(1)
+  expect(within(notice).getAllByRole('button', { name: t('terminal.retry_close') })).toHaveLength(1)
+  expect(within(notice).getByText(t('terminal.cleanup.unconfirmed'))).toBeInTheDocument()
 })
 
 it('does not apply an old close receipt to another conversation', async () => {

@@ -172,6 +172,106 @@ describe(`Agent lifecycle workspace persistence (${process.platform})`, () => {
     expect(storage.listUnconfirmedUsage()).toEqual([])
   })
 
+  it('joins concurrent cleanup retries and releases the lease only after the confirmed result', async () => {
+    const storage = agentWorkspaceStorageService
+    const id = await storage.acquireUsage({
+      sessionId: 'system',
+      cwd: path.join(root, '2026-10-12', 'system'),
+      owner: { kind: 'runtime', contextId: 'root' }
+    })
+    storage.markUsageUnconfirmed(id)
+    const gate = Promise.withResolvers<boolean>()
+    const retry = vi.mocked(application.get('AgentSessionRuntimeService').retryWorkspaceCleanup)
+    retry.mockReset().mockReturnValueOnce(gate.promise)
+
+    const first = lifecycle.retryWorkspaceCleanup(id)
+    const second = lifecycle.retryWorkspaceCleanup(id)
+    expect(second).toBe(first)
+    expect(retry).toHaveBeenCalledTimes(1)
+    expect(storage.listUnconfirmedUsage()).toHaveLength(1)
+    gate.resolve(true)
+    await expect(first).resolves.toEqual({ status: 'confirmed' })
+    expect(storage.listUnconfirmedUsage()).toEqual([])
+  })
+
+  it('reports a terminal retry result truthfully and never releases an unconfirmed lease', async () => {
+    const storage = agentWorkspaceStorageService
+    const sessionId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+    const resourceId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+    const generation = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
+    const id = await storage.acquireUsage({
+      sessionId,
+      cwd: path.join(root, '2026-10-12', 'system'),
+      owner: { kind: 'terminal', resourceId, generation }
+    })
+    storage.markUsageUnconfirmed(id)
+    const originalTerminal = application.get('TerminalService')
+    const terminalList = vi.fn()
+    const terminalMutate = vi.fn()
+    MockApplicationUtils.setService('TerminalService', {
+      ...originalTerminal,
+      list: terminalList,
+      mutate: terminalMutate
+    })
+    const resource = {
+      id: resourceId,
+      host: { conversationId: sessionId, generation },
+      controlRevision: 4,
+      cancelRevision: 2
+    }
+    try {
+      terminalList.mockReturnValue([resource] as never)
+      terminalMutate.mockResolvedValueOnce({
+        kind: 'resource',
+        resource: { ...resource, cleanup: 'unconfirmed' }
+      })
+
+      await expect(lifecycle.retryWorkspaceCleanup(id)).resolves.toEqual({
+        status: 'unconfirmed',
+        reason: 'cleanup-not-confirmed'
+      })
+      expect(storage.listUnconfirmedUsage()).toMatchObject([{ id }])
+
+      terminalMutate.mockResolvedValueOnce({
+        kind: 'resource',
+        resource: { ...resource, cleanup: 'confirmed' }
+      })
+      await expect(lifecycle.retryWorkspaceCleanup(id)).resolves.toEqual({ status: 'confirmed' })
+      expect(storage.listUnconfirmedUsage()).toEqual([])
+    } finally {
+      MockApplicationUtils.setService('TerminalService', originalTerminal)
+    }
+  })
+
+  it('reports an unrecoverable terminal cleanup without releasing its lease', async () => {
+    const storage = agentWorkspaceStorageService
+    const sessionId = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'
+    const id = await storage.acquireUsage({
+      sessionId,
+      cwd: path.join(root, '2026-10-12', 'system'),
+      owner: {
+        kind: 'terminal',
+        resourceId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+        generation: 'ffffffff-ffff-4fff-8fff-ffffffffffff'
+      }
+    })
+    storage.markUsageUnconfirmed(id)
+    const originalTerminal = application.get('TerminalService')
+    MockApplicationUtils.setService('TerminalService', {
+      ...originalTerminal,
+      list: vi.fn().mockReturnValue([])
+    })
+    try {
+      await expect(lifecycle.retryWorkspaceCleanup(id)).resolves.toEqual({
+        status: 'unavailable',
+        reason: 'no-live-operation'
+      })
+      expect(storage.listUnconfirmedUsage()).toMatchObject([{ id }])
+    } finally {
+      MockApplicationUtils.setService('TerminalService', originalTerminal)
+    }
+  })
+
   afterEach(async () => {
     vi.restoreAllMocks()
     BaseService.resetInstances()

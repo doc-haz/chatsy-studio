@@ -7,13 +7,19 @@ import { ipcApi, useIpcOn } from '@renderer/ipc'
 import { popup } from '@renderer/services/popup'
 import { toast } from '@renderer/services/toast'
 import { isIdleUserTerminal, type TerminalResourceState, type TerminalResourceView } from '@shared/types/terminal'
-import type { WorkspaceUsageRecord } from '@shared/types/workspaceUsage'
+import type { WorkspaceCleanupRetryResult, WorkspaceUsageRecord } from '@shared/types/workspaceUsage'
 
 import { useRightPanelActions, useRightPanelState } from '../chat/panes/Shell'
 import { newTerminalPresentation, type TerminalPresentation } from './terminalBlockLayout'
 
 type TerminalRef = Pick<TerminalResourceView, 'id' | 'host'>
 type TerminalCloseResult = 'closed' | 'unconfirmed' | 'rejected' | 'cancelled'
+type CleanupRetryOutcome = WorkspaceCleanupRetryResult | { status: 'error'; message: string }
+type CleanupRetryState = {
+  pending: boolean
+  result?: WorkspaceCleanupRetryResult
+  error?: string
+}
 
 async function lookup(sessionId: string, id: string, generation: string) {
   const { resources } = await ipcApi.request('terminal.list', { sessionId, selectedId: id })
@@ -47,6 +53,8 @@ function useTerminalResourcesState(sessionId: string, active: boolean, extraVisi
   const [error, setError] = useState<string | null>(null)
   const [cleanupTabs, setCleanupTabs] = useState<WorkspaceUsageRecord[]>([])
   const [selectedCleanupId, setSelectedCleanupId] = useState<string | null>(null)
+  const cleanupRetryRequests = useRef(new Map<string, Promise<CleanupRetryOutcome>>())
+  const [cleanupRetryStates, setCleanupRetryStates] = useState<Record<string, CleanupRetryState>>({})
   const [previousSessionId, setPreviousSessionId] = useState(sessionId)
   const currentSession = useRef(sessionId)
   currentSession.current = sessionId
@@ -107,10 +115,6 @@ function useTerminalResourcesState(sessionId: string, active: boolean, extraVisi
   const cleanup = useSWR('terminal-cleanup-status', () => ipcApi.request('terminal.cleanup.status', {}), {
     refreshInterval: visible ? 2000 : 0
   })
-  useIpcOn('agent.workspace.cleanup_changed', () => {
-    void cleanup.mutate()
-    void mutate()
-  })
   const completeList = useRef(false)
   completeList.current = !!data && !data.truncated
   const queuedRefresh = useRef<string | null>(null)
@@ -141,6 +145,17 @@ function useTerminalResourcesState(sessionId: string, active: boolean, extraVisi
     [sessionId, mutate]
   )
   const resources = data?.resources ?? []
+  const cleanupWarning = (cleanup.data?.count ?? 0) > 0 || resources.some((item) => item.cleanup === 'unconfirmed')
+  const cleanupList = useSWR(
+    cleanupWarning ? 'terminal-cleanup-list' : null,
+    () => ipcApi.request('terminal.cleanup.list', {}),
+    { refreshInterval: visible && cleanupWarning ? 2000 : 0, dedupingInterval: 200 }
+  )
+  useIpcOn('agent.workspace.cleanup_changed', () => {
+    void cleanup.mutate()
+    void cleanupList.mutate()
+    void mutate()
+  })
   observed.current = resources
   useEffect(() => {
     if (!data) return
@@ -211,6 +226,30 @@ function useTerminalResourcesState(sessionId: string, active: boolean, extraVisi
       )
     },
     [mutate, sessionId]
+  )
+  const retryCleanup = useCallback(
+    (id: string): Promise<CleanupRetryOutcome> => {
+      const existing = cleanupRetryRequests.current.get(id)
+      if (existing) return existing
+      setCleanupRetryStates((current) => ({ ...current, [id]: { pending: true } }))
+      const request = (async (): Promise<CleanupRetryOutcome> => {
+        try {
+          const result = await ipcApi.request('terminal.cleanup.retry', { id })
+          setCleanupRetryStates((current) => ({ ...current, [id]: { pending: false, result } }))
+          await Promise.all([cleanup.mutate(), cleanupList.mutate(), mutate()])
+          return result
+        } catch (cause) {
+          const message = cause instanceof Error ? cause.message : String(cause)
+          setCleanupRetryStates((current) => ({ ...current, [id]: { pending: false, error: message } }))
+          return { status: 'error', message }
+        } finally {
+          cleanupRetryRequests.current.delete(id)
+        }
+      })()
+      cleanupRetryRequests.current.set(id, request)
+      return request
+    },
+    [cleanup, cleanupList, mutate]
   )
   const show = useCallback(
     (id: string, title?: string, generation?: string, options?: { openPanel?: boolean }) => {
@@ -389,7 +428,7 @@ function useTerminalResourcesState(sessionId: string, active: boolean, extraVisi
   return {
     sessionId,
     observeCall,
-    cleanupWarning: (cleanup.data?.count ?? 0) > 0 || resources.some((item) => item.cleanup === 'unconfirmed'),
+    cleanupWarning,
     visible,
     presentation,
     resources,
@@ -408,7 +447,11 @@ function useTerminalResourcesState(sessionId: string, active: boolean, extraVisi
     truncated: data?.truncated ?? false,
     cleanup,
     cleanupTabs,
+    cleanupRecords: cleanupList.data ?? [],
+    cleanupRetryStates,
+    retryCleanup,
     selectedCleanupId,
+    closeErrorRef: closeError?.ref ?? null,
     openCleanup,
     closeCleanup: (id: string) => {
       setCleanupTabs((current) => current.filter((item) => item.id !== id))

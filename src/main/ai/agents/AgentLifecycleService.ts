@@ -28,6 +28,7 @@ import {
   type ReuseOrCreateAgentSessionDto
 } from '@shared/data/api/schemas/agentSessions'
 import type { AgentSessionWorkspaceSource } from '@shared/data/api/schemas/agentWorkspaces'
+import type { WorkspaceCleanupRetryResult } from '@shared/types/workspaceUsage'
 import { KeyedMutex } from '@shared/utils/async'
 
 import {
@@ -71,6 +72,7 @@ export class AgentSessionArchiveBusyError extends Error {
 export class AgentLifecycleService extends BaseService {
   private readonly agentLocks = new KeyedMutex()
   private readonly sessionLocks = new KeyedMutex()
+  private readonly cleanupRetries = new Map<string, Promise<WorkspaceCleanupRetryResult>>()
   private readonly ingressHolds = new Set<symbol>()
   private readonly inFlight = new Map<Promise<unknown>, string>()
   private isShuttingDown = false
@@ -270,7 +272,17 @@ export class AgentLifecycleService extends BaseService {
     )
   }
 
-  async retryWorkspaceCleanup(id: string): Promise<{ status: 'confirmed' | 'unconfirmed' | 'unavailable' }> {
+  retryWorkspaceCleanup(id: string): Promise<WorkspaceCleanupRetryResult> {
+    const existing = this.cleanupRetries.get(id)
+    if (existing) return existing
+    const retry = this.retryWorkspaceCleanupOnce(id).finally(() => {
+      if (this.cleanupRetries.get(id) === retry) this.cleanupRetries.delete(id)
+    })
+    this.cleanupRetries.set(id, retry)
+    return retry
+  }
+
+  private async retryWorkspaceCleanupOnce(id: string): Promise<WorkspaceCleanupRetryResult> {
     const storage = application.get('AgentWorkspaceStorageService')
     const record = storage.listUnconfirmedUsage().find((item) => item.id === id)
     if (!record) return { status: 'confirmed' }
@@ -284,7 +296,7 @@ export class AgentLifecycleService extends BaseService {
       const resource = terminal
         .list(terminalConversationId.parse(record.sessionId))
         .find((item) => item.id === owner.resourceId && item.host.generation === owner.generation)
-      if (!resource) return { status: 'unavailable' }
+      if (!resource) return { status: 'unavailable', reason: 'no-live-operation' }
       const receipt = await terminal.mutate(
         { host: resource.host, id: resource.id },
         {
@@ -297,11 +309,12 @@ export class AgentLifecycleService extends BaseService {
         },
         crypto.randomUUID()
       )
-      if (receipt.kind !== 'resource' || receipt.resource.cleanup !== 'confirmed') return { status: 'unconfirmed' }
+      if (receipt.kind !== 'resource') return { status: 'unconfirmed', reason: 'retry-rejected' }
+      if (receipt.resource.cleanup !== 'confirmed') return { status: 'unconfirmed', reason: 'cleanup-not-confirmed' }
       storage.releaseUsage(id)
       return { status: 'confirmed' }
     }
-    return { status: 'unavailable' }
+    return { status: 'unavailable', reason: 'no-live-operation' }
   }
 
   createUserTerminal(input: { sessionId: string; shell: 'default' | 'bash' | 'powershell'; operationId: string }) {
