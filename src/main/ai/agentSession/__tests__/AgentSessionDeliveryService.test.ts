@@ -665,6 +665,30 @@ describe('AgentSessionDeliveryService', () => {
     expect(mocks.closeSession).not.toHaveBeenCalled()
   })
 
+  it('discards no session contexts when the turn handoff fails before start', async () => {
+    mocks.listAccepted.mockReturnValueOnce([accepted]).mockReturnValue([])
+    mocks.activateDispatch.mockImplementationOnce(() => {
+      throw new Error('pre-start handoff failed')
+    })
+    const service = new AgentSessionDeliveryService()
+    await service._doInit()
+
+    service.kick('target')
+    await service.drainInFlight({ timeoutMs: 100 })
+
+    expect(mocks.resolveCrash).toHaveBeenCalledWith(
+      [expect.objectContaining({ id: assistant.id })],
+      [],
+      'turn.interrupted'
+    )
+    expect(mocks.finalize).toHaveBeenCalledWith({
+      requestSessionId: 'target',
+      requestMessageId: 'delivery-1',
+      assistantMessageId: assistant.id,
+      outcome: 'interrupted'
+    })
+  })
+
   it('fails a recovered delivery whose assistant placeholder was deleted without replaying it', async () => {
     const delivering = { ...accepted, delivery: { ...accepted.delivery, status: 'delivering', turnRef: 'missing' } }
     mocks.listRecoverable.mockReturnValue([delivering])

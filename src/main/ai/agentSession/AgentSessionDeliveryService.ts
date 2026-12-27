@@ -417,7 +417,7 @@ export class AgentSessionDeliveryService extends BaseService {
               }
             }
           ],
-          [current.sessionId],
+          [],
           'turn.interrupted'
         )
         const result = agentSessionMessageService.finalizeSessionDelivery({
