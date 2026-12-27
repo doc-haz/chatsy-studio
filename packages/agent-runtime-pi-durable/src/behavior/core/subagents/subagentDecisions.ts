@@ -14,7 +14,7 @@ import type {
   SubagentStopper,
   ToolResultFact
 } from '../facts'
-import { currentGoal, goalCounts, goalForCall } from '../goal/goalHistory'
+import { currentGoal, goalCounts, goalForCall, goalSubagents } from '../goal/goalHistory'
 import { BUDGET_REFUSAL, budgetExceeded } from '../goal/goalState'
 import type { CallInputs, SubagentModelCandidate } from '../hostFacts'
 import { type Key, keys, nextRun } from '../keys'
@@ -475,6 +475,16 @@ export function budgetStops(facts: Facts, children: readonly ThreadId[]): Step<n
   )
   // The driver that decided this delivers the ends it records here when it decides again.
   const stops = live.map(({ latest }) => stopRun(facts, latest, 'budget'))
+  return { ops: stops.flatMap(({ ops }) => ops), effects: stops.flatMap(({ effects }) => effects), result: live.length }
+}
+
+/** A person's manual stop ends the goal's running background children as user-stopped, never as budget/model stops. */
+export function goalChildStops(facts: Facts, goalId: string): Step<number> {
+  const owned = goalSubagents(facts.history, goalId)
+  const live = readSubagents(facts.history).filter(
+    ({ child, latest }) => owned.includes(child) && latest.background && isLive(facts, latest) && !latest.stoppedBy
+  )
+  const stops = live.map(({ latest }) => stopRun(facts, latest, 'user'))
   return { ops: stops.flatMap(({ ops }) => ops), effects: stops.flatMap(({ effects }) => effects), result: live.length }
 }
 

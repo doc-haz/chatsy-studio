@@ -3420,7 +3420,7 @@ describe('AgentComposer', () => {
           expect.objectContaining({ command: '/skill:review' }),
           expect.objectContaining({
             command: '/goal',
-            subcommands: ['pause', 'resume', 'clear', 'edit', 'rounds', 'budget']
+            subcommands: ['pause', 'resume', 'stop', 'clear', 'edit', 'rounds', 'budget']
           })
         ])
       )

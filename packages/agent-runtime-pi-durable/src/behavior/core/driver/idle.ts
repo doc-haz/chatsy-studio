@@ -6,6 +6,7 @@ import {
   currentGoal,
   goalCounts,
   goalSubagents,
+  humanInputAfterGoal,
   lastError,
   lastRound,
   roundOf,
@@ -121,6 +122,19 @@ export function decideAtIdle(facts: Facts, inputs: CallInputs): Step<IdleDecisio
   if (goal && counts && budgetExceeded(goal, counts.usage)) {
     const stops = budgetStops(facts, goalSubagents(history, goal.id))
     if (stops.result > 0) return { ...stops, result: { kind: 'stop-children', count: stops.result } }
+  }
+  // New human input pauses an already-started goal instead of silently starting another round under the old objective.
+  // The person can explicitly resume, edit/substitute the objective, or stop it; history stays intact.
+  if (goal?.phase === 'active' && goal.armed && goal.roundsStarted > 0 && humanInputAfterGoal(history)) {
+    const request: StopRequest = {
+      code: 'paused_by_human_input',
+      message: 'Human input was received while the goal was active; review the objective before resuming.'
+    }
+    return {
+      ops: [goalStop(facts, inputs, goal, request)],
+      effects: [],
+      result: { kind: 'stop-goal', code: request.code }
+    }
   }
   const request = goal?.phase === 'active' && goal.armed ? runEndStop(facts, inputs, goal) : undefined
   if (goal && request)

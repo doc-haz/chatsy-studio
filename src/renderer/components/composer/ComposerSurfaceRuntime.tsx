@@ -156,6 +156,7 @@ const SLASH_SUBCOMMAND_DESCRIPTION_KEYS: Record<string, string> = {
   '/goal edit': 'chat.input.slash_commands.subcommands.goal_edit',
   '/goal pause': 'chat.input.slash_commands.subcommands.goal_pause',
   '/goal resume': 'chat.input.slash_commands.subcommands.goal_resume',
+  '/goal stop': 'chat.input.slash_commands.subcommands.goal_stop',
   '/goal rounds': 'chat.input.slash_commands.subcommands.goal_rounds',
   '/plan off': 'chat.input.slash_commands.subcommands.plan_off'
 }

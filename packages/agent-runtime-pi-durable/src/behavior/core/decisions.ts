@@ -14,7 +14,7 @@ import type {
 import type { Key } from './keys'
 
 export type TurnInput = { readonly kind: string; readonly text: string; readonly data: JsonValue }
-export type StopCause = 'goal-withdraw' | 'goal-pause' | 'goal-clear' | 'user'
+export type StopCause = 'goal-withdraw' | 'goal-pause' | 'goal-clear' | 'goal-stop' | 'goal-edit' | 'user'
 /** The child's parent is the thread `Ledger.transact` was called on. */
 export type ChildSpec = {
   /** The first run's waiting and cancellation boundary; later continuations run independently in the background. */

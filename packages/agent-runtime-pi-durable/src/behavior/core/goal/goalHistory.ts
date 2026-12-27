@@ -422,6 +422,43 @@ export function roundStopRequest(round: readonly HistoryEntry[]): StopRequest | 
   return request
 }
 
+/**
+ * Whether a person's message arrived after the latest meaningful goal state change. Count-only snapshots (same
+ * revision, phase, arming and content) are ignored. Used to stop an already-started autonomous goal from silently
+ * continuing the old objective after new human input.
+ */
+export function humanInputAfterGoal(history: readonly HistoryEntry[]): boolean {
+  let userAt = -1
+  let goalChangeAt = -1
+  let previous: GoalSnapshot | undefined
+  for (let index = 0; index < history.length; index++) {
+    const entry = history[index]
+    if (entry.kind === 'user') {
+      userAt = index
+      continue
+    }
+    const goal = goalOf(entry)
+    if (goal === undefined) continue
+    const snapshot = snapshotOf(goal)
+    if (!snapshot) {
+      goalChangeAt = index
+      previous = undefined
+      continue
+    }
+    if (
+      !previous ||
+      previous.id !== snapshot.id ||
+      previous.revision !== snapshot.revision ||
+      previous.phase !== snapshot.phase ||
+      previous.armed !== snapshot.armed ||
+      edited(previous, snapshot)
+    )
+      goalChangeAt = index
+    previous = snapshot
+  }
+  return userAt > goalChangeAt
+}
+
 /** Consecutive goal rounds that reported `blocked`, carried in update_goal results since the last reset (X15, G-b). */
 export type BlockedStreak = { readonly round: number; readonly count: number }
 export const BLOCKED_REPORT = 'blockedReport'

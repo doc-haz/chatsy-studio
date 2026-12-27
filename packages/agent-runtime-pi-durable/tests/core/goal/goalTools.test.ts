@@ -303,6 +303,53 @@ describe('/goal command', () => {
     ])
   })
 
+  // Catches edit leaving the old round running after the objective was replaced.
+  it('edit during an active round stops that round and writes the replacement objective', () => {
+    const first = user('first')
+    const history = [goalEntry(goal()), first, assistant('old work')]
+    const edited = run(history, 'edit follow the new authorization', { idle: false })
+    expect(edited.result).toEqual({ text: 'Goal objective updated.', level: 'info' })
+    expect(edited.effects).toContainEqual({
+      type: 'stop-turn',
+      thread: 'parent',
+      cause: 'goal-edit',
+      turn: first.id
+    })
+    const after = apply(history, edited)
+    expect(currentGoal(after)).toMatchObject({
+      objective: 'follow the new authorization',
+      phase: 'active',
+      armed: true,
+      revision: 2
+    })
+    expect(after).toContainEqual(expect.objectContaining({ kind: 'user', text: 'first' }))
+  })
+
+  // Catches manual stop marking the goal complete, erasing history, or failing to disarm/stop the running turn.
+  it('stops the active goal manually without marking completion and preserves history', () => {
+    const first = user('first')
+    const history = [goalEntry(goal()), first, assistant('x')]
+    const stopped = run(history, 'stop', { idle: false })
+    expect(stopped.result).toEqual({ text: 'Goal stopped manually.', level: 'info' })
+    expect(stopped.effects).toContainEqual({
+      type: 'stop-turn',
+      thread: 'parent',
+      cause: 'goal-stop',
+      turn: first.id
+    })
+    const after = apply(history, stopped)
+    expect(currentGoal(after)).toMatchObject({
+      phase: 'blocked',
+      armed: false,
+      lastStop: { code: 'manual_stopped', message: 'Stopped manually by the user.' }
+    })
+    expect(currentGoal(after)?.phase).not.toBe('complete')
+    expect(after).toContainEqual(expect.objectContaining({ kind: 'user', text: 'first' }))
+    const again = decideGoalCommand(facts(after), inputs(), 'stop', 'req-2')
+    expect(again.result).toEqual({ text: 'Goal is already stopped.', level: 'info' })
+    expect(again.effects.map(({ type }) => type)).toEqual(['emit'])
+  })
+
   // Catches a repeated pause or clear that answers its notice and loses the stop: a crash between the commit and the
   // stop left the turn running, and the retry reported success while that turn went on.
   it.each(['pause', 'clear'])('stops the turn a repeated %s first named, writing nothing', (word) => {

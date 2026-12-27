@@ -185,6 +185,28 @@ describe('decideAtIdle: the goal (fixtures 4–6, 8)', () => {
     expect(idle(history, { live: { runEnd: { outcome: 'aborted' } } }).result).toMatchObject({ kind: 'start-round' })
   })
 
+  // Catches an active goal silently continuing the old objective after new human input; resume must be explicit.
+  it('pauses an active goal after new human input instead of starting another old-objective round', () => {
+    const history = [
+      goalEntry(goal()),
+      ...round(1, assistant('old work'), user('Updated authorization: follow the new plan instead'))
+    ]
+    const paused = idle(history, ended())
+    expect(paused.result).toEqual({ kind: 'stop-goal', code: 'paused_by_human_input' })
+    const after = apply(history, paused)
+    expect(currentGoal(after)).toMatchObject({
+      phase: 'paused',
+      armed: false,
+      roundsStarted: 1,
+      lastStop: { code: 'paused_by_human_input' }
+    })
+    const resumed = [
+      ...after,
+      goalEntry(goal({ revision: 4, phase: 'active', armed: true, roundsStarted: 1, admittedRound: 'r1' }))
+    ]
+    expect(idle(resumed, ended()).result).toMatchObject({ kind: 'start-round' })
+  })
+
   // Catches confirm-each-round running a second round, or pausing again right after the person's resume.
   it('pauses after each round in confirm-each-round mode', () => {
     const settings = { settings: { ...inputs().settings, autonomy: 'confirm-each-round' as const } }

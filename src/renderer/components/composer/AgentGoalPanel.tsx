@@ -1,4 +1,4 @@
-import { Pause, Play, Target, Trash2 } from 'lucide-react'
+import { Pause, Play, Square, Target, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -17,6 +17,14 @@ const phaseLabels = {
   blocked: 'agent.input.goal_mode.blocked',
   complete: 'common.completed'
 } as const
+
+const stopReasonKeys: Record<string, string> = {
+  manual_stopped: 'agent.goal.stop_reason.manual_stopped',
+  paused_by_human_input: 'agent.goal.stop_reason.paused_by_human_input',
+  context_exhausted: 'agent.goal.stop_reason.context_exhausted',
+  verification_error: 'agent.goal.stop_reason.verification_error',
+  verification_exhausted: 'agent.goal.stop_reason.verification_exhausted'
+}
 
 export function AgentGoalPanel({
   sessionId,
@@ -60,7 +68,7 @@ function GoalStatusPanel({
   const [pending, setPending] = useState(false)
   const pendingRef = useRef(false)
   const {
-    status: { objective, phase, canResume, armed },
+    status: { objective, phase, canResume, armed, lastStop },
     contextId
   } = goal
   const phaseStyle =
@@ -71,11 +79,19 @@ function GoalStatusPanel({
         : phase === 'paused'
           ? 'text-warning'
           : undefined
+  const phaseLabel =
+    phase === 'blocked' && lastStop?.code === 'manual_stopped' ? t('agent.goal.status.stopped') : t(phaseLabels[phase])
+  const stopReason =
+    phase !== 'complete' && lastStop
+      ? stopReasonKeys[lastStop.code]
+        ? t(stopReasonKeys[lastStop.code])
+        : (lastStop.message ?? lastStop.code)
+      : undefined
   const canPause = armed ?? phase === 'active'
   const continuationCommand = canPause ? 'pause' : 'resume'
   const continuationLabel = t(canPause ? 'agent.tasks.pause' : 'agent.tasks.resume')
 
-  async function runCommand(args: 'pause' | 'resume' | 'clear') {
+  async function runCommand(args: 'pause' | 'resume' | 'stop' | 'clear') {
     if (pendingRef.current) return
     pendingRef.current = true
     setPending(true)
@@ -102,15 +118,22 @@ function GoalStatusPanel({
       aria-label={t('agent.input.goal_mode.title')}
       className="mb-2 flex items-center gap-0.5 rounded-lg border border-border-subtle bg-background-subtle pr-1"
       data-agent-goal-panel>
-      <div className="flex min-w-0 flex-1 items-center gap-2 px-2.5 py-1.5 text-xs">
-        <Target aria-hidden="true" className="size-4 shrink-0" />
-        <span className="min-w-0 flex-1 truncate" title={objective}>
-          {objective}
-        </span>
-        <Badge variant="secondary" className={phaseStyle}>
-          {t(phaseLabels[phase])}
-        </Badge>
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5 px-2.5 py-1.5 text-xs">
+        <div className="flex min-w-0 items-center gap-2">
+          <Target aria-hidden="true" className="size-4 shrink-0" />
+          <span className="min-w-0 flex-1 truncate" title={objective}>
+            {objective}
+          </span>
+        </div>
+        {stopReason && (
+          <span className="truncate pl-6 text-[11px] text-muted-foreground" title={stopReason}>
+            {stopReason}
+          </span>
+        )}
       </div>
+      <Badge variant="secondary" className={phaseStyle}>
+        {phaseLabel}
+      </Badge>
       {phase !== 'complete' && (canPause || canResume) && subcommands?.includes(continuationCommand) && (
         <Tooltip content={continuationLabel} placement="top">
           <Button
@@ -122,6 +145,20 @@ function GoalStatusPanel({
             disabled={pending}
             onClick={() => void runCommand(continuationCommand)}>
             {canPause ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
+          </Button>
+        </Tooltip>
+      )}
+      {phase !== 'complete' && subcommands?.includes('stop') && (
+        <Tooltip content={t('chat.input.slash_commands.subcommands.goal_stop')} placement="top">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="shrink-0 text-muted-foreground"
+            aria-label={t('common.stop')}
+            disabled={pending}
+            onClick={() => void runCommand('stop')}>
+            <Square aria-hidden="true" />
           </Button>
         </Tooltip>
       )}

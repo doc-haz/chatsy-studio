@@ -1,11 +1,12 @@
-import type { Effect, Step, TxOp } from '../decisions'
+import type { Effect, Step, StopCause, TxOp } from '../decisions'
 import { ensureDriver } from '../driver/jobs'
 import type { ConversationFacts, GoalNotice, GoalSnapshot } from '../facts'
 import type { CallInputs } from '../hostFacts'
 import { keys } from '../keys'
+import { goalChildStops } from '../subagents/subagentDecisions'
 import { runningBackground } from '../subagents/subagentLedger'
 import { runActive, stoppedTurn } from '../turns'
-import { currentGoal, goalCounts } from './goalHistory'
+import { currentGoal, goalCounts, pendingRound } from './goalHistory'
 import {
   createGoal,
   editGoal,
@@ -21,12 +22,18 @@ import { goalRecord, requireGoal } from './goalTools'
 const goalActions = {
   pause: 'pause',
   resume: 'resume',
+  stop: 'stop',
   clear: 'clear',
   edit: 'edit',
   rounds: 'rounds',
   budget: 'budget'
 } as const
-const CONTROL_WORDS: ReadonlySet<string> = new Set([goalActions.pause, goalActions.resume, goalActions.clear])
+const CONTROL_WORDS: ReadonlySet<string> = new Set([
+  goalActions.pause,
+  goalActions.resume,
+  goalActions.stop,
+  goalActions.clear
+])
 export const goalCommandDescriptor = {
   name: 'goal',
   description: 'Set a goal to work toward until it is completed',
@@ -50,13 +57,21 @@ function repeated(facts: ConversationFacts, text: string, requestKey: string): S
   if (saved?.kind !== 'record' || saved.record.type !== 'goal-notice') return undefined
   const stop = keys.turnStop(requestKey)
   const turn = facts.keysSeen.has(stop) ? stoppedTurn(facts.history, stop) : undefined
-  const cause = text.trim().split(/\s+/, 1)[0].toLowerCase() === goalActions.clear ? 'goal-clear' : 'goal-pause'
+  const word = text.trim().split(/\s+/, 1)[0].toLowerCase()
+  const cause: StopCause =
+    word === goalActions.clear
+      ? 'goal-clear'
+      : word === goalActions.stop
+        ? 'goal-stop'
+        : word === goalActions.edit
+          ? 'goal-edit'
+          : 'goal-pause'
   const effects: Effect[] = turn === undefined ? [] : [{ type: 'stop-turn', thread: facts.thread, cause, turn }]
   return { ops: [], effects, result: saved.record.value }
 }
 
 /**
- * `/goal` (D4): `[<objective> | edit <objective> | pause | resume | clear | rounds <n> | budget <tokens|$usd>]`.
+ * `/goal` (D4): `[<objective> | edit <objective> | pause | resume | stop | clear | rounds <n> | budget <tokens|$usd>]`.
  * Every answer is a notice for the host, never a model turn; `requestKey` is the host's key for this command.
  */
 export function decideGoalCommand(
@@ -104,30 +119,34 @@ export function decideGoalCommand(
       const word = input.split(/\s+/, 1)[0]
       const keyword = word.toLowerCase()
       const value = input.slice(word.length).trim()
+      // Only an active, armed goal drives the running turn; otherwise the turn is the person's to keep. Inputs a
+      // failed run left are no run: stopping then would withdraw a person's queued message.
+      const stopTurn = (
+        current: GoalSnapshot,
+        cause: 'goal-pause' | 'goal-clear' | 'goal-stop' | 'goal-edit'
+      ): { ops: TxOp[]; effects: Effect[] } => {
+        if (current.phase !== 'active' || !current.armed || !runActive(facts.live)) return { ops: [], effects: [] }
+        const key = keys.turnStop(requestKey)
+        const turn = stoppedTurn(facts.history, key)
+        return {
+          ops: [
+            {
+              type: 'append-record',
+              thread: facts.thread,
+              record: { type: 'turn-stop', value: { cause: 'goal-command', at: inputs.now } },
+              key
+            }
+          ],
+          effects: turn === undefined ? [] : [{ type: 'stop-turn', thread: facts.thread, cause, turn }]
+        }
+      }
       if (CONTROL_WORDS.has(keyword) && value === '') {
         const current = requireGoal(facts)
-        // Only an active, armed goal drives the running turn; otherwise the turn is the person's to keep. Inputs a
-        // failed run left are no run: stopping then would withdraw a person's queued message.
-        const stopTurn = (cause: 'goal-pause' | 'goal-clear'): { ops: TxOp[]; effects: Effect[] } => {
-          if (current.phase !== 'active' || !current.armed || !runActive(facts.live)) return { ops: [], effects: [] }
-          const key = keys.turnStop(requestKey)
-          const turn = stoppedTurn(facts.history, key)
-          return {
-            ops: [
-              {
-                type: 'append-record',
-                thread: facts.thread,
-                record: { type: 'turn-stop', value: { cause: 'goal-command', at: inputs.now } },
-                key
-              }
-            ],
-            effects: turn === undefined ? [] : [{ type: 'stop-turn', thread: facts.thread, cause, turn }]
-          }
-        }
+        const manualStop = () => goalChildStops(facts, current.id)
         if (keyword === goalActions.pause) {
           if (current.phase === 'complete') throw new GoalError(GOAL_COMPLETE_MESSAGE)
           if (current.phase === 'paused') return notice('Goal is already paused.')
-          const stop = stopTurn('goal-pause')
+          const stop = stopTurn(current, 'goal-pause')
           return notice(
             'Goal paused.',
             'info',
@@ -135,8 +154,27 @@ export function decideGoalCommand(
             stop.effects
           )
         }
+        if (keyword === goalActions.stop) {
+          if (current.phase === 'complete') throw new GoalError(GOAL_COMPLETE_MESSAGE)
+          if (current.phase === 'blocked' && current.lastStop?.code === 'manual_stopped')
+            return notice('Goal is already stopped.')
+          const stop = stopTurn(current, 'goal-stop')
+          const children = manualStop()
+          return notice(
+            'Goal stopped manually.',
+            'info',
+            [
+              write(
+                stopGoal(current, { code: 'manual_stopped', message: 'Stopped manually by the user.' }, inputs.now)
+              ),
+              ...stop.ops,
+              ...children.ops
+            ],
+            [...stop.effects, ...children.effects]
+          )
+        }
         if (keyword === goalActions.clear) {
-          const stop = stopTurn('goal-clear')
+          const stop = stopTurn(current, 'goal-clear')
           const tombstone: TxOp = {
             type: 'append-record',
             thread: facts.thread,
@@ -155,14 +193,10 @@ export function decideGoalCommand(
       }
       // With no goal to edit, a leading "edit" followed by text is part of a new objective.
       if (keyword === goalActions.edit && (goal || value === '')) {
-        const next = editGoal(
-          requireGoal(facts),
-          { objective: value },
-          goalDefaults.maxGoalRoundsCeiling,
-          inputs.now,
-          usage()
-        )
-        return notice('Goal objective updated.', 'info', [write(next)])
+        const current = requireGoal(facts)
+        const next = editGoal(current, { objective: value }, goalDefaults.maxGoalRoundsCeiling, inputs.now, usage())
+        const stop = pendingRound(facts.history, current) ? { ops: [], effects: [] } : stopTurn(current, 'goal-edit')
+        return notice('Goal objective updated.', 'info', [write(next), ...stop.ops], stop.effects)
       }
       if (keyword === goalActions.rounds && NUMBER.test(value)) {
         const next = editGoal(

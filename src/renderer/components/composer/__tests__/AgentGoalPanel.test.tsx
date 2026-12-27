@@ -49,6 +49,48 @@ it('dispatches the declared native commands from the goal bar', async () => {
   )
 })
 
+it('offers manual stop apart from clear and shows why a goal stopped', async () => {
+  await i18n.changeLanguage('en-US')
+  const user = userEvent.setup()
+  const request = vi.mocked(window.api.ipcApi.request).mockResolvedValue({ ok: true, data: { accepted: true } })
+  const sessionId = 'goal-manual-stop'
+  const key = AGENT_SESSION_GOAL_CACHE_KEY(sessionId)
+  cacheService.setShared(key, goal)
+  render(<AgentGoalPanel sessionId={sessionId} active={false} subcommands={['pause', 'resume', 'stop', 'clear']} />)
+
+  await user.click(screen.getByRole('button', { name: /^Stop$/ }))
+  expect(request).toHaveBeenLastCalledWith('ai.agent.session.run_slash_command', {
+    sessionId,
+    contextId: 'context',
+    commandName: 'goal',
+    text: '/goal stop'
+  })
+
+  act(() =>
+    cacheService.setShared(key, {
+      ...goal,
+      status: {
+        ...goal.status,
+        phase: 'blocked',
+        canResume: true,
+        armed: false,
+        lastStop: { code: 'paused_by_human_input' }
+      }
+    })
+  )
+  expect(screen.getByText('Paused after new human input. Resume the same objective, edit it, or stop.')).toBeVisible()
+
+  act(() =>
+    cacheService.setShared(key, {
+      ...goal,
+      status: { ...goal.status, phase: 'blocked', canResume: true, armed: false, lastStop: { code: 'manual_stopped' } }
+    })
+  )
+  expect(screen.getByText('Stopped')).toBeVisible()
+  expect(screen.getByText('Stopped manually. History is preserved.')).toBeVisible()
+  expect(screen.getByRole('button', { name: /^Clear$/ })).toBeVisible()
+})
+
 it('shows only declared controls that apply to the current goal state', async () => {
   await i18n.changeLanguage('en-US')
   const sessionId = 'goal-command-availability'
