@@ -3687,6 +3687,7 @@ describe('buildAgentParams — caller-owned context', () => {
         credentialReceipt: { attribution: 'unknown' }
       })
       const provider = makeProvider({
+        presetProviderId: 'openai',
         defaultChatEndpoint: ENDPOINT_TYPE.OPENAI_RESPONSES,
         endpointConfigs: { [ENDPOINT_TYPE.OPENAI_RESPONSES]: { adapterFamily: 'openai' } }
       })
@@ -3810,6 +3811,7 @@ describe('buildAgentParams — Responses instructions delivery', () => {
   const sendPrompt = async ({
     modelId = 'gpt-6.2-sol',
     providerId = 'openai',
+    providerOverrides,
     request = {},
     messages = firstTurn,
     assistantPrompt = 'STABLE',
@@ -3817,6 +3819,7 @@ describe('buildAgentParams — Responses instructions delivery', () => {
   }: {
     modelId?: string
     providerId?: 'openai' | 'azure-responses' | 'open-responses' | 'openai-chat'
+    providerOverrides?: Partial<ReturnType<typeof makeProvider>>
     request?: Partial<AiChatRequest> & { system?: string }
     messages?: ModelMessage[]
     assistantPrompt?: string
@@ -3830,6 +3833,8 @@ describe('buildAgentParams — Responses instructions delivery', () => {
       'open-responses': 'open-responses',
       'openai-chat': 'openai'
     } as const
+    const presetProviderId =
+      providerId === 'azure-responses' ? 'azure-openai' : providerId === 'open-responses' ? undefined : 'openai'
     let rawBody = ''
     const fetch: typeof globalThis.fetch = async (_url, init) => {
       rawBody = String(init?.body)
@@ -3853,8 +3858,10 @@ describe('buildAgentParams — Responses instructions delivery', () => {
       request: { conversation: CONVERSATION, ...request },
       signal: undefined,
       provider: makeProvider({
+        presetProviderId,
         defaultChatEndpoint: endpointType,
-        endpointConfigs: { [endpointType]: { adapterFamily: adapterFamily[providerId] } }
+        endpointConfigs: { [endpointType]: { adapterFamily: adapterFamily[providerId] } },
+        ...providerOverrides
       }),
       model: makeModel({ apiModelId: modelId, customParameters }),
       assistant: makeAssistant({ prompt: assistantPrompt })
@@ -3916,6 +3923,7 @@ describe('buildAgentParams — Responses instructions delivery', () => {
   ])('preserves model prompts and tool-free text on %s → %s retry', async (primaryId, fallbackId) => {
     const provider = makeProvider({
       id: 'openai',
+      presetProviderId: 'openai',
       isEnabled: true,
       defaultChatEndpoint: ENDPOINT_TYPE.OPENAI_RESPONSES,
       endpointConfigs: { [ENDPOINT_TYPE.OPENAI_RESPONSES]: { adapterFamily: 'openai' } }
@@ -4177,6 +4185,60 @@ describe('buildAgentParams — Responses instructions delivery', () => {
       '{"model":"gpt-6.2-sol","store":false,"messages":[{"role":"developer","content":"STABLE"},{"role":"user","content":"Hi"}]}'
     )
     expect(providerOptions).toEqual({ openai: { store: false } })
+  })
+
+  it('uses system role on OpenAI Chat Completions when a custom provider leaves developerRole off or sets it false', async () => {
+    const defaultCustom = await sendPrompt({
+      providerId: 'openai-chat',
+      providerOverrides: { presetProviderId: undefined }
+    })
+    expect(JSON.parse(defaultCustom.rawBody).messages[0]).toEqual({ role: 'system', content: 'STABLE' })
+
+    const explicitFalse = await sendPrompt({
+      providerId: 'openai-chat',
+      providerOverrides: {
+        endpointConfigs: {
+          [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]: { adapterFamily: 'openai', dialect: { developerRole: false } }
+        }
+      }
+    })
+    expect(JSON.parse(explicitFalse.rawBody).messages[0]).toEqual({ role: 'system', content: 'STABLE' })
+
+    const enabledCustom = await sendPrompt({
+      providerId: 'openai-chat',
+      providerOverrides: {
+        presetProviderId: undefined,
+        endpointConfigs: {
+          [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS]: { adapterFamily: 'openai', dialect: { developerRole: true } }
+        }
+      }
+    })
+    expect(JSON.parse(enabledCustom.rawBody).messages[0]).toEqual({ role: 'developer', content: 'STABLE' })
+  })
+
+  it('avoids developer role on Responses when dialect.developerRole is disabled (chat and caller-owned)', async () => {
+    const chatCustom = await sendPrompt({
+      providerId: 'openai',
+      providerOverrides: { presetProviderId: undefined }
+    })
+    const chatBody = JSON.parse(chatCustom.rawBody)
+    expect(chatBody.instructions).toBe('STABLE')
+    expect(chatBody.input).toEqual([firstUserInput])
+
+    const callerCustom = await sendPrompt({
+      providerId: 'openai',
+      providerOverrides: { presetProviderId: undefined },
+      request: { contextOwner: 'caller' },
+      messages: callerTurns
+    })
+    const callerBody = JSON.parse(callerCustom.rawBody)
+    expect(callerBody.input.map((item: { role?: string }) => item.role)).toEqual([
+      'system',
+      'user',
+      'assistant',
+      'system',
+      'user'
+    ])
   })
 
   it.each([
