@@ -104,11 +104,11 @@ function completionFailure(
   inputs: Pick<CallInputs, 'now'>,
   code: CompletionFailureCode,
   message: string,
-  extra: Record<string, JsonValue> = {}
+  extra?: JsonValue
 ): Step<ToolResultFact> {
   const attempt = completionFailureCount(facts.history, goal.id) + 1
-  const details: JsonValue = {
-    ...extra,
+  const details: Record<string, JsonValue> = {
+    ...fieldsOf(extra),
     [COMPLETION_FAILURE]: { code, attempt }
   }
   if (attempt < MAX_COMPLETION_FAILURES || goal.phase !== 'active')
@@ -314,17 +314,19 @@ function blockGoal(facts: Facts, inputs: CallInputs, goal: GoalSnapshot, reason:
 export const unverifiedText = (reason: string): string =>
   `Completion could not be verified (${reason}); keep working or report a blocker.`
 
-export type VerifierFailureKind = 'context_exhausted' | 'verification_error' | 'verifier_unavailable'
+export type FatalVerifierFailureKind = 'context_exhausted' | 'verification_error'
+export type VerifierFailureKind = FatalVerifierFailureKind | 'verifier_unavailable'
 const CONTEXT_FAILURE =
   /context[_ -]?length[_ -]?exceeded|context[ _-](?:window|limit|length)|maximum context|prompt (?:is )?too long|input (?:is )?too long|too many (?:input )?tokens|token limit/i
 const IRRECOVERABLE_VERIFIER_FAILURE =
   /invalid api key|incorrect api key|authentication (?:failed|error)|unauthorized|forbidden|permission denied|\b(?:401|403)\b|model (?:not found|does not exist|not supported|unsupported)|unknown model|unsupported model|invalid model/i
 
 /** Classify a verifier failure: context overflow and hard auth/model errors block at once; others are bounded. */
-export function classifyVerifierFailure(reason: string): {
-  readonly code: VerifierFailureKind
-  readonly fatal: boolean
-} {
+export function classifyVerifierFailure(
+  reason: string
+):
+  | { readonly code: FatalVerifierFailureKind; readonly fatal: true }
+  | { readonly code: 'verifier_unavailable'; readonly fatal: false } {
   if (CONTEXT_FAILURE.test(reason)) return { code: 'context_exhausted', fatal: true }
   if (IRRECOVERABLE_VERIFIER_FAILURE.test(reason)) return { code: 'verification_error', fatal: true }
   return { code: 'verifier_unavailable', fatal: false }

@@ -22,7 +22,8 @@ export const keys = {
   goalFromCommand: (requestKey: string): Key => mint(`goal:cmd:${requestKey}`),
   goalRound: (goalId: string, round: number, revision: number, armSeq: number): Key =>
     mint(`goal-round:${goalId}:r${round}:v${revision}:a${armSeq}`),
-  goalAdmit: (roundKey: Key): Key => mint(`goal-admit:${roundKey}`),
+  /** `roundKey` is the derived key or the same value restored from a RoundDetails.id. */
+  goalAdmit: (roundKey: string): Key => mint(`goal-admit:${roundKey}`),
   subagentSpawn: (call: CallKey): Key => mint(`subagent-spawn:${call}`),
   subagentMessage: subagentMessageKey,
   subagentEnd: (child: ThreadId, run: number): Key => mint(`subagent-end:${child}:${run}`),

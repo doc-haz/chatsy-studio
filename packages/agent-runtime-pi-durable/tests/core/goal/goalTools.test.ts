@@ -22,6 +22,10 @@ import { apply, assistant, call, facts, goal, goalEntry, inputs, MODELS, result,
 const k = call('k1')
 const update = (history: readonly HistoryEntry[], args: JsonValue, extra = {}) =>
   decideUpdateGoal(facts(history), inputs({ args, ...extra }), k)
+const resultDetails = (outcome: ReturnType<typeof update>): JsonValue | undefined => {
+  if ('verify' in outcome.result) throw new Error('expected a tool result')
+  return outcome.result.details
+}
 const ref = { goal_id: 'g1', revision: 1 }
 
 describe('goal tools', () => {
@@ -82,11 +86,7 @@ describe('goal tools', () => {
           [COMPLETION_FAILURE]: { code: 'stale_goal_revision', attempt }
         }
       })
-      history = [
-        ...history,
-        result('edit'),
-        result('update_goal', { isError: true, details: (outcome.result as { details?: JsonValue }).details })
-      ]
+      history = [...history, result('edit'), result('update_goal', { isError: true, details: resultDetails(outcome) })]
     }
     const last = update(history, stale, { args: stale })
     expect(last.result).toMatchObject({
@@ -228,7 +228,7 @@ describe('goal tools', () => {
         history = [
           ...history,
           result('edit'),
-          result('update_goal', { isError: true, details: outcome.result.details })
+          result('update_goal', { isError: true, details: resultDetails(outcome) })
         ]
       } else {
         expect(currentGoal(apply(history, outcome))).toMatchObject({
@@ -267,8 +267,7 @@ describe('goal tools', () => {
           phase: 'blocked',
           lastStop: { code: 'model_blocked' }
         })
-      else
-        history = [...history, result('update_goal', { details: (outcome.result as { details: JsonValue }).details })]
+      else history = [...history, result('update_goal', { details: resultDetails(outcome) })]
     }
   })
 })
