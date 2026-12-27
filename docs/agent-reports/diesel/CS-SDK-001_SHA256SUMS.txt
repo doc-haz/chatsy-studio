@@ -1,0 +1,11 @@
+d2ac9ea6e0aad5baf9d1e3c03861a0dbe69e24465082632d8bc859b96ba20f66  docs/agent-reports/diesel/CS-SDK-001_ARCHITECTURAL_FEASIBILITY.md
+293967f527a1162db5115522c4970ddb80f84370e1ee4aaadc9014b7422683b6  docs/agent-reports/diesel/CS-SDK-001_PATCH_INVENTORY.md
+871728c47cd79a4d7912771fcd8001053a443792b9e9ddddc442739df2100f42  docs/agent-reports/diesel/CS-SDK-001_UPSTREAM_DELTA.md
+b56bc24f7a880896f53f2ab32018b338d65ff004c108f5936fb573f94cedf0e0  docs/agent-reports/diesel/CS-SDK-001_RECOMMENDATION.md
+abe6ff2321568f0a25baeb76ca3eb1f56c3b277d6b1830e2509d6c904a45325a  docs/agent-reports/diesel/CS-SDK-001_POC/README.md
+fdbe145078685ea91cd9c526aeec65bfa07ffd6b43074ffa6b65cb2021a032a7  docs/agent-reports/diesel/CS-SDK-001_POC/poc.mjs
+a1c38508ed861ae8890ebfd7c523329f1831d8adebfc01cc1123e8c39e880d90  docs/agent-reports/diesel/CS-SDK-001_POC/poc.test.mjs
+9795c0ce47e6e49a3ee2f38cc586f58ddf63fef465b356b456b8b37afbf69730  docs/agent-reports/diesel/CS-SDK-001_POC/run-evidence.mjs
+fa214a58f2ebd622658e6b97314ca1f238482afcbf6213b19c26019fc2ff60bb  docs/agent-reports/diesel/CS-SDK-001_POC/result.json
+2463354b2fb3d53c4708675736c99e815363b136616fa26e737307e10b5cf55b  docs/agent-reports/diesel/CS-SDK-001_POC/run-evidence.log
+9f9ae9d2a129fb7d4e47a4a8adddaaafb7f4888c7682e7fc189fcd33b7900630  docs/agent-reports/diesel/CS-SDK-001_POC/test-output.tap

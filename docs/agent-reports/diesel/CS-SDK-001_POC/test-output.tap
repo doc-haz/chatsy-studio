@@ -1,0 +1,15 @@
+✔ one unchanged consumer gets identical normalized output from both SDK adapters (4.5017ms)
+✔ adapters prepare canonical messages, tools and reasoning for two distinct wire formats (0.826ms)
+✔ adapter A / raw SDK A propagates cancellation to the raw SDK and emits a terminal cancelled finish (0.3086ms)
+✔ adapter B / raw SDK B propagates cancellation to the raw SDK and emits a terminal cancelled finish (0.9334ms)
+✔ both adapters normalize rate_limit failures without throwing raw SDK errors to the consumer (0.6888ms)
+✔ both adapters normalize auth failures without throwing raw SDK errors to the consumer (0.2521ms)
+✔ an external stdout shim forwards the native-idle fact without editing the published SDK (2.1057ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 642.8844
