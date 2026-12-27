@@ -4003,6 +4003,7 @@
   "models.type.free": "무료",
   "models.type.function_calling": "도구",
   "models.type.image": "이미지",
+  "models.type.image_generation": "이미지 생성",
   "models.type.reasoning": "추론",
   "models.type.rerank": "리랭커",
   "models.type.speech": "음성",

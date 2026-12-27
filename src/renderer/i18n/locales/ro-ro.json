@@ -4008,6 +4008,7 @@
   "models.type.free": "Gratuit",
   "models.type.function_calling": "Instrument",
   "models.type.image": "Imagine",
+  "models.type.image_generation": "Generare de imagini",
   "models.type.reasoning": "Raționament",
   "models.type.rerank": "Model de reranking",
   "models.type.speech": "Discurs",

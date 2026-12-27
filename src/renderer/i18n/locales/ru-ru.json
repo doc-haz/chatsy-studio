@@ -4065,6 +4065,7 @@
   "models.type.free": "Бесплатные",
   "models.type.function_calling": "Инструкция",
   "models.type.image": "Изображение",
+  "models.type.image_generation": "Генерация изображений",
   "models.type.reasoning": "Рассуждение",
   "models.type.rerank": "Реранкер",
   "models.type.speech": "Речь",

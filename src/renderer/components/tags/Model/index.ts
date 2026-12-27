@@ -1,6 +1,7 @@
 export { AudioTag } from './AudioTag'
 export { EmbeddingTag } from './EmbeddingTag'
 export { FreeTag } from './FreeTag'
+export { ImageGenerationTag } from './ImageGenerationTag'
 export { ModelTag, type ModelTagProps } from './ModelTag'
 export {
   getModelDisplayTags,

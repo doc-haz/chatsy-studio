@@ -14,8 +14,10 @@ import { isBuiltinWebSearchAvailable } from '@shared/utils/provider'
 export type ModelDisplayTagSource = Pick<Model, 'id' | 'name' | 'providerId' | 'capabilities' | 'inputModalities'>
 
 export const MODEL_DISPLAY_CAPABILITY_TAGS = [
-  // Input modalities
+  // Image input/output
   MODEL_CAPABILITY.IMAGE_RECOGNITION,
+  MODEL_CAPABILITY.IMAGE_GENERATION,
+  // Input modalities
   MODEL_CAPABILITY.AUDIO_RECOGNITION,
   MODEL_CAPABILITY.VIDEO_RECOGNITION,
   // Capabilities

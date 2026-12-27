@@ -4003,6 +4003,7 @@
   "models.type.free": "Gratuit",
   "models.type.function_calling": "Appel de fonction",
   "models.type.image": "Image",
+  "models.type.image_generation": "Génération d'image",
   "models.type.reasoning": "Raisonnement",
   "models.type.rerank": "Reranking",
   "models.type.speech": "Discours",

@@ -4003,6 +4003,7 @@
   "models.type.free": "Libre",
   "models.type.function_calling": "Gọi công cụ",
   "models.type.image": "Hình ảnh",
+  "models.type.image_generation": "Tạo hình ảnh",
   "models.type.reasoning": "Lập luận",
   "models.type.rerank": "Công cụ sắp xếp lại",
   "models.type.speech": "Bài phát biểu",

@@ -4003,6 +4003,7 @@
   "models.type.free": "ฟรี",
   "models.type.function_calling": "เครื่องมือ",
   "models.type.image": "รูปภาพ",
+  "models.type.image_generation": "การสร้างภาพ",
   "models.type.reasoning": "การใช้เหตุผล",
   "models.type.rerank": "Reranker",
   "models.type.speech": "คำพูด",

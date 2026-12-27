@@ -4003,6 +4003,7 @@
   "models.type.free": "無料",
   "models.type.function_calling": "ツール",
   "models.type.image": "画像",
+  "models.type.image_generation": "画像生成",
   "models.type.reasoning": "推論",
   "models.type.rerank": "リランク",
   "models.type.speech": "スピーチ",

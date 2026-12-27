@@ -4008,6 +4008,7 @@
   "models.type.free": "Zdarma",
   "models.type.function_calling": "Nástroje",
   "models.type.image": "Obrázek",
+  "models.type.image_generation": "Generování obrázků",
   "models.type.reasoning": "Uvažování",
   "models.type.rerank": "Přeřazení",
   "models.type.speech": "Řeč",

@@ -4065,6 +4065,7 @@
   "models.type.free": "Bezpłatny",
   "models.type.function_calling": "Narzędzie",
   "models.type.image": "Obraz",
+  "models.type.image_generation": "Generowanie obrazów",
   "models.type.reasoning": "Rozumowanie",
   "models.type.rerank": "Reranker",
   "models.type.speech": "Mowa",

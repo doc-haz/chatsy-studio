@@ -4003,6 +4003,7 @@
   "models.type.free": "免費",
   "models.type.function_calling": "工具",
   "models.type.image": "圖片",
+  "models.type.image_generation": "圖像生成",
   "models.type.reasoning": "推理",
   "models.type.rerank": "重新排序",
   "models.type.speech": "語音",

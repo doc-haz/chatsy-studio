@@ -4003,6 +4003,7 @@
   "models.type.free": "Grátis",
   "models.type.function_calling": "chamada de função",
   "models.type.image": "Imagem",
+  "models.type.image_generation": "Geração de imagem",
   "models.type.reasoning": "raciocínio",
   "models.type.rerank": "Reclassificar",
   "models.type.speech": "Discurso",
