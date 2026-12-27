@@ -1418,6 +1418,121 @@ describe('buildAgentParams provider resolution', () => {
   })
 })
 
+describe('buildAgentParams custom thinking endpoint wiring', () => {
+  it('preserves raw passthrough when neither the model nor provider declares an endpoint', async () => {
+    const bodies: string[] = []
+    resolveProviderAiSdkConfigMock.mockResolvedValue({
+      config: {
+        providerId: 'openai-compatible',
+        providerSettings: {
+          fetch: async (_input: RequestInfo | URL, init?: RequestInit) => {
+            bodies.push(String(init?.body))
+            return new Response(null, { status: 204 })
+          }
+        }
+      },
+      credentialReceipt: { attribution: 'unknown' }
+    })
+    const result = await buildAgentParams({
+      request: { conversation: CONVERSATION },
+      signal: undefined,
+      provider: makeProvider({ id: 'no-declared-endpoint', defaultChatEndpoint: undefined, endpointConfigs: {} }),
+      model: makeModel({
+        providerId: 'no-declared-endpoint',
+        endpointTypes: [],
+        customParameters: [{ name: 'thinking', type: 'json', value: '{"type":"adaptive","budget_tokens":2048}' }]
+      }),
+      assistant: makeAssistant()
+    })
+    await (result.sdkConfig.providerSettings.fetch as typeof globalThis.fetch)('https://provider.test', {
+      method: 'POST',
+      body: '{"messages":[]}'
+    })
+    expect(bodies).toEqual(['{"thinking":{"type":"adaptive","budget_tokens":2048},"messages":[]}'])
+  })
+
+  it.each([
+    ENDPOINT_TYPE.ANTHROPIC_MESSAGES,
+    ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS,
+    ENDPOINT_TYPE.GOOGLE_GENERATE_CONTENT
+  ])('uses the resolved %s endpoint for raw custom-body validation', async (endpointType) => {
+    const bodies: string[] = []
+    const innerFetch: typeof globalThis.fetch = async (_input, init) => {
+      bodies.push(String(init?.body))
+      return Response.json({
+        id: 'msg_test',
+        type: 'message',
+        role: 'assistant',
+        model: 'claude-opus-4-6',
+        content: [{ type: 'text', text: 'ok' }],
+        stop_reason: 'end_turn',
+        stop_sequence: null,
+        usage: { input_tokens: 1, output_tokens: 1 }
+      })
+    }
+    const anthropic = endpointType === ENDPOINT_TYPE.ANTHROPIC_MESSAGES
+    const adapterFamily = anthropic
+      ? 'anthropic'
+      : endpointType === ENDPOINT_TYPE.GOOGLE_GENERATE_CONTENT
+        ? 'google'
+        : 'openai'
+    resolveProviderAiSdkConfigMock.mockResolvedValue({
+      config: {
+        providerId: anthropic ? 'anthropic' : adapterFamily === 'google' ? 'google' : 'openai-chat',
+        providerSettings: { fetch: innerFetch }
+      },
+      credentialReceipt: { attribution: 'unknown' }
+    })
+    const setup = {
+      signal: undefined,
+      provider: makeProvider({
+        id: 'dmxapi',
+        defaultChatEndpoint: endpointType,
+        endpointConfigs: { [endpointType]: { adapterFamily } }
+      }),
+      model: makeModel({
+        providerId: 'dmxapi',
+        apiModelId: 'claude-opus-4-6',
+        endpointTypes: [endpointType],
+        customParameters: [
+          { name: 'thinking', type: 'json' as const, value: '{"type":"adaptive","budget_tokens":2048}' }
+        ]
+      }),
+      assistant: makeAssistant()
+    }
+    const ordinary = await buildAgentParams({ ...setup, request: { conversation: CONVERSATION } })
+    const wrapped = ordinary.sdkConfig.providerSettings.fetch as typeof globalThis.fetch
+    if (!anthropic) {
+      await wrapped('https://provider.test', { method: 'POST', body: '{"messages":[]}' })
+      expect(bodies).toEqual(['{"thinking":{"type":"adaptive","budget_tokens":2048},"messages":[]}'])
+      return
+    }
+    const sdk = createAnthropic({ apiKey: 'dummy-key', baseURL: 'https://provider.test', fetch: wrapped })(
+      'claude-opus-4-6'
+    )
+    const prompt: LanguageModelV3CallOptions['prompt'] = [{ role: 'user', content: [{ type: 'text', text: 'probe' }] }]
+    await sdk.doGenerate({ prompt, providerOptions: ordinary.options.providerOptions })
+    expect(JSON.parse(bodies[0]).thinking).toEqual({ type: 'adaptive' })
+    const fallback = await buildAgentParams({
+      ...setup,
+      request: {
+        conversation: CONVERSATION,
+        // A synthetic caller override exposes the demonstrated raw-body fallback.
+        callOverrides: { providerOptions: { anthropic: { thinking: undefined } } }
+      }
+    })
+    const fallbackSdk = createAnthropic({
+      apiKey: 'dummy-key',
+      baseURL: 'https://provider.test',
+      fetch: fallback.sdkConfig.providerSettings.fetch
+    })('claude-opus-4-6')
+    await expect(
+      fallbackSdk.doGenerate({ prompt, providerOptions: fallback.options.providerOptions })
+    ).rejects.toMatchObject({ name: 'InvalidAdaptiveThinkingBudgetError' })
+    expect(bodies).toHaveLength(1)
+  })
+})
+
 describe('buildAgentParams standard model parameters', () => {
   async function deepSeekRequestBody(
     apiModelId: string,
@@ -2450,6 +2565,138 @@ describe('buildAgentParams standard model parameters', () => {
 
     expect(result.options.providerOptions).toMatchObject({ anthropic: { thinking: { type: 'adaptive' } } })
     expect(result.options.maxOutputTokens).toBe(10_000)
+  })
+
+  // Catches @ai-sdk/anthropic adding its 1024-token default budget on top of maxOutputTokens when thinking.type === 'enabled' omits budgetTokens (#29714).
+  it('subtracts @ai-sdk/anthropic default 1024-token budget when enabled thinking omits budgetTokens', async () => {
+    resolveProviderAiSdkConfigMock.mockResolvedValue({
+      config: { providerId: 'anthropic', providerSettings: {} },
+      credentialReceipt: { attribution: 'unknown' }
+    })
+    const longcatProvider = makeProvider({
+      id: 'longcat',
+      defaultChatEndpoint: ENDPOINT_TYPE.ANTHROPIC_MESSAGES,
+      endpointConfigs: {
+        [ENDPOINT_TYPE.ANTHROPIC_MESSAGES]: {
+          adapterFamily: 'anthropic',
+          baseUrl: 'https://api.longcat.chat/anthropic'
+        }
+      }
+    })
+    const longcatModel = makeModel({
+      id: 'longcat::LongCat-2.5',
+      providerId: 'longcat',
+      apiModelId: 'LongCat-2.5',
+      endpointTypes: [ENDPOINT_TYPE.ANTHROPIC_MESSAGES],
+      contextWindow: 1_048_576,
+      maxOutputTokens: 262_144,
+      capabilities: [MODEL_CAPABILITY.REASONING],
+      reasoning: {
+        controls: [{ kind: 'toggle' }],
+        selectableEfforts: ['none', 'auto']
+      }
+    })
+
+    // 1. Work / API Gateway callOverrides path
+    const gatewayResult = await buildAgentParams({
+      request: {
+        conversation: CONVERSATION,
+        callOverrides: {
+          maxOutputTokens: 262_144,
+          providerOptions: { anthropic: { thinking: { type: 'enabled' } } }
+        }
+      },
+      signal: undefined,
+      provider: longcatProvider,
+      model: longcatModel
+    })
+
+    expect(gatewayResult.options.maxOutputTokens).toBe(261_120)
+
+    // Verify end-to-end against real @ai-sdk/anthropic serialization: wire max_tokens must stay <= 262144.
+    let wireBody: Record<string, unknown> | undefined
+    const sdkModel = createAnthropic({
+      apiKey: 'test',
+      baseURL: 'https://api.longcat.chat/anthropic/v1',
+      fetch: async (_url, init) => {
+        wireBody = JSON.parse(String(init?.body)) as Record<string, unknown>
+        return new Response(
+          JSON.stringify({
+            id: 'msg_test',
+            type: 'message',
+            role: 'assistant',
+            model: 'LongCat-2.5',
+            content: [{ type: 'text', text: 'ok' }],
+            stop_reason: 'end_turn',
+            stop_sequence: null,
+            usage: { input_tokens: 1, output_tokens: 1 }
+          }),
+          { headers: { 'content-type': 'application/json' } }
+        )
+      }
+    })('LongCat-2.5')
+    await sdkModel.doGenerate({
+      prompt: [{ role: 'user', content: [{ type: 'text', text: 'hello' }] }],
+      maxOutputTokens: gatewayResult.options.maxOutputTokens,
+      providerOptions: gatewayResult.options.providerOptions
+    })
+    expect(wireBody).toMatchObject({
+      max_tokens: 262_144,
+      thinking: { type: 'enabled', budget_tokens: 1024 }
+    })
+
+    // 2. Direct chat path using LongCat's toggle reasoning profile (auto vs none)
+    const autoResult = await buildAgentParams({
+      request: { conversation: CONVERSATION },
+      signal: undefined,
+      provider: longcatProvider,
+      model: longcatModel,
+      assistant: makeAssistant({ settings: { enableMaxTokens: false, reasoning_effort: 'auto' } })
+    })
+    expect(autoResult.options.providerOptions).toMatchObject({ anthropic: { thinking: { type: 'enabled' } } })
+    expect(autoResult.options.maxOutputTokens).toBe(261_120)
+
+    const offResult = await buildAgentParams({
+      request: { conversation: CONVERSATION },
+      signal: undefined,
+      provider: longcatProvider,
+      model: longcatModel,
+      assistant: makeAssistant({ settings: { enableMaxTokens: false, reasoning_effort: 'none' } })
+    })
+    expect(offResult.options.providerOptions).toMatchObject({ anthropic: { thinking: { type: 'disabled' } } })
+    expect(offResult.options.maxOutputTokens).toBe(262_144)
+  })
+
+  it('keeps explicit zero budgetTokens and non-Anthropic enabled thinking unadjusted', async () => {
+    const { provider: anthropicProvider, model: anthropicModel } = makeSetup(ENDPOINT_TYPE.ANTHROPIC_MESSAGES, 262_144)
+    const zeroBudget = await buildAgentParams({
+      request: {
+        conversation: CONVERSATION,
+        callOverrides: {
+          maxOutputTokens: 262_144,
+          providerOptions: { anthropic: { thinking: { type: 'enabled', budgetTokens: 0 } } }
+        }
+      },
+      signal: undefined,
+      provider: anthropicProvider,
+      model: anthropicModel
+    })
+    expect(zeroBudget.options.maxOutputTokens).toBe(262_144)
+
+    const { provider: chatProvider, model: chatModel } = makeSetup(ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS, 262_144)
+    const chatEnabled = await buildAgentParams({
+      request: {
+        conversation: CONVERSATION,
+        callOverrides: {
+          maxOutputTokens: 262_144,
+          providerOptions: { openai: { thinking: { type: 'enabled' } } }
+        }
+      },
+      signal: undefined,
+      provider: chatProvider,
+      model: chatModel
+    })
+    expect(chatEnabled.options.maxOutputTokens).toBe(262_144)
   })
 })
 

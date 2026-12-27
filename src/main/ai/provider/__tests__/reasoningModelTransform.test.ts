@@ -88,6 +88,23 @@ describe('isOpenAIReasoningModelId', () => {
     expect(isOpenAIReasoningModelId('o4')).toBe(false)
   })
 
+  it('matches relay-namespaced reasoning model ids and preserves tag suffixes', () => {
+    expect(isOpenAIReasoningModelId('external/gpt-5.6-luna')).toBe(true)
+    expect(isOpenAIReasoningModelId('openai/gpt-6-astra')).toBe(true)
+    expect(isOpenAIReasoningModelId('openai:gpt-6.1-sol')).toBe(true)
+    expect(isOpenAIReasoningModelId('external:gpt-5.6-luna')).toBe(true)
+    expect(isOpenAIReasoningModelId('azure/o3-mini')).toBe(true)
+    expect(isOpenAIReasoningModelId('OpenAI/GPT-5')).toBe(true)
+    expect(isOpenAIReasoningModelId('openai/gpt-5:online')).toBe(true)
+    expect(isOpenAIReasoningModelId('gpt-5:free')).toBe(true)
+    expect(isOpenAIReasoningModelId('openai/gpt-5-chat')).toBe(false)
+    expect(isOpenAIReasoningModelId('external/gpt-5-chat')).toBe(false)
+    expect(isOpenAIReasoningModelId('gpt-5-chat:free')).toBe(false)
+    expect(isOpenAIReasoningModelId('openai/gpt-4o')).toBe(false)
+    expect(isOpenAIReasoningModelId('anthropic/claude-sonnet-4-6')).toBe(false)
+    expect(isOpenAIReasoningModelId('gpt-5/')).toBe(false)
+  })
+
   it('is case-insensitive', () => {
     expect(isOpenAIReasoningModelId('O1')).toBe(true)
     expect(isOpenAIReasoningModelId('GPT-5')).toBe(true)
@@ -178,7 +195,7 @@ function fakeResponsesSuccessResponse() {
 }
 
 describe('wire-body regression through real construction paths', () => {
-  it.each(['o3', 'openai/gpt-6.1-sol'])(
+  it.each(['o3', 'openai/gpt-6.1-sol', 'openai:gpt-6.1-sol', 'external/gpt-5.6-luna'])(
     'rewrites max_tokens on the compatible Chat request for %s',
     async (modelId) => {
       const provider = makeProvider({
@@ -343,7 +360,8 @@ describe('wire-body regression through real construction paths', () => {
     expect(body.max_tokens).toBeUndefined()
   })
 
-  it('CherryAI path (own providerSettings builder) rewrites max_tokens on the wire', async () => {
+  // CHATSY intentionally disables CherryAI; keep that guard instead of upstream's enabled-provider path.
+  it('keeps the CherryAI provider disabled in CHATSY', async () => {
     const provider = makeProvider({
       id: CHERRYAI_PROVIDER_ID,
       defaultChatEndpoint: ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS,
@@ -353,26 +371,6 @@ describe('wire-body regression through real construction paths', () => {
     })
     const model = makeModel({ apiModelId: 'gpt-5', endpointTypes: [ENDPOINT_TYPE.OPENAI_CHAT_COMPLETIONS] })
 
-    const config = await providerToAiSdkConfig(provider, model)
-    expect(config.providerId).toBe('openai-compatible')
-
-    const fetchSpy = vi.fn().mockResolvedValue(fakeSuccessResponse())
-    const executor = await createExecutor(
-      config.providerId as Parameters<typeof createExecutor>[0],
-      {
-        ...config.providerSettings,
-        fetch: fetchSpy
-      } as Parameters<typeof createExecutor>[1]
-    )
-    const languageModel = await executor.languageModel('gpt-5')
-
-    await languageModel.doGenerate({
-      prompt: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }],
-      maxOutputTokens: 512
-    })
-
-    const body = JSON.parse(fetchSpy.mock.calls[0][1].body)
-    expect(body.max_completion_tokens).toBe(512)
-    expect(body.max_tokens).toBeUndefined()
+    await expect(providerToAiSdkConfig(provider, model)).rejects.toThrow('CherryAI is disabled in CHATSY STUDIO.')
   })
 })

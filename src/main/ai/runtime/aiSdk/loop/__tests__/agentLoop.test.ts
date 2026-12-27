@@ -7,8 +7,11 @@ import type * as AiCore from '@cherrystudio/ai-core'
 import { PersistenceListener } from '@main/ai/streamManager/listeners/PersistenceListener'
 import { pipeStreamLoop } from '@main/ai/streamManager/pipeStreamLoop'
 import { serializeError } from '@main/ai/utils/serializeError'
+import { t } from '@main/i18n'
+import { ENDPOINT_TYPE } from '@shared/data/types/model'
 import { getSentryLogContext } from '@shared/utils/sentry'
 
+import { createCustomParamsFetch } from '../../params/customParamsFetch'
 import { markTrustedLocalToolTerminalFailure } from '../localToolTerminalOutcome'
 import { createToolCallLimitStopCondition, trackSteerYieldStopCondition } from '../toolLoopTermination'
 import type { AgentLoopParams } from '../types'
@@ -60,6 +63,62 @@ function mockStream(
 describe('Agent', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+  })
+
+  it('fails streaming with the original adaptive-budget diagnostic and no completion when fallback is disabled', async () => {
+    const actual = await vi.importActual<typeof AiCore>('@cherrystudio/ai-core')
+    mockCreateAgent.mockImplementationOnce(actual.createAgent)
+    const innerFetch = vi.fn<typeof globalThis.fetch>(async () => Response.json({}))
+    const wrapped = createCustomParamsFetch(
+      innerFetch,
+      { thinking: { type: 'adaptive', budget_tokens: 2048 } },
+      false,
+      ENDPOINT_TYPE.ANTHROPIC_MESSAGES
+    )
+    let original: unknown
+    const fetch: typeof globalThis.fetch = async (input, init) => {
+      try {
+        return await wrapped(input, init)
+      } catch (error) {
+        original = error
+        throw error
+      }
+    }
+    const onFinish = vi.fn()
+    const errors: Error[] = []
+    const agent = await makeAgent({
+      providerId: 'anthropic',
+      modelId: 'claude-opus-4-6',
+      providerSettings: { apiKey: 'dummy-key', fetch },
+      options: { maxRetries: 0 },
+      hookParts: [
+        {
+          onFinish,
+          onError: ({ error }) => {
+            errors.push(error)
+            return 'abort'
+          }
+        }
+      ]
+    })
+    const chunks: UIMessageChunk[] = []
+    const consume = async () => {
+      for await (const chunk of agent.stream(
+        [{ id: 'u1', role: 'user', parts: [{ type: 'text', text: 'probe' }] }],
+        new AbortController().signal
+      ))
+        chunks.push(chunk)
+    }
+    const failure = await consume().catch((error: unknown) => error)
+    expect(failure).toBe(original)
+    expect(failure).toMatchObject({
+      name: 'InvalidAdaptiveThinkingBudgetError',
+      message: t('error.adaptive_thinking_budget')
+    })
+    expect(errors).toEqual([original])
+    expect(chunks.some((chunk) => chunk.type === 'finish')).toBe(false)
+    expect(onFinish).not.toHaveBeenCalled()
+    expect(innerFetch).not.toHaveBeenCalled()
   })
 
   it('forwards provider-native URL sources to the UI stream', async () => {
