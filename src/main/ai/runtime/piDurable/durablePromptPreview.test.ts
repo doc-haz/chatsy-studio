@@ -524,6 +524,7 @@ describe('previewAgentSystemPrompt', () => {
     expect(block(preview, 'cwd')?.text).toBe(workspace.path.replaceAll('\\', '/'))
     expect(block(preview, 'workspace_system')).toBeUndefined()
     expect(block(preview, 'project_context')).toBeUndefined()
+    expect(block(preview, 'global_instructions')).toBeUndefined()
     const skills = block(preview, 'skills')?.text
     expect(skills).toContain('cherry-studio-feedback')
     expect(skills).not.toMatch(/workspace-skill|global-skill|skills-manager/)

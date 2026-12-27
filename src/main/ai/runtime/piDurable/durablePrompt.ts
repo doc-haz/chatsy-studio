@@ -72,8 +72,9 @@ export async function buildDurablePrompt(pi: PiSdk, options: DurablePromptOption
     pluginContext: null
   })
   const agentDir = application.getPath('feature.agents.pi.root')
+  const resolvedAgentDir = path.resolve(agentDir)
   const sealed = resolveAgentCapabilities(agent).environment === 'sealed'
-  const isSystemWorkspace = options.workspaceType === AGENT_WORKSPACE_TYPE.SYSTEM
+  const workspacePluginContext = options.workspaceType === AGENT_WORKSPACE_TYPE.SYSTEM
   const role = agent.configuration?.builtin_role
   const pluginDir = role && getBuiltinAgentPluginDirectory(role)
   const bundledSkills =
@@ -92,10 +93,38 @@ export async function buildDurablePrompt(pi: PiSdk, options: DurablePromptOption
       }
     },
     {
+      key: 'global_instructions',
+      render() {
+        if (sealed) return undefined
+        // Pi's shared root is a global scope, never repository-specific project context.
+        const file = pi
+          .loadProjectContextFiles({ cwd: agentDir, agentDir })
+          .find((candidate) => path.resolve(path.dirname(candidate.path)) === resolvedAgentDir)
+        if (!file) return undefined
+        const text = `<global_instructions path="${file.path}">\n${file.content}\n</global_instructions>`
+        return {
+          text: ['Global instructions shared across workspaces (not repository-specific):', text].join('\n\n'),
+          source: {
+            kind: 'memory-files',
+            resources: [
+              {
+                id: file.path,
+                name: path.basename(file.path),
+                source: file.path,
+                characters: text.length
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
       key: 'project_context',
       render() {
         if (sealed) return undefined
-        const files = pi.loadProjectContextFiles({ cwd, agentDir })
+        // Passing the workspace as its own agent directory restricts discovery to the workspace and its ancestors.
+        // Agent-level memory, skills and MCP stay agent-scoped by design.
+        const files = pi.loadProjectContextFiles({ cwd, agentDir: cwd })
         if (!files.length) return undefined
         const entries = files.map((file) => ({
           ...file,
@@ -132,7 +161,8 @@ export async function buildDurablePrompt(pi: PiSdk, options: DurablePromptOption
       key: 'plugin_context',
       tag: false,
       // Skip system sandboxes like sealed Agents; keep '' on open user workspaces so absent↔present diffs patch only this slot.
-      render: async () => (sealed || isSystemWorkspace ? undefined : ((await collectAgentPluginContext(cwd)) ?? ''))
+      render: async () =>
+        sealed || workspacePluginContext ? undefined : ((await collectAgentPluginContext(cwd)) ?? '')
     },
     { key: 'current_date', render: () => describeCurrentDate() }
   ] satisfies PromptSection[]
