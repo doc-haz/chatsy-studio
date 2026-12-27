@@ -1,0 +1,193 @@
+{
+  "scope": "isolated simulated-provider spike; no production SDK or CHATSY provider integration",
+  "node": "v26.15.1",
+  "contract": {
+    "requestKinds": [
+      "messages:text/image/reasoning/tool-call/tool-result",
+      "tools",
+      "reasoning"
+    ],
+    "eventTypes": [
+      "start",
+      "text-delta",
+      "reasoning-delta",
+      "tool-call",
+      "usage",
+      "finish",
+      "error"
+    ],
+    "terminalFinishReasons": [
+      "stop",
+      "length",
+      "tool-calls",
+      "cancelled",
+      "error",
+      "unknown"
+    ]
+  },
+  "normal": {
+    "sdkA": {
+      "status": "completed",
+      "text": "The answer is 42.",
+      "reasoning": [
+        "Need lookup.",
+        "The tool returned 42."
+      ],
+      "usage": {
+        "inputTokens": 300,
+        "outputTokens": 34,
+        "reasoningTokens": 14
+      },
+      "executed": [
+        {
+          "callId": "call_1",
+          "name": "lookup",
+          "result": {
+            "query": "chatsy",
+            "value": 42
+          },
+          "isError": false
+        }
+      ],
+      "normalizedDigest": "d66ebc44ac1290fd8e113f55d6d64c7e7e65eef3cb1dcc003129140d116a2cd3"
+    },
+    "sdkB": {
+      "status": "completed",
+      "text": "The answer is 42.",
+      "reasoning": [
+        "Need lookup.",
+        "The tool returned 42."
+      ],
+      "usage": {
+        "inputTokens": 300,
+        "outputTokens": 34,
+        "reasoningTokens": 14
+      },
+      "executed": [
+        {
+          "callId": "call_1",
+          "name": "lookup",
+          "result": {
+            "query": "chatsy",
+            "value": 42
+          },
+          "isError": false
+        }
+      ],
+      "normalizedDigest": "d66ebc44ac1290fd8e113f55d6d64c7e7e65eef3cb1dcc003129140d116a2cd3"
+    },
+    "identicalNormalizedOutput": true
+  },
+  "cancellation": {
+    "sdkA": {
+      "finish": "cancelled",
+      "text": "partial",
+      "reasoning": "About to answer.",
+      "rawSignalAborted": true,
+      "normalizedDigest": "cdbedc43bb41fbae0f5016e15b718cd85d2df2856abd1356a1609fd12d0304d0"
+    },
+    "sdkB": {
+      "finish": "cancelled",
+      "text": "partial",
+      "reasoning": "About to answer.",
+      "rawSignalAborted": true,
+      "normalizedDigest": "cdbedc43bb41fbae0f5016e15b718cd85d2df2856abd1356a1609fd12d0304d0"
+    }
+  },
+  "errors": {
+    "rate_limit": {
+      "sdkA": {
+        "status": "error",
+        "error": {
+          "code": "rate_limit",
+          "retryable": true,
+          "status": 429,
+          "message": "Rate limit exceeded (simulated)",
+          "requestId": "a-rate-limit"
+        }
+      },
+      "sdkB": {
+        "status": "error",
+        "error": {
+          "code": "rate_limit",
+          "retryable": true,
+          "status": 429,
+          "message": "Rate limit exceeded (simulated)",
+          "requestId": "b-rate-limit"
+        }
+      }
+    },
+    "auth": {
+      "sdkA": {
+        "status": "error",
+        "error": {
+          "code": "auth",
+          "retryable": false,
+          "status": 401,
+          "message": "Authentication failed (simulated)",
+          "requestId": "a-auth"
+        }
+      },
+      "sdkB": {
+        "status": "error",
+        "error": {
+          "code": "auth",
+          "retryable": false,
+          "status": 401,
+          "message": "Authentication failed (simulated)",
+          "requestId": "b-auth"
+        }
+      }
+    }
+  },
+  "hostOnlyTransportBoundary": {
+    "publishedSdkWithoutPatch": {
+      "messages": [
+        {
+          "type": "system",
+          "subtype": "session_state_changed",
+          "state": "busy"
+        },
+        {
+          "type": "assistant",
+          "message": {
+            "content": [
+              {
+                "type": "text",
+                "text": "finished"
+              }
+            ]
+          }
+        }
+      ],
+      "idleObserved": false
+    },
+    "publishedSdkWithExternalStdoutShim": {
+      "messages": [
+        {
+          "type": "system",
+          "subtype": "session_state_changed",
+          "state": "busy"
+        },
+        {
+          "type": "system",
+          "subtype": "session_state_changed",
+          "state": "idle"
+        },
+        {
+          "type": "assistant",
+          "message": {
+            "content": [
+              {
+                "type": "text",
+                "text": "finished"
+              }
+            ]
+          }
+        }
+      ],
+      "idleObserved": true
+    },
+    "sdkFileModified": false
+  }
+}
