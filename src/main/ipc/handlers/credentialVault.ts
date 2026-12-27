@@ -2,12 +2,18 @@ import { credentialVault } from '@main/services/credentials/credentialVault'
 import {
   changeCredentialVaultPassword,
   exportEncryptedCredentialBackup,
+  generateCredentialVaultRecoveryKey,
   importEncryptedCredentialBackup,
   initializeCredentialVault,
   listEncryptedCredentialBackups,
   lockCredentialVault,
+  recoverCredentialVaultWithRecoveryKey,
+  setCredentialVaultAutoLockMinutes,
+  touchCredentialVaultActivity,
   unlockCredentialVault
 } from '@main/services/credentials/credentialVaultService'
+import { CredentialVaultError } from '@main/services/credentials/vaultCore'
+import { IpcError } from '@shared/ipc/errors/IpcError'
 import type { credentialVaultRequestSchemas } from '@shared/ipc/schemas/credentialVault'
 import type { IpcHandlersFor } from '@shared/ipc/types'
 
@@ -20,7 +26,10 @@ function publicStatus() {
     remembered: status.remembered,
     rememberAvailable: status.rememberAvailable,
     minPasswordLength: status.minPasswordLength,
+    autoLockMinutes: status.autoLockMinutes,
+    hasRecoveryKey: status.hasRecoveryKey,
     ...(status.generation !== undefined ? { generation: status.generation } : {}),
+    ...(status.vaultVersion !== undefined ? { vaultVersion: status.vaultVersion } : {}),
     ...(status.updatedAt !== undefined ? { updatedAt: status.updatedAt } : {}),
     ...(status.lastError !== undefined ? { lastError: status.lastError.slice(0, 300) } : {})
   }
@@ -39,12 +48,16 @@ function summarizeMigration(summary: Awaited<ReturnType<typeof initializeCredent
   }
 }
 
-export const credentialVaultHandlers: IpcHandlersFor<typeof credentialVaultRequestSchemas> = {
+const handlers: IpcHandlersFor<typeof credentialVaultRequestSchemas> = {
   'credential_vault.status.get': async () => publicStatus(),
-  'credential_vault.initialize': async ({ password, remember }) => {
-    const result = await initializeCredentialVault(password)
+  'credential_vault.initialize': async ({ password, remember, generateRecoveryKey }) => {
+    const result = await initializeCredentialVault(password, { generateRecoveryKey })
     if (remember) credentialVault.saveRememberedPassword(password)
-    return { status: publicStatus(), migration: summarizeMigration(result.migration) }
+    return {
+      status: publicStatus(),
+      migration: summarizeMigration(result.migration),
+      ...(result.recoveryKey ? { recoveryKey: result.recoveryKey } : {})
+    }
   },
   'credential_vault.unlock': async ({ password, remember }) => {
     const result = await unlockCredentialVault(password)
@@ -59,9 +72,24 @@ export const credentialVaultHandlers: IpcHandlersFor<typeof credentialVaultReque
     await lockCredentialVault()
     return publicStatus()
   },
-  'credential_vault.change_password': async ({ newPassword }) => {
-    changeCredentialVaultPassword(newPassword)
+  'credential_vault.change_password': async ({ currentPassword, newPassword }) => {
+    changeCredentialVaultPassword(currentPassword, newPassword)
     return publicStatus()
+  },
+  'credential_vault.recovery_key.generate': async ({ currentPassword }) => {
+    const result = generateCredentialVaultRecoveryKey(currentPassword)
+    return { status: publicStatus(), recoveryKey: result.recoveryKey }
+  },
+  'credential_vault.recovery_key.recover': async ({ recoveryKey, newPassword }) => {
+    const result = await recoverCredentialVaultWithRecoveryKey(recoveryKey, newPassword)
+    return { status: publicStatus(), migration: summarizeMigration(result.migration) }
+  },
+  'credential_vault.auto_lock.set': async ({ autoLockMinutes }) => {
+    setCredentialVaultAutoLockMinutes(autoLockMinutes)
+    return publicStatus()
+  },
+  'credential_vault.activity.touch': async () => {
+    touchCredentialVaultActivity()
   },
   'credential_vault.export_backup': async ({ password }) => {
     const result = await exportEncryptedCredentialBackup(password)
@@ -86,3 +114,20 @@ export const credentialVaultHandlers: IpcHandlersFor<typeof credentialVaultReque
     }
   }
 }
+
+/** Preserve stable domain error codes across IPC so the renderer can localize expected failures. */
+export const credentialVaultHandlers = Object.fromEntries(
+  Object.entries(handlers).map(([route, handler]) => [
+    route,
+    async (input: never, context: Parameters<typeof handler>[1]) => {
+      try {
+        return await handler(input, context)
+      } catch (error) {
+        if (error instanceof CredentialVaultError) {
+          throw new IpcError(error.code, error.message)
+        }
+        throw error
+      }
+    }
+  ])
+) as typeof handlers

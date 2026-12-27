@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 
@@ -7,24 +8,36 @@ import { application } from '@application'
 import { loggerService } from '@logger'
 
 import {
+  addRecoveryKeyToVaultFile,
   assertMasterPassword,
   CredentialVaultError,
   createVaultFile,
+  hasRecoveryKey,
   isVaultToken,
   isValidVaultFile,
   MIN_MASTER_PASSWORD_LENGTH,
   openFromToken,
   openString,
   rewrapVaultFile,
+  safeEqual,
   sealString,
   sealToToken,
   unlockVaultFile,
-  type VaultFileV1
+  unlockVaultFileWithRecoveryKey,
+  type VaultFile
 } from './vaultCore'
 
 const logger = loggerService.withContext('CredentialVault')
 
 export type CredentialVaultStatus = 'uninitialized' | 'locked' | 'unlocked'
+
+export const AUTO_LOCK_OPTIONS = [5, 15, 30, 60] as const
+export type AutoLockMinutes = (typeof AUTO_LOCK_OPTIONS)[number] | null
+export const DEFAULT_AUTO_LOCK_MINUTES: Exclude<AutoLockMinutes, null> = 15
+
+function isAutoLockMinutes(value: unknown): value is AutoLockMinutes {
+  return value === null || (typeof value === 'number' && (AUTO_LOCK_OPTIONS as readonly number[]).includes(value))
+}
 
 export interface CredentialVaultPaths {
   readonly vaultFile: string
@@ -40,9 +53,12 @@ export interface CredentialVaultPublicStatus {
   readonly remembered: boolean
   readonly rememberAvailable: boolean
   readonly minPasswordLength: number
+  readonly autoLockMinutes: AutoLockMinutes
+  readonly hasRecoveryKey: boolean
   readonly lastError?: string
   readonly generation?: number
   readonly updatedAt?: string
+  readonly vaultVersion?: 1 | 2
 }
 
 type VaultListener = (status: CredentialVaultPublicStatus) => void
@@ -84,15 +100,19 @@ function defaultPaths(): CredentialVaultPaths {
  * Process-wide master-password vault manager.
  *
  * The DEK lives in memory only while unlocked and is zeroed on lock/shutdown.
- * The vault file never contains the master password or unwrapped keys.
+ * The vault file never contains the master password, the Recovery Key or unwrapped keys.
  */
 export class CredentialVaultManager {
   private pathsOverride: CredentialVaultPaths | null = null
-  private vaultFile: VaultFileV1 | null = null
+  private vaultFile: VaultFile | null = null
   private fileLoaded = false
   private dek: Buffer | null = null
   private listeners = new Set<VaultListener>()
   private lastError: string | undefined
+  private autoLockMinutes: AutoLockMinutes = DEFAULT_AUTO_LOCK_MINUTES
+  private settingsLoaded = false
+  private autoLockTimer: ReturnType<typeof setTimeout> | null = null
+  private activeOperations = 0
 
   public getPaths(): CredentialVaultPaths {
     return this.pathsOverride ?? defaultPaths()
@@ -101,13 +121,95 @@ export class CredentialVaultManager {
   /** Test-only: isolate vault paths without touching the real portable layout. */
   public configureForTesting(paths: CredentialVaultPaths | null): void {
     this.lock()
+    this.clearAutoLockTimer()
     this.pathsOverride = paths
     this.vaultFile = null
     this.fileLoaded = false
     this.lastError = undefined
+    this.autoLockMinutes = DEFAULT_AUTO_LOCK_MINUTES
+    this.settingsLoaded = false
+    this.activeOperations = 0
   }
 
-  private readVaultFileFromDisk(): VaultFileV1 | null {
+  private getSettingsPath(): string {
+    return path.join(path.dirname(this.getPaths().vaultFile), 'vault-settings.json')
+  }
+
+  private loadSettings(): void {
+    if (this.settingsLoaded) return
+    this.settingsLoaded = true
+    const settingsPath = this.getSettingsPath()
+    try {
+      if (!fs.existsSync(settingsPath)) {
+        this.autoLockMinutes = DEFAULT_AUTO_LOCK_MINUTES
+        return
+      }
+      const parsed = JSON.parse(fs.readFileSync(settingsPath, 'utf8')) as { autoLockMinutes?: unknown }
+      this.autoLockMinutes = isAutoLockMinutes(parsed.autoLockMinutes)
+        ? parsed.autoLockMinutes
+        : DEFAULT_AUTO_LOCK_MINUTES
+    } catch {
+      this.autoLockMinutes = DEFAULT_AUTO_LOCK_MINUTES
+      logger.warn('Credential vault settings could not be read; using defaults')
+    }
+  }
+
+  private writeFileAtomically(filePath: string, content: string): void {
+    const directory = path.dirname(filePath)
+    fs.mkdirSync(directory, { recursive: true })
+    const temp = `${filePath}.tmp-${process.pid}-${randomBytes(6).toString('hex')}`
+    let fd: number | null = null
+    try {
+      fd = fs.openSync(temp, 'wx', 0o600)
+      fs.writeFileSync(fd, content, { encoding: 'utf8' })
+      fs.fsyncSync(fd)
+      fs.closeSync(fd)
+      fd = null
+      fs.renameSync(temp, filePath)
+      try {
+        fs.chmodSync(filePath, 0o600)
+      } catch {
+        // chmod is not meaningful on every Windows filesystem; ignore.
+      }
+      try {
+        const dirFd = fs.openSync(directory, 'r')
+        try {
+          fs.fsyncSync(dirFd)
+        } finally {
+          fs.closeSync(dirFd)
+        }
+      } catch {
+        // Directory fsync is best-effort and unavailable on some platforms.
+      }
+    } catch (error) {
+      if (fd !== null) {
+        try {
+          fs.closeSync(fd)
+        } catch {
+          // Ignore cleanup failure; the original file remains untouched.
+        }
+      }
+      try {
+        if (fs.existsSync(temp)) fs.unlinkSync(temp)
+      } catch {
+        // Ignore cleanup failure.
+      }
+      throw error
+    }
+  }
+
+  private persistVaultFile(file: VaultFile): void {
+    this.writeFileAtomically(this.getPaths().vaultFile, JSON.stringify(file, null, 2))
+  }
+
+  private persistSettingsFile(): void {
+    this.writeFileAtomically(
+      this.getSettingsPath(),
+      JSON.stringify({ version: 1, autoLockMinutes: this.autoLockMinutes }, null, 2)
+    )
+  }
+
+  private readVaultFileFromDisk(): VaultFile | null {
     const { vaultFile } = this.getPaths()
     if (!fs.existsSync(vaultFile)) {
       this.vaultFile = null
@@ -149,6 +251,7 @@ export class CredentialVaultManager {
 
   public getPublicStatus(): CredentialVaultPublicStatus {
     this.ensureLoaded()
+    this.loadSettings()
     const paths = this.getPaths()
     return {
       status: this.getStatus(),
@@ -159,8 +262,16 @@ export class CredentialVaultManager {
       remembered: this.hasRememberedPassword(),
       rememberAvailable: this.isRememberAvailable(),
       minPasswordLength: MIN_MASTER_PASSWORD_LENGTH,
+      autoLockMinutes: this.autoLockMinutes,
+      hasRecoveryKey: this.vaultFile ? hasRecoveryKey(this.vaultFile) : false,
       ...(this.lastError ? { lastError: this.lastError } : {}),
-      ...(this.vaultFile ? { generation: this.vaultFile.generation, updatedAt: this.vaultFile.updatedAt } : {})
+      ...(this.vaultFile
+        ? {
+            generation: this.vaultFile.generation,
+            updatedAt: this.vaultFile.updatedAt,
+            vaultVersion: this.vaultFile.version
+          }
+        : {})
     }
   }
 
@@ -236,6 +347,15 @@ export class CredentialVaultManager {
     }
   }
 
+  private syncRememberedPassword(password: string): void {
+    if (!this.hasRememberedPassword()) return
+    try {
+      if (!this.saveRememberedPassword(password)) this.forgetRememberedPassword()
+    } catch (error) {
+      logger.warn('Remembered vault password could not be updated', error as Error)
+    }
+  }
+
   public hasVaultFile(): boolean {
     this.ensureLoaded()
     return this.vaultFile !== null
@@ -268,35 +388,148 @@ export class CredentialVaultManager {
     }
   }
 
-  private persistVaultFile(file: VaultFileV1): void {
-    const { vaultFile } = this.getPaths()
-    const directory = path.dirname(vaultFile)
-    fs.mkdirSync(directory, { recursive: true })
-    const temp = `${vaultFile}.tmp-${process.pid}`
-    fs.writeFileSync(temp, JSON.stringify(file, null, 2), { mode: 0o600 })
-    fs.renameSync(temp, vaultFile)
-    try {
-      fs.chmodSync(vaultFile, 0o600)
-    } catch {
-      // chmod is not meaningful on every Windows filesystem; ignore.
+  private clearAutoLockTimer(): void {
+    if (this.autoLockTimer) {
+      clearTimeout(this.autoLockTimer)
+      this.autoLockTimer = null
     }
   }
 
+  private scheduleAutoLock(): void {
+    this.clearAutoLockTimer()
+    if (!this.dek) return
+    this.loadSettings()
+    const minutes = this.autoLockMinutes
+    if (minutes === null) return
+    const timer = setTimeout(() => {
+      this.autoLockTimer = null
+      if (!this.dek) return
+      if (this.activeOperations > 0) {
+        this.scheduleAutoLock()
+        return
+      }
+      logger.info('Credential vault auto-locked after inactivity', { autoLockMinutes: minutes })
+      this.lock()
+    }, minutes * 60_000)
+    timer.unref?.()
+    this.autoLockTimer = timer
+  }
+
+  public touchActivity(): void {
+    if (!this.dek) return
+    this.scheduleAutoLock()
+  }
+
+  public beginOperation(): () => void {
+    this.activeOperations += 1
+    this.touchActivity()
+    let ended = false
+    return () => {
+      if (ended) return
+      ended = true
+      this.activeOperations = Math.max(0, this.activeOperations - 1)
+      if (this.dek) this.scheduleAutoLock()
+    }
+  }
+
+  public async withActivity<T>(operation: () => Promise<T> | T): Promise<T> {
+    const end = this.beginOperation()
+    try {
+      return await operation()
+    } finally {
+      end()
+    }
+  }
+
+  public setAutoLockMinutes(minutes: AutoLockMinutes): CredentialVaultPublicStatus {
+    if (!isAutoLockMinutes(minutes)) {
+      throw new CredentialVaultError('VAULT_MALFORMED_FILE', 'Intervalo de bloqueo automático inválido')
+    }
+    this.ensureLoaded()
+    if (!this.vaultFile) {
+      throw new CredentialVaultError('VAULT_UNINITIALIZED', 'El almacén de credenciales aún no se ha configurado')
+    }
+    this.loadSettings()
+    const previous = this.autoLockMinutes
+    this.autoLockMinutes = minutes
+    try {
+      this.persistSettingsFile()
+    } catch (error) {
+      this.autoLockMinutes = previous
+      throw error
+    }
+    if (this.dek) this.scheduleAutoLock()
+    logger.info('Credential vault auto-lock setting updated', { autoLockMinutes: minutes })
+    this.emit()
+    return this.getPublicStatus()
+  }
+
   /** Create a new vault and leave it unlocked. Caller runs legacy migration. */
-  public initialize(password: string): CredentialVaultPublicStatus {
+  public initialize(
+    password: string,
+    options: { generateRecoveryKey?: boolean } = {}
+  ): { status: CredentialVaultPublicStatus; recoveryKey?: string } {
     this.ensureLoaded()
     if (this.vaultFile) {
       throw new CredentialVaultError('VAULT_MALFORMED_FILE', 'El almacén de credenciales ya existe')
     }
-    const { file, dek } = createVaultFile(password)
-    this.persistVaultFile(file)
-    this.vaultFile = file
-    this.dek = dek
+    const created = createVaultFile(password, { generateRecoveryKey: options.generateRecoveryKey })
+    try {
+      this.persistVaultFile(created.file)
+    } catch (error) {
+      created.dek.fill(0)
+      throw error
+    }
+    this.vaultFile = created.file
+    this.dek = created.dek
     this.fileLoaded = true
     this.lastError = undefined
-    logger.info('Credential vault initialized')
+    this.loadSettings()
+    this.scheduleAutoLock()
+    logger.info('Credential vault initialized', {
+      version: created.file.version,
+      hasRecoveryKey: hasRecoveryKey(created.file)
+    })
     this.emit()
-    return this.getPublicStatus()
+    return {
+      status: this.getPublicStatus(),
+      ...(created.recoveryKey ? { recoveryKey: created.recoveryKey } : {})
+    }
+  }
+
+  private validatePasswordWrap(file: VaultFile, password: string, expectedDek: Buffer): void {
+    if (!isValidVaultFile(file)) {
+      throw new CredentialVaultError('VAULT_MALFORMED_FILE', 'El archivo del almacén de credenciales no es válido')
+    }
+    const verified = unlockVaultFile(file, password)
+    try {
+      if (!safeEqual(verified, expectedDek)) {
+        throw new CredentialVaultError('VAULT_MALFORMED_FILE', 'La clave del almacén no coincide tras la actualización')
+      }
+    } finally {
+      verified.fill(0)
+    }
+  }
+
+  private validateRecoveryWrap(file: VaultFile, recoveryKey: string, expectedDek: Buffer): void {
+    const verified = unlockVaultFileWithRecoveryKey(file, recoveryKey)
+    try {
+      if (!safeEqual(verified, expectedDek)) {
+        throw new CredentialVaultError('VAULT_MALFORMED_FILE', 'La Recovery Key no coincide tras la actualización')
+      }
+    } finally {
+      verified.fill(0)
+    }
+  }
+
+  private migrateV1ToV2(password: string, dek: Buffer): void {
+    if (!this.vaultFile || this.vaultFile.version !== 1) return
+    const current = this.vaultFile
+    const migrated = rewrapVaultFile(current, dek, password)
+    this.validatePasswordWrap(migrated, password, dek)
+    this.persistVaultFile(migrated)
+    this.vaultFile = migrated
+    logger.info('Credential vault format migrated to v2')
   }
 
   public unlock(password: string): CredentialVaultPublicStatus {
@@ -315,6 +548,12 @@ export class CredentialVaultManager {
     this.clearDek()
     this.dek = dek
     this.lastError = undefined
+    try {
+      this.migrateV1ToV2(password, dek)
+    } catch (error) {
+      logger.warn('Credential vault v1 migration deferred after write or validation failure', error as Error)
+    }
+    this.scheduleAutoLock()
     logger.info('Credential vault unlocked')
     this.emit()
     return this.getPublicStatus()
@@ -329,27 +568,98 @@ export class CredentialVaultManager {
 
   public lock(): CredentialVaultPublicStatus {
     const wasUnlocked = this.dek !== null
+    this.clearAutoLockTimer()
     this.clearDek()
     if (wasUnlocked) logger.info('Credential vault locked')
     if (wasUnlocked || this.listeners.size > 0) this.emit()
     return this.getPublicStatus()
   }
 
-  public changePassword(newPassword: string): CredentialVaultPublicStatus {
+  private verifyCurrentPassword(currentPassword: string, dek: Buffer): void {
+    if (!this.vaultFile) {
+      throw new CredentialVaultError('VAULT_UNINITIALIZED', 'El almacén de credenciales aún no se ha configurado')
+    }
+    let verified: Buffer
+    try {
+      verified = unlockVaultFile(this.vaultFile, currentPassword)
+    } catch (error) {
+      if (error instanceof CredentialVaultError && error.code === 'VAULT_INVALID_PASSWORD') {
+        throw new CredentialVaultError('VAULT_INVALID_PASSWORD', 'Contraseña maestra actual incorrecta')
+      }
+      throw error
+    }
+    try {
+      if (!safeEqual(verified, dek)) {
+        throw new CredentialVaultError('VAULT_INVALID_PASSWORD', 'Contraseña maestra actual incorrecta')
+      }
+    } finally {
+      verified.fill(0)
+    }
+  }
+
+  public changePassword(currentPassword: string, newPassword: string): CredentialVaultPublicStatus {
     assertMasterPassword(newPassword)
     const dek = this.requireDek()
     this.ensureLoaded()
     if (!this.vaultFile) throw new CredentialVaultError('VAULT_UNINITIALIZED', 'El almacén no está configurado')
+    this.verifyCurrentPassword(currentPassword, dek)
     const updated = rewrapVaultFile(this.vaultFile, dek, newPassword)
+    this.validatePasswordWrap(updated, newPassword, dek)
     this.persistVaultFile(updated)
     this.vaultFile = updated
-    if (this.hasRememberedPassword()) {
-      this.saveRememberedPassword(newPassword)
-    }
     this.lastError = undefined
+    this.syncRememberedPassword(newPassword)
+    this.scheduleAutoLock()
     logger.info('Credential vault master password changed')
     this.emit()
     return this.getPublicStatus()
+  }
+
+  public generateRecoveryKey(currentPassword: string): {
+    status: CredentialVaultPublicStatus
+    recoveryKey: string
+  } {
+    const dek = this.requireDek()
+    this.ensureLoaded()
+    if (!this.vaultFile) throw new CredentialVaultError('VAULT_UNINITIALIZED', 'El almacén no está configurado')
+    this.verifyCurrentPassword(currentPassword, dek)
+    const result = addRecoveryKeyToVaultFile(this.vaultFile, dek, { password: currentPassword })
+    this.validatePasswordWrap(result.file, currentPassword, dek)
+    this.validateRecoveryWrap(result.file, result.recoveryKey, dek)
+    this.persistVaultFile(result.file)
+    this.vaultFile = result.file
+    this.lastError = undefined
+    this.scheduleAutoLock()
+    logger.info('Credential vault recovery key generated')
+    this.emit()
+    return { status: this.getPublicStatus(), recoveryKey: result.recoveryKey }
+  }
+
+  public recoverWithRecoveryKey(recoveryKey: string, newPassword: string): CredentialVaultPublicStatus {
+    assertMasterPassword(newPassword)
+    this.ensureLoaded()
+    if (!this.vaultFile) {
+      throw new CredentialVaultError('VAULT_UNINITIALIZED', 'El almacén de credenciales aún no se ha configurado')
+    }
+    const currentFile = this.vaultFile
+    const recoveredDek = unlockVaultFileWithRecoveryKey(currentFile, recoveryKey)
+    try {
+      const updated = rewrapVaultFile(currentFile, recoveredDek, newPassword)
+      this.validatePasswordWrap(updated, newPassword, recoveredDek)
+      this.persistVaultFile(updated)
+      this.clearDek()
+      this.dek = recoveredDek
+      this.vaultFile = updated
+      this.lastError = undefined
+      this.syncRememberedPassword(newPassword)
+      this.scheduleAutoLock()
+      logger.info('Credential vault access recovered with recovery key')
+      this.emit()
+      return this.getPublicStatus()
+    } catch (error) {
+      if (this.dek !== recoveredDek) recoveredDek.fill(0)
+      throw error
+    }
   }
 
   private requireDek(): Buffer {
@@ -391,7 +701,7 @@ export class CredentialVaultManager {
     return isVaultToken(value)
   }
 
-  public getVaultFileSnapshot(): VaultFileV1 | null {
+  public getVaultFileSnapshot(): VaultFile | null {
     this.ensureLoaded()
     return this.vaultFile
   }
@@ -414,6 +724,7 @@ export class CredentialVaultManager {
     if (!isValidVaultFile(parsed)) {
       throw new CredentialVaultError('VAULT_MALFORMED_FILE', 'El respaldo del almacén no es válido')
     }
+    this.clearAutoLockTimer()
     this.clearDek()
     this.persistVaultFile(parsed)
     this.vaultFile = parsed
@@ -425,6 +736,7 @@ export class CredentialVaultManager {
   }
 
   public async shutdown(): Promise<void> {
+    this.clearAutoLockTimer()
     this.clearDek()
     this.listeners.clear()
   }

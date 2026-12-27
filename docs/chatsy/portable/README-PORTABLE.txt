@@ -28,7 +28,7 @@ All data written during normal use stays inside the portable folder, under chats
   - profile/      user profile, SQLite database, notes, agents, skills, mini apps, cache
   - home/         portable CHERRY_HOME (tool configuration and repositories)
   - config/       boot configuration, MCP, Copilot and other settings
-  - credentials/  encrypted credential vault (vault.json) and encrypted backups/
+  - credentials/  encrypted credential vault (vault.json, vault-settings.json) and encrypted backups/
   - logs/         local logs (may contain paths or metadata; review before sharing)
   - temp/         application temporary files
   - backups/      local user-created backups
@@ -39,15 +39,18 @@ less than 64 MiB free, the app shows an error and does not modify personal data.
 
 CREDENTIAL VAULT (MASTER-PASSWORD ENCRYPTION)
 - On first use of the vault you create a master password (at least 8 characters). The
-  master password is never stored on disk; if you forget it, encrypted content cannot
-  be recovered.
+  master password is never stored on disk. During creation you can generate a 256-bit Recovery
+  Key; if you forget it and have neither a Recovery Key nor an exported encrypted backup, the
+  encrypted content cannot be recovered.
 - The vault uses authenticated AES-256-GCM with scrypt key derivation. It encrypts
   provider credentials, MCP OAuth tokens, local-agent credentials, the Copilot token,
   remote-access identity, plugin secrets and explicitly sensitive preferences.
-- You can lock the vault manually in Settings > General. While locked, encrypted secrets
-  are not exposed by the app.
+- You can lock the vault manually in Settings > General and configure auto-lock by inactivity
+  (5, 15, 30 or 60 minutes, or never; default 15). While locked, encrypted secrets are not
+  exposed and operations requiring them are blocked.
 - Migration from legacy storage is automatic, non-destructive and keeps the original
-  data until sealing completes.
+  data until sealing completes. Existing v1 vaults migrate to v2 after a valid unlock; versions
+  older than CS-FIX-002 cannot read v2 and rollback requires the previous full backup.
 - Export independent encrypted backups (with their own backup password) from the vault
   panel and store them outside the portable folder.
 - IMPORTANT: this vault does NOT encrypt conversations, messages, attachments, notes,
@@ -55,12 +58,16 @@ CREDENTIAL VAULT (MASTER-PASSWORD ENCRYPTION)
   local backups as sensitive data.
 
 RECOVERY
-- If you know the previous master password, change it from the vault panel.
-- If you forgot the master password, credentials can only be recovered from an exported
-  encrypted backup if you remember its backup password.
-- Without either password, encrypted credentials cannot be decrypted; reset the vault
-  and authenticate with your providers again. Other data (conversations, notes,
-  non-sensitive settings) does not depend on the master password.
+- If you know the previous master password, change it from the vault panel by confirming the
+  current password.
+- If you forgot the master password and configured a Recovery Key, use "Forgot your password?"
+  in the locked vault and enter the Recovery Key with a new master password; credentials are
+  preserved without deleting or moving vault.json. The Recovery Key must have been generated
+  beforehand; there is no retroactive recovery without one.
+- Regenerating the Recovery Key requires confirming the current master password and invalidates
+  the previous key. Store it outside the vault and preferably outside the portable drive.
+- Without a Recovery Key or encrypted backup, encrypted credentials cannot be decrypted; other
+  data (conversations, notes, non-sensitive settings) does not depend on the master password.
 
 REMOTE CATALOGS AND NETWORK
 - Remote Extension/Marketplace catalogs are DISABLED by default.

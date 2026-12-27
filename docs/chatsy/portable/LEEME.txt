@@ -30,7 +30,7 @@ en chatsy-data/:
   - profile/      perfil de usuario, base SQLite, notas, agentes, skills, mini apps y caché
   - home/         CHERRY_HOME portable (configuración de herramientas y repositorios)
   - config/       configuración de arranque, MCP, Copilot y otros ajustes
-  - credentials/  almacén cifrado de credenciales (vault.json) y backups/ cifrados
+  - credentials/  almacén cifrado de credenciales (vault.json, vault-settings.json) y backups/ cifrados
   - logs/         registros locales (pueden contener rutas o metadatos; revísalos antes de compartir)
   - temp/         archivos temporales de la aplicación
   - backups/      copias de seguridad locales creadas por el usuario
@@ -42,15 +42,19 @@ modifica datos personales.
 
 ALMACÉN DE CREDENCIALES (CIFRADO POR CONTRASEÑA MAESTRA)
 - La primera vez que uses el almacén deberás crear una contraseña maestra (mínimo 8
-  caracteres). La contraseña maestra no se guarda en disco; si la olvidas no se puede
-  recuperar el contenido cifrado.
+  caracteres). La contraseña maestra no se guarda en disco. Durante la creación puedes generar
+  una Recovery Key de 256 bits; si la olvidas y no tienes Recovery Key ni un respaldo cifrado
+  exportado, el contenido cifrado no se puede recuperar.
 - El almacén usa AES-256-GCM autenticado con derivación scrypt. Cifra credenciales de
   proveedores, tokens OAuth de MCP, credenciales de agentes locales, token de Copilot,
   identidad de acceso remoto, secretos de plugins y preferencias sensibles explícitas.
-- Puedes bloquear el almacén manualmente en Configuración > General. Mientras está
-  bloqueado, la aplicación no expone los secretos cifrados.
+- Puedes bloquear el almacén manualmente en Configuración > General y configurar el bloqueo
+  automático por inactividad (5, 15, 30 o 60 minutos, o nunca; predeterminado 15). Mientras está
+  bloqueado, la aplicación no expone los secretos cifrados ni permite operaciones que los usen.
 - La migración desde datos heredados es automática, no destructiva y conserva los datos
-  originales hasta completar el sellado.
+  originales hasta completar el sellado. Los vault v1 se migran a v2 al desbloquear con una
+  contraseña válida; las versiones anteriores a CS-FIX-002 no leen v2 y requieren copia previa
+  para rollback.
 - Exporta respaldos cifrados independientes (con su propia contraseña de respaldo) desde
   el panel del almacén y guárdalos fuera de la carpeta portable.
 - IMPORTANTE: este almacén NO cifra conversaciones, mensajes, adjuntos, notas,
@@ -58,12 +62,16 @@ ALMACÉN DE CREDENCIALES (CIFRADO POR CONTRASEÑA MAESTRA)
   locales como datos sensibles.
 
 RECUPERACIÓN ANTE OLVIDO DE CONTRASEÑA
-- Si conoces la contraseña anterior, puedes cambiarla desde el panel del almacén.
-- Si olvidaste la contraseña maestra, solo puedes recuperar las credenciales si tienes
-  un respaldo cifrado exportado y recuerdas la contraseña de respaldo.
-- Sin contraseña ni respaldo, las credenciales cifradas no se pueden descifrar; puedes
-  restablecer el almacén y volver a autenticarte en tus proveedores. Los demás datos
-  (conversaciones, notas, ajustes no sensibles) no dependen de la contraseña maestra.
+- Si conoces la contraseña anterior, puedes cambiarla desde el panel del almacén confirmando la
+  contraseña actual.
+- Si olvidaste la contraseña maestra y configuraste una Recovery Key, usa "¿Olvidaste tu
+  contraseña?" en el almacén bloqueado e ingresa la Recovery Key con una nueva contraseña maestra;
+  las credenciales se conservan sin eliminar ni mover vault.json. La Recovery Key debe haberse
+  generado antes; no hay recuperación retroactiva sin ella.
+- Regenerar la Recovery Key requiere confirmar la contraseña maestra actual e invalida la clave
+  anterior. Guárdala fuera del almacén y preferentemente fuera de la unidad portable.
+- Sin Recovery Key ni respaldo cifrado, las credenciales cifradas no se pueden descifrar; los
+  demás datos (conversaciones, notas, ajustes no sensibles) no dependen de la contraseña maestra.
 
 CATÁLOGOS REMOTOS Y RED
 - Los catálogos remotos de Extensiones/Marketplace están DESACTIVADOS por defecto.

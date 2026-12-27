@@ -10,7 +10,12 @@ import {
   DialogHeader,
   DialogTitle,
   Input,
-  Label
+  Label,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
 } from '@cherrystudio/ui'
 import { ipcApi } from '@renderer/ipc'
 import { formatErrorMessage } from '@renderer/utils/error'
@@ -18,16 +23,59 @@ import type { OutputFor } from '@shared/ipc/types'
 
 type VaultStatus = OutputFor<'credential_vault.status.get'>
 type BackupEntry = OutputFor<'credential_vault.list_backups'>[number]
+type AutoLockValue = 5 | 15 | 30 | 60 | null
+
+const VAULT_ERROR_KEYS: Record<string, string> = {
+  VAULT_INVALID_PASSWORD: 'settings.credential_vault.error_invalid_password',
+  VAULT_INVALID_RECOVERY_KEY: 'settings.credential_vault.error_invalid_recovery_key',
+  VAULT_RECOVERY_NOT_CONFIGURED: 'settings.credential_vault.error_recovery_not_configured',
+  VAULT_WEAK_PASSWORD: 'settings.credential_vault.password_too_short',
+  VAULT_LOCKED: 'settings.credential_vault.error_locked',
+  VAULT_MALFORMED_FILE: 'settings.credential_vault.error_malformed_file'
+}
+
+function getVaultErrorCode(cause: unknown): string | undefined {
+  if (!cause || typeof cause !== 'object' || !('code' in cause)) return undefined
+  const code = (cause as { code?: unknown }).code
+  return typeof code === 'string' ? code : undefined
+}
+
+function parseAutoLockValue(value: string): AutoLockValue {
+  switch (value) {
+    case '5':
+      return 5
+    case '15':
+      return 15
+    case '30':
+      return 30
+    case '60':
+      return 60
+    default:
+      return null
+  }
+}
+
+function autoLockSelectValue(value: AutoLockValue): string {
+  return value === null ? 'never' : String(value)
+}
 
 export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (status: VaultStatus) => void }) {
   const { t } = useTranslation()
   const [status, setStatus] = useState<VaultStatus | null>(null)
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
+  const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [newPasswordConfirm, setNewPasswordConfirm] = useState('')
+  const [recoveryPassword, setRecoveryPassword] = useState('')
+  const [generatedRecoveryKey, setGeneratedRecoveryKey] = useState('')
+  const [recoveryMode, setRecoveryMode] = useState(false)
+  const [recoveryKeyInput, setRecoveryKeyInput] = useState('')
+  const [recoveryNewPassword, setRecoveryNewPassword] = useState('')
+  const [recoveryNewPasswordConfirm, setRecoveryNewPasswordConfirm] = useState('')
   const [backupPassword, setBackupPassword] = useState('')
   const [rememberPassword, setRememberPassword] = useState(false)
+  const [generateRecoveryKeyOnCreate, setGenerateRecoveryKeyOnCreate] = useState(true)
   const [backups, setBackups] = useState<BackupEntry[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -61,6 +109,23 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
     if (status?.status === 'unlocked') void refreshBackups()
   }, [refreshBackups, status?.status])
 
+  useEffect(() => {
+    if (status && status.status !== 'unlocked') setGeneratedRecoveryKey('')
+  }, [status])
+
+  useEffect(() => {
+    if (status?.status !== 'unlocked') return
+    const timer = window.setInterval(() => {
+      void ipcApi
+        .request('credential_vault.status.get')
+        .then(applyStatus)
+        .catch(() => undefined)
+    }, 15_000)
+    return () => window.clearInterval(timer)
+  }, [applyStatus, status?.status])
+
+  const minimumLength = status?.minPasswordLength ?? 8
+
   const run = async (action: () => Promise<void>) => {
     if (busy) return
     setBusy(true)
@@ -69,13 +134,13 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
     try {
       await action()
     } catch (cause) {
-      setError(formatErrorMessage(cause))
+      const code = getVaultErrorCode(cause)
+      const key = code ? VAULT_ERROR_KEYS[code] : undefined
+      setError(key ? t(key, { min: minimumLength }) : formatErrorMessage(cause))
     } finally {
       setBusy(false)
     }
   }
-
-  const minimumLength = status?.minPasswordLength ?? 8
 
   const initialize = () =>
     run(async () => {
@@ -89,11 +154,13 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
       }
       const result = await ipcApi.request('credential_vault.initialize', {
         password,
-        ...(rememberPassword ? { remember: true } : {})
+        ...(rememberPassword ? { remember: true } : {}),
+        ...(generateRecoveryKeyOnCreate ? { generateRecoveryKey: true } : {})
       })
       setPassword('')
       setConfirmPassword('')
       setRememberPassword(false)
+      setGeneratedRecoveryKey(result.recoveryKey ?? '')
       applyStatus(result.status)
       setNotice(t('settings.credential_vault.initialized'))
     })
@@ -106,6 +173,7 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
       })
       setPassword('')
       setRememberPassword(false)
+      setRecoveryMode(false)
       applyStatus(result.status)
       setNotice(t('settings.credential_vault.unlocked_notice'))
     })
@@ -113,6 +181,7 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
   const lock = () =>
     run(async () => {
       const next = await ipcApi.request('credential_vault.lock')
+      setRecoveryMode(false)
       applyStatus(next)
       setNotice(t('settings.credential_vault.locked_notice'))
     })
@@ -126,6 +195,10 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
 
   const changePassword = () =>
     run(async () => {
+      if (!currentPassword) {
+        setError(t('settings.credential_vault.current_password_required'))
+        return
+      }
       if (newPassword.length < minimumLength) {
         setError(t('settings.credential_vault.password_too_short', { min: minimumLength }))
         return
@@ -134,12 +207,94 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
         setError(t('settings.credential_vault.password_mismatch'))
         return
       }
-      const next = await ipcApi.request('credential_vault.change_password', { newPassword })
+      const next = await ipcApi.request('credential_vault.change_password', { currentPassword, newPassword })
+      setCurrentPassword('')
       setNewPassword('')
       setNewPasswordConfirm('')
       applyStatus(next)
       setNotice(t('settings.credential_vault.password_changed'))
     })
+
+  const generateRecoveryKey = () =>
+    run(async () => {
+      if (!recoveryPassword) {
+        setError(t('settings.credential_vault.current_password_required'))
+        return
+      }
+      const result = await ipcApi.request('credential_vault.recovery_key.generate', {
+        currentPassword: recoveryPassword
+      })
+      setRecoveryPassword('')
+      setGeneratedRecoveryKey(result.recoveryKey)
+      applyStatus(result.status)
+      setNotice(t('settings.credential_vault.recovery_key_generated'))
+    })
+
+  const copyRecoveryKey = () =>
+    run(async () => {
+      if (!generatedRecoveryKey) return
+      if (typeof navigator.clipboard?.writeText !== 'function') {
+        throw new Error(t('settings.credential_vault.recovery_key_copy_failed'))
+      }
+      await navigator.clipboard.writeText(generatedRecoveryKey)
+      setNotice(t('settings.credential_vault.recovery_key_copied'))
+    })
+
+  const exportRecoveryKey = () =>
+    run(async () => {
+      if (!generatedRecoveryKey) return
+      const saved = await ipcApi.request('file.save_text', {
+        name: 'chatsy-recovery-key.txt',
+        content: `${generatedRecoveryKey}\n`
+      })
+      setNotice(
+        saved
+          ? t('settings.credential_vault.recovery_key_exported')
+          : t('settings.credential_vault.recovery_key_export_cancelled')
+      )
+    })
+
+  const updateAutoLock = (value: string) =>
+    run(async () => {
+      const autoLockMinutes = parseAutoLockValue(value)
+      const next = await ipcApi.request('credential_vault.auto_lock.set', { autoLockMinutes })
+      applyStatus(next)
+      setNotice(t('settings.credential_vault.auto_lock_updated'))
+    })
+
+  const recoverWithKey = () =>
+    run(async () => {
+      if (!recoveryKeyInput.trim()) {
+        setError(t('settings.credential_vault.recovery_key_required'))
+        return
+      }
+      if (recoveryNewPassword.length < minimumLength) {
+        setError(t('settings.credential_vault.password_too_short', { min: minimumLength }))
+        return
+      }
+      if (recoveryNewPassword !== recoveryNewPasswordConfirm) {
+        setError(t('settings.credential_vault.password_mismatch'))
+        return
+      }
+      const result = await ipcApi.request('credential_vault.recovery_key.recover', {
+        recoveryKey: recoveryKeyInput.trim(),
+        newPassword: recoveryNewPassword
+      })
+      setRecoveryKeyInput('')
+      setRecoveryNewPassword('')
+      setRecoveryNewPasswordConfirm('')
+      setRecoveryMode(false)
+      applyStatus(result.status)
+      setNotice(t('settings.credential_vault.recovered_notice'))
+    })
+
+  const cancelRecovery = () => {
+    setRecoveryMode(false)
+    setRecoveryKeyInput('')
+    setRecoveryNewPassword('')
+    setRecoveryNewPasswordConfirm('')
+    setError('')
+  }
 
   const exportBackup = () =>
     run(async () => {
@@ -226,6 +381,23 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
           <label className="flex items-start gap-2 pt-1 text-xs text-muted-foreground">
             <input
               type="checkbox"
+              checked={generateRecoveryKeyOnCreate}
+              disabled={busy}
+              onChange={(event) => setGenerateRecoveryKeyOnCreate(event.target.checked)}
+              className="mt-0.5"
+            />
+            <span>
+              <span className="font-medium text-foreground">
+                {t('settings.credential_vault.initialize_recovery_key')}
+              </span>
+              <span className="block text-[11px] leading-relaxed">
+                {t('settings.credential_vault.initialize_recovery_key_hint')}
+              </span>
+            </span>
+          </label>
+          <label className="flex items-start gap-2 pt-1 text-xs text-muted-foreground">
+            <input
+              type="checkbox"
               checked={rememberPassword}
               disabled={busy || !status.rememberAvailable}
               onChange={(event) => setRememberPassword(event.target.checked)}
@@ -250,56 +422,203 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
       ) : null}
 
       {status.status === 'locked' ? (
-        <form
-          className="flex flex-col gap-2"
-          onSubmit={(event) => {
-            event.preventDefault()
-            void unlock()
-          }}>
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            {t('settings.credential_vault.locked_description')}
-          </p>
-          <Label htmlFor="vault-unlock-password" className="text-xs text-muted-foreground">
-            {t('settings.credential_vault.master_password')}
-          </Label>
-          <Input
-            id="vault-unlock-password"
-            type="password"
-            autoComplete="current-password"
-            spellCheck={false}
-            value={password}
-            disabled={busy}
-            onChange={(event) => setPassword(event.target.value)}
-            className="h-8"
-          />
-          <label className="flex items-start gap-2 pt-1 text-xs text-muted-foreground">
-            <input
-              type="checkbox"
-              checked={rememberPassword}
-              disabled={busy || !status.rememberAvailable}
-              onChange={(event) => setRememberPassword(event.target.checked)}
-              className="mt-0.5"
-            />
-            <span>
-              <span className="font-medium text-foreground">{t('settings.credential_vault.remember_password')}</span>
-              <span className="block text-[11px] leading-relaxed">
-                {status.rememberAvailable
-                  ? t('settings.credential_vault.remember_password_hint')
-                  : t('settings.credential_vault.remember_password_unavailable')}
-              </span>
-            </span>
-          </label>
-          <div>
-            <Button type="submit" size="sm" className="h-8" disabled={busy} loading={busy}>
-              <LockOpen className="size-4" />
-              {t('settings.credential_vault.unlock')}
-            </Button>
+        recoveryMode ? (
+          <div className="flex flex-col gap-2">
+            <div className="text-xs font-medium">{t('settings.credential_vault.recovery_title')}</div>
+            {status.hasRecoveryKey ? (
+              <form
+                className="flex flex-col gap-2"
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  void recoverWithKey()
+                }}>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  {t('settings.credential_vault.recovery_description')}
+                </p>
+                <Label htmlFor="vault-recovery-key" className="text-xs text-muted-foreground">
+                  {t('settings.credential_vault.recovery_key_field')}
+                </Label>
+                <Input
+                  id="vault-recovery-key"
+                  type="text"
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder="CSRK1-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"
+                  value={recoveryKeyInput}
+                  disabled={busy}
+                  onChange={(event) => setRecoveryKeyInput(event.target.value)}
+                  className="h-8 font-mono text-xs"
+                />
+                <Label htmlFor="vault-recovery-new-password" className="text-xs text-muted-foreground">
+                  {t('settings.credential_vault.new_password')}
+                </Label>
+                <Input
+                  id="vault-recovery-new-password"
+                  type="password"
+                  autoComplete="new-password"
+                  spellCheck={false}
+                  value={recoveryNewPassword}
+                  disabled={busy}
+                  onChange={(event) => setRecoveryNewPassword(event.target.value)}
+                  className="h-8"
+                />
+                <Label htmlFor="vault-recovery-new-password-confirm" className="text-xs text-muted-foreground">
+                  {t('settings.credential_vault.confirm_password')}
+                </Label>
+                <Input
+                  id="vault-recovery-new-password-confirm"
+                  type="password"
+                  autoComplete="new-password"
+                  spellCheck={false}
+                  value={recoveryNewPasswordConfirm}
+                  disabled={busy}
+                  onChange={(event) => setRecoveryNewPasswordConfirm(event.target.value)}
+                  className="h-8"
+                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button type="submit" size="sm" className="h-8" disabled={busy} loading={busy}>
+                    <LockOpen className="size-4" />
+                    {t('settings.credential_vault.recovery_submit')}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-8"
+                    disabled={busy}
+                    onClick={cancelRecovery}>
+                    {t('settings.credential_vault.recovery_cancel')}
+                  </Button>
+                </div>
+              </form>
+            ) : (
+              <>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  {t('settings.credential_vault.recovery_unavailable')}
+                </p>
+                <div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-8"
+                    disabled={busy}
+                    onClick={cancelRecovery}>
+                    {t('settings.credential_vault.recovery_cancel')}
+                  </Button>
+                </div>
+              </>
+            )}
           </div>
-        </form>
+        ) : (
+          <form
+            className="flex flex-col gap-2"
+            onSubmit={(event) => {
+              event.preventDefault()
+              void unlock()
+            }}>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {t('settings.credential_vault.locked_description')}
+            </p>
+            <Label htmlFor="vault-unlock-password" className="text-xs text-muted-foreground">
+              {t('settings.credential_vault.master_password')}
+            </Label>
+            <Input
+              id="vault-unlock-password"
+              type="password"
+              autoComplete="current-password"
+              spellCheck={false}
+              value={password}
+              disabled={busy}
+              onChange={(event) => setPassword(event.target.value)}
+              className="h-8"
+            />
+            <label className="flex items-start gap-2 pt-1 text-xs text-muted-foreground">
+              <input
+                type="checkbox"
+                checked={rememberPassword}
+                disabled={busy || !status.rememberAvailable}
+                onChange={(event) => setRememberPassword(event.target.checked)}
+                className="mt-0.5"
+              />
+              <span>
+                <span className="font-medium text-foreground">{t('settings.credential_vault.remember_password')}</span>
+                <span className="block text-[11px] leading-relaxed">
+                  {status.rememberAvailable
+                    ? t('settings.credential_vault.remember_password_hint')
+                    : t('settings.credential_vault.remember_password_unavailable')}
+                </span>
+              </span>
+            </label>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="submit" size="sm" className="h-8" disabled={busy} loading={busy}>
+                <LockOpen className="size-4" />
+                {t('settings.credential_vault.unlock')}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-8"
+                disabled={busy}
+                onClick={() => {
+                  setError('')
+                  setNotice('')
+                  setRecoveryMode(true)
+                }}>
+                {t('settings.credential_vault.forgot_password')}
+              </Button>
+            </div>
+          </form>
+        )
       ) : null}
 
       {status.status === 'unlocked' ? (
         <>
+          {generatedRecoveryKey ? (
+            <div
+              className="flex flex-col gap-2 rounded-md border border-border-subtle p-3"
+              data-testid="credential-vault-recovery-key-reveal">
+              <div className="text-xs font-medium">{t('settings.credential_vault.recovery_key_warning')}</div>
+              <Input
+                readOnly
+                aria-label={t('settings.credential_vault.recovery_key_field')}
+                value={generatedRecoveryKey}
+                onFocus={(event) => event.currentTarget.select()}
+                className="h-8 font-mono text-xs"
+              />
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-8"
+                  disabled={busy}
+                  onClick={() => void copyRecoveryKey()}>
+                  {t('settings.credential_vault.recovery_key_copy')}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-8"
+                  disabled={busy}
+                  onClick={() => void exportRecoveryKey()}>
+                  {t('settings.credential_vault.recovery_key_export')}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-8"
+                  disabled={busy}
+                  onClick={() => setGeneratedRecoveryKey('')}>
+                  {t('settings.credential_vault.recovery_key_hide')}
+                </Button>
+              </div>
+            </div>
+          ) : null}
+
           <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
@@ -329,6 +648,17 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
 
           <div className="flex flex-col gap-2 border-t border-border-subtle pt-3">
             <div className="text-xs font-medium">{t('settings.credential_vault.change_password')}</div>
+            <Input
+              type="password"
+              aria-label={t('settings.credential_vault.current_password')}
+              placeholder={t('settings.credential_vault.current_password')}
+              autoComplete="current-password"
+              spellCheck={false}
+              value={currentPassword}
+              disabled={busy}
+              onChange={(event) => setCurrentPassword(event.target.value)}
+              className="h-8"
+            />
             <Input
               type="password"
               aria-label={t('settings.credential_vault.new_password')}
@@ -362,6 +692,71 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
                 {t('settings.credential_vault.change_password_button')}
               </Button>
             </div>
+          </div>
+
+          <div className="flex flex-col gap-2 border-t border-border-subtle pt-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-medium">{t('settings.credential_vault.recovery_key_title')}</div>
+              <span className="text-[11px] text-muted-foreground">
+                {status.hasRecoveryKey
+                  ? t('settings.credential_vault.recovery_key_configured')
+                  : t('settings.credential_vault.recovery_key_not_configured')}
+              </span>
+            </div>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {t('settings.credential_vault.recovery_key_description')}
+            </p>
+            {status.hasRecoveryKey ? (
+              <p className="text-[11px] text-muted-foreground">
+                {t('settings.credential_vault.recovery_key_regenerate_warning')}
+              </p>
+            ) : null}
+            <Input
+              type="password"
+              aria-label={t('settings.credential_vault.confirm_master_password')}
+              placeholder={t('settings.credential_vault.confirm_master_password')}
+              autoComplete="current-password"
+              spellCheck={false}
+              value={recoveryPassword}
+              disabled={busy}
+              onChange={(event) => setRecoveryPassword(event.target.value)}
+              className="h-8"
+            />
+            <div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-8"
+                disabled={busy}
+                onClick={() => void generateRecoveryKey()}>
+                {status.hasRecoveryKey
+                  ? t('settings.credential_vault.recovery_key_regenerate')
+                  : t('settings.credential_vault.recovery_key_generate')}
+              </Button>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-2 border-t border-border-subtle pt-3">
+            <div className="text-xs font-medium">{t('settings.credential_vault.auto_lock_title')}</div>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {t('settings.credential_vault.auto_lock_description')}
+            </p>
+            <Select
+              value={autoLockSelectValue(status.autoLockMinutes)}
+              disabled={busy}
+              onValueChange={(value) => void updateAutoLock(value)}>
+              <SelectTrigger size="sm" aria-label={t('settings.credential_vault.auto_lock_label')} className="h-8">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="5">{t('settings.credential_vault.auto_lock_5')}</SelectItem>
+                <SelectItem value="15">{t('settings.credential_vault.auto_lock_15')}</SelectItem>
+                <SelectItem value="30">{t('settings.credential_vault.auto_lock_30')}</SelectItem>
+                <SelectItem value="60">{t('settings.credential_vault.auto_lock_60')}</SelectItem>
+                <SelectItem value="never">{t('settings.credential_vault.auto_lock_never')}</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
 
           <div className="flex flex-col gap-2 border-t border-border-subtle pt-3">
@@ -462,7 +857,25 @@ export function CredentialVaultBanner() {
     }
   }, [])
 
-  if (!status || dismissed || status.status === 'unlocked') return null
+  useEffect(() => {
+    if (status?.status !== 'unlocked') return
+    let lastSent = 0
+    const touch = () => {
+      const now = Date.now()
+      if (now - lastSent < 10_000) return
+      lastSent = now
+      void ipcApi.request('credential_vault.activity.touch').catch(() => undefined)
+    }
+    const events = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'input'] as const
+    for (const event of events) window.addEventListener(event, touch, { passive: true })
+    return () => {
+      for (const event of events) window.removeEventListener(event, touch)
+    }
+  }, [status?.status])
+
+  if (!status) return null
+  const showBanner = !dismissed && status.status !== 'unlocked'
+  if (!showBanner && !open) return null
   const message =
     status.status === 'uninitialized'
       ? t('settings.credential_vault.banner_uninitialized')
@@ -470,47 +883,51 @@ export function CredentialVaultBanner() {
 
   return (
     <>
-      <div
-        className="mx-(--shell-content-inset) mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-background/95 px-3 py-2 text-xs shadow-xs"
-        data-testid="credential-vault-banner">
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          <Lock className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-          <span className="font-medium text-foreground">{t('settings.credential_vault.title')}</span>
-          <span className="min-w-0 truncate text-muted-foreground">{message}</span>
+      {showBanner ? (
+        <div
+          className="mx-(--shell-content-inset) mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-background/95 px-3 py-2 text-xs shadow-xs"
+          data-testid="credential-vault-banner">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <Lock className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <span className="font-medium text-foreground">{t('settings.credential_vault.title')}</span>
+            <span className="min-w-0 truncate text-muted-foreground">{message}</span>
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <Button type="button" size="sm" className="h-7 text-xs" onClick={() => setOpen(true)}>
+              {t('settings.credential_vault.open')}
+            </Button>
+            <Button type="button" variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setDismissed(true)}>
+              {t('settings.credential_vault.later')}
+            </Button>
+          </div>
         </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          <Button type="button" size="sm" className="h-7 text-xs" onClick={() => setOpen(true)}>
-            {t('settings.credential_vault.open')}
-          </Button>
-          <Button type="button" variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setDismissed(true)}>
-            {t('settings.credential_vault.later')}
-          </Button>
-        </div>
-      </div>
-      <Dialog
-        open={open}
-        onOpenChange={(next) => {
-          setOpen(next)
-          if (!next) {
-            void ipcApi
-              .request('credential_vault.status.get')
-              .then(setStatus)
-              .catch(() => undefined)
-          }
-        }}>
-        <DialogContent size="compact" className="max-h-[90vh] overflow-y-auto" closeLabel={t('common.close')}>
-          <DialogHeader>
-            <DialogTitle>{t('settings.credential_vault.title')}</DialogTitle>
-            <DialogDescription>{t('settings.credential_vault.banner_description')}</DialogDescription>
-          </DialogHeader>
-          <CredentialVaultPanel
-            onStatusChange={(next) => {
-              setStatus(next)
-              emitVaultStatusChanged(next)
-            }}
-          />
-        </DialogContent>
-      </Dialog>
+      ) : null}
+      {open ? (
+        <Dialog
+          open={open}
+          onOpenChange={(next) => {
+            setOpen(next)
+            if (!next) {
+              void ipcApi
+                .request('credential_vault.status.get')
+                .then(setStatus)
+                .catch(() => undefined)
+            }
+          }}>
+          <DialogContent size="compact" className="max-h-[90vh] overflow-y-auto" closeLabel={t('common.close')}>
+            <DialogHeader>
+              <DialogTitle>{t('settings.credential_vault.title')}</DialogTitle>
+              <DialogDescription>{t('settings.credential_vault.banner_description')}</DialogDescription>
+            </DialogHeader>
+            <CredentialVaultPanel
+              onStatusChange={(next) => {
+                setStatus(next)
+                emitVaultStatusChanged(next)
+              }}
+            />
+          </DialogContent>
+        </Dialog>
+      ) : null}
     </>
   )
 }

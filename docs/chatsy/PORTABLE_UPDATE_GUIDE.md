@@ -24,13 +24,17 @@
 
 1. Ve a **Configuración → General → Almacén de credenciales** (o usa el banner de la
    ventana principal).
-2. Crea una contraseña maestra de al menos 8 caracteres. No se guarda en disco; no la
-   pierdas.
+2. Crea una contraseña maestra de al menos 8 caracteres. No se guarda en disco. Durante la
+   creación puedes generar una Recovery Key de 256 bits; si la olvidas y no tienes Recovery
+   Key ni un respaldo cifrado exportado, el contenido cifrado no se puede recuperar.
 3. Al inicializar se migran automáticamente las credenciales heredadas (proveedores,
    preferencias sensibles, agentes locales, MCP OAuth, Copilot, identidad remota y
-   secretos de plugins) de forma no destructiva.
-4. Para dejar de exponer secretos en la sesión, pulsa **Bloquear**. Para volver a usarlos,
-   desbloquea con la contraseña maestra.
+   secretos de plugins) de forma no destructiva. Los vault v1 existentes se migran a v2 tras
+   un desbloqueo válido; la migración no crea una Recovery Key retroactiva.
+4. Para dejar de exponer secretos en la sesión, pulsa **Bloquear**. También puedes configurar
+   el bloqueo automático por inactividad (5, 15, 30 o 60 minutos, o nunca; predeterminado 15).
+   Para volver a usar los secretos, desbloquea con la contraseña maestra o recupera con la
+   Recovery Key.
 5. Exporta un respaldo cifrado con una contraseña de respaldo distinta y guárdalo fuera
    de la carpeta portable (por ejemplo, en un gestor de contraseñas o unidad cifrada).
 6. Recuerda: el almacén cifra credenciales y preferencias sensibles explícitas, **no**
@@ -50,8 +54,9 @@
    copia anterior o un backup de datos previo.
 5. Las referencias a archivos externos que el usuario haya movido fuera de la carpeta
    (proyectos, adjuntos externos, workspaces) pueden quedar obsoletas; el perfil,
-   `chatsy-data`, el vault y los binarios integrados sí se resuelven dentro de la nueva
-   carpeta.
+   `chatsy-data`, el vault, su configuración de bloqueo automático y los binarios integrados sí se
+   resuelven dentro de la nueva carpeta. La Recovery Key no depende de la ruta ni del equipo;
+   la opción de recordar contraseña por DPAPI no se transfiere.
 6. Si la app se abrió antes en modo no portable (por ejemplo, un `win-unpacked` sin
    marcador), su perfil estaba en `%APPDATA%\ChatsyStudio` y `~/.chatsy-studio`; la
    distribución oficial v0.3.1 (igual que v0.3.0, v0.2.3, v0.2.2, v0.2.1 y v0.2.0) no usa esas rutas cuando el marcador
@@ -69,6 +74,8 @@ credenciales/vault, Skills, MCP, bases de conocimiento, ajustes y archivos de us
 2. **Crea un punto de rollback:** copia toda la carpeta portable actual, o al menos
    `chatsy-data/` completa, a otra ubicación segura. Si usas el vault, exporta además un
    respaldo cifrado desde el panel del almacén y guárdalo fuera de la carpeta portable.
+   Si vas a desbloquear un `vault.json` v1 con una versión nueva, conserva esa copia previa de
+   `chatsy-data/credentials/` para poder volver a una versión anterior.
 3. **Verifica los hashes del ZIP nuevo** (SHA-256 y SHA-512) contra `SHA256SUMS-<versión>.txt`
    y `SHA512SUMS-<versión>.txt` de la misma fuente. Si no coinciden, detente.
 4. **Extrae TODO el ZIP nuevo en una carpeta nueva y vacía** (por ejemplo
@@ -84,14 +91,16 @@ credenciales/vault, Skills, MCP, bases de conocimiento, ajustes y archivos de us
      no la sustituyas por una carpeta vacía.
 6. **Abre la nueva versión** desde la carpeta nueva. Las migraciones de base de datos (si
    las hubiera) y el vault se ejecutan automáticamente al arrancar; `vault.json` conserva
-   la misma contraseña maestra y no requiere reautenticar proveedores.
+   la misma contraseña maestra y no requiere reautenticar proveedores. Al desbloquear un
+   `vault.json` v1 se migra atómicamente a v2; desde entonces una versión anterior a CS-FIX-002 no
+   puede leerlo y el rollback exige restaurar la copia completa previa de `chatsy-data/`.
 7. **Comprueba:** la app arranca en la versión nueva, tus conversaciones se abren con su
    contenido, tus asistentes importados siguen en la biblioteca, el vault se desbloquea con
    tu contraseña, y Skills, servidores MCP, bases de conocimiento, ajustes y archivos de
    usuario están presentes.
 8. **Si algo falla:** cierra la app y restaura la copia completa previa (paso 2). **No hay
-   downgrade soportado** una vez que una versión nueva migró la base SQLite; para volver
-   atrás usa la copia completa anterior.
+   downgrade soportado** una vez que una versión nueva migró la base SQLite o el vault a v2; para
+   volver atrás usa la copia completa anterior.
 9. No hay auto-actualización ni instalador; la actualización es siempre manual desde un ZIP
    verificado. Conserva el ZIP nuevo y sus checksums como referencia.
 10. **Actualizador nativo v0.3.1:** la interfaz de actualizaciones nativas en Acerca de está
@@ -128,13 +137,18 @@ credenciales/vault, Skills, MCP, bases de conocimiento, ajustes y archivos de us
 
 ### Contraseña maestra olvidada
 
-- Si tienes un respaldo cifrado y recuerdas su contraseña de respaldo: prepara una
-  carpeta/vault (inicializa una contraseña nueva si hace falta), copia el archivo
-  `.chatsy-backup.json` a `chatsy-data/credentials/backups/` si no está, desbloquea el
-  vault y usa **Restaurar** con la contraseña de respaldo.
-- Sin respaldo no hay recuperación criptográfica. Puedes apartar `vault.json` y crear un
-  vault nuevo, pero los blobs cifrados antiguos no se descifrarán; reingresa tus
-  credenciales en la UI o restaura un backup de datos anterior al cifrado.
+- Desde el vault bloqueado usa **¿Olvidaste tu contraseña?** e ingresa la Recovery Key
+  configurada junto con una nueva contraseña maestra. La recuperación conserva las credenciales y
+  no requiere eliminar, mover ni recrear `vault.json`. La Recovery Key debe haberse generado
+  antes; no hay recuperación retroactiva si el vault nunca la configuró.
+- Si tienes un respaldo cifrado y recuerdas su contraseña de respaldo: puedes restaurarlo desde el
+  panel tras desbloquear o inicializar un vault (copiando el archivo `.chatsy-backup.json` a
+  `chatsy-data/credentials/backups/` si no está) y usando **Restaurar**.
+- Sin Recovery Key ni respaldo no hay recuperación criptográfica; reingresa tus credenciales en la
+  UI o restaura un backup de datos anterior al cifrado. No se ofrece un borrado destructivo como
+  mecanismo de recuperación.
+- Si aún puedes desbloquear el vault, genera o regenera la Recovery Key desde el panel confirmando
+  la contraseña maestra actual; regenerarla invalida la anterior.
 - Los datos no cifrados por el vault (conversaciones, notas, ajustes no sensibles) no
   dependen de la contraseña maestra.
 

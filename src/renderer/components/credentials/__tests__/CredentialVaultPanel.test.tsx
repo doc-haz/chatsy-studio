@@ -1,0 +1,282 @@
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import i18n from '@renderer/i18n/resolver'
+
+import { CredentialVaultBanner, CredentialVaultPanel } from '../CredentialVaultPanel'
+
+const { ipcRequestMock } = vi.hoisted(() => ({ ipcRequestMock: vi.fn() }))
+
+vi.mock('@renderer/ipc', () => ({
+  ipcApi: { request: ipcRequestMock }
+}))
+
+const lockedStatus = {
+  status: 'locked' as const,
+  hasVaultFile: true,
+  portable: false,
+  remembered: false,
+  rememberAvailable: false,
+  minPasswordLength: 8,
+  autoLockMinutes: 15 as const,
+  hasRecoveryKey: true,
+  generation: 1,
+  vaultVersion: 2 as const,
+  updatedAt: '2026-01-01T00:00:00.000Z'
+}
+
+const unlockedStatus = {
+  ...lockedStatus,
+  status: 'unlocked' as const
+}
+
+const emptyMigration = {
+  providersMigrated: 0,
+  preferencesMigrated: 0,
+  agentEnvironmentsMigrated: 0,
+  pluginSecretsMigrated: 0,
+  mcpOAuthFilesMigrated: 0,
+  copilotTokenMigrated: false,
+  remoteIdentityMigrated: false,
+  errorCount: 0
+}
+
+describe('CredentialVaultPanel recovery and settings flows', () => {
+  let user: ReturnType<typeof userEvent.setup>
+
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    await i18n.changeLanguage('en-US')
+    user = userEvent.setup()
+    vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined)
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('recovers a locked vault with a recovery key and a new password without asking for the old password', async () => {
+    ipcRequestMock.mockImplementation(async (route: string) => {
+      if (route === 'credential_vault.status.get') return lockedStatus
+      if (route === 'credential_vault.list_backups') return []
+      if (route === 'credential_vault.recovery_key.recover') {
+        return { status: unlockedStatus, migration: emptyMigration }
+      }
+      throw new Error(`Unexpected route ${route}`)
+    })
+
+    render(<CredentialVaultPanel />)
+    await user.click(await screen.findByRole('button', { name: 'Forgot your password?' }))
+    await user.type(screen.getByLabelText('Recovery Key'), 'CSRK1-RECOVERY-KEY')
+    await user.type(screen.getByLabelText('New master password'), 'new master password 01')
+    await user.type(screen.getByLabelText('Confirm password'), 'new master password 01')
+    await user.click(screen.getByRole('button', { name: 'Recover access' }))
+
+    await waitFor(() =>
+      expect(ipcRequestMock).toHaveBeenCalledWith('credential_vault.recovery_key.recover', {
+        recoveryKey: 'CSRK1-RECOVERY-KEY',
+        newPassword: 'new master password 01'
+      })
+    )
+    expect(ipcRequestMock).not.toHaveBeenCalledWith('credential_vault.unlock', expect.anything())
+    expect(await screen.findByText('Unlocked')).toBeInTheDocument()
+  })
+
+  it('shows a translated error when recovery is rejected', async () => {
+    ipcRequestMock.mockImplementation(async (route: string) => {
+      if (route === 'credential_vault.status.get') return lockedStatus
+      if (route === 'credential_vault.recovery_key.recover') {
+        throw Object.assign(new Error('Recovery Key incorrecta'), { code: 'VAULT_INVALID_RECOVERY_KEY' })
+      }
+      throw new Error(`Unexpected route ${route}`)
+    })
+
+    render(<CredentialVaultPanel />)
+    await user.click(await screen.findByRole('button', { name: 'Forgot your password?' }))
+    await user.type(screen.getByLabelText('Recovery Key'), 'wrong-key')
+    await user.type(screen.getByLabelText('New master password'), 'new master password 01')
+    await user.type(screen.getByLabelText('Confirm password'), 'new master password 01')
+    await user.click(screen.getByRole('button', { name: 'Recover access' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Invalid Recovery Key.')
+  })
+
+  it('does not promise recovery for a legacy vault without a configured recovery key', async () => {
+    ipcRequestMock.mockImplementation(async (route: string) => {
+      if (route === 'credential_vault.status.get') return { ...lockedStatus, hasRecoveryKey: false }
+      throw new Error(`Unexpected route ${route}`)
+    })
+
+    render(<CredentialVaultPanel />)
+    await user.click(await screen.findByRole('button', { name: 'Forgot your password?' }))
+
+    expect(await screen.findByText(/This vault has no Recovery Key configured/i)).toBeInTheDocument()
+    expect(screen.queryByLabelText('Recovery Key')).not.toBeInTheDocument()
+  })
+
+  it('requires the current master password before changing it and sends both passwords', async () => {
+    ipcRequestMock.mockImplementation(async (route: string) => {
+      if (route === 'credential_vault.status.get') return unlockedStatus
+      if (route === 'credential_vault.list_backups') return []
+      if (route === 'credential_vault.change_password') return unlockedStatus
+      throw new Error(`Unexpected route ${route}`)
+    })
+
+    render(<CredentialVaultPanel />)
+    await screen.findByText('Unlocked')
+    await user.type(screen.getByLabelText('New master password'), 'new master password 01')
+    await user.type(screen.getByLabelText('Confirm password'), 'new master password 01')
+    await user.click(screen.getByRole('button', { name: 'Change password' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Enter your current master password.')
+    expect(ipcRequestMock).not.toHaveBeenCalledWith('credential_vault.change_password', expect.anything())
+
+    await user.type(screen.getByLabelText('Current master password'), 'old master password 01')
+    await user.click(screen.getByRole('button', { name: 'Change password' }))
+
+    await waitFor(() =>
+      expect(ipcRequestMock).toHaveBeenCalledWith('credential_vault.change_password', {
+        currentPassword: 'old master password 01',
+        newPassword: 'new master password 01'
+      })
+    )
+  })
+
+  it('generates a recovery key after confirmation and allows explicit copy and export', async () => {
+    const recoveryKey = 'CSRK1-AAAAA-BBBBB-CCCCC-DDDDD-EEEEE-FFFFF-GGGGG-HHHHH-JJJJJ-KKKKK-MMMMM'
+    ipcRequestMock.mockImplementation(async (route: string) => {
+      if (route === 'credential_vault.status.get') return { ...unlockedStatus, hasRecoveryKey: false }
+      if (route === 'credential_vault.list_backups') return []
+      if (route === 'credential_vault.recovery_key.generate') {
+        return { status: { ...unlockedStatus, hasRecoveryKey: true }, recoveryKey }
+      }
+      if (route === 'file.save_text') return true
+      throw new Error(`Unexpected route ${route}`)
+    })
+
+    render(<CredentialVaultPanel />)
+    await screen.findByText('Unlocked')
+    await user.type(screen.getByLabelText('Confirm your master password'), 'old master password 01')
+    await user.click(screen.getByRole('button', { name: 'Generate Recovery Key' }))
+
+    expect(await screen.findByLabelText('Recovery Key')).toHaveValue(recoveryKey)
+    await user.click(screen.getByRole('button', { name: 'Copy Recovery Key' }))
+    await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith(recoveryKey))
+
+    await user.click(screen.getByRole('button', { name: 'Export Recovery Key' }))
+    await waitFor(() =>
+      expect(ipcRequestMock).toHaveBeenCalledWith('file.save_text', {
+        name: 'chatsy-recovery-key.txt',
+        content: `${recoveryKey}\n`
+      })
+    )
+  })
+
+  it('offers a recovery key during creation and reveals it once after initialization', async () => {
+    const recoveryKey = 'CSRK1-AAAAA-BBBBB-CCCCC-DDDDD-EEEEE-FFFFF-GGGGG-HHHHH-JJJJJ-KKKKK-MMMMM'
+    ipcRequestMock.mockImplementation(async (route: string) => {
+      if (route === 'credential_vault.status.get') {
+        return {
+          ...unlockedStatus,
+          status: 'uninitialized',
+          hasVaultFile: false,
+          hasRecoveryKey: false,
+          generation: undefined,
+          vaultVersion: undefined,
+          updatedAt: undefined
+        }
+      }
+      if (route === 'credential_vault.initialize') {
+        return { status: { ...unlockedStatus, hasRecoveryKey: true }, migration: emptyMigration, recoveryKey }
+      }
+      if (route === 'credential_vault.list_backups') return []
+      throw new Error(`Unexpected route ${route}`)
+    })
+
+    render(<CredentialVaultPanel />)
+    await user.type(await screen.findByLabelText('Master password'), 'new master password 01')
+    await user.type(screen.getByLabelText('Confirm password'), 'new master password 01')
+    await user.click(screen.getByRole('button', { name: 'Create vault' }))
+
+    await waitFor(() =>
+      expect(ipcRequestMock).toHaveBeenCalledWith('credential_vault.initialize', {
+        password: 'new master password 01',
+        generateRecoveryKey: true
+      })
+    )
+    expect(await screen.findByLabelText('Recovery Key')).toHaveValue(recoveryKey)
+  })
+
+  it('persists the auto-lock selection through the vault IPC route', async () => {
+    ipcRequestMock.mockImplementation(async (route: string, input?: unknown) => {
+      if (route === 'credential_vault.status.get') return unlockedStatus
+      if (route === 'credential_vault.list_backups') return []
+      if (route === 'credential_vault.auto_lock.set') {
+        return { ...unlockedStatus, autoLockMinutes: (input as { autoLockMinutes: number | null }).autoLockMinutes }
+      }
+      throw new Error(`Unexpected route ${route}`)
+    })
+
+    render(<CredentialVaultPanel />)
+    await screen.findByText('Unlocked')
+    await user.click(screen.getByRole('button', { name: 'Lock after inactivity' }))
+    await user.click(screen.getByRole('button', { name: '5 minutes' }))
+
+    await waitFor(() =>
+      expect(ipcRequestMock).toHaveBeenCalledWith('credential_vault.auto_lock.set', { autoLockMinutes: 5 })
+    )
+  })
+
+  it('reports window activity to keep auto-lock from firing while the unlocked app is in use', async () => {
+    ipcRequestMock.mockImplementation(async (route: string) => {
+      if (route === 'credential_vault.status.get') return unlockedStatus
+      if (route === 'credential_vault.activity.touch') return undefined
+      throw new Error(`Unexpected route ${route}`)
+    })
+
+    render(<CredentialVaultBanner />)
+    await waitFor(() => expect(ipcRequestMock).toHaveBeenCalledWith('credential_vault.status.get'))
+    await waitFor(() => {
+      window.dispatchEvent(new Event('pointerdown'))
+      expect(ipcRequestMock).toHaveBeenCalledWith('credential_vault.activity.touch')
+    })
+  })
+
+  it('keeps the banner dialog mounted after initialization so the one-time recovery key remains visible', async () => {
+    const recoveryKey = 'CSRK1-AAAAA-BBBBB-CCCCC-DDDDD-EEEEE-FFFFF-GGGGG-HHHHH-JJJJJ-KKKKK-MMMMM'
+    let initialized = false
+    ipcRequestMock.mockImplementation(async (route: string) => {
+      if (route === 'credential_vault.status.get') {
+        if (initialized) return { ...unlockedStatus, hasRecoveryKey: true }
+        return {
+          ...unlockedStatus,
+          status: 'uninitialized',
+          hasVaultFile: false,
+          hasRecoveryKey: false,
+          generation: undefined,
+          vaultVersion: undefined,
+          updatedAt: undefined
+        }
+      }
+      if (route === 'credential_vault.initialize') {
+        initialized = true
+        return {
+          status: { ...unlockedStatus, hasRecoveryKey: true },
+          migration: emptyMigration,
+          recoveryKey
+        }
+      }
+      if (route === 'credential_vault.list_backups') return []
+      throw new Error(`Unexpected route ${route}`)
+    })
+
+    render(<CredentialVaultBanner />)
+    await user.click(await screen.findByRole('button', { name: 'Open vault' }))
+    await user.type(await screen.findByLabelText('Master password'), 'new master password 01')
+    await user.type(screen.getByLabelText('Confirm password'), 'new master password 01')
+    await user.click(screen.getByRole('button', { name: 'Create vault' }))
+
+    expect(await screen.findByLabelText('Recovery Key')).toHaveValue(recoveryKey)
+  })
+})

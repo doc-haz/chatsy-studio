@@ -3,6 +3,9 @@ import * as z from 'zod'
 import { defineRoute } from '../define'
 
 const vaultPasswordSchema = z.string().min(8).max(1024)
+const vaultCurrentPasswordSchema = z.string().min(1).max(1024)
+const vaultRecoveryKeySchema = z.string().min(1).max(1024)
+const vaultAutoLockMinutesSchema = z.union([z.literal(5), z.literal(15), z.literal(30), z.literal(60), z.null()])
 
 const vaultStatusSchema = z.object({
   status: z.enum(['uninitialized', 'locked', 'unlocked']),
@@ -11,7 +14,10 @@ const vaultStatusSchema = z.object({
   remembered: z.boolean(),
   rememberAvailable: z.boolean(),
   minPasswordLength: z.number().int().positive(),
+  autoLockMinutes: vaultAutoLockMinutesSchema,
+  hasRecoveryKey: z.boolean(),
   generation: z.number().int().positive().optional(),
+  vaultVersion: z.union([z.literal(1), z.literal(2)]).optional(),
   updatedAt: z.string().optional(),
   lastError: z.string().max(300).optional()
 })
@@ -43,8 +49,16 @@ export const credentialVaultRequestSchemas = {
     output: vaultStatusSchema
   }),
   'credential_vault.initialize': defineRoute({
-    input: z.strictObject({ password: vaultPasswordSchema, remember: z.boolean().optional() }),
-    output: z.object({ status: vaultStatusSchema, migration: migrationSummarySchema })
+    input: z.strictObject({
+      password: vaultPasswordSchema,
+      remember: z.boolean().optional(),
+      generateRecoveryKey: z.boolean().optional()
+    }),
+    output: z.object({
+      status: vaultStatusSchema,
+      migration: migrationSummarySchema,
+      recoveryKey: z.string().min(1).max(256).optional()
+    })
   }),
   'credential_vault.unlock': defineRoute({
     input: z.strictObject({ password: z.string().min(1).max(1024), remember: z.boolean().optional() }),
@@ -59,8 +73,33 @@ export const credentialVaultRequestSchemas = {
     output: vaultStatusSchema
   }),
   'credential_vault.change_password': defineRoute({
-    input: z.strictObject({ newPassword: vaultPasswordSchema }),
+    input: z.strictObject({
+      currentPassword: vaultCurrentPasswordSchema,
+      newPassword: vaultPasswordSchema
+    }),
     output: vaultStatusSchema
+  }),
+  'credential_vault.recovery_key.generate': defineRoute({
+    input: z.strictObject({ currentPassword: vaultCurrentPasswordSchema }),
+    output: z.object({
+      status: vaultStatusSchema,
+      recoveryKey: z.string().min(1).max(256)
+    })
+  }),
+  'credential_vault.recovery_key.recover': defineRoute({
+    input: z.strictObject({
+      recoveryKey: vaultRecoveryKeySchema,
+      newPassword: vaultPasswordSchema
+    }),
+    output: z.object({ status: vaultStatusSchema, migration: migrationSummarySchema })
+  }),
+  'credential_vault.auto_lock.set': defineRoute({
+    input: z.strictObject({ autoLockMinutes: vaultAutoLockMinutesSchema }),
+    output: vaultStatusSchema
+  }),
+  'credential_vault.activity.touch': defineRoute({
+    input: z.void(),
+    output: z.void()
   }),
   'credential_vault.export_backup': defineRoute({
     input: z.strictObject({ password: vaultPasswordSchema }),

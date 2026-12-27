@@ -14,7 +14,11 @@ import { providerRegistryService } from '@data/services/ProviderRegistryService'
 import { providerService } from '@data/services/ProviderService'
 import { generateOrderKeyBetween } from '@data/services/utils/orderKey'
 import { credentialVault } from '@main/services/credentials/credentialVault'
-import { migrateLegacyCredentialStorage } from '@main/services/credentials/credentialVaultService'
+import {
+  initializeCredentialVault,
+  migrateLegacyCredentialStorage,
+  recoverCredentialVaultWithRecoveryKey
+} from '@main/services/credentials/credentialVaultService'
 import {
   decodePreferenceValue,
   encodePreferenceValue,
@@ -102,5 +106,33 @@ describe('credential vault integration', () => {
     expect(() => encodePreferenceValue('data.backup.webdav.pass', 'another-secret')).toThrow(/bloqueado/)
     credentialVault.unlock(password)
     expect(decodePreferenceValue('data.backup.webdav.pass', stored, '')).toBe('super-secret-pass')
+  })
+
+  it('creates a vault with a recovery key and recovers legacy-migrated provider credentials without the old password', async () => {
+    await dbh.db.insert(userProviderTable).values({
+      providerId: 'openai',
+      name: 'OpenAI',
+      orderKey: generateOrderKeyBetween(null, null),
+      apiKeys: [{ id: 'recovery-key', key: 'sk-recovery-secret', label: 'Recovery', isEnabled: true }]
+    })
+
+    const initialized = await initializeCredentialVault(password, { generateRecoveryKey: true })
+    expect(initialized.status.hasRecoveryKey).toBe(true)
+    expect(initialized.recoveryKey).toBeDefined()
+    expect(providerService.resolveApiKey('openai').value).toBe('sk-recovery-secret')
+
+    credentialVault.lock()
+    expect(() => providerService.resolveApiKey('openai')).toThrow(/bloqueado/)
+
+    const recovered = await recoverCredentialVaultWithRecoveryKey(initialized.recoveryKey!, 'recovered master password')
+    expect(recovered.status.status).toBe('unlocked')
+    expect(recovered.status.hasRecoveryKey).toBe(true)
+    expect(recovered.migration.errors).toEqual([])
+    expect(providerService.resolveApiKey('openai').value).toBe('sk-recovery-secret')
+
+    credentialVault.lock()
+    expect(() => credentialVault.unlock(password)).toThrow(/Contraseña maestra incorrecta/)
+    expect(credentialVault.unlock('recovered master password').status).toBe('unlocked')
+    expect(providerService.resolveApiKey('openai').value).toBe('sk-recovery-secret')
   })
 })

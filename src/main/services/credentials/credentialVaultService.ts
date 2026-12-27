@@ -14,7 +14,7 @@ import { DefaultPreferences } from '@shared/data/preference/preferenceSchemas'
 import type { ApiKeyEntry, AuthConfig } from '@shared/data/types/provider'
 
 import { CREDENTIAL_SCOPES } from './credentialScopes'
-import { credentialVault } from './credentialVault'
+import { credentialVault, type AutoLockMinutes } from './credentialVault'
 import {
   decodePreferenceValue,
   encodePreferenceValue,
@@ -347,40 +347,42 @@ async function migrateRemoteIdentity(): Promise<boolean> {
 
 /** Non-destructive migration of legacy plaintext/safeStorage credentials into the unlocked vault. */
 export async function migrateLegacyCredentialStorage(): Promise<MigrationSummary> {
-  const summary = emptyMigrationSummary()
-  if (!credentialVault.isUnlocked()) return summary
-  try {
-    Object.assign(summary, migrateDatabaseSecrets())
-  } catch (error) {
-    summary.errors.push(`Database migration failed: ${error instanceof Error ? error.message : String(error)}`)
-  }
-  const mcp = await migrateMcpOAuthFiles()
-  summary.mcpOAuthFilesMigrated = mcp.migrated
-  summary.errors.push(...mcp.errors)
-  summary.copilotTokenMigrated = await migrateCopilotToken()
-  summary.remoteIdentityMigrated = await migrateRemoteIdentity()
-  if (
-    summary.providersMigrated ||
-    summary.preferencesMigrated ||
-    summary.agentEnvironmentsMigrated ||
-    summary.pluginSecretsMigrated ||
-    summary.mcpOAuthFilesMigrated ||
-    summary.copilotTokenMigrated ||
-    summary.remoteIdentityMigrated
-  ) {
-    logger.info('Legacy credential storage migrated into encrypted vault', {
-      providers: summary.providersMigrated,
-      preferences: summary.preferencesMigrated,
-      agentEnvironments: summary.agentEnvironmentsMigrated,
-      pluginSecrets: summary.pluginSecretsMigrated,
-      mcpOAuthFiles: summary.mcpOAuthFilesMigrated,
-      copilotToken: summary.copilotTokenMigrated,
-      remoteIdentity: summary.remoteIdentityMigrated
-    })
-  }
-  if (summary.errors.length)
-    logger.warn('Credential migration completed with warnings', { errors: summary.errors.length })
-  return summary
+  return credentialVault.withActivity(async () => {
+    const summary = emptyMigrationSummary()
+    if (!credentialVault.isUnlocked()) return summary
+    try {
+      Object.assign(summary, migrateDatabaseSecrets())
+    } catch (error) {
+      summary.errors.push(`Database migration failed: ${error instanceof Error ? error.message : String(error)}`)
+    }
+    const mcp = await migrateMcpOAuthFiles()
+    summary.mcpOAuthFilesMigrated = mcp.migrated
+    summary.errors.push(...mcp.errors)
+    summary.copilotTokenMigrated = await migrateCopilotToken()
+    summary.remoteIdentityMigrated = await migrateRemoteIdentity()
+    if (
+      summary.providersMigrated ||
+      summary.preferencesMigrated ||
+      summary.agentEnvironmentsMigrated ||
+      summary.pluginSecretsMigrated ||
+      summary.mcpOAuthFilesMigrated ||
+      summary.copilotTokenMigrated ||
+      summary.remoteIdentityMigrated
+    ) {
+      logger.info('Legacy credential storage migrated into encrypted vault', {
+        providers: summary.providersMigrated,
+        preferences: summary.preferencesMigrated,
+        agentEnvironments: summary.agentEnvironmentsMigrated,
+        pluginSecrets: summary.pluginSecretsMigrated,
+        mcpOAuthFiles: summary.mcpOAuthFilesMigrated,
+        copilotToken: summary.copilotTokenMigrated,
+        remoteIdentity: summary.remoteIdentityMigrated
+      })
+    }
+    if (summary.errors.length)
+      logger.warn('Credential migration completed with warnings', { errors: summary.errors.length })
+    return summary
+  })
 }
 
 function captureSensitivePreferenceSnapshot(): Map<string, unknown> | undefined {
@@ -406,26 +408,38 @@ async function notifyPreferencesChanged(previousValues?: Map<string, unknown>): 
   }
 }
 
-export async function initializeCredentialVault(password: string): Promise<{
+export async function initializeCredentialVault(
+  password: string,
+  options: { generateRecoveryKey?: boolean } = {}
+): Promise<{
   status: ReturnType<typeof credentialVault.getPublicStatus>
   migration: MigrationSummary
+  recoveryKey?: string
 }> {
-  const previousPreferences = captureSensitivePreferenceSnapshot()
-  credentialVault.initialize(password)
-  const migration = await migrateLegacyCredentialStorage()
-  await notifyPreferencesChanged(previousPreferences)
-  return { status: credentialVault.getPublicStatus(), migration }
+  return credentialVault.withActivity(async () => {
+    const previousPreferences = captureSensitivePreferenceSnapshot()
+    const result = credentialVault.initialize(password, options)
+    const migration = await migrateLegacyCredentialStorage()
+    await notifyPreferencesChanged(previousPreferences)
+    return {
+      status: credentialVault.getPublicStatus(),
+      migration,
+      ...(result.recoveryKey ? { recoveryKey: result.recoveryKey } : {})
+    }
+  })
 }
 
 export async function unlockCredentialVault(password: string): Promise<{
   status: ReturnType<typeof credentialVault.getPublicStatus>
   migration: MigrationSummary
 }> {
-  const previousPreferences = captureSensitivePreferenceSnapshot()
-  credentialVault.unlock(password)
-  const migration = await migrateLegacyCredentialStorage()
-  await notifyPreferencesChanged(previousPreferences)
-  return { status: credentialVault.getPublicStatus(), migration }
+  return credentialVault.withActivity(async () => {
+    const previousPreferences = captureSensitivePreferenceSnapshot()
+    credentialVault.unlock(password)
+    const migration = await migrateLegacyCredentialStorage()
+    await notifyPreferencesChanged(previousPreferences)
+    return { status: credentialVault.getPublicStatus(), migration }
+  })
 }
 
 export async function lockCredentialVault(): Promise<ReturnType<typeof credentialVault.getPublicStatus>> {
@@ -435,8 +449,44 @@ export async function lockCredentialVault(): Promise<ReturnType<typeof credentia
   return status
 }
 
-export function changeCredentialVaultPassword(newPassword: string): ReturnType<typeof credentialVault.getPublicStatus> {
-  return credentialVault.changePassword(newPassword)
+export function changeCredentialVaultPassword(
+  currentPassword: string,
+  newPassword: string
+): ReturnType<typeof credentialVault.getPublicStatus> {
+  return credentialVault.changePassword(currentPassword, newPassword)
+}
+
+export function generateCredentialVaultRecoveryKey(currentPassword: string): {
+  status: ReturnType<typeof credentialVault.getPublicStatus>
+  recoveryKey: string
+} {
+  return credentialVault.generateRecoveryKey(currentPassword)
+}
+
+export async function recoverCredentialVaultWithRecoveryKey(
+  recoveryKey: string,
+  newPassword: string
+): Promise<{
+  status: ReturnType<typeof credentialVault.getPublicStatus>
+  migration: MigrationSummary
+}> {
+  return credentialVault.withActivity(async () => {
+    const previousPreferences = captureSensitivePreferenceSnapshot()
+    credentialVault.recoverWithRecoveryKey(recoveryKey, newPassword)
+    const migration = await migrateLegacyCredentialStorage()
+    await notifyPreferencesChanged(previousPreferences)
+    return { status: credentialVault.getPublicStatus(), migration }
+  })
+}
+
+export function setCredentialVaultAutoLockMinutes(
+  autoLockMinutes: AutoLockMinutes
+): ReturnType<typeof credentialVault.getPublicStatus> {
+  return credentialVault.setAutoLockMinutes(autoLockMinutes)
+}
+
+export function touchCredentialVaultActivity(): void {
+  credentialVault.touchActivity()
 }
 
 async function collectCredentialSnapshot(): Promise<CredentialBackupSnapshotV1> {
@@ -562,6 +612,10 @@ async function collectCredentialSnapshot(): Promise<CredentialBackupSnapshotV1> 
 }
 
 export async function exportEncryptedCredentialBackup(backupPassword: string): Promise<CredentialBackupSummary> {
+  return credentialVault.withActivity(() => exportEncryptedCredentialBackupUnlocked(backupPassword))
+}
+
+async function exportEncryptedCredentialBackupUnlocked(backupPassword: string): Promise<CredentialBackupSummary> {
   if (!credentialVault.isUnlocked()) {
     throw new CredentialVaultError(
       'VAULT_LOCKED',
@@ -639,6 +693,13 @@ function isCredentialSnapshot(value: unknown): value is CredentialBackupSnapshot
 }
 
 export async function importEncryptedCredentialBackup(
+  fileName: string,
+  backupPassword: string
+): Promise<{ restoredAt: string; counts: Record<string, number> }> {
+  return credentialVault.withActivity(() => importEncryptedCredentialBackupUnlocked(fileName, backupPassword))
+}
+
+async function importEncryptedCredentialBackupUnlocked(
   fileName: string,
   backupPassword: string
 ): Promise<{ restoredAt: string; counts: Record<string, number> }> {

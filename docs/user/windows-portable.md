@@ -73,7 +73,7 @@ All persistent data stays inside the portable folder:
 | `chatsy-data/profile/` | User profile, SQLite database, notes, agents, skills, mini apps, cache |
 | `chatsy-data/home/` | Portable `CHERRY_HOME` (tool configuration and repositories) |
 | `chatsy-data/config/` | Boot configuration, MCP, Copilot and other settings |
-| `chatsy-data/credentials/` | Encrypted vault (`vault.json`) and encrypted `backups/` |
+| `chatsy-data/credentials/` | Encrypted vault (`vault.json`, `vault-settings.json`) and encrypted `backups/` |
 | `chatsy-data/logs/` | Local logs (may contain paths/metadata; free-text credential masking hardening R-01 is pending — review before sharing) |
 | `chatsy-data/temp/` | Application temporary files |
 | `chatsy-data/backups/` | User-created local backups |
@@ -88,13 +88,24 @@ SQLite database. Treat the portable folder and local backups as sensitive data. 
 ## 5. First use of the credential vault
 
 1. Open **Settings → General → Credential Vault** (or use the main-window banner).
-2. Create a master password of at least 8 characters. It is never stored on disk; if you forget it
-   and do not have an exported encrypted backup, the encrypted content cannot be recovered.
-3. Legacy credentials are migrated automatically and non-destructively on initialization.
-4. Use **Lock** to stop exposing secrets in the current session; unlock with the master password.
-5. Export encrypted backups with a **separate backup password** from the vault panel and store them
+2. Create a master password of at least 8 characters. It is never stored on disk. During creation
+   you can generate a 256-bit **Recovery Key**; if you forget the password and have neither a
+   Recovery Key nor an exported encrypted backup, the encrypted content cannot be recovered.
+3. Legacy credentials are migrated automatically and non-destructively on initialization. Existing
+   v1 vaults migrate to v2 after a valid unlock; migration does not enable retroactive recovery if
+   a Recovery Key was never configured.
+4. Generating or regenerating a Recovery Key requires confirming the current master password. It is
+   shown once; copy or export it through an explicit action and store it outside the vault and
+   preferably outside the portable drive. Regenerating invalidates the previous Recovery Key.
+5. If you forget the master password, use **Forgot your password?** in the locked vault: enter the
+   Recovery Key and a new master password. Stored credentials are preserved without deleting,
+   moving or recreating `vault.json`.
+6. Auto-lock is configurable by inactivity (5, 15, 30 or 60 minutes; never; default 15). **Lock now**
+   remains available. Locking clears the data key from main-process memory and blocks operations
+   that require the vault.
+7. Export encrypted backups with a **separate backup password** from the vault panel and store them
    outside the portable folder (for example in a password manager or encrypted drive).
-6. The vault encrypts provider credentials, MCP OAuth tokens, local-agent credentials, Copilot
+8. The vault encrypts provider credentials, MCP OAuth tokens, local-agent credentials, Copilot
    token, remote-access identity, plugin secrets and explicitly sensitive preferences. It does
    **not** encrypt conversations, attachments, notes, knowledge bases or the whole SQLite database.
 
@@ -108,7 +119,9 @@ is:
    child processes.
 2. **Create a rollback point:** copy the entire current folder (or at least the complete
    `chatsy-data/` folder) to another safe location. If you use the vault, also export an encrypted
-   vault backup outside the portable folder.
+   vault backup outside the portable folder. If you are about to unlock a v1 `vault.json` with a new
+   version, keep that previous copy of `chatsy-data/credentials/` so you can return to an older
+   version.
 3. **Verify the new ZIP checksums** (SHA-256 and SHA-512) against the new
    `SHA256SUMS-<version>.txt` and `SHA512SUMS-<version>.txt` from the same source. If they differ,
    stop.
@@ -124,13 +137,15 @@ is:
      and never replace it with an empty folder.
 6. **Start the new version.** Database migrations (if any) and the vault run automatically at
    launch; `vault.json` keeps the same master password and providers do not need to be
-   reauthenticated.
+   reauthenticated. Unlocking a v1 `vault.json` atomically migrates it to v2; from then on versions
+   older than CS-FIX-002 cannot read it and rollback requires restoring the complete previous
+   `chatsy-data/` copy (including `credentials/`).
 7. **Verify:** the app opens in the new version, conversations load with their content, imported
    assistants remain, the vault unlocks with your password, and Skills, MCP servers, knowledge
    bases, settings and user files are present.
 8. **If something fails:** close the app and restore the complete previous copy from step 2.
-   **There is no supported downgrade** once a newer version has migrated the SQLite database;
-   rollback relies on the full backup.
+   **There is no supported downgrade** once a newer version has migrated the SQLite database or the
+   vault to v2; rollback relies on the full backup.
 9. There is no auto-update or installer; keep the new ZIP and its checksum files for reference.
 
 ## 7. Move to another folder, drive, USB or PC
@@ -143,9 +158,12 @@ is:
 4. Do not copy while the app is open: the SQLite/WAL database may be inconsistent. If you suspect
    corruption, restore the previous copy or a data backup.
 5. References to external files you moved outside the portable folder (projects, external
-   attachments, workspaces) may become stale; the profile, `chatsy-data`, vault and bundled binaries
-   resolve inside the new folder.
-6. The official v0.2.2 distribution does not use `%APPDATA%\ChatsyStudio` or `~/.chatsy-studio`
+   attachments, workspaces) may become stale; the profile, `chatsy-data`, vault, its auto-lock
+   settings and bundled binaries resolve inside the new folder.
+6. The Recovery Key is not tied to a path or machine: it still works after moving the portable
+   folder to another path, drive or PC. **Remember password on this computer** uses the operating
+   system keystore (DPAPI) and does not transfer between machines.
+7. The official v0.2.2 distribution does not use `%APPDATA%\ChatsyStudio` or `~/.chatsy-studio`
    when the portable marker is present.
 
 Physical USB drives, a second Windows PC and a clean VM are still **pending validation** (see
@@ -162,12 +180,18 @@ Physical USB drives, a second Windows PC and a clean VM are still **pending vali
   `chatsy-data/credentials/backups/` as `*.chatsy-backup.json`. Copy them outside the portable folder
   and remember the backup password.
 - **Conversations/notes:** use the app's local/backup exports; they are not encrypted by the vault.
-- **Forgot master password:** if you have an exported encrypted backup and remember its backup
-  password, you can restore it (copy the `.chatsy-backup.json` into
-  `chatsy-data/credentials/backups/`, unlock the vault and use **Restore**). Without a backup,
-  encrypted credentials cannot be recovered; you can reset the vault and authenticate with your
-  providers again. Non-sensitive data (conversations, notes, non-sensitive settings) does not depend
-  on the master password.
+- **Forgot master password:** in the locked vault use **Forgot your password?** and enter the
+  configured Recovery Key together with a new master password. Recovery preserves credentials and
+  does not require deleting, moving or recreating `vault.json`. The Recovery Key must have been
+  generated before you forgot the password; there is no retroactive recovery for existing vaults
+  that never configured one. If you have an exported encrypted backup and remember its backup
+  password, you can also restore it from the panel after unlocking or initializing a vault (copying
+  the `.chatsy-backup.json` into `chatsy-data/credentials/backups/` if needed). Without either a
+  Recovery Key or a backup, encrypted credentials cannot be recovered; non-sensitive data
+  (conversations, notes, non-sensitive settings) does not depend on the master password.
+- **Lost or exposed Recovery Key:** if you can still unlock the vault, generate a new one from the
+  panel by confirming the current master password; the previous key stops working. If you lose it
+  and forget the master password, the vault cannot be recovered.
 - **Wrong password:** unlocking fails without modifying `vault.json`.
 - **Read-only folder or insufficient space:** the app shows an error and exits before writing
   personal data. Move it to a writable location with at least 64 MiB free.
@@ -192,6 +216,12 @@ uninstaller to clean. Export a backup first if you want to keep your data.
 - Windows x64 artifacts are **unsigned** (`Authenticode NotSigned`; blocker A-02).
 - **No automatic updates / no Native Updater**; update manually as in section 6.
 - **No Profile Manager** yet.
+- **TOTP/2FAS not implemented:** deferred because there is no simple, secure, portable offline
+  solution that avoids weakening encryption; it does not block release or replace the Recovery Key.
+- **Non-retroactive recovery:** an existing vault without a configured Recovery Key cannot be
+  recovered if its password is forgotten; unlock it first with the password to generate one.
+- **Vault format v2:** versions older than CS-FIX-002 cannot read v2 `vault.json`; rolling back
+  requires the complete previous `chatsy-data/` copy.
 - Live validation with real provider credentials, clean-VM/second-PC validation and physical
   USB/SSD validation remain pending.
 - **Linux x64 is not validated or supported yet**; macOS and mobile are out of scope.

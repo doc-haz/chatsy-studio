@@ -74,7 +74,7 @@ Todo dato persistente queda dentro de la carpeta portable:
 | `chatsy-data/profile/` | Perfil de usuario, base SQLite, notas, agentes, skills, mini apps, caché |
 | `chatsy-data/home/` | `CHERRY_HOME` portable (configuración de herramientas y repositorios) |
 | `chatsy-data/config/` | Configuración de arranque, MCP, Copilot y otros ajustes |
-| `chatsy-data/credentials/` | Almacén cifrado (`vault.json`) y `backups/` cifrados |
+| `chatsy-data/credentials/` | Almacén cifrado (`vault.json`, `vault-settings.json`) y `backups/` cifrados |
 | `chatsy-data/logs/` | Registros locales (pueden contener rutas o metadatos; el enmascarado de credenciales en texto libre R-01 está pendiente — revísalos antes de compartir) |
 | `chatsy-data/temp/` | Archivos temporales de la aplicación |
 | `chatsy-data/backups/` | Respaldos locales creados por el usuario |
@@ -90,15 +90,25 @@ completa. Trata la carpeta portable y los respaldos locales como datos sensibles
 
 1. Ve a **Configuración → General → Almacén de credenciales** (o usa el banner de la ventana
    principal).
-2. Crea una contraseña maestra de al menos 8 caracteres. No se guarda en disco; si la olvidas y no
-   tienes un respaldo cifrado exportado, el contenido cifrado no se puede recuperar.
+2. Crea una contraseña maestra de al menos 8 caracteres. No se guarda en disco. Durante la
+   creación puedes generar una **Recovery Key** de 256 bits; si la olvidas y no tienes Recovery Key
+   ni un respaldo cifrado exportado, el contenido cifrado no se puede recuperar.
 3. Al inicializar se migran automáticamente las credenciales heredadas de forma no destructiva.
-4. Usa **Bloquear** para dejar de exponer secretos en la sesión actual; desbloquea con tu contraseña
-   maestra.
-5. Exporta respaldos cifrados con una **contraseña de respaldo distinta** desde el panel del almacén
+   Los almacenes existentes de formato v1 se migran a v2 tras un desbloqueo válido; la migración
+   no habilita recuperación retroactiva si nunca se configuró una Recovery Key.
+4. Generar o regenerar una Recovery Key exige confirmar la contraseña maestra actual. Se muestra
+   una sola vez; cópiala o expórtala mediante una acción explícita y guárdala fuera del almacén y
+   preferentemente fuera de la unidad portable. Regenerarla invalida la Recovery Key anterior.
+5. Si olvidas la contraseña maestra, usa **¿Olvidaste tu contraseña?** en el almacén bloqueado:
+   ingresa la Recovery Key y una nueva contraseña maestra. Tus credenciales se conservan sin
+   eliminar, mover ni recrear `vault.json`.
+6. El bloqueo automático es configurable por inactividad (5, 15, 30 o 60 minutos; nunca; valor
+   predeterminado 15). **Bloquear ahora** sigue disponible. El bloqueo borra la clave de datos de
+   la memoria del proceso principal y bloquea las operaciones que requieren el almacén.
+7. Exporta respaldos cifrados con una **contraseña de respaldo distinta** desde el panel del almacén
    y guárdalos fuera de la carpeta portable (por ejemplo en un gestor de contraseñas o unidad
    cifrada).
-6. El almacén cifra credenciales de proveedores, tokens OAuth de MCP, credenciales de agentes
+8. El almacén cifra credenciales de proveedores, tokens OAuth de MCP, credenciales de agentes
    locales, token de Copilot, identidad de acceso remoto, secretos de plugins y preferencias
    sensibles explícitas. **No** cifra conversaciones, adjuntos, notas, bases de conocimiento ni toda
    la base SQLite.
@@ -113,7 +123,8 @@ ejemplo v0.2.1 → v0.2.2) es:
    ningún proceso `CHATSY STUDIO.exe` ni procesos hijos.
 2. **Crea un punto de rollback:** copia toda la carpeta actual (o al menos `chatsy-data/` completa) a
    otra ubicación segura. Si usas el almacén, exporta además un respaldo cifrado fuera de la carpeta
-   portable.
+   portable. Si vas a desbloquear un `vault.json` v1 con una versión nueva, conserva esa copia
+   previa de `chatsy-data/credentials/` para poder volver a una versión anterior.
 3. **Verifica los hashes del ZIP nuevo** (SHA-256 y SHA-512) contra `SHA256SUMS-<versión>.txt` y
    `SHA512SUMS-<versión>.txt` de la misma fuente. Si no coinciden, detente.
 4. **Extrae TODO el ZIP nuevo en una carpeta nueva y vacía** (por ejemplo `CHATSY STUDIO 0.2.2`). No
@@ -128,14 +139,16 @@ ejemplo v0.2.1 → v0.2.2) es:
      no la sustituyas por una carpeta vacía.
 6. **Abre la versión nueva.** Las migraciones de base de datos (si las hubiera) y el almacén se
    ejecutan automáticamente al arrancar; `vault.json` conserva la misma contraseña maestra y los
-   proveedores no requieren reautenticación.
+   proveedores no requieren reautenticación. Al desbloquear un `vault.json` v1 se migra de forma
+   atómica al formato v2; desde ese momento una versión anterior a CS-FIX-002 no puede leerlo y el
+   rollback exige restaurar la copia completa previa de `chatsy-data/` (incluido `credentials/`).
 7. **Comprueba:** la aplicación abre en la versión nueva, las conversaciones cargan con su
    contenido, los asistentes importados siguen presentes, el almacén se desbloquea con tu
    contraseña y tus Skills, servidores MCP, bases de conocimiento, ajustes y archivos de usuario
    están presentes.
 8. **Si algo falla:** cierra la aplicación y restaura la copia completa previa del paso 2. **No hay
-   downgrade soportado** una vez que una versión nueva migró la base SQLite; el rollback depende de
-   tu respaldo completo.
+   downgrade soportado** una vez que una versión nueva migró la base SQLite o el almacén a v2; el
+   rollback depende de tu respaldo completo.
 9. No hay autoactualización ni instalador; conserva el ZIP nuevo y sus checksums como referencia.
 
 ## 7. Mover a otra carpeta, unidad, USB u otra PC
@@ -148,9 +161,13 @@ ejemplo v0.2.1 → v0.2.2) es:
 4. No copies con la aplicación abierta: la base SQLite/WAL puede quedar inconsistente. Si sospechas
    corrupción, restaura la copia anterior o un respaldo de datos.
 5. Las referencias a archivos externos que hayas movido fuera de la carpeta portable (proyectos,
-   adjuntos externos, workspaces) pueden quedar obsoletas; el perfil, `chatsy-data`, el almacén y los
-   binarios integrados se resuelven dentro de la nueva carpeta.
-6. La distribución oficial v0.2.2 no usa `%APPDATA%\ChatsyStudio` ni `~/.chatsy-studio` cuando el
+   adjuntos externos, workspaces) pueden quedar obsoletas; el perfil, `chatsy-data`, el almacén, su
+   configuración de bloqueo automático y los binarios integrados se resuelven dentro de la nueva
+   carpeta.
+6. La Recovery Key no depende de la ruta ni del equipo: funciona tras mover la carpeta portable a
+   otra ruta, unidad o PC. La opción **Recordar contraseña en este equipo** sí usa el llavero del
+   sistema operativo (DPAPI) y no se transfiere de equipo.
+7. La distribución oficial v0.2.2 no usa `%APPDATA%\ChatsyStudio` ni `~/.chatsy-studio` cuando el
    marcador portable está presente.
 
 Las pruebas en USB físico, en una segunda PC Windows y en una VM limpia siguen **pendientes de
@@ -168,12 +185,18 @@ validación** (ver [PORTABLE_VALIDATION.md](../chatsy/PORTABLE_VALIDATION.md)).
   portable y recuerda la contraseña de respaldo.
 - **Conversaciones/notas:** usa las exportaciones/respaldos locales de la aplicación; el almacén no
   las cifra.
-- **Olvidaste la contraseña maestra:** si tienes un respaldo cifrado exportado y recuerdas su
-  contraseña de respaldo, puedes restaurarlo (copia el `.chatsy-backup.json` a
-  `chatsy-data/credentials/backups/`, desbloquea el almacén y usa **Restaurar**). Sin respaldo, las
-  credenciales cifradas no se pueden recuperar; puedes restablecer el almacén y volver a
-  autenticarte en tus proveedores. Los datos no sensibles (conversaciones, notas, ajustes no
-  sensibles) no dependen de la contraseña maestra.
+- **Olvidaste la contraseña maestra:** desde el almacén bloqueado usa **¿Olvidaste tu contraseña?**
+  e ingresa la Recovery Key configurada junto con una nueva contraseña maestra. La recuperación
+  conserva las credenciales y no requiere eliminar, mover ni recrear `vault.json`. La Recovery Key
+  debe haberse generado antes del olvido; no hay recuperación retroactiva para almacenes existentes
+  que nunca configuraron una. Si tienes un respaldo cifrado exportado y recuerdas su contraseña de
+  respaldo, también puedes restaurarlo desde el panel tras desbloquear o inicializar un almacén
+  (copiando el `.chatsy-backup.json` a `chatsy-data/credentials/backups/` si hace falta). Sin
+  Recovery Key ni respaldo, las credenciales cifradas no se pueden recuperar; los datos no sensibles
+  (conversaciones, notas, ajustes no sensibles) no dependen de la contraseña maestra.
+- **Recovery Key perdida o expuesta:** si aún puedes desbloquear el almacén, genera una nueva desde
+  el panel confirmando la contraseña maestra actual; la clave anterior deja de funcionar. Si la
+  pierdes y olvidas la contraseña, no habrá forma de recuperar el almacén.
 - **Contraseña incorrecta:** el desbloqueo falla sin modificar `vault.json`.
 - **Carpeta de solo lectura o sin espacio:** la aplicación muestra un error y se cierra antes de
   escribir datos personales. Muévela a una ubicación escribible con al menos 64 MiB libres.
@@ -200,6 +223,12 @@ desinstalador que limpiar. Exporta antes un respaldo si quieres conservar tus da
 - **Sin actualizaciones automáticas / sin Native Updater**; actualiza manualmente como en la
   sección 6. El contrato técnico está en `docs/chatsy/NATIVE_UPDATER_SPEC.md`, pero la implementación está pendiente (MISIÓN 014).
 - **Sin Profile Manager** todavía.
+- **TOTP/2FAS no implementado:** se difirió por no existir una solución offline, portable y sencilla
+  que no debilite el cifrado; no bloquea el release ni sustituye a la Recovery Key.
+- **Recuperación no retroactiva:** un almacén existente sin Recovery Key configurada no puede
+  recuperarse si se olvida su contraseña; desbloquéalo primero con la contraseña para generar una.
+- **Formato de almacén v2:** versiones anteriores a CS-FIX-002 no leen `vault.json` v2; para volver
+  atrás se requiere la copia completa previa de `chatsy-data/`.
 - Validación en vivo con credenciales reales de proveedores, validación en VM/segunda PC y
   validación en USB/SSD físicos: pendientes.
 - **Linux x64 no está validado ni soportado todavía**; macOS y móvil quedan fuera de alcance.
