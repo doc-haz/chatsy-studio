@@ -81,6 +81,8 @@ const definition = defineUtilityProcess<TerminalHostContract, TerminalHostInit>(
   cancellation: 'cooperative'
 })
 const limits = { maxFrameBytes: 64 * 1024, maxBufferedBytes: 256 * 1024, maxBufferedFrames: 8, maxPendingWrites: 2 }
+// Allow the five-second scope close deadline plus time for the final IPC reply.
+const recoverySealTimeoutMs = 5500
 const userTerminalContextId = 'user-terminal'
 export interface TerminalLease {
   conversationId: TerminalConversationId
@@ -144,6 +146,8 @@ interface Conversation {
 export class TerminalService extends BaseService {
   private readonly changes = new Emitter<TerminalConversationId>()
   readonly onDidChange = this.changes.event
+  private readonly resourceStates = new Emitter<TerminalResourceState>()
+  readonly onResourceState = this.resourceStates.event
   private readonly views = new Map<
     string,
     { owner: WindowId; ref: TerminalResourceRef; pending: boolean; lastOperation: number; offset: number }
@@ -165,8 +169,12 @@ export class TerminalService extends BaseService {
   private pending = 0
   private screenBytes = 0
 
+  protected override onDestroy(): void {
+    this.changes.dispose()
+    this.resourceStates.dispose()
+  }
+
   protected onInit(): void {
-    this.registerDisposable(this.changes)
     application.get('UtilityProcessManager').register(definition)
     this.accepting = true
     this.terminalExitedPublisher = internalEventRegistry.registerEvent({
@@ -597,14 +605,14 @@ export class TerminalService extends BaseService {
           return { kind: 'rejected', reason: 'stale_context' } as const
         }
         execution.reservation = undefined
-        dispatched = true
-        const receipt = await this.command(conversation, host, {
-          kind: 'start',
-          id,
-          context: input.lease.context,
-          retention,
-          launch
-        })
+        const receipt = await this.command(
+          conversation,
+          host,
+          { kind: 'start', id, context: input.lease.context, retention, launch },
+          () => {
+            dispatched = true
+          }
+        )
         if (receipt.kind === 'rejected' && receipt.reason !== 'outcome_unknown') {
           host.resources.delete(id)
           application.get('AgentWorkspaceStorageService').releaseUsage(execution.usageId)
@@ -633,6 +641,7 @@ export class TerminalService extends BaseService {
     })().then((receipt) => {
       if (receipt.kind === 'resource' && (!execution.state || execution.state.revision <= receipt.resource.revision))
         execution.state = receipt.resource
+      if (receipt.kind === 'resource' && execution.state) this.resourceStates.fire(execution.state)
       if (receipt.kind === 'rejected' && (!dispatched || receipt.reason !== 'outcome_unknown'))
         conversation.executions.delete(id)
       completion.resolve(receipt)
@@ -1174,7 +1183,12 @@ export class TerminalService extends BaseService {
     execution.usageId = undefined
   }
 
-  private async command(conversation: Conversation, host: Host, command: TerminalCommand): Promise<TerminalReceipt> {
+  private async command(
+    conversation: Conversation,
+    host: Host,
+    command: TerminalCommand,
+    onDispatch?: () => void
+  ): Promise<TerminalReceipt> {
     const admissionRevision = conversation.revision
     host.pending++
     try {
@@ -1189,6 +1203,9 @@ export class TerminalService extends BaseService {
         operation: { id: terminalOperationId.parse(`${host.identity.generation}:${sequence}`), sequence },
         command
       }
+      // Admission can fail before the Host sees a start. Only a sent mutation can leave a process behind.
+      if (command.kind === 'start') host.observer.signal.throwIfAborted()
+      onDispatch?.()
       let receipt: TerminalReceipt
       try {
         receipt = await host.instance.request('mutate', mutation)
@@ -1202,7 +1219,10 @@ export class TerminalService extends BaseService {
         const execution = conversation.executions.get(receipt.resource.id)
         if (execution && (!execution.state || execution.state.revision <= receipt.resource.revision))
           execution.state = receipt.resource
-        if (execution) this.updateUsage(execution)
+        if (execution) {
+          this.updateUsage(execution)
+          if (execution.state) this.resourceStates.fire(execution.state)
+        }
         this.changes.fire(conversation.id)
       }
       return receipt
@@ -1318,6 +1338,7 @@ export class TerminalService extends BaseService {
                 })
               }
               this.updateUsage(execution)
+              if (execution.state) this.resourceStates.fire(execution.state)
               if (state.cleanup === 'confirmed' && state.outputCursor === execution.output.cursor) {
                 if (state.kind === 'pty' && state.screenAvailable !== false && !execution.screen) {
                   try {
@@ -1395,10 +1416,52 @@ export class TerminalService extends BaseService {
           revision: execution.state.revision + 1
         }
     }
-    for (const execution of conversation.executions.values()) this.updateUsage(execution)
-    logger.error('Terminal Host lost; cleanup remains unconfirmed', { error, host: host.identity })
+    for (const execution of conversation.executions.values()) {
+      this.updateUsage(execution)
+      if (execution.state) this.resourceStates.fire(execution.state)
+    }
+    logger.error('Terminal Host observation lost', { error, host: host.identity })
     this.changes.fire(conversation.id)
-    host.retirement = this.retire(conversation, host)
+    host.retirement = this.retire(conversation, host, true)
+  }
+
+  private async recoverCleanup(conversation: Conversation, host: Host): Promise<void> {
+    // The observation stream can fail while the original Host can still confirm cleanup.
+    try {
+      const states = await host.instance.request(
+        'seal',
+        { host: host.identity, admissionRevision: conversation.revision },
+        { signal: AbortSignal.timeout(recoverySealTimeoutMs) }
+      )
+      for (const state of states) {
+        if (
+          state.cleanup !== 'confirmed' ||
+          state.host.conversationId !== conversation.id ||
+          state.host.generation !== host.identity.generation ||
+          !host.resources.has(state.id)
+        )
+          continue
+        const execution = conversation.executions.get(state.id)
+        if (
+          !execution?.state ||
+          execution.ref.host.generation !== host.identity.generation ||
+          execution.state.cleanup !== 'unconfirmed'
+        )
+          continue
+
+        // Sealing cannot recover missing output or the command result.
+        execution.state = {
+          ...execution.state,
+          cleanup: 'confirmed',
+          revision: Math.max(execution.state.revision, state.revision) + 1
+        }
+        this.updateUsage(execution)
+        this.resourceStates.fire(execution.state)
+      }
+      this.changes.fire(conversation.id)
+    } catch (error) {
+      logger.warn('Could not confirm cleanup before terminal Host retirement', { error, host: host.identity })
+    }
   }
 
   private async recycle(conversation: Conversation, host: Host): Promise<void> {
@@ -1415,8 +1478,9 @@ export class TerminalService extends BaseService {
     await host.retirement
   }
 
-  private async retire(conversation: Conversation, host: Host): Promise<void> {
+  private async retire(conversation: Conversation, host: Host, recover = false): Promise<void> {
     host.observer.abort()
+    if (recover && host.resources.size) await this.recoverCleanup(conversation, host)
     try {
       await host.instance.stop()
       await host.instance.dispose()
@@ -1487,6 +1551,7 @@ export class TerminalService extends BaseService {
           ) {
             execution.state = state
             this.updateUsage(execution)
+            this.resourceStates.fire(execution.state)
           }
         }
       } catch (error) {
