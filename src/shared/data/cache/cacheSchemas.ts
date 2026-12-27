@@ -567,7 +567,6 @@ export type RendererPersistCacheSchema = {
   'ui.topic.expansion.assistant': string[] | null
   'ui.agent.last_used_session_id': string | null
   'ui.agent.last_used_agent_id': string | null
-  'ui.agent.last_used_workspace_id': string | null
   // Kept separate so the assistant and agent surfaces don't bleed into each other.
   'ui.agent.right_pane_open_override': boolean | null
   'ui.agent.workbench.right_width_custom': boolean
@@ -655,7 +654,6 @@ export const DefaultRendererPersistCache: RendererPersistCacheSchema = {
   'ui.topic.expansion.assistant': null,
   'ui.agent.last_used_session_id': null,
   'ui.agent.last_used_agent_id': null,
-  'ui.agent.last_used_workspace_id': null,
   'ui.agent.right_pane_open_override': null,
   'ui.agent.workbench.right_width_custom': false,
   'ui.agent.workbench.bottom_height': null,

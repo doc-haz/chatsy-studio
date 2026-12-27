@@ -23,7 +23,6 @@ import {
 } from '@renderer/components/GlobalSearch/globalSearchSelectionEvents'
 import HistoryRecordsView from '@renderer/components/history/HistoryRecordsView'
 import { ConversationResourceView } from '@renderer/components/resourceCatalog/conversation'
-import { usePersistCache } from '@renderer/data/hooks/useCache'
 import { useInvalidateCache } from '@renderer/data/hooks/useDataApi'
 import { resolveTemplate } from '@renderer/data/utils/dataApiPath'
 import { useAgents } from '@renderer/hooks/agent/useAgent'
@@ -97,16 +96,6 @@ function isSystemWorkspaceSession(session: AgentSessionEntity | null | undefined
     (session.workspace?.type === AGENT_WORKSPACE_TYPE.SYSTEM ||
       (!session.workspaceId && session.workspace?.type !== AGENT_WORKSPACE_TYPE.USER))
   )
-}
-
-function getWorkspaceSourceFromSession(session: AgentSessionEntity): AgentSessionWorkspaceSource {
-  if (session.workspace?.type === AGENT_WORKSPACE_TYPE.SYSTEM) {
-    return { type: AGENT_WORKSPACE_TYPE.SYSTEM }
-  }
-
-  return session.workspaceId
-    ? { type: AGENT_WORKSPACE_TYPE.USER, workspaceId: session.workspaceId }
-    : { type: AGENT_WORKSPACE_TYPE.SYSTEM }
 }
 
 const AgentPage = () => {
@@ -207,7 +196,6 @@ const AgentPage = () => {
   const setLastUsedAgentId = useCallback((agentId: string | null) => {
     cacheService.setPersist('ui.agent.last_used_agent_id', agentId)
   }, [])
-  const [lastUsedWorkspaceId, setLastUsedWorkspaceId] = usePersistCache('ui.agent.last_used_workspace_id')
   const lastRecordedRecentSessionRef = useRef<string | undefined>(undefined)
   const [sessionRevealRequest, setSessionRevealRequest] = useState<ResourceListRevealRequest>()
   const sessionRevealRequestIdRef = useRef(0)
@@ -456,62 +444,26 @@ const AgentPage = () => {
     if (activeSession) lastVisibleSessionRef.current = activeSession
   }, [activeSession])
 
-  const rememberLastUsedSession = useCallback(
-    (agentId: string, userWorkspaceId?: string) => {
-      setLastUsedAgentId(agentId)
-      if (userWorkspaceId) setLastUsedWorkspaceId(userWorkspaceId)
-    },
-    [setLastUsedAgentId, setLastUsedWorkspaceId]
-  )
-
-  const resolveCreateWorkspaceSource = useCallback(
-    async (
-      defaults: CreateAgentSessionDefaults,
-      fallbackSession?: AgentSessionEntity | null
-    ): Promise<AgentSessionWorkspaceSource> => {
-      if (defaults.workspace) return defaults.workspace
-      if (defaults.workspaceMode === 'system') return { type: AGENT_WORKSPACE_TYPE.SYSTEM }
-      if (defaults.workspaceId) return { type: AGENT_WORKSPACE_TYPE.USER, workspaceId: defaults.workspaceId }
-      if (fallbackSession && (!defaults.agentId || defaults.agentId === fallbackSession.agentId)) {
-        return getWorkspaceSourceFromSession(fallbackSession)
-      }
-
-      if (!lastUsedWorkspaceId) return { type: AGENT_WORKSPACE_TYPE.SYSTEM }
-
-      try {
-        await dataApiService.get(`/agent-workspaces/${lastUsedWorkspaceId}`)
-        return { type: AGENT_WORKSPACE_TYPE.USER, workspaceId: lastUsedWorkspaceId }
-      } catch (err) {
-        logger.warn('Failed to reuse remembered workspace for new agent session', err as Error, {
-          workspaceId: lastUsedWorkspaceId
-        })
-        setLastUsedWorkspaceId(null)
-        return { type: AGENT_WORKSPACE_TYPE.SYSTEM }
-      }
-    },
-    [lastUsedWorkspaceId, setLastUsedWorkspaceId]
-  )
-
   const activateSession = useCallback(
     (session: AgentSessionEntity, fallbackAgentId?: string | null) => {
       clearLocate()
       setMissingAgentSelection(false)
       setPendingSessionDefaults(null)
       const agentId = session.agentId ?? fallbackAgentId
-      if (agentId) {
-        rememberLastUsedSession(agentId, isUserWorkspaceSession(session) ? session.workspaceId : undefined)
-      }
+      if (agentId) setLastUsedAgentId(agentId)
       setActiveSession(session)
       closeSurface()
       requestComposerFocus(buildAgentSessionTopicId(session.id))
     },
-    [clearLocate, closeSurface, rememberLastUsedSession, requestComposerFocus, setActiveSession]
+    [clearLocate, closeSurface, requestComposerFocus, setActiveSession, setLastUsedAgentId]
   )
 
   const resolveEmptySession = useCallback(
-    async (agentId: string, defaults: CreateAgentSessionDefaults = {}): Promise<AgentSessionEntity> => {
-      const workspaceSource = await resolveCreateWorkspaceSource({ ...defaults, agentId }, visibleSession)
-      const result = await reuseOrCreateSession(agentId, workspaceSource)
+    async (
+      agentId: string,
+      workspace: AgentSessionWorkspaceSource = { type: AGENT_WORKSPACE_TYPE.SYSTEM }
+    ): Promise<AgentSessionEntity> => {
+      const result = await reuseOrCreateSession(agentId, workspace)
 
       closeConversationTabs('agents', result.deletedDuplicateSessionIds)
       if (result.created || result.deletedDuplicateSessionIds.length > 0) {
@@ -527,7 +479,7 @@ const AgentPage = () => {
 
       return result.session
     },
-    [closeConversationTabs, invalidateCache, resolveCreateWorkspaceSource, reuseOrCreateSession, visibleSession]
+    [closeConversationTabs, invalidateCache, reuseOrCreateSession]
   )
 
   const activateEnvironmentSession = useCallback(
@@ -561,7 +513,7 @@ const AgentPage = () => {
           return null
         }
 
-        const session = await resolveEmptySession(agentId, defaults)
+        const session = await resolveEmptySession(agentId, defaults.workspace)
         activateSession(session, agentId)
         return session
       } catch (err) {
@@ -601,9 +553,7 @@ const AgentPage = () => {
     if (activeSessionId || isAgentsLoading || !routeAgentExists) return
     const pendingRequest = routeAgentSessionRequestRef.current
     const sessionPromise =
-      pendingRequest?.agentId === routeAgentId
-        ? pendingRequest.promise
-        : resolveEmptySession(routeAgentId, { agentId: routeAgentId, workspaceMode: 'system' })
+      pendingRequest?.agentId === routeAgentId ? pendingRequest.promise : resolveEmptySession(routeAgentId)
     routeAgentSessionRequestRef.current = { agentId: routeAgentId, promise: sessionPromise }
 
     void sessionPromise
@@ -650,14 +600,6 @@ const AgentPage = () => {
     setMissingAgentSelection(true)
   }, [clearActiveSession, clearLocate, closeSurface])
 
-  // Stable wrapper for the classic-layout rail's per-agent "new session" action. Adapting the
-  // `(agentId) => ...` signature inline at the JSX call site would hand `AgentResourceList` a fresh
-  // function every render, defeating its `entities` memo (mirrors the assistant rail's stable ref).
-  const handleCreateSessionForAgent = useCallback(
-    (agentId: string) => resolveEmptySession(agentId, { agentId }),
-    [resolveEmptySession]
-  )
-
   const handleMissingAgentSelectionAgentChange = useCallback(
     async (agentId: string | null) => {
       if (!agentId) return
@@ -679,10 +621,7 @@ const AgentPage = () => {
       // still visible (which reads as a black/white flash + the dialog reopening).
       setAgentCreateOpen(false)
       try {
-        const session = await resolveEmptySession(
-          agentId,
-          pendingSessionDefaults ? { ...pendingSessionDefaults, agentId } : { agentId, workspaceMode: 'system' }
-        )
+        const session = await resolveEmptySession(agentId, pendingSessionDefaults?.workspace)
         activateSession(session, agentId)
       } catch (err) {
         logger.error('Failed to create agent session after agent creation', err as Error, { agentId })
@@ -1013,7 +952,6 @@ const AgentPage = () => {
 
       if (workspaceId === null && isSystemWorkspaceSession(current)) return
       if (workspaceId && isUserWorkspaceSession(current) && workspaceId === current.workspaceId) {
-        setLastUsedWorkspaceId(workspaceId)
         return
       }
       if (replacingSessionWorkspace) return
@@ -1026,15 +964,12 @@ const AgentPage = () => {
         const updated = await setSessionWorkspace(current.id, workspaceSource)
         if (!updated) return
 
-        if (workspaceId) {
-          setLastUsedWorkspaceId(workspaceId)
-        }
         setActiveSession(updated)
       } finally {
         setReplacingSessionWorkspace(false)
       }
     },
-    [replacingSessionWorkspace, setActiveSession, setLastUsedWorkspaceId, setSessionWorkspace, visibleSession]
+    [replacingSessionWorkspace, setActiveSession, setSessionWorkspace, visibleSession]
   )
   const handleLocateMessageHandled = clearLocate
 
@@ -1111,7 +1046,7 @@ const AgentPage = () => {
           if (!sessionPaneOpen) setSessionPaneUserOpenIntentSeq((seq) => seq + 1)
           setSessionPaneOpen(!sessionPaneOpen)
         }}
-        onCreateSession={handleCreateSessionForAgent}
+        onCreateSession={resolveEmptySession}
         onShowMissingAgentSelection={showMissingAgentSelection}
         manageAgentsActive={manageAgentsActive}
         onManageAgents={onManageAgents}
@@ -1234,7 +1169,6 @@ const AgentPage = () => {
             onSessionWorkspaceChange={replaceSessionWorkspace}
             onEnvironmentSessionUpdated={activateEnvironmentSession}
             onVisibleAgentChange={setLastUsedAgentId}
-            onVisibleWorkspaceChange={setLastUsedWorkspaceId}
             locateMessageId={locateMessageId}
             locateToEnd={locateToEnd}
             onLocateMessageHandled={handleLocateMessageHandled}

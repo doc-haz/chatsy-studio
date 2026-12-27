@@ -61,6 +61,7 @@ const agentPageMocks = vi.hoisted(() => ({
   agentsLoading: false,
   lastUsedAgentId: null as string | null,
   lastUsedSessionId: null as string | null,
+  // Legacy persisted key simulated to prove the current page ignores stale values.
   lastUsedWorkspaceId: null as string | null,
   classicLayoutRightPaneOpenOverride: null as boolean | null,
   agentResourceListSessionsSource: undefined as unknown,
@@ -73,7 +74,6 @@ const agentPageMocks = vi.hoisted(() => ({
   fileNavigationRequest: vi.fn((transition: () => void) => transition()),
   setLastUsedAgentId: vi.fn(),
   setLastUsedSessionId: vi.fn(),
-  setLastUsedWorkspaceId: vi.fn(),
   setClassicLayoutRightPaneOpenOverride: vi.fn(),
   setShowSidebar: vi.fn(),
   closeConversationTabs: vi.fn(),
@@ -232,9 +232,8 @@ vi.mock('@renderer/data/hooks/useCache', async () => {
         } else if (key === 'ui.agent.right_pane_open_override') {
           agentPageMocks.classicLayoutRightPaneOpenOverride = nextValue as boolean | null
           agentPageMocks.setClassicLayoutRightPaneOpenOverride(nextValue)
-        } else {
+        } else if (key === 'ui.agent.last_used_workspace_id') {
           agentPageMocks.lastUsedWorkspaceId = nextValue as string | null
-          agentPageMocks.setLastUsedWorkspaceId(nextValue)
         }
         setValue(nextValue)
       })
@@ -389,7 +388,6 @@ vi.mock('../AgentChat', () => {
       onCreateEmptySession,
       onMissingAgentSelectionAgentChange,
       onVisibleAgentChange,
-      onVisibleWorkspaceChange,
       onSessionWorkspaceChange,
       locateMessageId,
       pane,
@@ -410,7 +408,7 @@ vi.mock('../AgentChat', () => {
     }: {
       centerSurface?: { content?: ReactNode } | null
       conversationBootstrap: {
-        session: { id: string } | null
+        session: { id: string; agentId?: string | null; workspaceId?: string; workspace?: { type: string } } | null
         sessionLoading: boolean
       }
       missingAgentSelection?: boolean
@@ -420,7 +418,6 @@ vi.mock('../AgentChat', () => {
       }) => void | Promise<unknown>
       onMissingAgentSelectionAgentChange?: (agentId: string | null) => void | Promise<void>
       onVisibleAgentChange?: (agentId: string) => void
-      onVisibleWorkspaceChange?: (workspaceId: string) => void
       onSessionWorkspaceChange?: (workspaceId: string | null) => void | Promise<void>
       locateMessageId?: string
       pane?: ReactNode
@@ -484,8 +481,31 @@ vi.mock('../AgentChat', () => {
           Create session for agent
         </button>
         {onCreateEmptySession && (
-          <button type="button" onClick={() => void onCreateEmptySession()}>
+          <button
+            type="button"
+            onClick={() => {
+              const session = conversationBootstrap.session
+              void onCreateEmptySession({
+                agentId: session?.agentId,
+                workspace:
+                  session?.workspace?.type === 'user'
+                    ? { type: 'user', workspaceId: session.workspaceId }
+                    : { type: 'system' }
+              })
+            }}>
             Create empty session from composer
+          </button>
+        )}
+        {onCreateEmptySession && (
+          <button
+            type="button"
+            onClick={() =>
+              void onCreateEmptySession({
+                agentId: 'agent-a',
+                workspace: { type: AGENT_WORKSPACE_TYPE.USER, workspaceId: 'workspace-a' }
+              })
+            }>
+            Create empty session with explicit workspace
           </button>
         )}
         <button type="button" onClick={() => void onMissingAgentSelectionAgentChange?.('agent-b')}>
@@ -493,9 +513,6 @@ vi.mock('../AgentChat', () => {
         </button>
         <button type="button" onClick={() => onVisibleAgentChange?.('agent-visible')}>
           Show visible agent
-        </button>
-        <button type="button" onClick={() => onVisibleWorkspaceChange?.('workspace-visible')}>
-          Show visible workspace
         </button>
         {onSessionPaneOpenChange && (
           <button type="button" onClick={() => onSessionPaneOpenChange(false)}>
@@ -827,10 +844,7 @@ describe('AgentPage', () => {
           return {
             session: reusable,
             created: false,
-            deletedDuplicateSessionIds:
-              workspace.type === AGENT_WORKSPACE_TYPE.SYSTEM
-                ? reusableSessions.slice(1).map((session) => session.id)
-                : []
+            deletedDuplicateSessionIds: []
           }
         }
 
@@ -1617,7 +1631,7 @@ describe('AgentPage', () => {
     expect(screen.getByTestId('missing-agent-selection')).toHaveTextContent('false')
   })
 
-  it('does not reuse the remembered workspace when creating an empty session for a new agent', async () => {
+  it('ignores a legacy remembered workspace when creating an empty session for a new agent', async () => {
     agentPageMocks.sessionDisplayMode = 'agent'
     agentPageMocks.routeSearch = { sessionId: 'session-existing' }
     agentPageMocks.lastUsedWorkspaceId = 'workspace-remembered'
@@ -1663,7 +1677,6 @@ describe('AgentPage', () => {
       })
     )
     expect(agentPageMocks.dataApiGet).not.toHaveBeenCalled()
-    expect(agentPageMocks.setLastUsedWorkspaceId).not.toHaveBeenCalled()
   })
 
   it('reuses the agent latest empty session instead of creating another one from the classic-layout agent create dialog', async () => {
@@ -1702,7 +1715,7 @@ describe('AgentPage', () => {
     expect(agentPageMocks.dataApiPost).not.toHaveBeenCalled()
   })
 
-  it('reuses the latest empty system session and deletes duplicate empty system sessions from the classic-layout agent create dialog', async () => {
+  it('reuses the latest empty system session without closing older sessions from the classic-layout agent create dialog', async () => {
     agentPageMocks.sessionDisplayMode = 'agent'
     agentPageMocks.routeSearch = { sessionId: 'session-existing' }
     agentPageMocks.agents = [
@@ -1750,7 +1763,9 @@ describe('AgentPage', () => {
     )
     expect(agentPageMocks.dataApiPost).not.toHaveBeenCalled()
     expect(agentPageMocks.dataApiDelete).not.toHaveBeenCalled()
-    expect(agentPageMocks.closeConversationTabs).toHaveBeenCalledWith('agents', ['session-empty-system-old'])
+    expect(agentPageMocks.closeConversationTabs.mock.calls.flatMap(([, ids]) => ids)).not.toContain(
+      'session-empty-system-old'
+    )
   })
 
   it('reuses the latest empty session when an older candidate has an invalid timestamp', async () => {
@@ -1825,7 +1840,67 @@ describe('AgentPage', () => {
     )
   })
 
-  it('reuses the latest empty system session and deletes duplicate empty system sessions from the composer button', async () => {
+  it('preserves an explicitly selected workspace from the composer action', async () => {
+    agentPageMocks.sessionDisplayMode = 'agent'
+    activeSessionMocks.session = {
+      ...agentPageMocks.persistedSession,
+      id: 'session-active',
+      agentId: 'agent-a',
+      workspaceId: 'workspace-a',
+      workspace: agentPageMocks.workspace
+    }
+    activeSessionMocks.sessionSource = 'query'
+
+    render(<AgentPage />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Create empty session with explicit workspace' }))
+
+    await waitFor(() =>
+      expect(agentPageMocks.reuseOrCreateSession).toHaveBeenCalledWith('agent-a', {
+        type: AGENT_WORKSPACE_TYPE.USER,
+        workspaceId: 'workspace-a'
+      })
+    )
+  })
+
+  it('keeps project workspaces isolated when switching between two synthetic projects', async () => {
+    agentPageMocks.sessionDisplayMode = 'agent'
+    agentPageMocks.routeSearch = { sessionId: 'session-project-a' }
+    activeSessionMocks.session = {
+      ...agentPageMocks.persistedSession,
+      id: 'session-project-a',
+      agentId: 'agent-a',
+      name: 'Project A work',
+      workspaceId: 'workspace-a',
+      workspace: agentPageMocks.workspace
+    }
+    activeSessionMocks.sessionSource = 'query'
+    const { rerender } = render(<AgentPage />)
+    await waitFor(() => expect(screen.getByTestId('active-session')).toHaveTextContent('session-project-a'))
+
+    agentPageMocks.routeSearch = { sessionId: 'session-project-b' }
+    activeSessionMocks.session = {
+      ...agentPageMocks.persistedSession,
+      id: 'session-project-b',
+      agentId: 'agent-a',
+      name: 'Project B work',
+      workspaceId: 'workspace-next',
+      workspace: agentPageMocks.workspaceNext
+    }
+    rerender(<AgentPage />)
+    await waitFor(() => expect(screen.getByTestId('active-session')).toHaveTextContent('session-project-b'))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Create empty session from composer' }))
+
+    await waitFor(() =>
+      expect(agentPageMocks.reuseOrCreateSession).toHaveBeenCalledWith('agent-a', {
+        type: AGENT_WORKSPACE_TYPE.USER,
+        workspaceId: 'workspace-next'
+      })
+    )
+  })
+
+  it('reuses the latest empty system session without closing older sessions from the composer button', async () => {
     agentPageMocks.sessionDisplayMode = 'agent'
     activeSessionMocks.session = {
       ...agentPageMocks.persistedSession,
@@ -1875,10 +1950,12 @@ describe('AgentPage', () => {
     await waitFor(() => expect(agentPageMocks.activeSessionOptions?.activeSessionId).toBe('session-active'))
     expect(agentPageMocks.dataApiPost).not.toHaveBeenCalled()
     expect(agentPageMocks.dataApiDelete).not.toHaveBeenCalled()
-    expect(agentPageMocks.closeConversationTabs).toHaveBeenCalledWith('agents', [
-      'session-empty-system-middle',
+    expect(agentPageMocks.closeConversationTabs.mock.calls.flatMap(([, ids]) => ids)).not.toContain(
+      'session-empty-system-middle'
+    )
+    expect(agentPageMocks.closeConversationTabs.mock.calls.flatMap(([, ids]) => ids)).not.toContain(
       'session-empty-system-oldest'
-    ])
+    )
   })
 
   it('does not reuse an empty session from a different workspace from the classic-layout composer button', async () => {
@@ -2121,7 +2198,6 @@ describe('AgentPage', () => {
         workspaceId: 'workspace-next'
       })
     )
-    expect(agentPageMocks.setLastUsedWorkspaceId).toHaveBeenCalledWith('workspace-next')
   })
 
   it('updates the active modern-layout session workspace through the composer control', async () => {
@@ -2151,7 +2227,6 @@ describe('AgentPage', () => {
         workspaceId: 'workspace-next'
       })
     )
-    expect(agentPageMocks.setLastUsedWorkspaceId).toHaveBeenCalledWith('workspace-next')
   })
 
   it('creates a new session when the agent latest session is not empty from the classic-layout agent create dialog', async () => {
@@ -2835,15 +2910,28 @@ describe('AgentPage', () => {
     )
   })
 
-  it('records the visible workspace reported by the chat body', async () => {
+  it('does not infer a project from a visible session with the same agent', async () => {
+    agentPageMocks.sessionDisplayMode = 'agent'
+    activeSessionMocks.session = {
+      ...agentPageMocks.persistedSession,
+      agentId: 'agent-a',
+      workspaceId: 'workspace-a',
+      workspace: agentPageMocks.workspace
+    }
+    activeSessionMocks.sessionSource = 'query'
+
     render(<AgentPage />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Show visible workspace' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Create session for agent' }))
 
-    await waitFor(() => expect(agentPageMocks.setLastUsedWorkspaceId).toHaveBeenCalledWith('workspace-visible'))
+    await waitFor(() =>
+      expect(agentPageMocks.reuseOrCreateSession).toHaveBeenCalledWith('agent-a', {
+        type: AGENT_WORKSPACE_TYPE.SYSTEM
+      })
+    )
   })
 
-  it('reuses the remembered workspace when creating a new session for a local agent', async () => {
+  it('ignores a legacy remembered workspace when selecting an agent without a project', async () => {
     agentPageMocks.lastUsedWorkspaceId = 'workspace-a'
     agentPageMocks.agents = [
       { id: 'agent-a', model: 'model-a', name: 'Agent A' },
@@ -2866,9 +2954,9 @@ describe('AgentPage', () => {
 
     await waitFor(() =>
       expect(agentPageMocks.reuseOrCreateSession).toHaveBeenCalledWith('agent-b', {
-        type: AGENT_WORKSPACE_TYPE.USER,
-        workspaceId: 'workspace-a'
+        type: AGENT_WORKSPACE_TYPE.SYSTEM
       })
     )
+    expect(agentPageMocks.dataApiGet).not.toHaveBeenCalledWith('/agent-workspaces/workspace-a')
   })
 })
