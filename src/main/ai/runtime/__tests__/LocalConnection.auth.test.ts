@@ -34,7 +34,7 @@ vi.mock('@data/services/AgentProviderService', () => ({
 
 vi.mock('@data/services/AgentSessionService', () => ({
   agentSessionService: {
-    getLocalModel: (...args: unknown[]) => mocks.getLocalModel(...args)
+    getLocalModel: () => mocks.getLocalModel()
   }
 }))
 
