@@ -45,7 +45,7 @@ import type { Provider } from '@shared/data/types/provider'
 import type { ReasoningEffortOption } from '@shared/types/aiSdk'
 import { formatApiHost, withoutTrailingApiVersion } from '@shared/utils/api'
 import { formatGatewayModelId } from '@shared/utils/apiGateway'
-import { isVisionModel, supportsDynamicallyLoadedTools } from '@shared/utils/model'
+import { isAnthropicModel, isVisionModel, supportsDynamicallyLoadedTools } from '@shared/utils/model'
 import { isExternalCliProvider, isSupportFastMode } from '@shared/utils/provider'
 import { getDefaultProviderBilling } from '@shared/utils/providerBillingDefaults'
 
@@ -105,6 +105,7 @@ interface ClaudeCodeRouteFacts {
    * model in `deriveRouteFacts`, not `agent.model` — a per-turn connection can override it.
    */
   toolSearchCompatible: boolean
+  supportsDocuments: boolean
   /** Configured model identities keyed by every SDK alias that can appear in `result.modelUsage`. */
   usageModels: Extract<AgentSessionUsageCapture, { owner: 'agent-sdk' }>['frozenModels']
 }
@@ -621,6 +622,7 @@ export async function buildClaudeCodeQueryRequestForAgentSession(
         notificationContext,
         knowledgeBaseIds: selectedKnowledgeBaseIds,
         supportsImages: Array.isArray(model.capabilities) && isVisionModel(model),
+        supportsDocuments: route.supportsDocuments,
         thinkingOptions:
           route.branch === 'external-cli' ? resolveClaudeCodeThinkingOptions(model, reasoningEffort) : undefined,
         fastMode: nativeFastMode,
@@ -733,6 +735,22 @@ function resolveClaudeCodeThinkingOptions(
   }
 }
 
+function supportsAnthropicDocumentModel(model: Model | undefined): boolean {
+  return Boolean(model && isAnthropicModel(model))
+}
+
+function supportsGatewaySlotDocuments(
+  ref: RuntimeModelRef,
+  primaryRef: RuntimeModelRef,
+  primaryBaseUrl: string
+): boolean {
+  return (
+    usesAnthropicMessagesEndpoint(ref) &&
+    isFirstPartyAnthropicSlot(ref, primaryRef, primaryBaseUrl) &&
+    supportsAnthropicDocumentModel(ref.model)
+  )
+}
+
 /**
  * Pure (read-only) half of the route resolution: branch decision, model-id slots, baseUrl and the
  * credentials fingerprint — everything the staleness signature needs. MUST stay side-effect free:
@@ -788,6 +806,7 @@ function deriveRouteFacts(
       branch: 'external-cli',
       credentialsFingerprint: 'external-cli',
       toolSearchCompatible,
+      supportsDocuments: Object.values(externalRefs).every((ref) => supportsAnthropicDocumentModel(ref.model)),
       modelIds,
       usageModels: buildUsageModels([
         { sdkModelId: modelIds.primary, ref: externalRefs.primary },
@@ -798,6 +817,7 @@ function deriveRouteFacts(
     }
   }
 
+  const gatewayRefs = [primaryRef, opusRef, sonnetRef, haikuRef]
   const slotModelId = (ref: RuntimeModelRef) =>
     toGatewayModelId(ref, isFirstPartyAnthropicSlot(ref, primaryRef, primaryBaseUrl))
   return {
@@ -805,6 +825,7 @@ function deriveRouteFacts(
     baseUrl: application.get('ApiGatewayService').getInternalGatewayOrigin(),
     credentialsFingerprint: gatewayCredentialsFingerprint(),
     toolSearchCompatible,
+    supportsDocuments: gatewayRefs.every((ref) => supportsGatewaySlotDocuments(ref, primaryRef, primaryBaseUrl)),
     modelIds: {
       primary: slotModelId(primaryRef),
       opus: slotModelId(opusRef),
@@ -860,6 +881,7 @@ function toConnectionRouteFacts(route: ClaudeCodeRuntimeRoute): ClaudeCodeRouteF
     baseUrl: route.baseUrl,
     credentialsFingerprint: route.credentialsFingerprint,
     toolSearchCompatible: route.toolSearchCompatible,
+    supportsDocuments: route.supportsDocuments,
     modelIds: route.modelIds,
     usageModels: route.usageModels
   }

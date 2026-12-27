@@ -142,6 +142,7 @@ export interface ClaudeCodeSessionOptions {
   lastAgentSessionId?: string
   /** Whether the connection model accepts native image input. */
   supportsImages?: boolean
+  supportsDocuments?: boolean
   /** Model-declared context window used to align Claude Code's automatic compaction threshold. */
   contextWindow?: number
   /** Model-declared output cap; pinned as the per-request limit and reserved out of the budget. */
@@ -275,6 +276,7 @@ export async function buildClaudeCodeSessionSettings(
     skillRoots,
     await buildPluginDirectoryIndex(plugins?.map((plugin) => plugin.path) ?? []),
     options?.supportsImages !== false,
+    options?.supportsDocuments,
     sandboxPolicy !== undefined
   )
 
@@ -571,6 +573,7 @@ async function buildToolPermissions(
   skillRoots: readonly string[],
   pluginDirectories: ReadonlyMap<string, string>,
   supportsImages: boolean,
+  supportsDocuments: boolean | undefined,
   sandboxed: boolean
 ): Promise<{
   canUseTool: CanUseTool
@@ -956,6 +959,7 @@ async function buildToolPermissions(
     mountedServers,
     pluginDirectories,
     supportsImages,
+    supportsDocuments,
     sandboxed
   })
 

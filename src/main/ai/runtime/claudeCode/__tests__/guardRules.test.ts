@@ -74,6 +74,8 @@ describe('CLAUDE_TOOL_GUARD_RULES', () => {
     mocks.checkSkillRuntimeDependencies.mockResolvedValue({})
     mocks.evaluateUserDataSqliteGuard.mockReset()
     mocks.evaluateUserDataSqliteGuard.mockResolvedValue(undefined)
+    // CHATSY defaults the UI language to es-MX, while these guard assertions exercise the English wording.
+    MockMainPreferenceServiceUtils.setPreferenceValue('app.language', 'en-US')
   })
 
   it('is structurally valid', () => {
@@ -362,6 +364,67 @@ describe('CLAUDE_TOOL_GUARD_RULES', () => {
       await expect(
         evaluate(makeCtx({ toolName: 'Read', input: { file_path: '/ws/src/Game.cs' }, supportsImages: false }))
       ).resolves.toBeUndefined()
+    })
+  })
+
+  describe('unsupported-document-read', () => {
+    it.each(['default', 'acceptEdits', 'bypassPermissions'] as const)(
+      'enforces PDF denial under %s',
+      async (permissionMode) => {
+        for (const filePath of ['/ws/report.pdf', '/ws/report.PDF']) {
+          for (const interaction of [INTERACTIVE, HEADLESS]) {
+            expect(
+              await evaluate(
+                makeCtx({
+                  toolName: 'Read',
+                  input: { file_path: filePath, pages: '1' },
+                  supportsDocuments: false,
+                  permissionMode,
+                  interaction
+                })
+              )
+            ).toEqual({
+              effect: 'deny',
+              ruleId: 'unsupported-document-read',
+              reason: `The selected connection does not support native PDF document input, so Read cannot open ${filePath}. Use mcp__cherry-tools__to_markdown to convert the PDF to Markdown, then Read the returned Markdown path.`
+            })
+          }
+        }
+      }
+    )
+
+    it('falls back to generic guidance when mcp__cherry-tools__to_markdown is disabled', async () => {
+      expect(
+        await evaluate(
+          makeCtx({
+            toolName: 'Read',
+            input: { file_path: '/ws/report.pdf' },
+            supportsDocuments: false,
+            isDisabled: (name) => name === 'mcp__cherry-tools__to_markdown'
+          })
+        )
+      ).toEqual({
+        effect: 'deny',
+        ruleId: 'unsupported-document-read',
+        reason:
+          'The selected connection does not support native PDF document input, so Read cannot open /ws/report.pdf. Inspect the file through a text-only alternative instead.'
+      })
+    })
+
+    it('does not match supported, missing, malformed, non-PDF or other tool calls', async () => {
+      for (const overrides of [
+        { supportsDocuments: true, input: { file_path: '/ws/a.pdf' } },
+        { input: { file_path: '/ws/a.pdf' } },
+        { supportsDocuments: false, input: { file_path: '/ws/a.docx' } },
+        { supportsDocuments: false, input: { file_path: '' } },
+        { supportsDocuments: false, input: { file_path: 123 } },
+        { supportsDocuments: false, input: undefined },
+        { supportsDocuments: false, toolName: 'Bash', input: { command: 'pdftotext /ws/a.pdf' } }
+      ]) {
+        expect((await evaluate(makeCtx({ toolName: 'Read', ...overrides })))?.ruleId).not.toBe(
+          'unsupported-document-read'
+        )
+      }
     })
   })
 
