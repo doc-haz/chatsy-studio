@@ -1,3 +1,17 @@
+21790921a1f97188596e0f86fec045e95277c17b7ca626c8fcc5621cfcad8305  .context/verification/cs-taste-002-a1/electron/screenshots/01-idempotent-tool-remember.png
+df073ea28ca88882f2bb6b45ce4e0f233e897403fedf8387a7a01cef3601c04f  .context/verification/cs-taste-002-a1/electron/screenshots/02-ambiguous-forget.png
+d34bb02d096a802c664f2a08991e5dfec2436b13d7f3af8e563c149d69fa2bb1  .context/verification/cs-taste-002-a1/electron/screenshots/03-vault-locked-fail-closed.png
+38d9014362034870fd845dc2e3f68a1f9a87dd0091d0d6fafe6588867c1ed28b  .context/verification/cs-taste-002-a1/electron/taste-authorization-e2e-report.json
+25bd52659f1b871487f9f2d0e5717e10ef3f669a2c928c19f05c6dcbee68b98c  .context/verification/cs-taste-002-a1/logs/build.log
+279b2810c2f7cf095bc0ab27359eff97dcab01d7781898633c239fb9f81ad1a5  .context/verification/cs-taste-002-a1/logs/docs-check-structure.log
+5fae109401c17c6857f0019e0407bf2141bfda8cc98f513033b86bad9ce21c4c  .context/verification/cs-taste-002-a1/logs/format-check.log
+2eb43781c2831b0c03c95bc86daf9dd0df043d911235f9ceed2d517744f6dcca  .context/verification/cs-taste-002-a1/logs/gating-tests.log
+c1ceb765984d7b773150c0bfb5401e832b1a9a8484ef7ec9ce458f46d6a8199f  .context/verification/cs-taste-002-a1/logs/lint-changed.log
+1a4c3e5bce353bea637e0d38c968e9d7c80b95135ce3685621213d40969af81a  .context/verification/cs-taste-002-a1/logs/taste-authorization-e2e.log
+5da9cf5de1fab989d08ba7f23134ed096b265367dfaf21d01aa80b1d7b21eec3  .context/verification/cs-taste-002-a1/logs/taste-suite-final.log
+80f60e0e3f3c413549dea6bd1e51f989199c1270c028352f541e720e3e2c4a72  .context/verification/cs-taste-002-a1/logs/taste-suite-results.json
+52a76a8f30461bfc2a6aa100f5d0c3d1c95a350ecd25af041711039648a04b80  .context/verification/cs-taste-002-a1/logs/typecheck.log
+686cab31670d9d43d15f9a4f014624c8f3da07a1dbd8311ceb6e383dfbac3856  .context/verification/cs-taste-002-a1/tools/taste-authorization-e2e.cjs
 b5a40c0cfc87f77363f0909c48dd12f8776b7e7ff427d5aae413f261cb3d346a  .context/verification/cs-taste-002/electron/screenshots/01-panel-disabled.png
 2248c4483297cc18974f6041208b1cfbee380791157b8e5239f807fa8474ec4f  .context/verification/cs-taste-002/electron/screenshots/02-panel-enabled.png
 524c86fcf6f392d9742c42621b4bfe1500673e7315fe6f9b37efdb23479a7b54  .context/verification/cs-taste-002/electron/screenshots/03-panel-memory.png
@@ -43,6 +57,7 @@ d00539a428a73e5452d9616144b0ae198f189238b1aaa4648a3e3d22c8ea6a6a  .context/verif
 16a53decfad5cfce0bc2195ae1b686546a5c18e4908fbbf6fe0a07e93a5f840f  .context/verification/cs-taste-002/logs/vault-main-tests.log
 4fb957e0e85f83872b369f8601bc30e74c82b6aa3d809a29ee1c11270035c93a  .context/verification/cs-taste-002/logs/vault-ui-tests.log
 34ecfa143a30440aeacd009f4cf792cbe882635ed932409aae5c01dd4ac7bf98  .context/verification/cs-taste-002/tools/taste-memory-e2e.cjs
+eb89d31eb868fc8ff8469ed56313ec237a6e3a20402b0ded46d90664a4224927  docs/agent-reports/extra/CS-TASTE-002-A1_CORRECTION_REPORT.md
 19fd2d24746226ed47c992f47c0efebff3480d1d967ba12a3611599507fc83af  docs/agent-reports/extra/CS-TASTE-002_IMPLEMENTATION_REPORT.md
 e8f3bbf2b6f0eccf12ea4324943463927f261b2ef3ed08abac7ffd7a9bbe2c93  docs/agent-reports/extra/CS-TASTE-002_MEMORY_ARCHITECTURE.md
 e82426f9fa1be37945b3c60874ad8d6f7928da01efd8981f7fde0277efa858d7  docs/agent-reports/extra/CS-TASTE-002_VALIDATION_MATRIX.md
