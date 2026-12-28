@@ -8,6 +8,7 @@ import { buildGenUiGuidance, GEN_UI_TOOL_NAME } from '@main/ai/tools/genUi'
 import { getEffectiveAssistantLanguage } from '@main/ai/utils/agentLanguage'
 import { PICTURE_INSTRUCTIONS } from '@main/ai/utils/pictureInstructions'
 import { buildUserProfileContext } from '@main/ai/utils/userProfileContext'
+import { buildTasteContextBlock, type TasteResolutionContext } from '@main/features/taste'
 import { replacePromptVariables } from '@main/utils/prompt'
 import type { Assistant } from '@shared/data/types/assistant'
 import type { Model } from '@shared/data/types/model'
@@ -31,6 +32,8 @@ export interface AssembleSystemPromptInput {
   mcpInstructions?: string
   /** Injectable clock for deterministic tests. */
   now?: Date
+  /** Explicit Taste scope identifiers available for this turn. */
+  tasteContext?: TasteResolutionContext
 }
 
 export async function assembleSystemPrompt(input: AssembleSystemPromptInput): Promise<string | undefined> {
@@ -44,8 +47,13 @@ export async function assembleSystemPrompt(input: AssembleSystemPromptInput): Pr
     if (resolved) sections.push(resolved)
   }
 
-  const userProfileContext = buildUserProfileContext()
+  const tasteContext = buildTasteContextBlock({
+    ...input.tasteContext,
+    ...(assistant?.id && !input.tasteContext?.assistantId ? { assistantId: assistant.id } : {})
+  })
+  const userProfileContext = buildUserProfileContext({ includePreferences: !tasteContext })
   if (userProfileContext) sections.push(userProfileContext)
+  if (tasteContext) sections.push(tasteContext)
 
   if (tools && TOOL_SEARCH_TOOL_NAME in tools) {
     sections.push(getDeferredToolsSystemPrompt(deferredEntries))

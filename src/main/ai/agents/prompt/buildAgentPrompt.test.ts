@@ -25,6 +25,19 @@ import { AGENT_WORKSPACE_TYPE } from '@shared/data/api/schemas/agentWorkspaces'
 import { buildAgentPrompt } from './buildAgentPrompt'
 import { PromptBuilder } from './promptContext'
 
+const { agentTasteMock, agentProfileMock } = vi.hoisted(() => ({
+  agentTasteMock: vi.fn<() => string | undefined>(() => undefined),
+  agentProfileMock: vi.fn<(options?: { includePreferences?: boolean }) => string | undefined>(() => undefined)
+}))
+
+vi.mock('@main/features/taste', () => ({
+  buildTasteContextBlock: agentTasteMock
+}))
+
+vi.mock('@main/ai/utils/userProfileContext', () => ({
+  buildUserProfileContext: agentProfileMock
+}))
+
 describe('Agent prompt onboarding', () => {
   const dbh = setupTestDatabase()
   const model = 'identity-test::test-model'
@@ -422,5 +435,45 @@ describe('Agent prompt onboarding', () => {
       expect(res.blocks.some(({ key }) => key === 'plugin_context')).toBe(true)
       expect(res.append).toContain('Current branch: feat/secret')
     }
+  })
+
+  it('injects Taste once for direct and Pi agents and suppresses duplicate profile preferences', async () => {
+    const id = randomUUID()
+    const agentDataPath = await createAgentDataDirectory(root, id)
+    agentService.createAgentWithId(id, { type: 'pi-durable', name: 'CHATSY Assistant', model, instructions: 'Help.' })
+    const agent = agentService.getAgent(id)!
+    agentTasteMock.mockReturnValueOnce('<user_taste>Prefer Spanish.</user_taste>')
+    agentProfileMock.mockImplementationOnce((options) =>
+      options?.includePreferences === false
+        ? '<user_profile>Name: Ana</user_profile>'
+        : '<user_profile>Personal preferences: duplicate</user_profile>'
+    )
+
+    const direct = await buildAgentPrompt({
+      workspacePath,
+      agentDataPath,
+      agent,
+      tasteContext: { projectId: 'project-1' }
+    })
+
+    expect(direct.append).toContain('<user_taste>Prefer Spanish.</user_taste>')
+    expect(direct.append).toContain('<user_profile>Name: Ana</user_profile>')
+    expect(direct.append).not.toContain('Personal preferences: duplicate')
+    expect(direct.append.match(/<user_taste>/g)).toHaveLength(1)
+    expect(agentTasteMock).toHaveBeenCalledWith({ projectId: 'project-1', agentId: id })
+    expect(agentProfileMock).toHaveBeenCalledWith({ includePreferences: false })
+
+    agentTasteMock.mockReturnValueOnce('<user_taste>Pi preferences.</user_taste>')
+    agentProfileMock.mockImplementationOnce(() => '<user_profile>Name: Ana</user_profile>')
+    const pi = await buildPiAgentPrompt({
+      agent,
+      workspacePath,
+      agentDataPath,
+      channelLinked: false,
+      disabledTools: new Set(),
+      knowledgeBaseScope: []
+    })
+    expect(pi.append.match(/<user_taste>/g)).toHaveLength(1)
+    expect(pi.append).toContain('Pi preferences.')
   })
 })

@@ -2111,6 +2111,62 @@
       "defaultValue": false,
       "status": "classified",
       "description": "Explicit consent to query optional remote extension/skill catalogs and their third-party destinations"
+    },
+    {
+      "targetKey": "taste.autoactivate.enabled",
+      "type": "boolean",
+      "defaultValue": false,
+      "status": "classified",
+      "description": "Allow automatic activation of learned Taste preferences (disabled by default)"
+    },
+    {
+      "targetKey": "taste.clinical.enabled",
+      "type": "boolean",
+      "defaultValue": false,
+      "status": "classified",
+      "description": "Allow clinical P2 Taste learning (disabled until clinical approval)"
+    },
+    {
+      "targetKey": "taste.engine.enabled",
+      "type": "boolean",
+      "defaultValue": false,
+      "status": "classified",
+      "description": "Master switch for the CHATSY TASTE ENGINE"
+    },
+    {
+      "targetKey": "taste.learning.enabled",
+      "type": "boolean",
+      "defaultValue": false,
+      "status": "classified",
+      "description": "Allow governed Taste preference learning and confirmation"
+    },
+    {
+      "targetKey": "taste.performance.enabled",
+      "type": "boolean",
+      "defaultValue": false,
+      "status": "classified",
+      "description": "Record model performance observations separately from preferences"
+    },
+    {
+      "targetKey": "taste.registry.enabled",
+      "type": "boolean",
+      "defaultValue": false,
+      "status": "classified",
+      "description": "Record Universal Provider Registry receipts"
+    },
+    {
+      "targetKey": "taste.sync.drive.enabled",
+      "type": "boolean",
+      "defaultValue": false,
+      "status": "classified",
+      "description": "Allow optional Google Drive Taste sync (disabled)"
+    },
+    {
+      "targetKey": "taste.sync.onedrive.enabled",
+      "type": "boolean",
+      "defaultValue": false,
+      "status": "classified",
+      "description": "Allow optional OneDrive Taste sync (disabled)"
     }
   ]
 }

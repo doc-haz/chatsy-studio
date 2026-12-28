@@ -9,6 +9,19 @@ vi.mock('@main/utils/prompt', () => ({
   replacePromptVariables: vi.fn(async (input: string) => input.replace('{{date}}', '2026-04-20'))
 }))
 
+const { tasteBlockMock, profileMock } = vi.hoisted(() => ({
+  tasteBlockMock: vi.fn<() => string | undefined>(() => undefined),
+  profileMock: vi.fn<(options?: { includePreferences?: boolean }) => string | undefined>(() => undefined)
+}))
+
+vi.mock('@main/features/taste', () => ({
+  buildTasteContextBlock: tasteBlockMock
+}))
+
+vi.mock('@main/ai/utils/userProfileContext', () => ({
+  buildUserProfileContext: profileMock
+}))
+
 import { assembleSystemPrompt } from '../assembleSystemPrompt'
 
 function makeAssistant(overrides: Partial<Assistant> = {}): Assistant {
@@ -86,6 +99,28 @@ describe('assembleSystemPrompt', () => {
     expect(await assembleSystemPrompt({ assistant, model, webSearchEnabled: true })).toContain('## Pictures')
     expect(await assembleSystemPrompt({ assistant, model, webSearchEnabled: true, tools })).toContain('## Pictures')
     expect(await assembleSystemPrompt({ assistant, model, tools })).not.toContain('## Pictures')
+  })
+
+  it('injects Taste once and suppresses duplicate profile preference fields', async () => {
+    tasteBlockMock.mockReturnValueOnce('<user_taste>Use Spanish.</user_taste>')
+    profileMock.mockImplementationOnce((options) =>
+      options?.includePreferences === false
+        ? '<user_profile>Name: Ana</user_profile>'
+        : '<user_profile>Name: Ana\nPersonal preferences: Spanish</user_profile>'
+    )
+
+    const out = await assembleSystemPrompt({
+      assistant: makeAssistant({ id: 'assistant-1', prompt: 'base' }),
+      model
+    })
+
+    const text = out ?? ''
+    expect(text).toContain('<user_taste>Use Spanish.</user_taste>')
+    expect(text).toContain('<user_profile>Name: Ana</user_profile>')
+    expect(text).not.toContain('Personal preferences:')
+    expect(text.match(/<user_taste>/g)).toHaveLength(1)
+    expect(tasteBlockMock).toHaveBeenCalledWith(expect.objectContaining({ assistantId: 'assistant-1' }))
+    expect(profileMock).toHaveBeenCalledWith({ includePreferences: false })
   })
 
   describe('reply language', () => {
