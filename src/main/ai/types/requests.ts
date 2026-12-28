@@ -5,6 +5,7 @@ import type { RecordAiInvocationInput, SourceSnapshot } from '@data/services/AiU
 import type { RetainedContext } from '@main/ai/messages/retainedContext'
 import type { AgentRuntimeTraceContext } from '@main/ai/observability'
 import type { ProviderExchangeAttempt } from '@main/ai/observability'
+import type { TasteMemoryTurnContext } from '@main/features/taste'
 import type { ServiceTierSelection, UniqueModelId } from '@shared/data/types/model'
 import type { WindowId } from '@shared/ipc/types'
 import type { ReasoningEffortOption } from '@shared/types/aiSdk'
@@ -125,6 +126,8 @@ export interface AiChatRequest extends AiRequest {
   interactionWindowId?: WindowId
   /** In-process safety switch for MCP sampling; prevents tool recursion. */
   disableTools?: boolean
+  /** Main-internal CS-TASTE-002 verified memory turn context; never sent by the renderer. */
+  tasteMemoryTurn?: TasteMemoryTurnContext
 }
 
 /**

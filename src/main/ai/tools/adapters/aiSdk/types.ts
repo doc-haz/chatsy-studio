@@ -53,6 +53,8 @@ export interface ToolApplyScope {
   readonly knowledgeBaseIds?: readonly string[]
   /** The selected implementation for each mutually exclusive web capability. */
   readonly webToolRoutes?: WebToolRoutes
+  /** CS-TASTE-002: expose the owner-scoped TASTE memory tool for this request. */
+  readonly tasteMemoryEnabled?: boolean
 }
 
 /**

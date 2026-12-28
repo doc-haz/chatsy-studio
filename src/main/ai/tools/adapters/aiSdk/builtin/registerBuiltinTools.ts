@@ -21,6 +21,7 @@ import { createMcpResourceListToolEntry } from './McpResourceListTool'
 import { createMcpResourceReadToolEntry } from './McpResourceReadTool'
 import { createGenerateImageToolEntry } from './PaintingTool'
 import { createReadFileToolEntry } from './ReadFileTool'
+import { createTasteMemoryToolEntry } from './TasteMemoryTool'
 import { createWebFetchToolEntry } from './WebFetchTool'
 import { createWebSearchToolEntry } from './WebSearchTool'
 
@@ -36,6 +37,7 @@ export function registerBuiltinTools(reg: ToolRegistry = registry): void {
   reg.register(createMcpResourceListToolEntry())
   reg.register(createMcpResourceReadToolEntry())
   reg.register(createReadFileToolEntry())
+  reg.register(createTasteMemoryToolEntry())
   reg.register(createGenerateImageToolEntry())
   reg.register(createGenUiToolEntry())
   reg.register(createWebFetchToolEntry())

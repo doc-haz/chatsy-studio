@@ -77,6 +77,9 @@ export interface RequestContext {
    * shared default constant.
    */
   readonly toolOutputCharCap?: number
+
+  /** CS-TASTE-002: whether the latest user message authorized explicit memory mutations. */
+  readonly tasteMemoryMutationAllowed?: boolean
 }
 
 /** Per-call context: {@link RequestContext} + AI SDK's per-`execute` fields. */

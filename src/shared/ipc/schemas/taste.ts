@@ -3,6 +3,10 @@ import * as z from 'zod'
 import {
   TasteConflictV1Schema,
   TasteHistoryEntryV1Schema,
+  TasteMemoryKeySchema,
+  TasteMemoryKindSchema,
+  TasteMemoryRecordV1Schema,
+  TasteMemoryTextSchema,
   TastePortableEnvelopeV1Schema,
   TastePreferenceRecordV1Schema,
   TasteScopeRefSchema
@@ -18,7 +22,10 @@ const TasteStatusSchema = z.strictObject({
   revision: z.number().int().nullable(),
   preferenceCount: z.number().int().nonnegative(),
   candidateCount: z.number().int().nonnegative(),
-  conflictCount: z.number().int().nonnegative()
+  conflictCount: z.number().int().nonnegative(),
+  memoryCount: z.number().int().nonnegative(),
+  memoryCandidateCount: z.number().int().nonnegative(),
+  tombstoneCount: z.number().int().nonnegative()
 })
 
 const TasteImportSummarySchema = z.strictObject({
@@ -86,5 +93,57 @@ export const tasteRequestSchemas = {
       mode: z.literal('merge')
     }),
     output: TasteImportSummarySchema
+  }),
+  'taste.list_memories': defineRoute({
+    input: z.strictObject({
+      includeInactive: z.boolean().optional(),
+      query: z.string().max(500).optional()
+    }),
+    output: z.array(TasteMemoryRecordV1Schema)
+  }),
+  'taste.remember_memory': defineRoute({
+    input: z.strictObject({
+      kind: TasteMemoryKindSchema,
+      key: TasteMemoryKeySchema,
+      text: TasteMemoryTextSchema,
+      scope: TasteScopeRefSchema,
+      source: z.enum(['panel', 'chat', 'tool']).optional(),
+      confidence: z.number().min(0).max(1).optional()
+    }),
+    output: TasteMemoryRecordV1Schema
+  }),
+  'taste.update_memory': defineRoute({
+    input: z.strictObject({
+      memoryId: z.string().min(1),
+      kind: TasteMemoryKindSchema.optional(),
+      key: TasteMemoryKeySchema.optional(),
+      text: TasteMemoryTextSchema,
+      scope: TasteScopeRefSchema.optional()
+    }),
+    output: TasteMemoryRecordV1Schema
+  }),
+  'taste.revoke_memory': defineRoute({
+    input: z.strictObject({ memoryId: z.string().min(1), reason: z.string().min(1).optional() }),
+    output: TasteMemoryRecordV1Schema
+  }),
+  'taste.restore_memory': defineRoute({
+    input: z.strictObject({ memoryId: z.string().min(1) }),
+    output: TasteMemoryRecordV1Schema
+  }),
+  'taste.delete_memory': defineRoute({
+    input: z.strictObject({ memoryId: z.string().min(1), reason: z.string().min(1).optional() }),
+    output: z.strictObject({ memoryId: z.string().min(1), deleted: z.literal(true) })
+  }),
+  'taste.list_memory_candidates': defineRoute({
+    input: z.void(),
+    output: z.array(TasteMemoryRecordV1Schema)
+  }),
+  'taste.confirm_memory_candidate': defineRoute({
+    input: z.strictObject({ memoryId: z.string().min(1) }),
+    output: TasteMemoryRecordV1Schema
+  }),
+  'taste.reject_memory_candidate': defineRoute({
+    input: z.strictObject({ memoryId: z.string().min(1) }),
+    output: TasteMemoryRecordV1Schema
   })
 } as const

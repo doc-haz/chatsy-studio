@@ -4,6 +4,7 @@ vi.mock('@application', () => ({
   application: { get: () => ({ search: () => [] }) }
 }))
 
+import { TASTE_MEMORY_TOOL_NAME } from '@shared/ai/builtinTools'
 import { READ_FILE_TOOL_NAME } from '@shared/ai/builtinTools'
 
 import { ToolRegistry } from '../../registry'
@@ -16,6 +17,15 @@ describe('registerBuiltinTools', () => {
     const readFile = reg.getByName(READ_FILE_TOOL_NAME)
     expect(readFile?.applies?.({ mcpToolIds: new Set(), hasFileAttachments: false })).toBe(false)
     expect(readFile?.applies?.({ mcpToolIds: new Set(), hasFileAttachments: true })).toBe(true)
+  })
+
+  it('exposes the TASTE memory tool only when Taste memory is enabled for the request', () => {
+    const reg = new ToolRegistry()
+    registerBuiltinTools(reg)
+    const tasteMemory = reg.getByName(TASTE_MEMORY_TOOL_NAME)
+    expect(tasteMemory).toBeDefined()
+    expect(tasteMemory?.applies?.({ mcpToolIds: new Set(), tasteMemoryEnabled: false })).toBe(false)
+    expect(tasteMemory?.applies?.({ mcpToolIds: new Set(), tasteMemoryEnabled: true })).toBe(true)
   })
 
   it(

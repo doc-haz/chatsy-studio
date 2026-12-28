@@ -123,6 +123,33 @@ describe('assembleSystemPrompt', () => {
     expect(profileMock).toHaveBeenCalledWith({ includePreferences: false })
   })
 
+  it('forwards verified memory query and operation result to Taste prompt context', async () => {
+    tasteBlockMock.mockReturnValueOnce(
+      '<memory_operation_result status="failed" operation="remember">locked</memory_operation_result>'
+    )
+    const out =
+      (await assembleSystemPrompt({
+        assistant: makeAssistant({ prompt: 'base' }),
+        model,
+        tasteContext: {
+          query: 'Remember that I live in Monterrey',
+          memoryOperation: {
+            operation: 'remember',
+            status: 'failed',
+            code: 'TASTE_LOCKED',
+            message: 'Credential Vault is locked; no memory was disclosed or changed.'
+          }
+        }
+      })) ?? ''
+    expect(out).toContain('status="failed"')
+    expect(tasteBlockMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        query: 'Remember that I live in Monterrey',
+        memoryOperation: expect.objectContaining({ code: 'TASTE_LOCKED' })
+      })
+    )
+  })
+
   describe('reply language', () => {
     const withLanguage = (replyLanguage?: AssistantReplyLanguage) =>
       makeAssistant({ prompt: 'base', settings: { ...makeAssistant().settings, replyLanguage } })

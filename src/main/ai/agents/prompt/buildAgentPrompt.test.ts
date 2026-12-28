@@ -476,4 +476,26 @@ describe('Agent prompt onboarding', () => {
     expect(pi.append.match(/<user_taste>/g)).toHaveLength(1)
     expect(pi.append).toContain('Pi preferences.')
   })
+
+  it('forwards Work Taste scope/query context to the shared Taste prompt block', async () => {
+    const id = randomUUID()
+    const agentDataPath = await createAgentDataDirectory(root, id)
+    agentService.createAgentWithId(id, { type: 'pi-durable', name: 'CHATSY Assistant', model, instructions: 'Help.' })
+    const agent = agentService.getAgent(id)!
+    agentTasteMock.mockReturnValueOnce(
+      '<user_memory>Work memory</user_memory>\n<user_taste>Work preference</user_taste>'
+    )
+    agentProfileMock.mockReturnValueOnce('<user_profile>Name: Ana</user_profile>')
+    const result = await buildAgentPrompt({
+      workspacePath,
+      agentDataPath,
+      agent,
+      tasteContext: { query: 'project stack', agentId: id, projectId: 'project-1' }
+    })
+    expect(result.append).toContain('<user_memory>Work memory</user_memory>')
+    expect(result.append).toContain('<user_taste>Work preference</user_taste>')
+    expect(result.append.match(/<user_memory>/g)).toHaveLength(1)
+    expect(agentTasteMock).toHaveBeenCalledWith({ query: 'project stack', agentId: id, projectId: 'project-1' })
+    expect(agentProfileMock).toHaveBeenCalledWith({ includePreferences: false })
+  })
 })

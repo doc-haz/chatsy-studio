@@ -15,7 +15,10 @@ const emptyStatus = {
   revision: null,
   preferenceCount: 0,
   candidateCount: 0,
-  conflictCount: 0
+  conflictCount: 0,
+  memoryCount: 0,
+  memoryCandidateCount: 0,
+  tombstoneCount: 0
 }
 
 function normalizeError(error: unknown): IpcError {
@@ -64,7 +67,44 @@ export function createTasteHandlers(deps: TasteHandlerDeps): IpcHandlersFor<type
       run(() => requireService().resolveConflict(conflictId, resolution)),
     'taste.export': async ({ transferPassword }) => run(() => requireService().exportEnvelope(transferPassword)),
     'taste.import': async ({ envelope, transferPassword, mode }) =>
-      run(() => requireService().importEnvelope(envelope, transferPassword, mode))
+      run(() => requireService().importEnvelope(envelope, transferPassword, mode)),
+    'taste.list_memories': async ({ includeInactive, query }) =>
+      run(() => {
+        const records = requireService().listMemories(includeInactive === true)
+        const needle = query?.trim().toLowerCase()
+        if (!needle) return records
+        return records.filter((record) =>
+          `${record.kind} ${record.key} ${record.text} ${record.scope.type} ${record.scope.id ?? ''}`
+            .toLowerCase()
+            .includes(needle)
+        )
+      }),
+    'taste.remember_memory': async (input) =>
+      run(() => requireService().rememberMemory({ ...input, source: input.source ?? 'panel' })),
+    'taste.update_memory': async ({ memoryId, kind, key, text, scope }) =>
+      run(() => {
+        const service = requireService()
+        const existing = service.listMemories(true).find((record) => record.memoryId === memoryId)
+        if (!existing) throw new TasteStoreError('TASTE_NOT_FOUND', 'memory not found')
+        return service.supersedeMemoryWithCorrection(memoryId, {
+          kind: kind ?? existing.kind,
+          key: key ?? existing.key,
+          text,
+          scope: scope ?? existing.scope,
+          source: 'panel'
+        })
+      }),
+    'taste.revoke_memory': async ({ memoryId, reason }) => run(() => requireService().revokeMemory(memoryId, reason)),
+    'taste.restore_memory': async ({ memoryId }) => run(() => requireService().restoreMemory(memoryId)),
+    'taste.delete_memory': async ({ memoryId, reason }) =>
+      run(() => {
+        requireService().deleteMemory(memoryId, reason)
+        return { memoryId, deleted: true as const }
+      }),
+    'taste.list_memory_candidates': async () => run(() => requireService().listMemoryCandidates()),
+    'taste.confirm_memory_candidate': async ({ memoryId }) =>
+      run(() => requireService().confirmMemoryCandidate(memoryId)),
+    'taste.reject_memory_candidate': async ({ memoryId }) => run(() => requireService().rejectMemoryCandidate(memoryId))
   }
 }
 

@@ -24,6 +24,7 @@ import { collectPersistedOutputPaths } from '@main/ai/messages/persistedOutputRe
 import { collectRetainedContext, type RetainedContext } from '@main/ai/messages/retainedContext'
 import { compactionFailureReason } from '@main/ai/utils/compactionFailureReason'
 import { providerService } from '@main/data/services/ProviderService'
+import { prepareTasteMemoryTurn } from '@main/features/taste'
 import { topicNamingService } from '@main/services/TopicNamingService'
 import { compactionAnchorChunkId, type CompactionAnchorData, type CompactionSink } from '@shared/ai/compaction'
 import { aiStreamAdmissionReasons, applyApprovalDecisions } from '@shared/ai/transport'
@@ -67,6 +68,14 @@ import type { MainContinueConversationRequest, MainDispatchRequest, MainSteerCon
 import { resolveAssistantModelId, resolveModels, resolvePersistentSiblingsGroupId } from './modelResolution'
 
 const logger = loggerService.withContext('PersistentChatContextProvider')
+
+function extractMessageText(parts: readonly { type: string; text?: string }[] | undefined): string {
+  return (parts ?? [])
+    .filter((part): part is { type: 'text'; text: string } => part.type === 'text' && typeof part.text === 'string')
+    .map((part) => part.text)
+    .join('\n')
+    .trim()
+}
 
 function toCompactionSink(messageIds: string[], subscriber: StreamListener): CompactionSink {
   return (anchorId, data) => {
@@ -486,6 +495,11 @@ export class PersistentChatContextProvider implements ChatContextProvider {
         )
       )
       const knowledgeBaseIds = getKnowledgeBaseIdsFromParts(userMessage.data.parts ?? [])
+      const memoryTurn = prepareTasteMemoryTurn({
+        text: extractMessageText(userMessage.data.parts),
+        assistantId
+      })
+      const tasteMemoryTurn = memoryTurn.operationResult ? memoryTurn : undefined
       const models_ = assistantPlaceholders.map(({ model, placeholder, rootSpan }) => ({
         modelId: model.id,
         compactionAnchors: compactionAnchors?.slice(),
@@ -499,7 +513,8 @@ export class PersistentChatContextProvider implements ChatContextProvider {
           turnOptions.reasoningEffort,
           turnOptions.serviceTier,
           turnOptions.fastMode === true,
-          retainedContext
+          retainedContext,
+          tasteMemoryTurn
         ),
         rootSpan
       }))
@@ -840,6 +855,11 @@ export class PersistentChatContextProvider implements ChatContextProvider {
         toCompactionSink([placeholder.id], subscriber)
       )
       const history = withSteerReminder(compactedHistory)
+      const memoryTurn = prepareTasteMemoryTurn({
+        text: extractMessageText(userMessage.data.parts),
+        assistantId
+      })
+      const tasteMemoryTurn = memoryTurn.operationResult ? memoryTurn : undefined
       return {
         topicId: req.topicId,
         models: [
@@ -856,7 +876,8 @@ export class PersistentChatContextProvider implements ChatContextProvider {
               req.reasoningEffort,
               req.serviceTier,
               req.fastMode,
-              retainedContext
+              retainedContext,
+              tasteMemoryTurn
             ),
             rootSpan
           }
@@ -1135,7 +1156,8 @@ export class PersistentChatContextProvider implements ChatContextProvider {
     reasoningEffort: AiStreamRequest['reasoningEffort'],
     serviceTier: AiStreamRequest['serviceTier'],
     fastMode: boolean,
-    retainedContext?: RetainedContext
+    retainedContext?: RetainedContext,
+    tasteMemoryTurn?: AiStreamRequest['tasteMemoryTurn']
   ): AiStreamRequest {
     return {
       conversation: { id: topicId, topicId },
@@ -1148,7 +1170,8 @@ export class PersistentChatContextProvider implements ChatContextProvider {
       reasoningEffort,
       serviceTier,
       fastMode,
-      ...(retainedContext ? { retainedContext } : {})
+      ...(retainedContext ? { retainedContext } : {}),
+      ...(tasteMemoryTurn ? { tasteMemoryTurn } : {})
     }
   }
 }

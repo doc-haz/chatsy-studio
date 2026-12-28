@@ -23,7 +23,7 @@ import { providerRegistryService } from '@data/services/ProviderRegistryService'
 import { materializeNativeFilePart } from '@main/ai/messages/fileProcessor'
 import { modelService } from '@main/data/services/ModelService'
 import { providerService } from '@main/data/services/ProviderService'
-import { FS_READ_TOOL_NAME } from '@shared/ai/builtinTools'
+import { FS_READ_TOOL_NAME, TASTE_MEMORY_TOOL_NAME } from '@shared/ai/builtinTools'
 import { OPENAI_CODEX_PROVIDER_ID } from '@shared/data/presets/codex'
 import {
   createUniqueModelId,
@@ -42,6 +42,7 @@ const CONVERSATION = { id: 'conversation-1', topicId: 'topic-1' }
 import { createAutomationReplToolEntries } from '../../../../tools/adapters/aiSdk/builtin/AutomationReplTools'
 import { createFsReadToolEntry } from '../../../../tools/adapters/aiSdk/builtin/FsReadTool'
 import { createGenUiToolEntry } from '../../../../tools/adapters/aiSdk/builtin/GenUiTool'
+import { createTasteMemoryToolEntry } from '../../../../tools/adapters/aiSdk/builtin/TasteMemoryTool'
 import type { RequestContext } from '../../../../tools/adapters/aiSdk/context'
 import { registry } from '../../../../tools/adapters/aiSdk/registry'
 import type { ToolEntry } from '../../../../tools/adapters/aiSdk/types'
@@ -4778,6 +4779,41 @@ describe('resolveTools fs_read gating', () => {
       false
     )
     expect(tools?.[FS_READ_TOOL_NAME]).toBeDefined()
+  })
+})
+
+describe('resolveTools taste memory gating', () => {
+  beforeEach(() => registry.register(createTasteMemoryToolEntry()))
+  afterEach(() => registry.deregister(TASTE_MEMORY_TOOL_NAME))
+
+  it('exposes taste_memory only when the request has Taste memory enabled', async () => {
+    const enabled = await resolveTools(
+      { conversation: CONVERSATION },
+      undefined,
+      makeModel(),
+      false,
+      [],
+      undefined,
+      undefined,
+      false,
+      false,
+      true
+    )
+    expect(enabled.tools?.[TASTE_MEMORY_TOOL_NAME]).toBeDefined()
+
+    const disabled = await resolveTools(
+      { conversation: CONVERSATION },
+      undefined,
+      makeModel(),
+      false,
+      [],
+      undefined,
+      undefined,
+      false,
+      false,
+      false
+    )
+    expect(disabled.tools?.[TASTE_MEMORY_TOOL_NAME]).toBeUndefined()
   })
 })
 

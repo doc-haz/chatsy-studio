@@ -10,6 +10,7 @@ export const TASTE_FEATURE_FLAGS = {
   engine: 'taste.engine.enabled',
   learning: 'taste.learning.enabled',
   registry: 'taste.registry.enabled',
+  memoryAutoLearn: 'taste.memory.autolearn.enabled',
   performance: 'taste.performance.enabled',
   clinical: 'taste.clinical.enabled',
   autoactivate: 'taste.autoactivate.enabled',
@@ -23,6 +24,7 @@ export const TASTE_FEATURE_FLAG_DEFAULTS: Readonly<Record<TasteFeatureFlag, fals
   [TASTE_FEATURE_FLAGS.engine]: false,
   [TASTE_FEATURE_FLAGS.learning]: false,
   [TASTE_FEATURE_FLAGS.registry]: false,
+  [TASTE_FEATURE_FLAGS.memoryAutoLearn]: false,
   [TASTE_FEATURE_FLAGS.performance]: false,
   [TASTE_FEATURE_FLAGS.clinical]: false,
   [TASTE_FEATURE_FLAGS.autoactivate]: false,
@@ -38,7 +40,12 @@ export const TASTE_CLINICAL_P2_ENABLED_DEFAULT = false
 
 export const TASTE_KNOWLEDGE_AUTOAPPLY_DEFAULT = false
 
-export const TASTE_DATA_CLASSES = ['user_preference', 'performance_metric', 'clinical_knowledge'] as const
+export const TASTE_DATA_CLASSES = [
+  'user_preference',
+  'personal_memory',
+  'performance_metric',
+  'clinical_knowledge'
+] as const
 
 export const TasteDataClassSchema = z.enum(TASTE_DATA_CLASSES)
 
@@ -71,7 +78,13 @@ export const TASTE_PREFERENCE_STATUSES = ['active', 'proposed', 'revoked'] as co
 
 export const TastePreferenceStatusSchema = z.enum(TASTE_PREFERENCE_STATUSES)
 
-export const TASTE_PREFERENCE_PROVENANCE = ['owner_explicit', 'owner_correction', 'migration', 'imported'] as const
+export const TASTE_PREFERENCE_PROVENANCE = [
+  'owner_explicit',
+  'owner_correction',
+  'conversation_candidate',
+  'migration',
+  'imported'
+] as const
 
 export const TastePreferenceProvenanceSchema = z.enum(TASTE_PREFERENCE_PROVENANCE)
 
@@ -97,6 +110,122 @@ export const TastePreferenceRecordV1Schema = z.strictObject({
 })
 
 export type TastePreferenceRecordV1 = z.infer<typeof TastePreferenceRecordV1Schema>
+
+// ---------------------------------------------------------------------------
+// Personal memory (CS-TASTE-002). Personal memory is part of the same encrypted
+// TASTE store but stays typed separately from preferences: facts, project
+// context, recurring workflows and user instructions have their own record,
+// lifecycle and history schemas.
+// ---------------------------------------------------------------------------
+
+export const TASTE_MEMORY_KINDS = ['personal_fact', 'project_context', 'workflow', 'user_instruction'] as const
+
+export const TasteMemoryKindSchema = z.enum(TASTE_MEMORY_KINDS)
+
+export type TasteMemoryKind = z.infer<typeof TasteMemoryKindSchema>
+
+export const TASTE_MEMORY_STATUSES = ['active', 'proposed', 'superseded', 'revoked'] as const
+
+export const TasteMemoryStatusSchema = z.enum(TASTE_MEMORY_STATUSES)
+
+export type TasteMemoryStatus = z.infer<typeof TasteMemoryStatusSchema>
+
+export const TASTE_MEMORY_PROVENANCE = [
+  'owner_explicit',
+  'owner_correction',
+  'conversation_candidate',
+  'migration',
+  'imported'
+] as const
+
+export const TasteMemoryProvenanceSchema = z.enum(TASTE_MEMORY_PROVENANCE)
+
+export type TasteMemoryProvenance = z.infer<typeof TasteMemoryProvenanceSchema>
+
+export const TASTE_MEMORY_SOURCES = ['chat', 'panel', 'tool', 'import', 'migration'] as const
+
+export const TasteMemorySourceSchema = z.enum(TASTE_MEMORY_SOURCES)
+
+export type TasteMemorySource = z.infer<typeof TasteMemorySourceSchema>
+
+export const TasteMemoryKeySchema = z
+  .string()
+  .min(1)
+  .max(120)
+  .regex(/^[a-z0-9][a-z0-9_.-]*$/)
+
+export const TasteMemoryTextSchema = z.string().trim().min(1).max(2000)
+
+export const TasteMemoryRecordV1Schema = z.strictObject({
+  memoryId: z.string().min(1),
+  kind: TasteMemoryKindSchema,
+  key: TasteMemoryKeySchema,
+  text: TasteMemoryTextSchema,
+  scope: TasteScopeRefSchema,
+  confidence: z.number().min(0).max(1),
+  provenance: TasteMemoryProvenanceSchema,
+  status: TasteMemoryStatusSchema,
+  revision: z.number().int().nonnegative(),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+  supersededBy: z.string().min(1).nullable().optional(),
+  source: TasteMemorySourceSchema.optional(),
+  dataClass: z.literal('personal_memory')
+})
+
+export type TasteMemoryRecordV1 = z.infer<typeof TasteMemoryRecordV1Schema>
+
+export const TASTE_MEMORY_HISTORY_ACTIONS = [
+  'create',
+  'update',
+  'supersede',
+  'confirm',
+  'restore',
+  'revoke',
+  'delete',
+  'import',
+  'conflict_resolve'
+] as const
+
+export const TasteMemoryHistoryActionSchema = z.enum(TASTE_MEMORY_HISTORY_ACTIONS)
+
+export type TasteMemoryHistoryAction = z.infer<typeof TasteMemoryHistoryActionSchema>
+
+export const TasteMemoryHistoryEntryV1Schema = z.strictObject({
+  historyId: z.string().min(1),
+  memoryId: z.string().min(1),
+  revision: z.number().int().nonnegative(),
+  action: TasteMemoryHistoryActionSchema,
+  actor: z.enum(['owner', 'system', 'migration']),
+  at: z.iso.datetime(),
+  contentHash: z.string().min(1),
+  note: z.string().min(1).optional()
+})
+
+export type TasteMemoryHistoryEntryV1 = z.infer<typeof TasteMemoryHistoryEntryV1Schema>
+
+export const TASTE_TOMBSTONE_REASONS = ['deleted', 'revoked', 'imported'] as const
+
+export const TasteTombstoneReasonSchema = z.enum(TASTE_TOMBSTONE_REASONS)
+
+export type TasteTombstoneReason = z.infer<typeof TasteTombstoneReasonSchema>
+
+/**
+ * Content-free tombstone for permanently deleted memories. Prevents automatic
+ * relearning of explicitly forgotten information without renewed explicit
+ * user authorization. Contains no readable memory text.
+ */
+export const TasteTombstoneV1Schema = z.strictObject({
+  tombstoneId: z.string().min(1),
+  kind: TasteMemoryKindSchema,
+  key: TasteMemoryKeySchema,
+  scope: TasteScopeRefSchema,
+  fingerprint: z.string().min(16),
+  createdAt: z.iso.datetime(),
+  reason: TasteTombstoneReasonSchema
+})
+
+export type TasteTombstoneV1 = z.infer<typeof TasteTombstoneV1Schema>
 
 export const TASTE_HISTORY_ACTIONS = ['create', 'update', 'revoke', 'import', 'conflict_resolve'] as const
 
@@ -213,7 +342,10 @@ export const TasteExportPayloadV1Schema = z
     preferences: z.array(TastePreferenceRecordV1Schema),
     history: z.array(TasteHistoryEntryV1Schema),
     conflicts: z.array(TasteConflictV1Schema),
-    revocations: z.array(TasteRevocationV1Schema)
+    revocations: z.array(TasteRevocationV1Schema),
+    memories: z.array(TasteMemoryRecordV1Schema).optional().default([]),
+    memoryHistory: z.array(TasteMemoryHistoryEntryV1Schema).optional().default([]),
+    tombstones: z.array(TasteTombstoneV1Schema).optional().default([])
   })
   .superRefine((payload, context) => {
     const forbidden = findForbiddenExportKey(payload)

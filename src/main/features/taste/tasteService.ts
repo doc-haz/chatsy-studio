@@ -4,13 +4,25 @@ import type {
   ModelContextProfileV1,
   TasteConflictV1,
   TasteHistoryEntryV1,
+  TasteMemoryHistoryEntryV1,
+  TasteMemoryRecordV1,
   TastePortableEnvelopeV1,
-  TastePreferenceRecordV1
+  TastePreferenceRecordV1,
+  TasteTombstoneV1
 } from '@shared/data/types/taste'
 import type { ProviderAttemptFactV1 } from '@shared/data/types/universalRegistry'
 
 import { compileTasteContext, type TasteCompiledContext } from './context/tasteContextCompiler'
 import { TasteLearningEngine, type TasteCorrectionInput } from './learning/tasteLearningEngine'
+import {
+  TasteMemoryEngine,
+  type TasteMemoryCandidateInput,
+  type TasteMemoryCandidateOutcome,
+  type TasteMemoryDeleteResult,
+  type TasteMemorySearchOptions,
+  type TasteMemoryWriteInput,
+  type ScoredTasteMemory
+} from './memory/tasteMemoryEngine'
 import { TasteRegistryRecorder } from './registry/tasteRegistryRecorder'
 import {
   resolveTastePreferences,
@@ -38,6 +50,7 @@ const DEFAULT_FEATURES: TasteServiceFeatures = { learning: true, registry: true 
 export class TasteService {
   private store: TasteStore | null = null
   private learning: TasteLearningEngine | null = null
+  private memory: TasteMemoryEngine | null = null
   private recorder: TasteRegistryRecorder | null = null
 
   constructor(private readonly options: TasteServiceOptions) {}
@@ -57,6 +70,7 @@ export class TasteService {
     store.open()
     this.store = store
     this.learning = new TasteLearningEngine(store)
+    this.memory = new TasteMemoryEngine(store)
     this.recorder = new TasteRegistryRecorder(path.join(tasteDir, 'registry.jsonl'))
     return true
   }
@@ -142,6 +156,7 @@ export class TasteService {
   public getStatus() {
     const store = this.requireStore()
     const preferences = store.listPreferences(true)
+    const memories = store.listMemories(true)
     return {
       enabled: true,
       unlocked: true,
@@ -149,8 +164,93 @@ export class TasteService {
       revision: store.getRevision(),
       preferenceCount: preferences.filter((record) => record.status === 'active').length,
       candidateCount: preferences.filter((record) => record.status === 'proposed').length,
-      conflictCount: store.listConflicts().filter((conflict) => conflict.state === 'open').length
+      conflictCount: store.listConflicts().filter((conflict) => conflict.state === 'open').length,
+      memoryCount: memories.filter((record) => record.status === 'active').length,
+      memoryCandidateCount: memories.filter((record) => record.status === 'proposed').length,
+      tombstoneCount: store.listTombstones().length
     }
+  }
+
+  // -------------------------------------------------------------------------
+  // CS-TASTE-002: personal memory and conversational explicit operations
+  // -------------------------------------------------------------------------
+
+  public rememberMemory(input: TasteMemoryWriteInput): TasteMemoryRecordV1 {
+    return this.requireMemory().remember(input)
+  }
+
+  public proposeMemoryCandidate(input: TasteMemoryCandidateInput): TasteMemoryCandidateOutcome {
+    return this.requireMemory().proposeCandidate(input)
+  }
+
+  public confirmMemoryCandidate(memoryId: string): TasteMemoryRecordV1 {
+    return this.requireMemory().confirmCandidate(memoryId)
+  }
+
+  public rejectMemoryCandidate(memoryId: string): TasteMemoryRecordV1 {
+    return this.requireMemory().rejectCandidate(memoryId)
+  }
+
+  public supersedeMemoryWithCorrection(oldMemoryId: string, input: TasteMemoryWriteInput): TasteMemoryRecordV1 {
+    return this.requireMemory().supersedeWithCorrection(oldMemoryId, input)
+  }
+
+  public revokeMemory(memoryId: string, reason?: string): TasteMemoryRecordV1 {
+    return this.requireMemory().revokeMemory(memoryId, reason)
+  }
+
+  public restoreMemory(memoryId: string): TasteMemoryRecordV1 {
+    return this.requireMemory().restoreMemory(memoryId)
+  }
+
+  public deleteMemory(memoryId: string, reason?: string): TasteMemoryDeleteResult {
+    return this.requireMemory().deleteMemory(memoryId, reason)
+  }
+
+  public listMemories(includeInactive = false): TasteMemoryRecordV1[] {
+    return this.requireMemory().listMemories(includeInactive)
+  }
+
+  public listMemoryCandidates(): TasteMemoryRecordV1[] {
+    return this.requireMemory().listCandidates()
+  }
+
+  public listMemoryHistory(): TasteMemoryHistoryEntryV1[] {
+    return this.requireMemory().listHistory()
+  }
+
+  public listTombstones(): TasteTombstoneV1[] {
+    return this.requireMemory().listTombstones()
+  }
+
+  public searchMemories(options: TasteMemorySearchOptions): ScoredTasteMemory[] {
+    return this.requireMemory().search(options)
+  }
+
+  /** Explicit conversational/tool preference operation; works with engine+Vault, not auto-learning. */
+  public rememberPreferenceExplicit(input: TasteCorrectionInput): TastePreferenceRecordV1 {
+    this.requireStore()
+    if (!this.learning) throw new TasteStoreError('TASTE_LOCKED', 'TASTE learning is unavailable')
+    return this.learning.captureCorrection(input)
+  }
+
+  public correctPreference(preferenceId: string, value: unknown, confidence?: number): TastePreferenceRecordV1 {
+    this.requireStore()
+    if (!this.learning) throw new TasteStoreError('TASTE_LOCKED', 'TASTE learning is unavailable')
+    return this.learning.replacePreference(preferenceId, value, confidence)
+  }
+
+  public proposePreferenceCandidate(input: TasteCorrectionInput): TastePreferenceRecordV1 {
+    this.requireStore()
+    if (!this.learning) throw new TasteStoreError('TASTE_LOCKED', 'TASTE learning is unavailable')
+    if (!this.features().learning) throw new TasteStoreError('TASTE_DISABLED', 'TASTE learning is disabled')
+    return this.learning.proposeCandidate(input)
+  }
+
+  private requireMemory(): TasteMemoryEngine {
+    this.requireStore()
+    if (!this.memory) throw new TasteStoreError('TASTE_LOCKED', 'TASTE memory is unavailable')
+    return this.memory
   }
 
   private features(): TasteServiceFeatures {
@@ -168,6 +268,7 @@ export class TasteService {
     this.store?.close()
     this.store = null
     this.learning = null
+    this.memory = null
     this.recorder = null
   }
 

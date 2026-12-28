@@ -8,15 +8,23 @@ import {
   TasteConflictV1Schema,
   TasteExportPayloadV1Schema,
   TasteHistoryEntryV1Schema,
+  TasteMemoryHistoryEntryV1Schema,
+  TasteMemoryRecordV1Schema,
   TastePortableEnvelopeV1Schema,
   TastePreferenceRecordV1Schema,
   TasteRevocationV1Schema,
+  TasteTombstoneV1Schema,
   type TasteConflictV1,
   type TasteExportPayloadV1,
   type TasteHistoryEntryV1,
+  type TasteMemoryHistoryAction,
+  type TasteMemoryHistoryEntryV1,
+  type TasteMemoryRecordV1,
   type TastePortableEnvelopeV1,
   type TastePreferenceRecordV1,
-  type TasteRevocationV1
+  type TasteRevocationV1,
+  type TasteTombstoneReason,
+  type TasteTombstoneV1
 } from '@shared/data/types/taste'
 
 import {
@@ -29,9 +37,11 @@ import {
   validateTransferKdf,
   type TasteTransferKdf
 } from '../crypto/tasteCrypto'
+import { computeMemoryFingerprint } from '../memory/tasteMemoryFingerprint'
 
 export const TASTE_STORE_FORMAT = 'chatsy-taste-store' as const
 export const TASTE_STORE_VERSION = 2 as const
+export const TASTE_STORE_VERSION_MEMORY = 3 as const
 export const TASTE_STORE_AAD = 'chatsy:taste:store:v1' as const
 
 export type TasteKeyProvider = () => Buffer
@@ -41,6 +51,8 @@ export type TasteStoreErrorCode =
   | 'TASTE_KDF_UNSUPPORTED'
   | 'TASTE_LOCKED'
   | 'TASTE_PASSWORD_WEAK'
+  | 'TASTE_SENSITIVE_CONTENT'
+  | 'TASTE_NOT_FOUND'
   | 'TASTE_STORE_CORRUPT'
   | 'TASTE_STORE_VERSION_UNSUPPORTED'
   | 'TASTE_VALIDATION_FAILED'
@@ -70,9 +82,27 @@ const SealedPayloadSchema = z.strictObject({
   data: z.string().min(1)
 })
 
+const LegacyStoreRecordTableSchema = z.enum(['preference', 'history', 'conflict', 'revocation'])
+
+const StoreRecordTableSchema = z.enum([
+  'preference',
+  'history',
+  'conflict',
+  'revocation',
+  'memory',
+  'memory_history',
+  'tombstone'
+])
+
+const LegacyStoreRecordSchema = z.strictObject({
+  id: z.string().min(1),
+  table: LegacyStoreRecordTableSchema,
+  sealed: SealedPayloadSchema
+})
+
 const StoreRecordSchema = z.strictObject({
   id: z.string().min(1),
-  table: z.enum(['preference', 'history', 'conflict', 'revocation']),
+  table: StoreRecordTableSchema,
   sealed: SealedPayloadSchema
 })
 
@@ -85,8 +115,22 @@ const TasteStoreFileV2Schema = z.strictObject({
   revision: z.number().int().nonnegative(),
   updatedAt: z.iso.datetime(),
   wrappedTsk: SealedPayloadSchema,
+  records: z.array(LegacyStoreRecordSchema)
+})
+
+const TasteStoreFileV3Schema = z.strictObject({
+  format: z.literal(TASTE_STORE_FORMAT),
+  version: z.literal(TASTE_STORE_VERSION_MEMORY),
+  spaceId: z.string().min(1),
+  keyEpoch: z.number().int().positive(),
+  tskFingerprint: z.string().min(1),
+  revision: z.number().int().nonnegative(),
+  updatedAt: z.iso.datetime(),
+  wrappedTsk: SealedPayloadSchema,
   records: z.array(StoreRecordSchema)
 })
+
+const TasteStoreFileSchema = z.union([TasteStoreFileV2Schema, TasteStoreFileV3Schema])
 
 const TasteStorePayloadV1Schema = z.strictObject({
   spaceId: z.string().min(1),
@@ -95,11 +139,15 @@ const TasteStorePayloadV1Schema = z.strictObject({
   preferences: z.array(TastePreferenceRecordV1Schema),
   history: z.array(TasteHistoryEntryV1Schema),
   conflicts: z.array(TasteConflictV1Schema),
-  revocations: z.array(TasteRevocationV1Schema)
+  revocations: z.array(TasteRevocationV1Schema),
+  memories: z.array(TasteMemoryRecordV1Schema),
+  memoryHistory: z.array(TasteMemoryHistoryEntryV1Schema),
+  tombstones: z.array(TasteTombstoneV1Schema)
 })
 
 type TasteStorePayloadV1 = z.infer<typeof TasteStorePayloadV1Schema>
-type TasteStoreFileV2 = z.infer<typeof TasteStoreFileV2Schema>
+type TasteStoreFile = z.infer<typeof TasteStoreFileSchema>
+type TasteStoreRecord = z.infer<typeof StoreRecordSchema>
 
 const KEK_INFO = 'chatsy-taste/v1/local-wrap'
 const CONTENT_INFO = 'chatsy-taste/v1/content'
@@ -137,6 +185,10 @@ function preferenceContentHash(record: TastePreferenceRecordV1): string {
   return createHash('sha256').update(stableStringify(record)).digest('hex')
 }
 
+function memoryContentHash(record: TasteMemoryRecordV1): string {
+  return createHash('sha256').update(stableStringify(record)).digest('hex')
+}
+
 function deriveKekLocal(dek: Buffer, spaceId: string): Buffer {
   return deriveTasteKey(dek, spaceId, KEK_INFO)
 }
@@ -165,6 +217,7 @@ export class TasteStore {
   private payload: TasteStorePayloadV1 | null = null
   private tsk: Buffer | null = null
   private keyEpoch = 1
+  private storeVersion: typeof TASTE_STORE_VERSION | typeof TASTE_STORE_VERSION_MEMORY = TASTE_STORE_VERSION
 
   constructor(private readonly options: TasteStoreOptions) {}
 
@@ -174,6 +227,7 @@ export class TasteStore {
       this.payload = this.createEmptyPayload()
       this.tsk = randomBytes(32)
       this.keyEpoch = 1
+      this.storeVersion = TASTE_STORE_VERSION
       return
     }
     this.loadFromFile(file)
@@ -219,6 +273,192 @@ export class TasteStore {
 
   public listRevocations(): TasteRevocationV1[] {
     return [...this.requirePayload().revocations]
+  }
+
+  public listMemories(includeInactive = false): TasteMemoryRecordV1[] {
+    const memories = this.requirePayload().memories
+    return includeInactive ? [...memories] : memories.filter((record) => record.status === 'active')
+  }
+
+  public getMemory(memoryId: string): TasteMemoryRecordV1 | null {
+    return this.requirePayload().memories.find((record) => record.memoryId === memoryId) ?? null
+  }
+
+  public listMemoryHistory(): TasteMemoryHistoryEntryV1[] {
+    return [...this.requirePayload().memoryHistory]
+  }
+
+  public listTombstones(): TasteTombstoneV1[] {
+    return [...this.requirePayload().tombstones]
+  }
+
+  public getStoreFormatVersion(): number {
+    return this.storeVersion
+  }
+
+  public saveMemory(record: TasteMemoryRecordV1): TasteMemoryRecordV1 {
+    const parsed = this.parseMemory(record)
+    const payload = this.requirePayload()
+    const existingIndex = payload.memories.findIndex((item) => item.memoryId === parsed.memoryId)
+    const isUpdate = existingIndex >= 0
+    if (isUpdate) {
+      payload.memories[existingIndex] = parsed
+    } else {
+      payload.memories.push(parsed)
+    }
+    payload.memoryHistory.push(this.createMemoryHistory(parsed, isUpdate ? 'update' : 'create', 'owner'))
+    this.touch(payload)
+    this.save()
+    return parsed
+  }
+
+  public supersedeMemory(oldMemoryId: string, replacement: TasteMemoryRecordV1, note?: string): TasteMemoryRecordV1 {
+    const payload = this.requirePayload()
+    const parsedReplacement = this.parseMemory(replacement)
+    if (parsedReplacement.memoryId === oldMemoryId) {
+      throw new TasteStoreError('TASTE_VALIDATION_FAILED', 'replacement must use a new memoryId')
+    }
+    const oldIndex = payload.memories.findIndex((item) => item.memoryId === oldMemoryId)
+    if (oldIndex < 0) throw new TasteStoreError('TASTE_VALIDATION_FAILED', 'memory not found')
+    const oldRecord = payload.memories[oldIndex]
+    const now = new Date().toISOString()
+    const superseded = this.parseMemory({
+      ...oldRecord,
+      status: 'superseded',
+      supersededBy: parsedReplacement.memoryId,
+      revision: oldRecord.revision + 1,
+      updatedAt: now
+    })
+    payload.memories[oldIndex] = superseded
+    payload.memoryHistory.push(this.createMemoryHistory(superseded, 'supersede', 'owner', note))
+    const existingIndex = payload.memories.findIndex((item) => item.memoryId === parsedReplacement.memoryId)
+    if (existingIndex >= 0) {
+      payload.memories[existingIndex] = parsedReplacement
+      payload.memoryHistory.push(this.createMemoryHistory(parsedReplacement, 'update', 'owner', note))
+    } else {
+      payload.memories.push(parsedReplacement)
+      payload.memoryHistory.push(this.createMemoryHistory(parsedReplacement, 'create', 'owner', note))
+    }
+    this.touch(payload)
+    this.save()
+    return parsedReplacement
+  }
+
+  public confirmMemoryCandidate(candidateId: string, note?: string): TasteMemoryRecordV1 {
+    const payload = this.requirePayload()
+    const candidateIndex = payload.memories.findIndex((item) => item.memoryId === candidateId)
+    if (candidateIndex < 0) throw new TasteStoreError('TASTE_VALIDATION_FAILED', 'memory candidate not found')
+    const candidate = payload.memories[candidateIndex]
+    if (candidate.status !== 'proposed') return candidate
+    const now = new Date().toISOString()
+    for (let index = 0; index < payload.memories.length; index++) {
+      const record = payload.memories[index]
+      if (
+        record.memoryId !== candidate.memoryId &&
+        record.status === 'active' &&
+        record.kind === candidate.kind &&
+        record.key === candidate.key &&
+        record.scope.type === candidate.scope.type &&
+        record.scope.id === candidate.scope.id
+      ) {
+        const superseded = this.parseMemory({
+          ...record,
+          status: 'superseded',
+          supersededBy: candidate.memoryId,
+          revision: record.revision + 1,
+          updatedAt: now
+        })
+        payload.memories[index] = superseded
+        payload.memoryHistory.push(this.createMemoryHistory(superseded, 'supersede', 'owner', note))
+      }
+    }
+    const activated = this.parseMemory({
+      ...candidate,
+      status: 'active',
+      revision: candidate.revision + 1,
+      updatedAt: now,
+      supersededBy: null
+    })
+    payload.memories[candidateIndex] = activated
+    payload.memoryHistory.push(this.createMemoryHistory(activated, 'confirm', 'owner', note))
+    this.touch(payload)
+    this.save()
+    return activated
+  }
+
+  public setMemoryStatus(
+    memoryId: string,
+    status: 'active' | 'revoked',
+    action: TasteMemoryHistoryAction,
+    note?: string
+  ): TasteMemoryRecordV1 {
+    const payload = this.requirePayload()
+    const index = payload.memories.findIndex((item) => item.memoryId === memoryId)
+    if (index < 0) throw new TasteStoreError('TASTE_VALIDATION_FAILED', 'memory not found')
+    const current = payload.memories[index]
+    const updated = this.parseMemory({
+      ...current,
+      status,
+      revision: current.revision + 1,
+      updatedAt: new Date().toISOString(),
+      ...(status === 'active' ? { supersededBy: null } : {})
+    })
+    payload.memories[index] = updated
+    payload.memoryHistory.push(this.createMemoryHistory(updated, action, 'owner', note))
+    this.touch(payload)
+    this.save()
+    return updated
+  }
+
+  public deleteMemoryRecord(
+    memoryId: string,
+    reason: TasteTombstoneReason = 'deleted',
+    note?: string
+  ): { record: TasteMemoryRecordV1; tombstone: TasteTombstoneV1 } {
+    const payload = this.requirePayload()
+    const index = payload.memories.findIndex((item) => item.memoryId === memoryId)
+    if (index < 0) throw new TasteStoreError('TASTE_VALIDATION_FAILED', 'memory not found')
+    const record = payload.memories[index]
+    const tombstone: TasteTombstoneV1 = {
+      tombstoneId: randomUUID(),
+      kind: record.kind,
+      key: record.key,
+      scope: { ...record.scope },
+      fingerprint: computeMemoryFingerprint(record.kind, record.key, record.scope, record.text),
+      createdAt: new Date().toISOString(),
+      reason
+    }
+    payload.memories.splice(index, 1)
+    payload.memoryHistory.push(
+      this.createMemoryHistory({ ...record, revision: record.revision + 1 }, 'delete', 'owner', note ?? reason)
+    )
+    payload.tombstones.push(tombstone)
+    this.touch(payload)
+    this.save()
+    return { record, tombstone }
+  }
+
+  public addTombstone(tombstone: TasteTombstoneV1): TasteTombstoneV1 {
+    const parsed = this.parseTombstone(tombstone)
+    const payload = this.requirePayload()
+    if (!payload.tombstones.some((item) => item.tombstoneId === parsed.tombstoneId)) {
+      payload.tombstones.push(parsed)
+      this.touch(payload)
+      this.save()
+    }
+    return parsed
+  }
+
+  public removeTombstones(predicate: (tombstone: TasteTombstoneV1) => boolean): number {
+    const payload = this.requirePayload()
+    const before = payload.tombstones.length
+    payload.tombstones = payload.tombstones.filter((tombstone) => !predicate(tombstone))
+    const removed = before - payload.tombstones.length
+    if (removed > 0) {
+      this.touch(payload)
+      this.save()
+    }
+    return removed
   }
 
   public savePreference(record: TastePreferenceRecordV1): TastePreferenceRecordV1 {
@@ -326,7 +566,10 @@ export class TasteStore {
       preferences: payload.preferences,
       history: payload.history,
       conflicts: payload.conflicts,
-      revocations: payload.revocations
+      revocations: payload.revocations,
+      memories: payload.memories,
+      memoryHistory: payload.memoryHistory,
+      tombstones: payload.tombstones
     }
     const parsedPayload = TasteExportPayloadV1Schema.safeParse(exportPayload)
     if (!parsedPayload.success) {
@@ -415,12 +658,15 @@ export class TasteStore {
         preferences: importPayload.data.preferences,
         history: importPayload.data.history,
         conflicts: importPayload.data.conflicts,
-        revocations: importPayload.data.revocations
+        revocations: importPayload.data.revocations,
+        memories: importPayload.data.memories,
+        memoryHistory: importPayload.data.memoryHistory,
+        tombstones: importPayload.data.tombstones
       }
       this.touch(this.payload)
       this.save()
       return {
-        imported: importPayload.data.preferences.length,
+        imported: importPayload.data.preferences.length + importPayload.data.memories.length,
         conflicts: 0,
         ignored: 0,
         revision: this.payload.revision
@@ -447,6 +693,8 @@ export class TasteStore {
       payload.history = []
       payload.conflicts = []
       payload.revocations = []
+      payload.memories = []
+      payload.memoryHistory = []
     }
 
     const revokedIds = new Set(payload.revocations.map((revocation) => revocation.preferenceId))
@@ -517,6 +765,83 @@ export class TasteStore {
       }
       ignored += 1
     }
+
+    // CS-TASTE-002: tombstones are merged first so an imported revocation or
+    // permanent deletion cannot be undone by an active memory in the same
+    // portable envelope (historical v2 envelopes simply carry empty arrays).
+    for (const tombstone of importPayload.tombstones) {
+      if (!payload.tombstones.some((item) => item.fingerprint === tombstone.fingerprint)) {
+        payload.tombstones.push(this.parseTombstone(tombstone))
+      }
+    }
+
+    const activeRevokedFingerprints = new Set(
+      payload.memories
+        .filter((record) => record.status === 'revoked' || record.status === 'superseded')
+        .map((record) => computeMemoryFingerprint(record.kind, record.key, record.scope, record.text))
+    )
+    for (const record of importPayload.memories) {
+      const fingerprint = computeMemoryFingerprint(record.kind, record.key, record.scope, record.text)
+      if (
+        (payload.tombstones.some((item) => item.fingerprint === fingerprint) ||
+          activeRevokedFingerprints.has(fingerprint)) &&
+        record.status !== 'revoked'
+      ) {
+        ignored += 1
+        continue
+      }
+      const local = payload.memories.find((item) => item.memoryId === record.memoryId)
+      if (!local) {
+        const importedRecord = this.parseMemory({
+          ...record,
+          revision: record.revision + 1,
+          updatedAt: new Date().toISOString()
+        })
+        payload.memories.push(importedRecord)
+        payload.memoryHistory.push(this.createMemoryHistory(importedRecord, 'import', 'migration'))
+        imported += 1
+        continue
+      }
+      if (local.status === 'revoked' || local.status === 'superseded') {
+        ignored += 1
+        continue
+      }
+      if (record.status === 'revoked') {
+        const revoked = this.parseMemory({
+          ...local,
+          status: 'revoked',
+          revision: Math.max(local.revision, record.revision) + 1,
+          updatedAt: new Date().toISOString()
+        })
+        payload.memories[payload.memories.indexOf(local)] = revoked
+        payload.memoryHistory.push(this.createMemoryHistory(revoked, 'revoke', 'migration'))
+        imported += 1
+        continue
+      }
+      if (record.revision > local.revision) {
+        const index = payload.memories.indexOf(local)
+        const importedRecord = this.parseMemory({
+          ...record,
+          revision: record.revision + 1,
+          updatedAt: new Date().toISOString()
+        })
+        payload.memories[index] = importedRecord
+        payload.memoryHistory.push(this.createMemoryHistory(importedRecord, 'import', 'migration'))
+        imported += 1
+        continue
+      }
+      if (record.revision === local.revision && (record.text !== local.text || record.status !== local.status)) {
+        payload.conflicts.push({
+          conflictId: randomUUID(),
+          preferenceIds: [local.memoryId, record.memoryId],
+          state: 'open',
+          createdAt: new Date().toISOString()
+        })
+        conflicts += 1
+        continue
+      }
+      ignored += 1
+    }
     this.touch(payload)
     this.save()
     return { imported, conflicts, ignored, revision: payload.revision }
@@ -530,7 +855,10 @@ export class TasteStore {
       payload.preferences.length === 0 &&
       payload.history.length === 0 &&
       payload.conflicts.length === 0 &&
-      payload.revocations.length === 0
+      payload.revocations.length === 0 &&
+      payload.memories.length === 0 &&
+      payload.memoryHistory.length === 0 &&
+      payload.tombstones.length === 0
     )
   }
 
@@ -556,7 +884,7 @@ export class TasteStore {
     return true
   }
 
-  private loadFromFile(file: TasteStoreFileV2): void {
+  private loadFromFile(file: TasteStoreFile): void {
     const dek = this.requireKey()
     const kek = deriveKekLocal(dek, file.spaceId)
     let tsk: Buffer
@@ -574,6 +902,9 @@ export class TasteStore {
     const history: TasteHistoryEntryV1[] = []
     const conflicts: TasteConflictV1[] = []
     const revocations: TasteRevocationV1[] = []
+    const memories: TasteMemoryRecordV1[] = []
+    const memoryHistory: TasteMemoryHistoryEntryV1[] = []
+    const tombstones: TasteTombstoneV1[] = []
     for (const record of file.records) {
       let plaintext: string
       try {
@@ -611,10 +942,29 @@ export class TasteStore {
           revocations.push(parsedRecord.data)
           break
         }
+        case 'memory': {
+          const parsedRecord = TasteMemoryRecordV1Schema.safeParse(json)
+          if (!parsedRecord.success) throw new TasteStoreError('TASTE_VALIDATION_FAILED', 'memory rejected')
+          memories.push(parsedRecord.data)
+          break
+        }
+        case 'memory_history': {
+          const parsedRecord = TasteMemoryHistoryEntryV1Schema.safeParse(json)
+          if (!parsedRecord.success) throw new TasteStoreError('TASTE_VALIDATION_FAILED', 'memory history rejected')
+          memoryHistory.push(parsedRecord.data)
+          break
+        }
+        case 'tombstone': {
+          const parsedRecord = TasteTombstoneV1Schema.safeParse(json)
+          if (!parsedRecord.success) throw new TasteStoreError('TASTE_VALIDATION_FAILED', 'tombstone rejected')
+          tombstones.push(parsedRecord.data)
+          break
+        }
       }
     }
     this.tsk = tsk
     this.keyEpoch = file.keyEpoch
+    this.storeVersion = file.version
     this.payload = {
       spaceId: file.spaceId,
       revision: file.revision,
@@ -622,7 +972,10 @@ export class TasteStore {
       preferences,
       history,
       conflicts,
-      revocations
+      revocations,
+      memories,
+      memoryHistory,
+      tombstones
     }
   }
 
@@ -651,6 +1004,18 @@ export class TasteStore {
     return parsed.data
   }
 
+  private parseMemory(record: TasteMemoryRecordV1): TasteMemoryRecordV1 {
+    const parsed = TasteMemoryRecordV1Schema.safeParse(record)
+    if (!parsed.success) throw new TasteStoreError('TASTE_VALIDATION_FAILED', 'memory rejected')
+    return parsed.data
+  }
+
+  private parseTombstone(tombstone: TasteTombstoneV1): TasteTombstoneV1 {
+    const parsed = TasteTombstoneV1Schema.safeParse(tombstone)
+    if (!parsed.success) throw new TasteStoreError('TASTE_VALIDATION_FAILED', 'tombstone rejected')
+    return parsed.data
+  }
+
   private createEmptyPayload(): TasteStorePayloadV1 {
     return {
       spaceId: `tsp_${randomUUID()}`,
@@ -659,7 +1024,10 @@ export class TasteStore {
       preferences: [],
       history: [],
       conflicts: [],
-      revocations: []
+      revocations: [],
+      memories: [],
+      memoryHistory: [],
+      tombstones: []
     }
   }
 
@@ -679,16 +1047,34 @@ export class TasteStore {
     }
   }
 
+  private createMemoryHistory(
+    record: TasteMemoryRecordV1,
+    action: TasteMemoryHistoryAction,
+    actor: TasteMemoryHistoryEntryV1['actor'],
+    note?: string
+  ): TasteMemoryHistoryEntryV1 {
+    return {
+      historyId: randomUUID(),
+      memoryId: record.memoryId,
+      revision: record.revision,
+      action,
+      actor,
+      at: new Date().toISOString(),
+      contentHash: memoryContentHash(record),
+      ...(note ? { note } : {})
+    }
+  }
+
   private touch(payload: TasteStorePayloadV1): void {
     payload.revision += 1
     payload.updatedAt = new Date().toISOString()
   }
 
-  private readFileFromDisk(): TasteStoreFileV2 | null {
+  private readFileFromDisk(): TasteStoreFile | null {
     return this.readFileFromDiskAt(this.options.filePath)
   }
 
-  private readFileFromDiskAt(filePath: string): TasteStoreFileV2 | null {
+  private readFileFromDiskAt(filePath: string): TasteStoreFile | null {
     if (!fs.existsSync(filePath)) return null
     let raw: string
     try {
@@ -702,7 +1088,7 @@ export class TasteStore {
     } catch {
       throw new TasteStoreError('TASTE_STORE_CORRUPT', 'TASTE store is not valid JSON')
     }
-    const file = TasteStoreFileV2Schema.safeParse(parsedJson)
+    const file = TasteStoreFileSchema.safeParse(parsedJson)
     if (!file.success) throw new TasteStoreError('TASTE_STORE_VERSION_UNSUPPORTED', 'unsupported TASTE store file')
     return file.data
   }
@@ -716,11 +1102,16 @@ export class TasteStore {
       tsk.toString('base64'),
       keyboxAad(payload.spaceId, this.keyEpoch)
     )
-    const records: TasteStoreFileV2['records'] = []
-    const sealRecord = (table: string, id: string, value: unknown) => {
+    const needsV3 =
+      this.storeVersion === TASTE_STORE_VERSION_MEMORY ||
+      payload.memories.length > 0 ||
+      payload.memoryHistory.length > 0 ||
+      payload.tombstones.length > 0
+    const records: TasteStoreRecord[] = []
+    const sealRecord = (table: z.infer<typeof StoreRecordTableSchema>, id: string, value: unknown) => {
       records.push({
         id,
-        table: table as 'preference' | 'history' | 'conflict' | 'revocation',
+        table,
         sealed: sealTastePayload(
           deriveKContent(tsk, table, id, this.keyEpoch),
           JSON.stringify(value),
@@ -732,18 +1123,25 @@ export class TasteStore {
     for (const record of payload.history) sealRecord('history', record.historyId, record)
     for (const record of payload.conflicts) sealRecord('conflict', record.conflictId, record)
     for (const record of payload.revocations) sealRecord('revocation', record.revocationId, record)
+    if (needsV3) {
+      for (const record of payload.memories) sealRecord('memory', record.memoryId, record)
+      for (const record of payload.memoryHistory) sealRecord('memory_history', record.historyId, record)
+      for (const record of payload.tombstones) sealRecord('tombstone', record.tombstoneId, record)
+    }
 
-    const file: TasteStoreFileV2 = {
+    const common = {
       format: TASTE_STORE_FORMAT,
-      version: TASTE_STORE_VERSION,
       spaceId: payload.spaceId,
       keyEpoch: this.keyEpoch,
       tskFingerprint: fingerprintTsk(tsk),
       revision: payload.revision,
       updatedAt: payload.updatedAt,
-      wrappedTsk,
-      records
+      wrappedTsk
     }
+    const file: TasteStoreFile = needsV3
+      ? { ...common, version: TASTE_STORE_VERSION_MEMORY, records }
+      : { ...common, version: TASTE_STORE_VERSION, records: records as never }
+    this.storeVersion = needsV3 ? TASTE_STORE_VERSION_MEMORY : TASTE_STORE_VERSION
     const target = this.options.filePath
     fs.mkdirSync(path.dirname(target), { recursive: true })
     if (fs.existsSync(target)) {

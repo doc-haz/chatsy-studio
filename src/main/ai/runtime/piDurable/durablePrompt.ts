@@ -19,6 +19,62 @@ import type { loadPiSdk } from './piSdk'
 
 type PiSdk = Awaited<ReturnType<typeof loadPiSdk>>
 
+function extractTasteMemoryTexts(tasteBlock: string | undefined): string[] {
+  if (!tasteBlock) return []
+  const memorySection = /<user_memory>([\s\S]*?)<\/user_memory>/.exec(tasteBlock)?.[1] ?? ''
+  const texts: string[] = []
+  for (const line of memorySection.split('\n')) {
+    const match = /^-\s+\[[^\]]+\]\s+[^:]+:\s+"(.*)"\s+\(scope=/.exec(line.trim())
+    if (match?.[1]) {
+      texts.push(
+        match[1]
+          .replace(/&lt;/g, '<')
+          .replace(/&gt;/g, '>')
+          .replace(/&amp;/g, '&')
+          .normalize('NFKC')
+          .toLowerCase()
+          .replace(/\s+/g, ' ')
+          .trim()
+      )
+    }
+  }
+  return texts
+}
+
+function normalizeIdentityLine(line: string): string {
+  return line
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '')
+    .replace(/[.!;]+$/, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+/**
+ * Upstream agent memory files (USER.md / FACT.md) remain readable by Work
+ * agents, but a line that only restates an active TASTE memory already present
+ * as `<user_memory>` must not be injected twice. TASTE is the canonical owner
+ * of personal memory; unrelated upstream lines are preserved.
+ */
+export function dedupeAgentIdentityAgainstTaste(text: string, tasteBlock: string | undefined): string {
+  const memoryTexts = extractTasteMemoryTexts(tasteBlock)
+  if (memoryTexts.length === 0) return text
+  const kept = text.split('\n').filter((line) => {
+    if (!line.trim()) return true
+    const normalized = normalizeIdentityLine(line)
+    if (!normalized) return true
+    const isDuplicate = memoryTexts.some((memoryText) => {
+      const normalizedMemory = normalizeIdentityLine(memoryText)
+      if (normalized === normalizedMemory) return true
+      const colonIndex = normalized.lastIndexOf(': ')
+      return colonIndex > 0 && normalized.slice(colonIndex + 2).trim() === normalizedMemory
+    })
+    return !isDuplicate
+  })
+  return kept.join('\n')
+}
+
 /** Sections kept on isolated subagents: the workspace and the date; parent persona, skills, and MCP prompt tails stay root-only. */
 const CHILD_DESKTOP_SECTION_KEYS = new Set(['project_context', 'cwd', 'current_date'])
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
@@ -74,6 +130,7 @@ export async function buildDurablePrompt(pi: PiSdk, options: DurablePromptOption
   const agentDir = application.getPath('feature.agents.pi.root')
   const resolvedAgentDir = path.resolve(agentDir)
   const sealed = resolveAgentCapabilities(agent).environment === 'sealed'
+  const tasteBlock = prompt.blocks.find((block) => block.key === 'taste')?.text
   const workspacePluginContext = options.workspaceType === AGENT_WORKSPACE_TYPE.SYSTEM
   const role = agent.configuration?.builtin_role
   const pluginDir = role && getBuiltinAgentPluginDirectory(role)
@@ -89,7 +146,7 @@ export async function buildDurablePrompt(pi: PiSdk, options: DurablePromptOption
       key: 'agent_identity',
       async render() {
         const { text, resources } = await builder.buildMemoriesContext(agentDataPath)
-        return { text, source: { kind: 'memory-files', resources } }
+        return { text: dedupeAgentIdentityAgainstTaste(text, tasteBlock), source: { kind: 'memory-files', resources } }
       }
     },
     {

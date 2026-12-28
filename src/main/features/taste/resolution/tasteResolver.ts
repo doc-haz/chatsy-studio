@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 
 import type { TasteConflictV1, TastePreferenceRecordV1 } from '@shared/data/types/taste'
 
+import type { TasteMemoryOperationResult } from '../memory/tasteMemoryOperations'
 import type { TasteStore } from '../store/tasteStore'
 
 export interface TasteResolutionContext {
@@ -9,6 +10,12 @@ export interface TasteResolutionContext {
   readonly assistantId?: string
   readonly agentId?: string
   readonly taskId?: string
+  /** CS-TASTE-002: current conversational query used for bounded relevant memory retrieval. */
+  readonly query?: string
+  /** CS-TASTE-002: optional memory context token cap. */
+  readonly memoryMaxTokens?: number
+  /** CS-TASTE-002: verified result of an explicit memory operation for this turn. */
+  readonly memoryOperation?: TasteMemoryOperationResult
 }
 
 export interface TasteResolutionResult {

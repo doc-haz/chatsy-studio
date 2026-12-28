@@ -19,6 +19,9 @@ import { isHttpUrl } from '@shared/utils/url'
  */
 export const CITATION_SNIPPET_MAX_CHARS = 300
 
+/** CS-TASTE-002: explicit TASTE memory/preference tool for tool-capable models. */
+export const TASTE_MEMORY_TOOL_NAME = 'taste_memory'
+
 // ── Why no builtin tool runs with `strict: true` ─────────────────
 //
 // `strict` asks the provider for constrained decoding, which makes Anthropic compile every strict

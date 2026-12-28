@@ -12,6 +12,7 @@ import { resolveRequestedMaxOutputTokens } from '@main/ai/contextBuild/resolveOu
 import { buildMcpInstructionsContext } from '@main/ai/mcp/serverInstructions'
 import { collectMcpToolResources } from '@main/ai/messages/mcpToolResources'
 import { resolveKnowledgeBaseScope } from '@main/ai/utils/knowledgeScope'
+import { isTasteEnabled, parseTasteMemoryIntent } from '@main/features/taste'
 import type { AutomationRun } from '@main/services/automation'
 import { getProviderById, getProviderForCapability, isPermanentWebSearchConfigError } from '@main/services/webSearch'
 import { mergeHeaders } from '@main/utils/http'
@@ -105,6 +106,28 @@ import { type NativeFileSupport, resolveNativeFileSupport } from './nativeFileSu
 import type { RequestScope, SdkConfig } from './scope'
 
 const logger = loggerService.withContext('buildAgentParams')
+
+function extractLatestUserMessageText(messages?: UIMessage[]): string {
+  if (!messages?.length) return ''
+  for (let index = messages.length - 1; index >= 0; index--) {
+    const message = messages[index]
+    if (message.role !== 'user') continue
+    const text = (message.parts ?? [])
+      .filter((part): part is { type: 'text'; text: string } => part.type === 'text' && typeof part.text === 'string')
+      .map((part) => part.text)
+      .join('\n')
+      .trim()
+    if (text) return text
+  }
+  return ''
+}
+
+function isExplicitMemoryMutationRequest(text: string): boolean {
+  if (!text.trim()) return false
+  const intent = parseTasteMemoryIntent(text)
+  return intent.action === 'remember' || intent.action === 'correct' || intent.action === 'forget'
+}
+
 const CITABLE_BUILTIN_TOOL_NAMES: ReadonlySet<string> = new Set([
   WEB_SEARCH_TOOL_NAME,
   WEB_FETCH_TOOL_NAME,
@@ -199,6 +222,16 @@ export async function buildAgentParams(input: BuildAgentParamsInput): Promise<Bu
   const canOffloadToolOutputs =
     contextSettings.enabled && request.contextOwner !== 'caller' && hasAnchorRow(request.messageId) && hasReadBackStep
   const knowledgeBaseIds = resolveKnowledgeBaseScope(assistant?.knowledgeBaseIds, request.knowledgeBaseIds)
+  const tasteMemoryTurn = request.tasteMemoryTurn
+  const latestUserText = tasteMemoryTurn?.query?.trim() || extractLatestUserMessageText(request.messages)
+  const allowTasteContext =
+    request.contextOwner !== 'caller' &&
+    request.utilityTask !== true &&
+    request.system === undefined &&
+    !request.conversation.id.startsWith('one-shot:') &&
+    !request.conversation.id.startsWith('mcp-sampling:') &&
+    !request.conversation.id.startsWith('check:')
+  const tasteMemoryEnabled = allowTasteContext && isTasteEnabled()
   const toolSignals =
     request.contextOwner !== 'caller' && !request.disableTools && canModelConsumeTools(model)
       ? await resolveRequestToolSignals(request, assistant)
@@ -236,7 +269,8 @@ export async function buildAgentParams(input: BuildAgentParamsInput): Promise<Bu
         webToolRoutes,
         toolSignals,
         hasPersistedOutputs,
-        canOffloadToolOutputs
+        canOffloadToolOutputs,
+        tasteMemoryEnabled
       )
     : {
         tools: request.contextOwner === 'caller' && !request.disableTools ? request.callOverrides?.tools : undefined,
@@ -366,6 +400,10 @@ export async function buildAgentParams(input: BuildAgentParamsInput): Promise<Bu
     automationRun: getAutomationRun,
     fileAttachments,
     knowledgeBaseIds,
+    // flavor: the latest user message is the only authority for native-tool memory mutations.
+    tasteMemoryMutationAllowed: isExplicitMemoryMutationRequest(
+      request.tasteMemoryTurn?.query?.trim() || extractLatestUserMessageText(request.messages)
+    ),
     // fs_read's exact allow-list: blobs referenced by the conversation, plus
     // whatever the in-flight offload adapter appends mid-turn. Cloned so those
     // per-turn appends never contaminate the RetainedContext shared across the
@@ -403,7 +441,8 @@ export async function buildAgentParams(input: BuildAgentParamsInput): Promise<Bu
     hasFileAttachments,
     hasPersistedOutputs,
     canOffloadToolOutputs,
-    knowledgeBaseIds
+    knowledgeBaseIds,
+    tasteMemoryEnabled
   }
 
   const features = extraFeatures?.length ? [...INTERNAL_FEATURES, ...extraFeatures] : INTERNAL_FEATURES
@@ -422,7 +461,14 @@ export async function buildAgentParams(input: BuildAgentParamsInput): Promise<Bu
             deferredEntries,
             hasCitableTools,
             webSearchEnabled: finalWebToolRoutes.webSearch !== 'none',
-            mcpInstructions
+            mcpInstructions,
+            tasteContext: allowTasteContext
+              ? {
+                  assistantId: assistant?.id,
+                  query: latestUserText || undefined,
+                  memoryOperation: tasteMemoryTurn?.operationResult
+                }
+              : undefined
           })
   const options = buildAgentOptions(
     scope,
@@ -635,7 +681,8 @@ export async function resolveTools(
   webToolRoutes: WebToolRoutes = NO_WEB_TOOL_ROUTES,
   signals?: Awaited<ReturnType<typeof resolveRequestToolSignals>>,
   hasPersistedOutputs: boolean = false,
-  canOffloadToolOutputs: boolean = false
+  canOffloadToolOutputs: boolean = false,
+  tasteMemoryEnabled: boolean = false
 ): Promise<{
   tools: ToolSet | undefined
   deferredEntries: ToolEntry[]
@@ -666,7 +713,8 @@ export async function resolveTools(
     canOffloadToolOutputs,
     hasAnyKnowledgeBase,
     knowledgeBaseIds,
-    webToolRoutes
+    webToolRoutes,
+    tasteMemoryEnabled
   })
   // Client tools (no `execute`) from assistant-less callers; merged below so
   // they share the registry/defer-exposition path.

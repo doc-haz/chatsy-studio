@@ -51,6 +51,12 @@ export function isTasteEnabled(): boolean {
   return getTasteRuntimeFlags().engine
 }
 
+export function isTasteAutoLearnEnabled(): boolean {
+  ensureVaultSubscription()
+  const flags = getTasteRuntimeFlags()
+  return flags.engine && flags.learning && readPreferenceFlag(TASTE_FEATURE_FLAGS.memoryAutoLearn)
+}
+
 export function getTasteService(): TasteService | null {
   if (!isTasteEnabled()) return null
   const flags = getTasteRuntimeFlags()

@@ -2141,6 +2141,13 @@
       "description": "Allow governed Taste preference learning and confirmation"
     },
     {
+      "targetKey": "taste.memory.autolearn.enabled",
+      "type": "boolean",
+      "defaultValue": false,
+      "status": "classified",
+      "description": "Allow opt-in contextual detection of durable memory candidates during conversation (requires owner confirmation)"
+    },
+    {
       "targetKey": "taste.performance.enabled",
       "type": "boolean",
       "defaultValue": false,
