@@ -73,7 +73,7 @@ describe('taste memory ipc handlers', () => {
     expect(deleted).toEqual({ memoryId: updated.memoryId, deleted: true })
     await expect(handlers['taste.status'](undefined, ctx)).resolves.toMatchObject({
       memoryCount: 0,
-      tombstoneCount: 1
+      tombstoneCount: 2
     })
   })
 

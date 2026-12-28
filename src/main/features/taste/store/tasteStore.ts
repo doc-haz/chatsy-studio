@@ -413,29 +413,78 @@ export class TasteStore {
   public deleteMemoryRecord(
     memoryId: string,
     reason: TasteTombstoneReason = 'deleted',
-    note?: string
-  ): { record: TasteMemoryRecordV1; tombstone: TasteTombstoneV1 } {
+    note?: string,
+    options: { purgeRevisions?: boolean } = {}
+  ): { record: TasteMemoryRecordV1; tombstone: TasteTombstoneV1; purged: TasteMemoryRecordV1[] } {
     const payload = this.requirePayload()
     const index = payload.memories.findIndex((item) => item.memoryId === memoryId)
     if (index < 0) throw new TasteStoreError('TASTE_VALIDATION_FAILED', 'memory not found')
     const record = payload.memories[index]
-    const tombstone: TasteTombstoneV1 = {
-      tombstoneId: randomUUID(),
-      kind: record.kind,
-      key: record.key,
-      scope: { ...record.scope },
-      fingerprint: computeMemoryFingerprint(record.kind, record.key, record.scope, record.text),
-      createdAt: new Date().toISOString(),
-      reason
+    const purgeRevisions = options.purgeRevisions !== false
+    const sameSlot = (left: TasteMemoryRecordV1, right: TasteMemoryRecordV1): boolean =>
+      left.kind === right.kind &&
+      left.key === right.key &&
+      left.scope.type === right.scope.type &&
+      left.scope.id === right.scope.id
+
+    // Permanent deletion purges the target record and every historical revision
+    // of the same fact: supersede chains (old records pointing at a purged id)
+    // and records sharing the same slot (kind + key + scope). This removes old
+    // values retained as superseded/revoked/proposed records without touching
+    // other scopes or unrelated slots. Candidate rejection opts out so rejecting
+    // a proposed candidate never deletes the active memory in the same slot.
+    const purgedIds = new Set<string>([record.memoryId])
+    if (purgeRevisions) {
+      let changed = true
+      while (changed) {
+        changed = false
+        for (const candidate of payload.memories) {
+          if (purgedIds.has(candidate.memoryId)) continue
+          const linkedBySupersede = Boolean(candidate.supersededBy && purgedIds.has(candidate.supersededBy))
+          const linkedBySlot = payload.memories.some(
+            (purged) => purgedIds.has(purged.memoryId) && sameSlot(purged, candidate)
+          )
+          if (linkedBySupersede || linkedBySlot) {
+            purgedIds.add(candidate.memoryId)
+            changed = true
+          }
+        }
+      }
     }
-    payload.memories.splice(index, 1)
-    payload.memoryHistory.push(
-      this.createMemoryHistory({ ...record, revision: record.revision + 1 }, 'delete', 'owner', note ?? reason)
-    )
-    payload.tombstones.push(tombstone)
+
+    const purged = payload.memories.filter((item) => purgedIds.has(item.memoryId))
+    payload.memories = payload.memories.filter((item) => !purgedIds.has(item.memoryId))
+
+    const now = new Date().toISOString()
+    const targetFingerprint = computeMemoryFingerprint(record.kind, record.key, record.scope, record.text)
+    const tombstones: TasteTombstoneV1[] = []
+    for (const item of purged) {
+      const fingerprint = computeMemoryFingerprint(item.kind, item.key, item.scope, item.text)
+      const exists =
+        payload.tombstones.some((existing) => existing.fingerprint === fingerprint) ||
+        tombstones.some((existing) => existing.fingerprint === fingerprint)
+      if (exists) continue
+      tombstones.push({
+        tombstoneId: randomUUID(),
+        kind: item.kind,
+        key: item.key,
+        scope: { ...item.scope },
+        fingerprint,
+        createdAt: now,
+        reason
+      })
+    }
+    payload.tombstones.push(...tombstones)
+    for (const item of purged) {
+      payload.memoryHistory.push(
+        this.createMemoryHistory({ ...item, revision: item.revision + 1 }, 'delete', 'owner', note ?? reason)
+      )
+    }
     this.touch(payload)
     this.save()
-    return { record, tombstone }
+    const targetTombstone = tombstones.find((tombstone) => tombstone.fingerprint === targetFingerprint)
+    if (!targetTombstone) throw new TasteStoreError('TASTE_VALIDATION_FAILED', 'tombstone rejected')
+    return { record, tombstone: targetTombstone, purged }
   }
 
   public addTombstone(tombstone: TasteTombstoneV1): TasteTombstoneV1 {

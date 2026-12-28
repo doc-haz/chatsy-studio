@@ -2,6 +2,7 @@ import type { ToolExecutionOptions } from '@ai-sdk/provider-utils'
 import type { ModelMessage } from 'ai'
 
 import type { FileAttachmentRef } from '@main/ai/messages/attachmentTypes'
+import type { TasteMemoryAuthorization, TasteMemoryOperationResult } from '@main/features/taste'
 import type { AutomationRun } from '@main/services/automation'
 import type { Assistant } from '@shared/data/types/assistant'
 import type { UniqueModelId } from '@shared/data/types/model'
@@ -78,8 +79,10 @@ export interface RequestContext {
    */
   readonly toolOutputCharCap?: number
 
-  /** CS-TASTE-002: whether the latest user message authorized explicit memory mutations. */
-  readonly tasteMemoryMutationAllowed?: boolean
+  /** CS-TASTE-002-A1: precise per-turn authorization from the explicit user request. */
+  readonly tasteMemoryAuthorization?: TasteMemoryAuthorization
+  /** CS-TASTE-002-A1: verified main result used for idempotent tool repetition. */
+  readonly tasteMemoryOperationResult?: TasteMemoryOperationResult
 }
 
 /** Per-call context: {@link RequestContext} + AI SDK's per-`execute` fields. */

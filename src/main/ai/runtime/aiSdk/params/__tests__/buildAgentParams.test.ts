@@ -3677,6 +3677,45 @@ describe('buildAgentParams retained context', () => {
     expect(result.fileAttachments).toEqual([{ fileEntryId: 'fe-1', handle: 'log.txt', displayName: 'log.txt' }])
     expect((result.options.context as RequestContext | undefined)?.persistedOutputPaths?.size).toBe(0)
   })
+
+  it('threads precise TASTE authorization and main result into tool RequestContext', async () => {
+    const { provider, model } = makeSetup()
+    const authorization = {
+      operation: 'remember',
+      target: {
+        type: 'memory',
+        kind: 'personal_fact',
+        key: 'residence',
+        scope: { type: 'global', id: null }
+      },
+      content: { text: 'I live in Monterrey' },
+      scope: { type: 'global', id: null },
+      permanent: false,
+      requiresClarification: false
+    } as const
+    const operationResult = {
+      operation: 'remember',
+      status: 'applied',
+      message: 'Saved personal fact memory "residence".'
+    } as const
+    const result = await buildAgentParams({
+      request: {
+        conversation: CONVERSATION,
+        tasteMemoryTurn: {
+          query: 'Remember that I live in Monterrey',
+          authorization,
+          operationResult
+        }
+      },
+      signal: undefined,
+      provider,
+      model
+    })
+    const context = result.options.context as RequestContext | undefined
+    expect(context?.tasteMemoryAuthorization).toEqual(authorization)
+    expect(context?.tasteMemoryOperationResult).toEqual(operationResult)
+    expect(context).not.toHaveProperty('tasteMemoryMutationAllowed')
+  })
 })
 
 describe('buildAgentParams — caller-owned context', () => {

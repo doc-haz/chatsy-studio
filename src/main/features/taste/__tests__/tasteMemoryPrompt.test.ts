@@ -166,6 +166,33 @@ describe('TASTE memory prompt context', () => {
     expect(applied).toContain('verified and persisted')
   })
 
+  it('renders structured clarification results without mutation instructions', () => {
+    const service = createService()
+    holder.service = service
+    service.rememberMemory({
+      kind: 'personal_fact',
+      key: 'residence',
+      text: 'I live in Monterrey',
+      scope: { type: 'global', id: null }
+    })
+    const candidate = service.listMemories()[0]
+    const block =
+      buildTasteContextBlock({
+        memoryOperation: {
+          operation: 'forget',
+          status: 'clarification_required',
+          code: 'TASTE_CLARIFICATION_REQUIRED',
+          message: 'Multiple active memories match this forget request; ask the user which specific memory to forget.',
+          candidates: [candidate]
+        }
+      }) ?? ''
+    expect(block).toContain('<memory_operation_result status="clarification_required" operation="forget">')
+    expect(block).toContain('code: TASTE_CLARIFICATION_REQUIRED')
+    expect(block).toContain('AMBIGUOUS and NOTHING was changed')
+    expect(block).toContain('possible_matches:')
+    expect(block).toContain('I live in Monterrey')
+  })
+
   it('still returns verified operation result when engine is disabled and hides stored memories when locked', () => {
     const service = createService()
     service.rememberMemory({

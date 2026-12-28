@@ -3,17 +3,28 @@ import type { TasteMemoryRecordV1, TastePreferenceRecordV1, TasteScopeRef } from
 import { formatTasteMemoryLine } from '../context/tasteMemoryCompiler'
 import { TasteStoreError } from '../store/tasteStore'
 import type { TasteService } from '../tasteService'
+import {
+  cloneTasteScope,
+  type TasteMemoryAuthorization,
+  type TasteMemoryAuthorizedOperation
+} from './tasteMemoryAuthorization'
 import { tokenizeMemoryText, type TasteMemoryScopeContext } from './tasteMemoryEngine'
 import {
   extractAutoLearningCandidates,
   parseTasteMemoryIntent,
   suggestedScopeForHint,
   type TasteMemoryIntent,
-  type TasteMemoryLanguage,
-  type TasteMemoryTarget
+  type TasteMemoryLanguage
 } from './tasteMemoryIntent'
+import { resolveMemoryCorrectionTarget, resolveTasteMemoryForgetTarget } from './tasteMemoryResolution'
 
-export type TasteMemoryOperationStatus = 'applied' | 'found' | 'empty' | 'failed' | 'candidate_proposed'
+export type TasteMemoryOperationStatus =
+  | 'applied'
+  | 'found'
+  | 'empty'
+  | 'failed'
+  | 'candidate_proposed'
+  | 'clarification_required'
 
 export type TasteMemoryOperationName = 'remember' | 'recall' | 'correct' | 'forget' | 'candidate'
 
@@ -24,7 +35,9 @@ export interface TasteMemoryOperationResult {
   readonly message: string
   readonly records?: readonly TasteMemoryRecordV1[]
   readonly preferences?: readonly TastePreferenceRecordV1[]
+  readonly candidates?: readonly (TasteMemoryRecordV1 | TastePreferenceRecordV1)[]
   readonly supersededIds?: readonly string[]
+  readonly purgedRevisions?: number
   readonly permanent?: boolean
   readonly language?: TasteMemoryLanguage
 }
@@ -32,6 +45,7 @@ export interface TasteMemoryOperationResult {
 export interface TasteMemoryTurnContext {
   readonly query: string
   readonly operationResult?: TasteMemoryOperationResult
+  readonly authorization?: TasteMemoryAuthorization
 }
 
 export interface TasteMemoryExecutionInput {
@@ -80,16 +94,6 @@ function preferenceMatchesTokens(preference: TastePreferenceRecordV1, queryToken
   return matches
 }
 
-function memoryMatchesTokens(record: TasteMemoryRecordV1, queryTokens: readonly string[]): number {
-  if (queryTokens.length === 0) return 1
-  const recordTokens = new Set(tokenizeMemoryText(`${record.kind} ${record.key} ${record.text}`))
-  let matches = 0
-  for (const token of queryTokens) {
-    if (recordTokens.has(token)) matches += 1
-  }
-  return matches
-}
-
 function failure(
   operation: TasteMemoryOperationName,
   code: string,
@@ -97,6 +101,22 @@ function failure(
   language?: TasteMemoryLanguage
 ): TasteMemoryOperationResult {
   return { operation, status: 'failed', code, message, ...(language ? { language } : {}) }
+}
+
+function clarificationRequired(
+  operation: TasteMemoryOperationName,
+  message: string,
+  candidates: readonly (TasteMemoryRecordV1 | TastePreferenceRecordV1)[],
+  language?: TasteMemoryLanguage
+): TasteMemoryOperationResult {
+  return {
+    operation,
+    status: 'clarification_required',
+    code: 'TASTE_CLARIFICATION_REQUIRED',
+    message,
+    candidates,
+    ...(language ? { language } : {})
+  }
 }
 
 function fromError(
@@ -130,21 +150,80 @@ function verifyPersistedPreference(service: TasteService, preferenceId: string):
   return service.listPreferences(true).find((record) => record.preferenceId === preferenceId) ?? null
 }
 
-function executeRemember(
+function buildRememberAuthorization(
+  intent: Extract<TasteMemoryIntent, { action: 'remember' }>,
+  context: TasteMemoryScopeContext
+): TasteMemoryAuthorization {
+  const scope = resolveScope(intent.scopeHint, context)
+  if (!intent.target) {
+    return {
+      operation: 'remember',
+      target: null,
+      content: null,
+      scope: null,
+      permanent: false,
+      requiresClarification: false,
+      reason: 'empty_content'
+    }
+  }
+  if (intent.target.type === 'memory' && intent.target.memory) {
+    return {
+      operation: 'remember',
+      target: {
+        type: 'memory',
+        kind: intent.target.memory.kind,
+        key: intent.target.memory.key,
+        scope: cloneTasteScope(scope)
+      },
+      content: { text: intent.target.memory.text },
+      scope: cloneTasteScope(scope),
+      permanent: false,
+      requiresClarification: false
+    }
+  }
+  if (intent.target.type === 'preference' && intent.target.preference) {
+    return {
+      operation: 'remember',
+      target: {
+        type: 'preference',
+        facet: intent.target.preference.facet,
+        scope: cloneTasteScope(scope)
+      },
+      content: { value: intent.target.preference.value },
+      scope: cloneTasteScope(scope),
+      permanent: false,
+      requiresClarification: false
+    }
+  }
+  return {
+    operation: 'remember',
+    target: null,
+    content: null,
+    scope: null,
+    permanent: false,
+    requiresClarification: false,
+    reason: 'empty_content'
+  }
+}
+
+function runRemember(
   service: TasteService,
   intent: Extract<TasteMemoryIntent, { action: 'remember' }>,
   context: TasteMemoryScopeContext
-): TasteMemoryOperationResult {
-  if (!intent.target) {
-    return failure(
-      'remember',
-      'TASTE_EMPTY_CONTENT',
-      'No memory content was provided; nothing was saved. Ask the user what to remember.',
-      intent.language
-    )
+): { operationResult: TasteMemoryOperationResult; authorization: TasteMemoryAuthorization } {
+  const authorization = buildRememberAuthorization(intent, context)
+  if (!intent.target || !authorization.target || !authorization.scope || !authorization.content) {
+    return {
+      operationResult: failure(
+        'remember',
+        'TASTE_EMPTY_CONTENT',
+        'No memory content was provided; nothing was saved. Ask the user what to remember.',
+        intent.language
+      ),
+      authorization
+    }
   }
-  const scope =
-    intent.scopeHint === 'assistant' ? resolveScope(intent.scopeHint, context) : { type: 'global' as const, id: null }
+  const scope = authorization.scope
   try {
     if (intent.target.type === 'preference' && intent.target.preference) {
       const saved = service.rememberPreferenceExplicit({
@@ -155,19 +234,25 @@ function executeRemember(
       })
       const verified = verifyPersistedPreference(service, saved.preferenceId)
       if (!verified || verified.status !== 'active') {
-        return failure(
-          'remember',
-          'TASTE_VERIFY_FAILED',
-          'The preference could not be verified; nothing was saved.',
-          intent.language
-        )
+        return {
+          operationResult: failure(
+            'remember',
+            'TASTE_VERIFY_FAILED',
+            'The preference could not be verified; nothing was saved.',
+            intent.language
+          ),
+          authorization
+        }
       }
       return {
-        operation: 'remember',
-        status: 'applied',
-        message: `Saved preference ${verified.facet}.`,
-        preferences: [verified],
-        language: intent.language
+        operationResult: {
+          operation: 'remember',
+          status: 'applied',
+          message: `Saved preference ${verified.facet}.`,
+          preferences: [verified],
+          language: intent.language
+        },
+        authorization
       }
     }
     if (intent.target.type === 'memory' && intent.target.memory) {
@@ -180,29 +265,38 @@ function executeRemember(
       })
       const verified = verifyPersistedMemory(service, saved.memoryId)
       if (!verified || verified.status !== 'active') {
-        return failure(
-          'remember',
-          'TASTE_VERIFY_FAILED',
-          'The memory could not be verified; nothing was saved.',
-          intent.language
-        )
+        return {
+          operationResult: failure(
+            'remember',
+            'TASTE_VERIFY_FAILED',
+            'The memory could not be verified; nothing was saved.',
+            intent.language
+          ),
+          authorization
+        }
       }
       return {
-        operation: 'remember',
-        status: 'applied',
-        message: `Saved ${verified.kind.replace('_', ' ')} memory "${verified.key}".`,
-        records: [verified],
-        language: intent.language
+        operationResult: {
+          operation: 'remember',
+          status: 'applied',
+          message: `Saved ${verified.kind.replace('_', ' ')} memory "${verified.key}".`,
+          records: [verified],
+          language: intent.language
+        },
+        authorization
       }
     }
-    return failure(
-      'remember',
-      'TASTE_EMPTY_CONTENT',
-      'No supported memory target was found; nothing was saved.',
-      intent.language
-    )
+    return {
+      operationResult: failure(
+        'remember',
+        'TASTE_EMPTY_CONTENT',
+        'No supported memory target was found; nothing was saved.',
+        intent.language
+      ),
+      authorization
+    }
   } catch (error) {
-    return fromError('remember', error, intent.language)
+    return { operationResult: fromError('remember', error, intent.language), authorization }
   }
 }
 
@@ -262,135 +356,81 @@ function executeRecall(
   }
 }
 
-function findMemoryForCorrection(
-  service: TasteService,
-  target: TasteMemoryTarget | null,
-  oldHint: string | null,
-  content: string,
-  context: TasteMemoryScopeContext
-): TasteMemoryRecordV1 | null {
-  const active = service
-    .listMemories()
-    .filter((record) => record.status === 'active' && scopeMatchesContext(record.scope, context))
-  const wanted = target?.memory
-  if (wanted) {
-    const exactSlot = active.find(
-      (record) =>
-        record.kind === wanted.kind &&
-        record.key === wanted.key &&
-        (oldHint
-          ? memoryMatchesTokens(record, tokenizeMemoryText(oldHint)) > 0 ||
-            (record.kind === wanted.kind && record.key === wanted.key)
-          : true)
-    )
-    if (exactSlot) return exactSlot
-    const byKindKey = active
-      .filter((record) => record.kind === wanted.kind && record.key === wanted.key)
-      .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
-    if (byKindKey[0]) return byKindKey[0]
+function clarificationAuthorization(
+  operation: TasteMemoryAuthorizedOperation,
+  message: string
+): TasteMemoryAuthorization {
+  return {
+    operation,
+    target: null,
+    content: null,
+    scope: null,
+    permanent: false,
+    requiresClarification: true,
+    clarificationMessage: message,
+    reason: 'ambiguous_target'
   }
-  const hintTokens = tokenizeMemoryText(oldHint ?? content)
-  if (hintTokens.length > 0) {
-    const scored = active
-      .map((record) => ({ record, score: memoryMatchesTokens(record, hintTokens) }))
-      .filter((item) => item.score > 0)
-      .sort((left, right) => right.score - left.score || right.record.updatedAt.localeCompare(left.record.updatedAt))
-    if (scored[0]) return scored[0].record
-  }
-  if (wanted) {
-    const sameKind = active
-      .filter((record) => record.kind === wanted.kind)
-      .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
-    if (sameKind.length === 1) return sameKind[0]
-  }
-  return null
 }
 
-function executeCorrect(
+function unresolvedAuthorization(operation: TasteMemoryAuthorizedOperation, reason: string): TasteMemoryAuthorization {
+  return {
+    operation,
+    target: null,
+    content: null,
+    scope: null,
+    permanent: false,
+    requiresClarification: false,
+    reason
+  }
+}
+
+function runCorrect(
   service: TasteService,
   intent: Extract<TasteMemoryIntent, { action: 'correct' }>,
   context: TasteMemoryScopeContext,
-  options: { autoLearnEnabled: boolean; originalText: string }
-): TasteMemoryOperationResult {
+  options: { autoLearnEnabled: boolean }
+): { operationResult: TasteMemoryOperationResult; authorization: TasteMemoryAuthorization } {
   if (!intent.newTarget) {
-    return failure(
-      'correct',
-      'TASTE_EMPTY_CONTENT',
-      'No corrected information was provided; nothing was changed.',
-      intent.language
-    )
+    return {
+      operationResult: failure(
+        'correct',
+        'TASTE_EMPTY_CONTENT',
+        'No corrected information was provided; nothing was changed.',
+        intent.language
+      ),
+      authorization: unresolvedAuthorization('correct', 'empty_content')
+    }
   }
-  const scope =
-    intent.scopeHint === 'assistant' ? resolveScope(intent.scopeHint, context) : ({ type: 'global', id: null } as const)
+  const scope = resolveScope(intent.scopeHint, context)
   try {
-    if (intent.newTarget.type === 'preference' && intent.newTarget.preference) {
-      const active = service
-        .listPreferences(true)
-        .filter((record) => record.status === 'active' && scopeMatchesContext(record.scope, context))
-      const queryTokens = tokenizeMemoryText(intent.oldHint ?? intent.newTarget.preference.value)
-      const exactFacet = active
-        .filter((record) => record.facet === intent.newTarget!.preference!.facet)
-        .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
-      const tokenMatch = active
-        .map((record) => ({ record, score: preferenceMatchesTokens(record, queryTokens) }))
-        .filter((item) => item.score > 0)
-        .sort((left, right) => right.score - left.score || right.record.updatedAt.localeCompare(left.record.updatedAt))
-      const existing = exactFacet[0] ?? tokenMatch[0]?.record ?? null
-      if (!existing) {
-        if (!intent.explicit && options.autoLearnEnabled) {
-          try {
-            const candidate = service.proposePreferenceCandidate({
-              facet: intent.newTarget.preference.facet,
-              scope,
-              value: intent.newTarget.preference.value,
-              source: 'owner_correction'
-            })
-            return {
+    const resolution = resolveMemoryCorrectionTarget(service, intent, context)
+    if (resolution.kind === 'ambiguous') {
+      return {
+        operationResult: clarificationRequired('correct', resolution.message, resolution.candidates, intent.language),
+        authorization: clarificationAuthorization('correct', resolution.message)
+      }
+    }
+    if (resolution.kind === 'not_found') {
+      if (!intent.explicit && options.autoLearnEnabled) {
+        if (intent.newTarget.type === 'preference' && intent.newTarget.preference) {
+          const candidate = service.proposePreferenceCandidate({
+            facet: intent.newTarget.preference.facet,
+            scope,
+            value: intent.newTarget.preference.value,
+            source: 'owner_correction'
+          })
+          return {
+            operationResult: {
               operation: 'candidate',
               status: 'candidate_proposed',
               message: `Preference candidate proposed (not active): ${candidate.facet}.`,
               preferences: [candidate],
               language: intent.language
-            }
-          } catch (error) {
-            return fromError('correct', error, intent.language)
+            },
+            authorization: unresolvedAuthorization('correct', 'candidate_only')
           }
         }
-        return failure(
-          'correct',
-          'TASTE_NOT_FOUND',
-          'No matching active preference was found to correct; nothing was changed.',
-          intent.language
-        )
-      }
-      const updated = service.correctPreference(existing.preferenceId, intent.newTarget.preference.value)
-      const verified = verifyPersistedPreference(service, updated.preferenceId)
-      if (
-        !verified ||
-        verified.status !== 'active' ||
-        preferenceValueText(verified) !== intent.newTarget.preference.value
-      ) {
-        return failure(
-          'correct',
-          'TASTE_VERIFY_FAILED',
-          'The correction could not be verified; nothing was changed.',
-          intent.language
-        )
-      }
-      return {
-        operation: 'correct',
-        status: 'applied',
-        message: `Corrected preference ${verified.facet}.`,
-        preferences: [verified],
-        supersededIds: [existing.preferenceId],
-        language: intent.language
-      }
-    }
-
-    if (intent.newTarget.type === 'memory' && intent.newTarget.memory) {
-      const existing = findMemoryForCorrection(service, intent.newTarget, intent.oldHint, intent.content, context)
-      if (!existing) {
-        if (!intent.explicit && options.autoLearnEnabled) {
+        if (intent.newTarget.type === 'memory' && intent.newTarget.memory) {
           const outcome = service.proposeMemoryCandidate({
             kind: intent.newTarget.memory.kind,
             key: intent.newTarget.memory.key,
@@ -401,243 +441,309 @@ function executeCorrect(
           })
           if (outcome.created && outcome.record) {
             return {
-              operation: 'candidate',
-              status: 'candidate_proposed',
-              message: `Memory candidate proposed (not active): ${outcome.record.key}.`,
-              records: [outcome.record],
-              language: intent.language
+              operationResult: {
+                operation: 'candidate',
+                status: 'candidate_proposed',
+                message: `Memory candidate proposed (not active): ${outcome.record.key}.`,
+                records: [outcome.record],
+                language: intent.language
+              },
+              authorization: unresolvedAuthorization('correct', 'candidate_only')
             }
           }
-          return failure(
-            'correct',
-            outcome.reason === 'forgotten' ? 'TASTE_FORGOTTEN' : 'TASTE_NOT_FOUND',
-            outcome.reason === 'forgotten'
-              ? 'This information was previously forgotten and requires explicit renewed authorization to be learned again.'
-              : 'No matching active memory was found to correct; nothing was changed.',
-            intent.language
-          )
+          const code = outcome.reason === 'forgotten' ? 'TASTE_FORGOTTEN' : 'TASTE_NOT_FOUND'
+          return {
+            operationResult: failure(
+              'correct',
+              code,
+              outcome.reason === 'forgotten'
+                ? 'This information was previously forgotten and requires explicit renewed authorization to be learned again.'
+                : 'No matching active memory was found to correct; nothing was changed.',
+              intent.language
+            ),
+            authorization: unresolvedAuthorization('correct', 'not_found')
+          }
         }
-        return failure(
+      }
+      return {
+        operationResult: failure(
           'correct',
           'TASTE_NOT_FOUND',
-          'No matching active memory was found to correct; nothing was changed.',
+          intent.newTarget.type === 'preference'
+            ? 'No matching active preference was found to correct; nothing was changed.'
+            : 'No matching active memory was found to correct; nothing was changed.',
           intent.language
-        )
+        ),
+        authorization: unresolvedAuthorization('correct', 'not_found')
+      }
+    }
+
+    if (resolution.kind === 'preference' && intent.newTarget.type === 'preference' && intent.newTarget.preference) {
+      const existing = resolution.record
+      const newValue = intent.newTarget.preference.value
+      const authorization: TasteMemoryAuthorization = {
+        operation: 'correct',
+        target: {
+          type: 'preference',
+          preferenceId: existing.preferenceId,
+          facet: existing.facet,
+          scope: cloneTasteScope(existing.scope)
+        },
+        content: { value: newValue },
+        scope: cloneTasteScope(existing.scope),
+        permanent: false,
+        requiresClarification: false
+      }
+      const updated = service.correctPreference(existing.preferenceId, newValue)
+      const verified = verifyPersistedPreference(service, updated.preferenceId)
+      const expectedValue = typeof newValue === 'string' ? newValue : JSON.stringify(newValue ?? '')
+      if (
+        !verified ||
+        verified.status !== 'active' ||
+        verified.preferenceId !== existing.preferenceId ||
+        preferenceValueText(verified) !== expectedValue
+      ) {
+        return {
+          operationResult: failure(
+            'correct',
+            'TASTE_VERIFY_FAILED',
+            'The correction could not be verified; nothing was changed.',
+            intent.language
+          ),
+          authorization
+        }
+      }
+      return {
+        operationResult: {
+          operation: 'correct',
+          status: 'applied',
+          message: `Corrected preference ${verified.facet}.`,
+          preferences: [verified],
+          supersededIds: [existing.preferenceId],
+          language: intent.language
+        },
+        authorization
+      }
+    }
+
+    if (resolution.kind === 'memory' && intent.newTarget.type === 'memory' && intent.newTarget.memory) {
+      const existing = resolution.record
+      const replacement = intent.newTarget.memory
+      const authorization: TasteMemoryAuthorization = {
+        operation: 'correct',
+        target: {
+          type: 'memory',
+          memoryId: existing.memoryId,
+          kind: replacement.kind,
+          key: replacement.key,
+          scope: cloneTasteScope(existing.scope)
+        },
+        content: { text: replacement.text },
+        scope: cloneTasteScope(existing.scope),
+        permanent: false,
+        requiresClarification: false
       }
       const updated = service.supersedeMemoryWithCorrection(existing.memoryId, {
-        kind: intent.newTarget.memory.kind,
-        key: intent.newTarget.memory.key,
-        text: intent.newTarget.memory.text,
+        kind: replacement.kind,
+        key: replacement.key,
+        text: replacement.text,
         scope: existing.scope,
         source: 'chat'
       })
       const verified = verifyPersistedMemory(service, updated.memoryId)
       const superseded = verifyPersistedMemory(service, existing.memoryId)
       if (!verified || verified.status !== 'active' || !superseded || superseded.status !== 'superseded') {
-        return failure(
-          'correct',
-          'TASTE_VERIFY_FAILED',
-          'The correction could not be verified; nothing was changed.',
-          intent.language
-        )
+        return {
+          operationResult: failure(
+            'correct',
+            'TASTE_VERIFY_FAILED',
+            'The correction could not be verified; nothing was changed.',
+            intent.language
+          ),
+          authorization
+        }
       }
       return {
-        operation: 'correct',
-        status: 'applied',
-        message: `Corrected memory ${verified.key}; previous value superseded.`,
-        records: [verified],
-        supersededIds: [existing.memoryId],
-        language: intent.language
+        operationResult: {
+          operation: 'correct',
+          status: 'applied',
+          message: `Corrected memory ${verified.key}; previous value superseded.`,
+          records: [verified],
+          supersededIds: [existing.memoryId],
+          language: intent.language
+        },
+        authorization
       }
     }
-    return failure(
-      'correct',
-      'TASTE_EMPTY_CONTENT',
-      'No supported correction target was found; nothing was changed.',
-      intent.language
-    )
+
+    return {
+      operationResult: failure(
+        'correct',
+        'TASTE_EMPTY_CONTENT',
+        'No supported correction target was found; nothing was changed.',
+        intent.language
+      ),
+      authorization: unresolvedAuthorization('correct', 'empty_content')
+    }
   } catch (error) {
-    return fromError('correct', error, intent.language)
+    return {
+      operationResult: fromError('correct', error, intent.language),
+      authorization: unresolvedAuthorization('correct', 'error')
+    }
   }
 }
 
-function prefersPreferenceFromText(text: string): boolean {
-  return /\b(?:preference|preferencia|preferencias)\b/i.test(text)
-}
-
-function prefersMemoryFromText(text: string): boolean {
-  return /\b(?:memory|memories|recuerdo|recuerdos|fact|fact|dato|datos)\b/i.test(text)
-}
-
-function executeForget(
+function runForget(
   service: TasteService,
   intent: Extract<TasteMemoryIntent, { action: 'forget' }>,
   context: TasteMemoryScopeContext
-): TasteMemoryOperationResult {
+): { operationResult: TasteMemoryOperationResult; authorization: TasteMemoryAuthorization } {
   try {
-    const activePreferences = service
-      .listPreferences(true)
-      .filter((record) => record.status === 'active' && scopeMatchesContext(record.scope, context))
-    const activeMemories = service
-      .listMemories()
-      .filter((record) => record.status === 'active' && scopeMatchesContext(record.scope, context))
-    const wantsPreference = intent.target?.type === 'preference' || prefersPreferenceFromText(intent.raw)
-    const wantsMemory = intent.target?.type === 'memory' || prefersMemoryFromText(intent.raw)
-    let selectedPreference: TastePreferenceRecordV1 | null = null
-    let selectedMemory: TasteMemoryRecordV1 | null = null
-
-    if (intent.generic) {
-      if (wantsPreference && !wantsMemory) {
-        selectedPreference = [...activePreferences].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0] ?? null
-      } else if (wantsMemory && !wantsPreference) {
-        selectedMemory = [...activeMemories].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0] ?? null
-      } else {
-        const latestPreference =
-          [...activePreferences].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0] ?? null
-        const latestMemory = [...activeMemories].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0] ?? null
-        if (latestMemory && (!latestPreference || latestMemory.updatedAt >= latestPreference.updatedAt)) {
-          selectedMemory = latestMemory
-        } else {
-          selectedPreference = latestPreference
-        }
+    const resolution = resolveTasteMemoryForgetTarget(service, intent, context)
+    if (resolution.kind === 'ambiguous') {
+      return {
+        operationResult: clarificationRequired('forget', resolution.message, resolution.candidates, intent.language),
+        authorization: clarificationAuthorization('forget', resolution.message)
       }
-    } else {
-      const referenceTokens = tokenizeMemoryText(
-        intent.reference ?? intent.target?.preference?.value ?? intent.target?.memory?.text ?? ''
-      )
-      if (intent.target?.type === 'preference' && intent.target.preference) {
-        const wanted = intent.target.preference
-        selectedPreference =
-          activePreferences.find(
-            (record) =>
-              record.facet === wanted.facet &&
-              (preferenceValueText(record) === wanted.value ||
-                parseLooseValue(wanted.value) === preferenceValueText(record))
-          ) ?? null
-        if (!selectedPreference) {
-          const scored = activePreferences
-            .map((record) => ({ record, score: preferenceMatchesTokens(record, referenceTokens) }))
-            .filter((item) => item.score > 0)
-            .sort((a, b) => b.score - a.score || b.record.updatedAt.localeCompare(a.record.updatedAt))
-          selectedPreference = scored[0]?.record ?? null
-        }
-      } else if (intent.target?.type === 'memory' && intent.target.memory) {
-        const wanted = intent.target.memory
-        const byKey = activeMemories
-          .filter((record) => record.kind === wanted.kind && record.key === wanted.key)
-          .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
-        selectedMemory =
-          activeMemories.find(
-            (record) => record.kind === wanted.kind && record.key === wanted.key && record.text === wanted.text
-          ) ??
-          byKey[0] ??
-          null
-        if (!selectedMemory) {
-          const scored = activeMemories
-            .map((record) => ({ record, score: memoryMatchesTokens(record, referenceTokens) }))
-            .filter((item) => item.score > 0)
-            .sort((a, b) => b.score - a.score || b.record.updatedAt.localeCompare(a.record.updatedAt))
-          selectedMemory = scored[0]?.record ?? null
-        }
-      } else if (referenceTokens.length > 0) {
-        if (!wantsMemory || wantsPreference) {
-          const prefScored = activePreferences
-            .map((record) => ({ record, score: preferenceMatchesTokens(record, referenceTokens) }))
-            .filter((item) => item.score > 0)
-            .sort((a, b) => b.score - a.score || b.record.updatedAt.localeCompare(a.record.updatedAt))
-          if (prefScored[0]) selectedPreference = prefScored[0].record
-        }
-        if (!wantsPreference || wantsMemory) {
-          const memoryScored = activeMemories
-            .map((record) => ({ record, score: memoryMatchesTokens(record, referenceTokens) }))
-            .filter((item) => item.score > 0)
-            .sort((a, b) => b.score - a.score || b.record.updatedAt.localeCompare(a.record.updatedAt))
-          if (memoryScored[0] && (!selectedPreference || (memoryScored[0].score >= 2 && !wantsPreference))) {
-            selectedMemory = memoryScored[0].record
-          }
-        }
+    }
+    if (resolution.kind === 'not_found') {
+      return {
+        operationResult: failure(
+          'forget',
+          'TASTE_NOT_FOUND',
+          'No matching active memory or preference was found; nothing was forgotten.',
+          intent.language
+        ),
+        authorization: unresolvedAuthorization('forget', 'not_found')
       }
     }
 
-    if (!selectedPreference && !selectedMemory) {
-      return failure(
-        'forget',
-        'TASTE_NOT_FOUND',
-        'No matching active memory or preference was found; nothing was forgotten.',
-        intent.language
-      )
-    }
-
-    if (selectedPreference) {
-      const revoked = service.revokePreference(selectedPreference.preferenceId, 'forgotten via conversation')
+    if (resolution.kind === 'preference') {
+      const preference = resolution.record
+      const authorization: TasteMemoryAuthorization = {
+        operation: 'forget',
+        target: {
+          type: 'preference',
+          preferenceId: preference.preferenceId,
+          facet: preference.facet,
+          scope: cloneTasteScope(preference.scope)
+        },
+        content: { value: preference.value },
+        scope: cloneTasteScope(preference.scope),
+        permanent: false,
+        requiresClarification: false
+      }
+      const revoked = service.revokePreference(preference.preferenceId, 'forgotten via conversation')
       const verified = verifyPersistedPreference(service, revoked.preferenceId)
       if (!verified || verified.status !== 'revoked') {
-        return failure(
+        return {
+          operationResult: failure(
+            'forget',
+            'TASTE_VERIFY_FAILED',
+            'The revocation could not be verified; nothing was changed.',
+            intent.language
+          ),
+          authorization
+        }
+      }
+      return {
+        operationResult: {
+          operation: 'forget',
+          status: 'applied',
+          message:
+            'Preference revoked (reversible). Deleting a preference does not automatically delete the original conversation.',
+          preferences: [verified],
+          permanent: false,
+          language: intent.language
+        },
+        authorization
+      }
+    }
+
+    const memory = resolution.record
+    const permanent = resolution.permanent
+    const authorization: TasteMemoryAuthorization = {
+      operation: 'forget',
+      target: {
+        type: 'memory',
+        memoryId: memory.memoryId,
+        kind: memory.kind,
+        key: memory.key,
+        scope: cloneTasteScope(memory.scope)
+      },
+      content: { text: memory.text },
+      scope: cloneTasteScope(memory.scope),
+      permanent,
+      requiresClarification: false
+    }
+
+    if (permanent) {
+      const deleted = service.deleteMemory(memory.memoryId, 'permanently deleted via conversation')
+      const purgedIds = new Set(deleted.purged.map((record) => record.memoryId))
+      const remaining = service.listMemories(true).filter((record) => purgedIds.has(record.memoryId))
+      const tombstonePersisted = service
+        .listTombstones()
+        .some((tombstone) => tombstone.tombstoneId === deleted.tombstone.tombstoneId)
+      if (remaining.length > 0 || !tombstonePersisted) {
+        return {
+          operationResult: failure(
+            'forget',
+            'TASTE_VERIFY_FAILED',
+            'Permanent deletion could not be verified; nothing was changed.',
+            intent.language
+          ),
+          authorization
+        }
+      }
+      const purgedRevisions = Math.max(0, deleted.purged.length - 1)
+      return {
+        operationResult: {
+          operation: 'forget',
+          status: 'applied',
+          message:
+            purgedRevisions > 0
+              ? `Memory permanently deleted (content purged, including ${purgedRevisions} historical revision(s) of the same fact) and a non-relearning tombstone was recorded. Deleting a memory does not automatically delete the original conversation.`
+              : 'Memory permanently deleted (content purged) and a non-relearning tombstone was recorded. Deleting a memory does not automatically delete the original conversation.',
+          records: [deleted.record],
+          purgedRevisions,
+          permanent: true,
+          language: intent.language
+        },
+        authorization
+      }
+    }
+
+    const revoked = service.revokeMemory(memory.memoryId, 'forgotten via conversation')
+    const verified = verifyPersistedMemory(service, revoked.memoryId)
+    if (!verified || verified.status !== 'revoked') {
+      return {
+        operationResult: failure(
           'forget',
           'TASTE_VERIFY_FAILED',
           'The revocation could not be verified; nothing was changed.',
           intent.language
-        )
+        ),
+        authorization
       }
-      return {
-        operation: 'forget',
-        status: 'applied',
-        message:
-          'Preference revoked (reversible). Deleting a preference does not automatically delete the original conversation.',
-        preferences: [verified],
-        permanent: false,
-        language: intent.language
-      }
-    }
-
-    const memory = selectedMemory as TasteMemoryRecordV1
-    if (intent.permanent) {
-      const deleted = service.deleteMemory(memory.memoryId, 'permanently deleted via conversation')
-      const remaining = service.listMemories(true).find((record) => record.memoryId === memory.memoryId)
-      if (remaining) {
-        return failure(
-          'forget',
-          'TASTE_VERIFY_FAILED',
-          'Permanent deletion could not be verified; nothing was changed.',
-          intent.language
-        )
-      }
-      return {
-        operation: 'forget',
-        status: 'applied',
-        message:
-          'Memory permanently deleted (content purged) and a non-relearning tombstone was recorded. Deleting a memory does not automatically delete the original conversation.',
-        records: [deleted.record],
-        permanent: true,
-        language: intent.language
-      }
-    }
-    const revoked = service.revokeMemory(memory.memoryId, 'forgotten via conversation')
-    const verified = verifyPersistedMemory(service, revoked.memoryId)
-    if (!verified || verified.status !== 'revoked') {
-      return failure(
-        'forget',
-        'TASTE_VERIFY_FAILED',
-        'The revocation could not be verified; nothing was changed.',
-        intent.language
-      )
     }
     return {
-      operation: 'forget',
-      status: 'applied',
-      message:
-        'Memory revoked (reversible; it stays out of future prompts). Deleting a memory does not automatically delete the original conversation.',
-      records: [verified],
-      permanent: false,
-      language: intent.language
+      operationResult: {
+        operation: 'forget',
+        status: 'applied',
+        message:
+          'Memory revoked (reversible; it stays out of future prompts). Deleting a memory does not automatically delete the original conversation.',
+        records: [verified],
+        permanent: false,
+        language: intent.language
+      },
+      authorization
     }
   } catch (error) {
-    return fromError('forget', error, intent.language)
+    return {
+      operationResult: fromError('forget', error, intent.language),
+      authorization: unresolvedAuthorization('forget', 'error')
+    }
   }
-}
-
-function parseLooseValue(value: string): string {
-  return value.trim().replace(/^["'“”]+|["'“”]+$/g, '')
 }
 
 function executeAutoLearning(service: TasteService, text: string): TasteMemoryOperationResult | undefined {
@@ -720,7 +826,8 @@ export function executeTasteMemoryTurn(input: TasteMemoryExecutionInput): TasteM
         'TASTE_DISABLED',
         'Taste Engine is disabled; no memory was saved, disclosed, corrected, or forgotten.',
         intent.language
-      )
+      ),
+      ...(intent.action === 'remember' ? { authorization: buildRememberAuthorization(intent, scopeContext) } : {})
     }
   }
 
@@ -728,7 +835,11 @@ export function executeTasteMemoryTurn(input: TasteMemoryExecutionInput): TasteM
   try {
     service = input.getService()
   } catch (error) {
-    return { query, operationResult: fromError(intent.action, error, intent.language) }
+    return {
+      query,
+      operationResult: fromError(intent.action, error, intent.language),
+      ...(intent.action === 'remember' ? { authorization: buildRememberAuthorization(intent, scopeContext) } : {})
+    }
   }
   if (!service) {
     return {
@@ -738,35 +849,37 @@ export function executeTasteMemoryTurn(input: TasteMemoryExecutionInput): TasteM
         'TASTE_LOCKED',
         'Credential Vault is locked; no memory was disclosed or changed.',
         intent.language
-      )
+      ),
+      ...(intent.action === 'remember' ? { authorization: buildRememberAuthorization(intent, scopeContext) } : {})
     }
   }
 
-  let operationResult: TasteMemoryOperationResult
-  switch (intent.action) {
-    case 'remember':
-      operationResult = executeRemember(service, intent, scopeContext)
-      break
-    case 'recall':
-      operationResult = executeRecall(service, intent, scopeContext)
-      break
-    case 'correct':
-      operationResult = executeCorrect(service, intent, scopeContext, {
-        autoLearnEnabled: input.autoLearnEnabled,
-        originalText: input.text
-      })
-      break
-    case 'forget':
-      operationResult = executeForget(service, intent, scopeContext)
-      break
-    default:
-      operationResult = failure('remember', 'TASTE_ERROR', 'Unsupported memory operation.')
+  if (intent.action === 'remember') {
+    const { operationResult, authorization } = runRemember(service, intent, scopeContext)
+    return { query, operationResult, authorization }
   }
-  return { query, operationResult }
+  if (intent.action === 'recall') {
+    return { query, operationResult: executeRecall(service, intent, scopeContext) }
+  }
+  if (intent.action === 'correct') {
+    const { operationResult, authorization } = runCorrect(service, intent, scopeContext, {
+      autoLearnEnabled: input.autoLearnEnabled
+    })
+    return { query, operationResult, authorization }
+  }
+  if (intent.action === 'forget') {
+    const { operationResult, authorization } = runForget(service, intent, scopeContext)
+    return { query, operationResult, authorization }
+  }
+  return { query, operationResult: failure('remember', 'TASTE_ERROR', 'Unsupported memory operation.') }
 }
 
 function escapePromptText(value: string): string {
   return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+}
+
+function formatPromptPreference(preference: TastePreferenceRecordV1): string {
+  return `- [preference] ${preference.facet}: ${JSON.stringify(escapePromptText(typeof preference.value === 'string' ? preference.value : JSON.stringify(preference.value)))} (scope=${preference.scope.type}${preference.scope.id ? `:${preference.scope.id}` : ''})`
 }
 
 export function buildTasteMemoryOperationPromptBlock(result: TasteMemoryOperationResult): string {
@@ -784,17 +897,29 @@ export function buildTasteMemoryOperationPromptBlock(result: TasteMemoryOperatio
   if (result.preferences && result.preferences.length > 0) {
     lines.push('preferences:')
     for (const preference of result.preferences) {
-      lines.push(
-        `- [preference] ${preference.facet}: ${JSON.stringify(escapePromptText(typeof preference.value === 'string' ? preference.value : JSON.stringify(preference.value)))} (scope=${preference.scope.type}${preference.scope.id ? `:${preference.scope.id}` : ''})`
-      )
+      lines.push(formatPromptPreference(preference))
+    }
+  }
+  if (result.candidates && result.candidates.length > 0) {
+    lines.push('possible_matches:')
+    for (const candidate of result.candidates) {
+      if ('memoryId' in candidate) lines.push(formatTasteMemoryLine(candidate))
+      else lines.push(formatPromptPreference(candidate))
     }
   }
   if (result.supersededIds && result.supersededIds.length > 0) {
     lines.push(`superseded_count: ${result.supersededIds.length}`)
   }
+  if (result.purgedRevisions && result.purgedRevisions > 0) {
+    lines.push(`purged_historical_revisions: ${result.purgedRevisions}`)
+  }
   if (result.status === 'candidate_proposed') {
     lines.push(
       'INSTRUCTION: This is only a proposed candidate, not active memory. Mention briefly and naturally that it awaits confirmation in Settings -> Información personal -> Taste, or omit if not relevant. Never treat it as active.'
+    )
+  } else if (result.status === 'clarification_required') {
+    lines.push(
+      'INSTRUCTION: The request is AMBIGUOUS and NOTHING was changed. Ask the user to clarify which specific memory or preference they mean before retrying. Do not guess and do not select the most recent item. Never claim that anything was saved, corrected, or forgotten.'
     )
   } else if (result.status === 'failed') {
     lines.push(

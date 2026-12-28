@@ -12,7 +12,7 @@ import { resolveRequestedMaxOutputTokens } from '@main/ai/contextBuild/resolveOu
 import { buildMcpInstructionsContext } from '@main/ai/mcp/serverInstructions'
 import { collectMcpToolResources } from '@main/ai/messages/mcpToolResources'
 import { resolveKnowledgeBaseScope } from '@main/ai/utils/knowledgeScope'
-import { isTasteEnabled, parseTasteMemoryIntent } from '@main/features/taste'
+import { isTasteEnabled } from '@main/features/taste'
 import type { AutomationRun } from '@main/services/automation'
 import { getProviderById, getProviderForCapability, isPermanentWebSearchConfigError } from '@main/services/webSearch'
 import { mergeHeaders } from '@main/utils/http'
@@ -120,12 +120,6 @@ function extractLatestUserMessageText(messages?: UIMessage[]): string {
     if (text) return text
   }
   return ''
-}
-
-function isExplicitMemoryMutationRequest(text: string): boolean {
-  if (!text.trim()) return false
-  const intent = parseTasteMemoryIntent(text)
-  return intent.action === 'remember' || intent.action === 'correct' || intent.action === 'forget'
 }
 
 const CITABLE_BUILTIN_TOOL_NAMES: ReadonlySet<string> = new Set([
@@ -400,10 +394,11 @@ export async function buildAgentParams(input: BuildAgentParamsInput): Promise<Bu
     automationRun: getAutomationRun,
     fileAttachments,
     knowledgeBaseIds,
-    // flavor: the latest user message is the only authority for native-tool memory mutations.
-    tasteMemoryMutationAllowed: isExplicitMemoryMutationRequest(
-      request.tasteMemoryTurn?.query?.trim() || extractLatestUserMessageText(request.messages)
-    ),
+    // CS-TASTE-002-A1: the native tool only receives the precise operation
+    // authorized by main from the current explicit user message and the
+    // verified main result used for idempotence.
+    tasteMemoryAuthorization: request.tasteMemoryTurn?.authorization,
+    tasteMemoryOperationResult: request.tasteMemoryTurn?.operationResult,
     // fs_read's exact allow-list: blobs referenced by the conversation, plus
     // whatever the in-flight offload adapter appends mid-turn. Cloned so those
     // per-turn appends never contaminate the RetainedContext shared across the

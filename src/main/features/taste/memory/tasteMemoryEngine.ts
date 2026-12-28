@@ -56,6 +56,7 @@ export interface ScoredTasteMemory {
 export interface TasteMemoryDeleteResult {
   readonly record: TasteMemoryRecordV1
   readonly tombstone: TasteTombstoneV1
+  readonly purged: readonly TasteMemoryRecordV1[]
 }
 
 const SCOPE_PRIORITY: Record<TasteScopeRef['type'], number> = {
@@ -505,7 +506,9 @@ export class TasteMemoryEngine {
     const record = this.store.getMemory(memoryId)
     if (!record) throw new TasteStoreError('TASTE_NOT_FOUND', 'memory candidate not found')
     if (record.status !== 'proposed') throw new TasteStoreError('TASTE_VALIDATION_FAILED', 'memory is not a candidate')
-    const { record: deleted } = this.store.deleteMemoryRecord(memoryId, 'revoked', 'candidate rejected by owner')
+    const { record: deleted } = this.store.deleteMemoryRecord(memoryId, 'revoked', 'candidate rejected by owner', {
+      purgeRevisions: false
+    })
     return deleted
   }
 

@@ -502,6 +502,9 @@ function parseForget(text: string): TasteForgetIntent | null {
     !rest ||
     /^(?:this|that|it|this\s+(?:preference|memory|fact)|that\s+(?:preference|memory|fact)|esto|eso|lo\s+mismo|esta\s+preferencia|este\s+recuerdo|ese\s+recuerdo)\b/i.test(
       rest
+    ) ||
+    /^(?:(?:my|mis|the|a|an|some|un|una|el|la|algun|algunos)\s+)?(?:memories|memory|facts?|preferences?|memorias?|recuerdos?|datos?|preferencias?)\s*$/i.test(
+      rest
     )
   let target: TasteMemoryTarget | null = null
   let reference: string | null = null

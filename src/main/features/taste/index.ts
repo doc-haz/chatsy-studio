@@ -51,6 +51,17 @@ export {
   type TasteMemoryCompileOptions
 } from './context/tasteMemoryCompiler'
 export { TasteMemoryEngine, tokenizeMemoryText } from './memory/tasteMemoryEngine'
+export { computeMemoryFingerprint, normalizeMemoryText } from './memory/tasteMemoryFingerprint'
+export {
+  sameTasteScope,
+  sameAuthorizedText,
+  sameAuthorizedValue,
+  stableAuthorizationValueKey,
+  type TasteMemoryAuthorization,
+  type TasteMemoryAuthorizedContent,
+  type TasteMemoryAuthorizedOperation,
+  type TasteMemoryAuthorizedTarget
+} from './memory/tasteMemoryAuthorization'
 export {
   extractAutoLearningCandidates,
   parseTasteMemoryIntent,

@@ -499,7 +499,7 @@ export class PersistentChatContextProvider implements ChatContextProvider {
         text: extractMessageText(userMessage.data.parts),
         assistantId
       })
-      const tasteMemoryTurn = memoryTurn.operationResult ? memoryTurn : undefined
+      const tasteMemoryTurn = memoryTurn.operationResult || memoryTurn.authorization ? memoryTurn : undefined
       const models_ = assistantPlaceholders.map(({ model, placeholder, rootSpan }) => ({
         modelId: model.id,
         compactionAnchors: compactionAnchors?.slice(),
@@ -859,7 +859,7 @@ export class PersistentChatContextProvider implements ChatContextProvider {
         text: extractMessageText(userMessage.data.parts),
         assistantId
       })
-      const tasteMemoryTurn = memoryTurn.operationResult ? memoryTurn : undefined
+      const tasteMemoryTurn = memoryTurn.operationResult || memoryTurn.authorization ? memoryTurn : undefined
       return {
         topicId: req.topicId,
         models: [
