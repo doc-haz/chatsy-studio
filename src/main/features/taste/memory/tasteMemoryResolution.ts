@@ -111,6 +111,14 @@ function pickUniqueTop<T extends { readonly score: number }>(items: readonly T[]
   return { kind: 'unique', item: tied[0] }
 }
 
+function ambiguousCorrectionMessage(subject: string): string {
+  return `Multiple active ${subject} match this correction request. NOTHING was changed. List every possible match as a numbered option with its saved content and ask the user which specific item to correct before retrying.`
+}
+
+function ambiguousForgetMessage(subject: string): string {
+  return `Multiple active ${subject} match this forget request. NOTHING was changed. List every possible match as a numbered option with its saved content and ask the user which specific item to choose. Clarify that forgetting via chat only revokes reversibly (it can be restored); permanent deletion requires an explicit permanent request.`
+}
+
 function activePreferencesInScope(
   service: TasteService,
   intent: Extract<TasteMemoryIntent, { action: 'correct' | 'forget' }>,
@@ -155,8 +163,7 @@ function resolveCorrectionMemory(
         return {
           kind: 'ambiguous',
           candidates: picked.tied.map((item) => item.record),
-          message:
-            'Multiple active memories match the referenced value for this correction; ask the user which specific memory to correct before retrying. Nothing was changed.'
+          message: ambiguousCorrectionMessage('memories')
         }
       }
       return { kind: 'not_found' }
@@ -165,8 +172,7 @@ function resolveCorrectionMemory(
     return {
       kind: 'ambiguous',
       candidates: exactSlot,
-      message:
-        'Multiple active memories share this slot; ask the user which specific memory to correct before retrying. Nothing was changed.'
+      message: ambiguousCorrectionMessage('memories')
     }
   }
 
@@ -180,8 +186,7 @@ function resolveCorrectionMemory(
     return {
       kind: 'ambiguous',
       candidates: picked.tied.map((item) => item.record),
-      message:
-        'Multiple active memories match this correction request; ask the user which specific memory to correct before retrying. Nothing was changed.'
+      message: ambiguousCorrectionMessage('memories')
     }
   }
   if (picked.kind === 'none') return { kind: 'not_found' }
@@ -208,8 +213,7 @@ function resolveCorrectionPreference(
         return {
           kind: 'ambiguous',
           candidates: picked.tied.map((item) => item.record),
-          message:
-            'Multiple active preferences match the referenced value for this correction; ask the user which specific preference to correct before retrying. Nothing was changed.'
+          message: ambiguousCorrectionMessage('preferences')
         }
       }
       return { kind: 'not_found' }
@@ -218,8 +222,7 @@ function resolveCorrectionPreference(
     return {
       kind: 'ambiguous',
       candidates: exactFacet,
-      message:
-        'Multiple active preferences share this facet; ask the user which specific preference to correct before retrying. Nothing was changed.'
+      message: ambiguousCorrectionMessage('preferences')
     }
   }
 
@@ -235,8 +238,7 @@ function resolveCorrectionPreference(
     return {
       kind: 'ambiguous',
       candidates: picked.tied.map((item) => item.record),
-      message:
-        'Multiple active preferences match this correction request; ask the user which specific preference to correct before retrying. Nothing was changed.'
+      message: ambiguousCorrectionMessage('preferences')
     }
   }
   if (picked.kind === 'none') return { kind: 'not_found' }
@@ -274,8 +276,7 @@ function resolvePreferenceForget(
     return {
       kind: 'ambiguous',
       candidates: exact,
-      message:
-        'Multiple active preferences match this forget request; ask the user which specific preference to forget before retrying. Nothing was changed.'
+      message: ambiguousForgetMessage('preferences')
     }
   }
   if (referenceTokens.length === 0) return { kind: 'not_found' }
@@ -287,8 +288,7 @@ function resolvePreferenceForget(
     return {
       kind: 'ambiguous',
       candidates: picked.tied.map((item) => item.record),
-      message:
-        'Multiple active preferences match this forget request; ask the user which specific preference to forget before retrying. Nothing was changed.'
+      message: ambiguousForgetMessage('preferences')
     }
   }
   if (picked.kind === 'none') return { kind: 'not_found' }
@@ -311,8 +311,7 @@ function resolveMemoryForget(
     return {
       kind: 'ambiguous',
       candidates: exact,
-      message:
-        'Multiple active memories match this forget request; ask the user which specific memory to forget before retrying. Nothing was changed.'
+      message: ambiguousForgetMessage('memories')
     }
   }
   const referenceTokens = tokenizeMemoryText(referenceText)
@@ -325,8 +324,7 @@ function resolveMemoryForget(
     return {
       kind: 'ambiguous',
       candidates: picked.tied.map((item) => item.record),
-      message:
-        'Multiple active memories match this forget request; ask the user which specific memory to forget before retrying. Nothing was changed.'
+      message: ambiguousForgetMessage('memories')
     }
   }
   if (picked.kind === 'none') return { kind: 'not_found' }
@@ -360,7 +358,9 @@ function resolveReferenceForget(
     return {
       kind: 'ambiguous',
       candidates: picked.tied.map((item) => item.candidate.record),
-      message: `Multiple active ${subject === 'any' ? 'memories or preferences' : `${subject === 'memory' ? 'memories' : 'preferences'}`} match this forget request; ask the user which specific item to forget before retrying. Nothing was changed.`
+      message: ambiguousForgetMessage(
+        subject === 'any' ? 'memories or preferences' : subject === 'memory' ? 'memories' : 'preferences'
+      )
     }
   }
   const chosen = picked.item.candidate
@@ -394,13 +394,13 @@ export function resolveTasteMemoryForgetTarget(
     return {
       kind: 'ambiguous',
       candidates,
-      message: `Multiple active ${
+      message: ambiguousForgetMessage(
         preferences.length > 0 && memories.length > 0
           ? 'memories or preferences'
           : preferences.length > 0
             ? 'preferences'
             : 'memories'
-      } match this generic forget request; ask the user which specific item to forget before retrying. Nothing was changed.`
+      )
     }
   }
 

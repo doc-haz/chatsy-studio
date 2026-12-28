@@ -128,6 +128,7 @@ import { meta as omlxMeta } from './omlx/meta'
 import { meta as openaiMeta } from './openai/meta'
 import { meta as openclawMeta } from './openclaw/meta'
 import { meta as openCodeGoMeta } from './opencode/meta'
+import { meta as opendesignMeta } from './opendesign/meta'
 import { meta as openrouterMeta } from './openrouter/meta'
 import { meta as paddleocrMeta } from './paddleocr/meta'
 import { meta as parallelMeta } from './parallel/meta'
@@ -308,6 +309,7 @@ export const PROVIDER_ICON_META_CATALOG = {
   openai: openaiMeta,
   openclaw: openclawMeta,
   opencode: openCodeGoMeta,
+  opendesign: opendesignMeta,
   openrouter: openrouterMeta,
   paddleocr: paddleocrMeta,
   parallel: parallelMeta,

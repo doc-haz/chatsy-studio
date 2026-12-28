@@ -115,9 +115,24 @@ function buildRetrievedMemoryBlock(
 
 export function buildTasteContextBlock(scope?: string | TasteResolutionContext): string | undefined {
   const context: TasteResolutionContext = typeof scope === 'string' ? { assistantId: scope } : (scope ?? {})
-  const operationBlock = context.memoryOperation
-    ? buildTasteMemoryOperationPromptBlock(context.memoryOperation)
-    : undefined
+  const operationResults =
+    context.memoryOperations && context.memoryOperations.length > 0
+      ? context.memoryOperations
+      : context.memoryOperation
+        ? context.memoryOperation.results && context.memoryOperation.results.length > 0
+          ? context.memoryOperation.results
+          : [context.memoryOperation]
+        : []
+  const operationBlocks = operationResults.map((result) => buildTasteMemoryOperationPromptBlock(result))
+  let operationBlock = operationBlocks.length > 0 ? operationBlocks.join('\n\n') : undefined
+  if (operationResults.length > 1) {
+    const successCount = operationResults.filter(
+      (result) => result.status === 'applied' || result.status === 'found' || result.status === 'empty'
+    ).length
+    if (successCount > 0 && successCount < operationResults.length) {
+      operationBlock = `${operationBlock}\n\nINSTRUCTION: PARTIAL SUCCESS in this turn. Report each memory_operation_result block separately and explicitly: state which operations were applied or already applied, and which failed, were rejected, or need clarification. Never claim a failed operation succeeded, and never omit or contradict a verified success.`
+    }
+  }
   const blocks: string[] = []
   try {
     if (!isTasteEnabled()) {

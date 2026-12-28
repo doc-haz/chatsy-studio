@@ -131,6 +131,7 @@ import { OmlxIcon } from './omlx/omlx'
 import { OpenaiIcon } from './openai'
 import { OpenclawIcon } from './openclaw'
 import { OpenCodeGoIcon } from './opencode'
+import { OpendesignIcon } from './opendesign/opendesign'
 import { OpenrouterIcon } from './openrouter'
 import { PaddleocrIcon } from './paddleocr'
 import { ParallelIcon } from './parallel'
@@ -311,6 +312,7 @@ export const PROVIDER_ICON_CATALOG = {
   openai: OpenaiIcon,
   openclaw: OpenclawIcon,
   opencode: OpenCodeGoIcon,
+  opendesign: OpendesignIcon,
   openrouter: OpenrouterIcon,
   paddleocr: PaddleocrIcon,
   parallel: ParallelIcon,

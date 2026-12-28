@@ -266,4 +266,113 @@ describe('TASTE native memory tool', () => {
     expect(invalid).toMatchObject({ ok: false, code: 'TASTE_SENSITIVE_CONTENT' })
     expect(service.listMemories()).toHaveLength(0)
   })
+
+  it('CS-FINAL-001 canonicalizes only omitted target fields and preserves authoritative main results', async () => {
+    const exactInput = {
+      action: 'remember' as const,
+      target: 'memory' as const,
+      kind: 'project_context' as const,
+      key: 'project.de_pruebas_se_llama_nebula_83',
+      text: 'mi proyecto de pruebas se llama NEBULA-83'
+    }
+    const auth = memoryAuthorization('remember', {
+      kind: exactInput.kind,
+      key: exactInput.key,
+      text: exactInput.text
+    })
+    const saved = await executeTasteMemoryTool(exactInput, {
+      assistantId: 'assistant-1',
+      authorization: auth
+    })
+    expect(saved.ok).toBe(true)
+    const record = service.listMemories()[0]
+    const mainResult = {
+      operation: 'remember' as const,
+      status: 'applied' as const,
+      message: `Verified memory written: ${record.key}`,
+      records: [record]
+    }
+    const historyBefore = service.listMemoryHistory().length
+
+    const omitted = await executeTasteMemoryTool(
+      { action: 'remember', text: exactInput.text },
+      { assistantId: 'assistant-1', authorization: auth, operationResult: mainResult }
+    )
+    expect(omitted).toMatchObject({ ok: true, idempotent: true })
+    expect(service.listMemories()).toHaveLength(1)
+    expect(service.listMemoryHistory().length).toBe(historyBefore)
+
+    const repeated = await executeTasteMemoryTool(
+      { action: 'remember', target: 'memory', kind: 'project_context', key: exactInput.key },
+      { assistantId: 'assistant-1', authorization: auth, operationResult: mainResult }
+    )
+    expect(repeated).toMatchObject({ ok: true, idempotent: true })
+    expect(service.listMemoryHistory().length).toBe(historyBefore)
+
+    const wrongExplicitText = await executeTasteMemoryTool(
+      { ...exactInput, text: 'mi proyecto de pruebas se llama OTRA-COSA' },
+      { assistantId: 'assistant-1', authorization: auth, operationResult: mainResult }
+    )
+    expect(wrongExplicitText).toMatchObject({ ok: false, code: 'TASTE_MUTATION_NOT_AUTHORIZED' })
+    expect(wrongExplicitText.message).toContain('main process already verified and applied the authorized operation')
+    expect(service.listMemories()).toHaveLength(1)
+    expect(service.listMemories()[0].text).toBe(exactInput.text)
+  })
+
+  it('CS-FINAL-001 resolves one of several independent authorizations without borrowing another operation', async () => {
+    const projectInput = {
+      action: 'remember' as const,
+      target: 'memory' as const,
+      kind: 'project_context' as const,
+      key: 'project.de_pruebas_se_llama_nebula_83',
+      text: 'mi proyecto de pruebas se llama NEBULA-83'
+    }
+    const projectAuth = memoryAuthorization('remember', {
+      kind: projectInput.kind,
+      key: projectInput.key,
+      text: projectInput.text
+    })
+    const preferenceAuth = preferenceAuthorization('remember', { facet: 'language', value: 'es-MX' })
+    await executeTasteMemoryTool(projectInput, { assistantId: 'assistant-1', authorization: projectAuth })
+    await executeTasteMemoryTool(
+      { action: 'remember', target: 'preference', facet: 'language', value: 'es-MX' },
+      { assistantId: 'assistant-1', authorization: preferenceAuth }
+    )
+    const projectResult = {
+      operation: 'remember' as const,
+      status: 'applied' as const,
+      message: 'Project verified',
+      records: [service.listMemories()[0]]
+    }
+    const preferenceResult = {
+      operation: 'remember' as const,
+      status: 'applied' as const,
+      message: 'Preference verified',
+      preferences: [service.listPreferences()[0]]
+    }
+    const request = {
+      assistantId: 'assistant-1',
+      authorizations: [projectAuth, preferenceAuth],
+      operationResults: [projectResult, preferenceResult]
+    }
+
+    const projectCall = await executeTasteMemoryTool({ action: 'remember', text: projectInput.text }, request)
+    expect(projectCall).toMatchObject({ ok: true, idempotent: true })
+    const preferenceCall = await executeTasteMemoryTool({ action: 'remember', target: 'preference' }, request)
+    expect(preferenceCall).toMatchObject({ ok: true, idempotent: true })
+
+    const unrelated = await executeTasteMemoryTool(
+      {
+        action: 'remember',
+        target: 'memory',
+        kind: 'personal_fact',
+        key: 'residence',
+        text: 'I live in Synthetic City'
+      },
+      request
+    )
+    expect(unrelated).toMatchObject({ ok: false, code: 'TASTE_MUTATION_NOT_AUTHORIZED' })
+    expect(service.listMemories()).toHaveLength(1)
+    expect(service.listPreferences()).toHaveLength(1)
+  })
 })

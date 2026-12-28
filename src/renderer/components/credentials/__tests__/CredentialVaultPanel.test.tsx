@@ -6,11 +6,16 @@ import i18n from '@renderer/i18n/resolver'
 
 import { CredentialVaultBanner, CredentialVaultPanel } from '../CredentialVaultPanel'
 
-const { ipcRequestMock } = vi.hoisted(() => ({ ipcRequestMock: vi.fn() }))
+const { ipcRequestMock, toastMock } = vi.hoisted(() => ({
+  ipcRequestMock: vi.fn(),
+  toastMock: { success: vi.fn(), error: vi.fn(), info: vi.fn() }
+}))
 
 vi.mock('@renderer/ipc', () => ({
   ipcApi: { request: ipcRequestMock }
 }))
+
+vi.mock('@renderer/services/toast', () => ({ toast: toastMock }))
 
 const lockedStatus = {
   status: 'locked' as const,
@@ -99,7 +104,8 @@ describe('CredentialVaultPanel recovery and settings flows', () => {
     await user.type(screen.getByLabelText('Confirm password'), 'new master password 01')
     await user.click(screen.getByRole('button', { name: 'Recover access' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Invalid Recovery Key.')
+    await waitFor(() => expect(toastMock.error).toHaveBeenCalledWith('Invalid Recovery Key.'))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('does not promise recovery for a legacy vault without a configured recovery key', async () => {
@@ -129,7 +135,8 @@ describe('CredentialVaultPanel recovery and settings flows', () => {
     await user.type(screen.getByLabelText('Confirm password'), 'new master password 01')
     await user.click(screen.getByRole('button', { name: 'Change password' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Enter your current master password.')
+    await waitFor(() => expect(toastMock.error).toHaveBeenCalledWith('Enter your current master password.'))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(ipcRequestMock).not.toHaveBeenCalledWith('credential_vault.change_password', expect.anything())
 
     await user.type(screen.getByLabelText('Current master password'), 'old master password 01')
@@ -161,15 +168,51 @@ describe('CredentialVaultPanel recovery and settings flows', () => {
     await user.click(screen.getByRole('button', { name: 'Generate Recovery Key' }))
 
     expect(await screen.findByLabelText('Recovery Key')).toHaveValue(recoveryKey)
+    await waitFor(() => expect(toastMock.success).toHaveBeenCalledWith(expect.stringContaining('Recovery Key')))
     await user.click(screen.getByRole('button', { name: 'Copy Recovery Key' }))
     await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith(recoveryKey))
+    await waitFor(() => expect(toastMock.success).toHaveBeenCalledWith(expect.stringContaining('copied to clipboard')))
 
+    toastMock.success.mockClear()
     await user.click(screen.getByRole('button', { name: 'Export Recovery Key' }))
     await waitFor(() =>
       expect(ipcRequestMock).toHaveBeenCalledWith('file.save_text', {
         name: 'chatsy-recovery-key.txt',
         content: `${recoveryKey}\n`
       })
+    )
+    await waitFor(() => expect(toastMock.success).toHaveBeenCalledWith('Recovery Key exported.'))
+    expect(toastMock.success.mock.calls.flat().join(' ')).not.toContain(recoveryKey)
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
+  it('does not report success when recovery key export is cancelled and surfaces backup notifications', async () => {
+    const recoveryKey = 'CSRK1-AAAAA-BBBBB-CCCCC-DDDDD-EEEEE-FFFFF-GGGGG-HHHHH-JJJJJ-KKKKK-MMMMM'
+    ipcRequestMock.mockImplementation(async (route: string) => {
+      if (route === 'credential_vault.status.get') return { ...unlockedStatus, hasRecoveryKey: true }
+      if (route === 'credential_vault.list_backups') return []
+      if (route === 'credential_vault.recovery_key.generate') {
+        return { status: { ...unlockedStatus, hasRecoveryKey: true }, recoveryKey }
+      }
+      if (route === 'file.save_text') return false
+      if (route === 'credential_vault.export_backup') return { fileName: 'vault-backup-001.chatsybackup' }
+      throw new Error(`Unexpected route ${route}`)
+    })
+
+    render(<CredentialVaultPanel />)
+    await screen.findByText('Unlocked')
+    await user.type(screen.getByLabelText('Confirm your master password'), 'old master password 01')
+    await user.click(screen.getByRole('button', { name: 'Regenerate Recovery Key' }))
+    await screen.findByLabelText('Recovery Key')
+    toastMock.success.mockClear()
+    await user.click(screen.getByRole('button', { name: 'Export Recovery Key' }))
+    await waitFor(() => expect(toastMock.info).toHaveBeenCalledWith('Export cancelled.'))
+    expect(toastMock.success).not.toHaveBeenCalled()
+
+    await user.type(screen.getByLabelText('Backup password'), 'backup password 01')
+    await user.click(screen.getByRole('button', { name: 'Export encrypted backup' }))
+    await waitFor(() =>
+      expect(toastMock.success).toHaveBeenCalledWith('Encrypted backup saved as vault-backup-001.chatsybackup.')
     )
   })
 

@@ -16,6 +16,8 @@ export interface TasteResolutionContext {
   readonly memoryMaxTokens?: number
   /** CS-TASTE-002: verified result of an explicit memory operation for this turn. */
   readonly memoryOperation?: TasteMemoryOperationResult
+  /** CS-FINAL-001: verified results of every explicit memory operation in a multi-operation turn. */
+  readonly memoryOperations?: readonly TasteMemoryOperationResult[]
 }
 
 export interface TasteResolutionResult {

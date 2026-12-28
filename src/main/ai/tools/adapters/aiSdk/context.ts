@@ -83,6 +83,10 @@ export interface RequestContext {
   readonly tasteMemoryAuthorization?: TasteMemoryAuthorization
   /** CS-TASTE-002-A1: verified main result used for idempotent tool repetition. */
   readonly tasteMemoryOperationResult?: TasteMemoryOperationResult
+  /** CS-FINAL-001: every independent authorization in a multi-operation message. */
+  readonly tasteMemoryAuthorizations?: readonly TasteMemoryAuthorization[]
+  /** CS-FINAL-001: every verified main result in a multi-operation message. */
+  readonly tasteMemoryOperationResults?: readonly TasteMemoryOperationResult[]
 }
 
 /** Per-call context: {@link RequestContext} + AI SDK's per-`execute` fields. */

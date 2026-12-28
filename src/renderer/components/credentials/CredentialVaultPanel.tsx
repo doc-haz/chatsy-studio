@@ -18,6 +18,7 @@ import {
   SelectValue
 } from '@cherrystudio/ui'
 import { ipcApi } from '@renderer/ipc'
+import { toast } from '@renderer/services/toast'
 import { formatErrorMessage } from '@renderer/utils/error'
 import type { OutputFor } from '@shared/ipc/types'
 
@@ -78,8 +79,6 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
   const [generateRecoveryKeyOnCreate, setGenerateRecoveryKeyOnCreate] = useState(true)
   const [backups, setBackups] = useState<BackupEntry[]>([])
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
 
   const applyStatus = useCallback(
     (next: VaultStatus) => {
@@ -102,7 +101,7 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
     void ipcApi
       .request('credential_vault.status.get')
       .then(applyStatus)
-      .catch((cause) => setError(formatErrorMessage(cause)))
+      .catch((cause) => toast.error(formatErrorMessage(cause)))
   }, [applyStatus])
 
   useEffect(() => {
@@ -129,14 +128,12 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
   const run = async (action: () => Promise<void>) => {
     if (busy) return
     setBusy(true)
-    setError('')
-    setNotice('')
     try {
       await action()
     } catch (cause) {
       const code = getVaultErrorCode(cause)
       const key = code ? VAULT_ERROR_KEYS[code] : undefined
-      setError(key ? t(key, { min: minimumLength }) : formatErrorMessage(cause))
+      toast.error(key ? t(key, { min: minimumLength }) : formatErrorMessage(cause))
     } finally {
       setBusy(false)
     }
@@ -145,11 +142,11 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
   const initialize = () =>
     run(async () => {
       if (password.length < minimumLength) {
-        setError(t('settings.credential_vault.password_too_short', { min: minimumLength }))
+        toast.error(t('settings.credential_vault.password_too_short', { min: minimumLength }))
         return
       }
       if (password !== confirmPassword) {
-        setError(t('settings.credential_vault.password_mismatch'))
+        toast.error(t('settings.credential_vault.password_mismatch'))
         return
       }
       const result = await ipcApi.request('credential_vault.initialize', {
@@ -162,7 +159,7 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
       setRememberPassword(false)
       setGeneratedRecoveryKey(result.recoveryKey ?? '')
       applyStatus(result.status)
-      setNotice(t('settings.credential_vault.initialized'))
+      toast.success(t('settings.credential_vault.initialized'))
     })
 
   const unlock = () =>
@@ -175,7 +172,7 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
       setRememberPassword(false)
       setRecoveryMode(false)
       applyStatus(result.status)
-      setNotice(t('settings.credential_vault.unlocked_notice'))
+      toast.success(t('settings.credential_vault.unlocked_notice'))
     })
 
   const lock = () =>
@@ -183,28 +180,28 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
       const next = await ipcApi.request('credential_vault.lock')
       setRecoveryMode(false)
       applyStatus(next)
-      setNotice(t('settings.credential_vault.locked_notice'))
+      toast.success(t('settings.credential_vault.locked_notice'))
     })
 
   const forgetRemembered = () =>
     run(async () => {
       const next = await ipcApi.request('credential_vault.forget_remembered')
       applyStatus(next)
-      setNotice(t('settings.credential_vault.remembered_forgotten'))
+      toast.success(t('settings.credential_vault.remembered_forgotten'))
     })
 
   const changePassword = () =>
     run(async () => {
       if (!currentPassword) {
-        setError(t('settings.credential_vault.current_password_required'))
+        toast.error(t('settings.credential_vault.current_password_required'))
         return
       }
       if (newPassword.length < minimumLength) {
-        setError(t('settings.credential_vault.password_too_short', { min: minimumLength }))
+        toast.error(t('settings.credential_vault.password_too_short', { min: minimumLength }))
         return
       }
       if (newPassword !== newPasswordConfirm) {
-        setError(t('settings.credential_vault.password_mismatch'))
+        toast.error(t('settings.credential_vault.password_mismatch'))
         return
       }
       const next = await ipcApi.request('credential_vault.change_password', { currentPassword, newPassword })
@@ -212,13 +209,13 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
       setNewPassword('')
       setNewPasswordConfirm('')
       applyStatus(next)
-      setNotice(t('settings.credential_vault.password_changed'))
+      toast.success(t('settings.credential_vault.password_changed'))
     })
 
   const generateRecoveryKey = () =>
     run(async () => {
       if (!recoveryPassword) {
-        setError(t('settings.credential_vault.current_password_required'))
+        toast.error(t('settings.credential_vault.current_password_required'))
         return
       }
       const result = await ipcApi.request('credential_vault.recovery_key.generate', {
@@ -227,17 +224,18 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
       setRecoveryPassword('')
       setGeneratedRecoveryKey(result.recoveryKey)
       applyStatus(result.status)
-      setNotice(t('settings.credential_vault.recovery_key_generated'))
+      toast.success(t('settings.credential_vault.recovery_key_generated'))
     })
 
   const copyRecoveryKey = () =>
     run(async () => {
       if (!generatedRecoveryKey) return
       if (typeof navigator.clipboard?.writeText !== 'function') {
-        throw new Error(t('settings.credential_vault.recovery_key_copy_failed'))
+        toast.error(t('settings.credential_vault.recovery_key_copy_failed'))
+        return
       }
       await navigator.clipboard.writeText(generatedRecoveryKey)
-      setNotice(t('settings.credential_vault.recovery_key_copied'))
+      toast.success(t('settings.credential_vault.recovery_key_copied'))
     })
 
   const exportRecoveryKey = () =>
@@ -247,11 +245,8 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
         name: 'chatsy-recovery-key.txt',
         content: `${generatedRecoveryKey}\n`
       })
-      setNotice(
-        saved
-          ? t('settings.credential_vault.recovery_key_exported')
-          : t('settings.credential_vault.recovery_key_export_cancelled')
-      )
+      if (saved) toast.success(t('settings.credential_vault.recovery_key_exported'))
+      else toast.info(t('settings.credential_vault.recovery_key_export_cancelled'))
     })
 
   const updateAutoLock = (value: string) =>
@@ -259,21 +254,21 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
       const autoLockMinutes = parseAutoLockValue(value)
       const next = await ipcApi.request('credential_vault.auto_lock.set', { autoLockMinutes })
       applyStatus(next)
-      setNotice(t('settings.credential_vault.auto_lock_updated'))
+      toast.success(t('settings.credential_vault.auto_lock_updated'))
     })
 
   const recoverWithKey = () =>
     run(async () => {
       if (!recoveryKeyInput.trim()) {
-        setError(t('settings.credential_vault.recovery_key_required'))
+        toast.error(t('settings.credential_vault.recovery_key_required'))
         return
       }
       if (recoveryNewPassword.length < minimumLength) {
-        setError(t('settings.credential_vault.password_too_short', { min: minimumLength }))
+        toast.error(t('settings.credential_vault.password_too_short', { min: minimumLength }))
         return
       }
       if (recoveryNewPassword !== recoveryNewPasswordConfirm) {
-        setError(t('settings.credential_vault.password_mismatch'))
+        toast.error(t('settings.credential_vault.password_mismatch'))
         return
       }
       const result = await ipcApi.request('credential_vault.recovery_key.recover', {
@@ -285,7 +280,7 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
       setRecoveryNewPasswordConfirm('')
       setRecoveryMode(false)
       applyStatus(result.status)
-      setNotice(t('settings.credential_vault.recovered_notice'))
+      toast.success(t('settings.credential_vault.recovered_notice'))
     })
 
   const cancelRecovery = () => {
@@ -293,29 +288,28 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
     setRecoveryKeyInput('')
     setRecoveryNewPassword('')
     setRecoveryNewPasswordConfirm('')
-    setError('')
   }
 
   const exportBackup = () =>
     run(async () => {
       if (backupPassword.length < minimumLength) {
-        setError(t('settings.credential_vault.password_too_short', { min: minimumLength }))
+        toast.error(t('settings.credential_vault.password_too_short', { min: minimumLength }))
         return
       }
       const result = await ipcApi.request('credential_vault.export_backup', { password: backupPassword })
       await refreshBackups()
-      setNotice(t('settings.credential_vault.backup_exported', { fileName: result.fileName }))
+      toast.success(t('settings.credential_vault.backup_exported', { fileName: result.fileName }))
     })
 
   const restoreBackup = (fileName: string) =>
     run(async () => {
       await ipcApi.request('credential_vault.restore_backup', { fileName, password: backupPassword })
       setBackupPassword('')
-      setNotice(t('settings.credential_vault.backup_restored'))
+      toast.success(t('settings.credential_vault.backup_restored'))
     })
 
   if (!status) {
-    return <div className="text-xs text-muted-foreground">{error || t('common.loading')}</div>
+    return <div className="text-xs text-muted-foreground">{t('common.loading')}</div>
   }
 
   return (
@@ -561,11 +555,7 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
                 size="sm"
                 className="h-8"
                 disabled={busy}
-                onClick={() => {
-                  setError('')
-                  setNotice('')
-                  setRecoveryMode(true)
-                }}>
+                onClick={() => setRecoveryMode(true)}>
                 {t('settings.credential_vault.forgot_password')}
               </Button>
             </div>
@@ -808,17 +798,6 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
             </div>
           </div>
         </>
-      ) : null}
-
-      {error ? (
-        <p role="alert" className="text-xs text-error">
-          {error}
-        </p>
-      ) : null}
-      {notice ? (
-        <p role="status" className="text-xs text-success">
-          {notice}
-        </p>
       ) : null}
     </div>
   )

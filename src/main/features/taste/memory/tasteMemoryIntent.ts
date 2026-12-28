@@ -638,6 +638,51 @@ export function parseTasteMemoryIntent(text: string): TasteMemoryIntent {
   return { action: 'none', language, raw }
 }
 
+function cleanRememberSegment(value: string): string {
+  return cleanExtractedText(value)
+    .replace(/^(?:that|que)\s+/i, '')
+    .replace(/^(?:for|in|para|en)\s+(?:this\s+)?(?:assistant|chat|asistente)\b[,\s]*/i, '')
+    .trim()
+}
+
+/**
+ * Parses every independent explicit remember clause in one user message.
+ * Splitting is conservative: it is only used when every clause resolves to a
+ * supported target; otherwise the whole message keeps the single-intent parse.
+ */
+export function parseTasteMemoryIntents(text: string): TasteMemoryIntent[] {
+  const raw = text.trim()
+  if (!raw) return []
+  const primary = parseTasteMemoryIntent(raw)
+  if (primary.action !== 'remember' || !primary.content) return [primary]
+  const forcePreference =
+    /^(?:save|store|guarda|almacena)\s+(?:this\s+|esta\s+|la\s+|mi\s+|the\s+|my\s+)?(?:preference|preferencia)\b/i.test(
+      raw
+    )
+  if (forcePreference) return [primary]
+  const stripped = stripCommandPrefix(raw, REMEMBER_PATTERNS)
+  if (!stripped.matched) return [primary]
+  const rest = stripped.rest.replace(/^(?:that|que|de\s+que|de|this|esto|:)\s*/i, '').trim()
+  const segments = rest
+    .split(/\s+(?:y|and)\s+(?:(?:que|that)\s+)?/i)
+    .map((segment) => cleanRememberSegment(segment))
+    .filter(Boolean)
+  if (segments.length < 2) return [primary]
+  const targets = segments.map((segment) => parseTarget(segment))
+  if (targets.some((target) => !target)) return [primary]
+  return segments.map((content, index) => {
+    const language = detectMemoryLanguage(content)
+    return {
+      action: 'remember' as const,
+      language: language === 'unknown' ? primary.language : language,
+      raw,
+      target: targets[index],
+      content,
+      scopeHint: detectScopeHint(raw)
+    }
+  })
+}
+
 const UNCERTAIN_PATTERN =
   /\b(maybe|perhaps|probably|possibly|might|could\s+be|not\s+sure|i\s+think|i\s+guess|quiz[aá]s|tal\s+vez|probablemente|posiblemente|no\s+estoy\s+seguro|creo\s+que|supongo)\b/i
 

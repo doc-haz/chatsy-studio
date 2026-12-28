@@ -67,4 +67,48 @@ describe('taste prompt context', () => {
     })
     expect(block).toContain('<user_taste>')
   })
+
+  it('CS-FINAL-001 renders every authorized operation and adds a partial-success instruction', () => {
+    isTasteEnabled.mockReturnValue(true)
+    getTasteService.mockReturnValue({ getStore: () => ({ listPreferences: () => [] }) })
+    const block = buildTasteContextBlock({
+      assistantId: 'assistant-1',
+      memoryOperations: [
+        {
+          operation: 'remember',
+          status: 'failed',
+          code: 'TASTE_SENSITIVE_CONTENT',
+          message: 'Sensitive content rejected.'
+        },
+        {
+          operation: 'remember',
+          status: 'applied',
+          message: 'Preference language saved.',
+          preferences: [preference]
+        }
+      ]
+    })
+    expect(block).toContain('operation: remember')
+    expect(block).toContain('status: failed')
+    expect(block).toContain('status: applied')
+    expect(block).toContain('TASTE_SENSITIVE_CONTENT')
+    expect(block).toContain('INSTRUCTION: PARTIAL SUCCESS in this turn.')
+  })
+
+  it('CS-FINAL-001 clarification instruction lists numbered options and distinguishes revocation from permanent deletion', () => {
+    isTasteEnabled.mockReturnValue(true)
+    getTasteService.mockReturnValue({ getStore: () => ({ listPreferences: () => [] }) })
+    const block = buildTasteContextBlock({
+      assistantId: 'assistant-1',
+      memoryOperation: {
+        operation: 'forget',
+        status: 'clarification_required',
+        message: 'Multiple active memories match; nothing was changed.',
+        candidates: []
+      }
+    })
+    expect(block).toContain('Present EVERY entry in possible_matches as a numbered option')
+    expect(block).toContain('revokes reversibly')
+    expect(block).toContain('permanent deletion happens only')
+  })
 })

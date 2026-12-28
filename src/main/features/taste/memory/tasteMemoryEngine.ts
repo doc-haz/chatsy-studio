@@ -423,6 +423,10 @@ export class TasteMemoryEngine {
       return { created: false, record: null, reason: 'sensitive' }
     }
     const fingerprint = computeMemoryFingerprint(input.kind, parsed.key, parsed.scope, parsed.text)
+    // Deliberate privacy policy (CS-OWNER-013): a tombstone blocks proactive
+    // candidates for the whole forgotten slot (fingerprint OR kind+key+scope),
+    // so deleted categories cannot be silently re-identified. Explicit
+    // remember/correct remains the renewed user-authorized path.
     const tombstone = this.store
       .listTombstones()
       .find(

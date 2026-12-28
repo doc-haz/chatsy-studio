@@ -35,6 +35,89 @@ const MEMORY_KIND_LABEL_KEYS: Record<TasteMemoryKind, string> = {
   user_instruction: 'settings.taste.kind.user_instruction'
 }
 
+const MEMORY_STATUS_LABEL_KEYS: Record<TasteMemoryRecordV1['status'], string> = {
+  active: 'settings.taste.memoryStatus.active',
+  superseded: 'settings.taste.memoryStatus.superseded',
+  revoked: 'settings.taste.memoryStatus.revoked',
+  proposed: 'settings.taste.memoryStatus.proposed'
+}
+
+const MEMORY_KEY_LABEL_KEYS: Record<string, string> = {
+  residence: 'settings.taste.memoryKeyLabel.residence',
+  employer: 'settings.taste.memoryKeyLabel.employer',
+  profession: 'settings.taste.memoryKeyLabel.profession',
+  birthday: 'settings.taste.memoryKeyLabel.birthday',
+  allergy: 'settings.taste.memoryKeyLabel.allergy',
+  name: 'settings.taste.memoryKeyLabel.name',
+  preferred_name: 'settings.taste.memoryKeyLabel.preferredName',
+  usage: 'settings.taste.memoryKeyLabel.usage',
+  learning: 'settings.taste.memoryKeyLabel.learning',
+  possession: 'settings.taste.memoryKeyLabel.possession'
+}
+
+const PREFERENCE_FACET_LABEL_KEYS: Record<string, string> = {
+  language: 'settings.taste.facetLabel.language',
+  formatting: 'settings.taste.facetLabel.formatting',
+  verbosity: 'settings.taste.facetLabel.verbosity',
+  response_style: 'settings.taste.facetLabel.responseStyle',
+  code_style: 'settings.taste.facetLabel.codeStyle',
+  explanation_depth: 'settings.taste.facetLabel.explanationDepth',
+  response_tone: 'settings.taste.facetLabel.responseTone',
+  response_length: 'settings.taste.facetLabel.responseLength'
+}
+
+function humanizeTechnicalSuffix(value: string): string {
+  const words = value
+    .replace(/[._-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (!words) return value
+  return words.charAt(0).toUpperCase() + words.slice(1)
+}
+
+function memoryKeyLabel(t: (key: string, options?: Record<string, string>) => string, key: string): string {
+  const mapped = MEMORY_KEY_LABEL_KEYS[key]
+  if (mapped) return t(mapped)
+  if (key.startsWith('project.')) {
+    const slug = key.slice('project.'.length).replace(/_/g, ' ').trim()
+    if (/^(?:de\s+)?pruebas\b/i.test(slug)) return t('settings.taste.memoryKeyLabel.testProject')
+    return t('settings.taste.memoryKeyLabel.projectNamed', { name: humanizeTechnicalSuffix(slug) })
+  }
+  if (key.startsWith('detail.')) {
+    const slug = key.slice('detail.'.length)
+    return t('settings.taste.memoryKeyLabel.detailNamed', { name: humanizeTechnicalSuffix(slug) })
+  }
+  if (key.startsWith('note.')) {
+    return t('settings.taste.memoryKeyLabel.noteNamed', {
+      name: humanizeTechnicalSuffix(key.slice('note.'.length))
+    })
+  }
+  return humanizeTechnicalSuffix(key)
+}
+
+function preferenceFacetLabel(t: (key: string, options?: Record<string, string>) => string, facet: string): string {
+  const mapped = PREFERENCE_FACET_LABEL_KEYS[facet]
+  if (mapped) return t(mapped)
+  if (facet.startsWith('preference.')) {
+    return t('settings.taste.facetLabel.preferenceNamed', {
+      name: humanizeTechnicalSuffix(facet.slice('preference.'.length))
+    })
+  }
+  return humanizeTechnicalSuffix(facet)
+}
+
+function TechnicalKeyDetails({ label, rawKey }: { label: string; rawKey: string }) {
+  const { t } = useTranslation()
+  return (
+    <details className="mt-1 text-xs text-muted-foreground">
+      <summary className="w-fit cursor-pointer select-none">
+        {t('settings.taste.technicalKeyDetails', { label })}
+      </summary>
+      <code className="mt-1 block break-all font-mono text-[11px]">{rawKey}</code>
+    </details>
+  )
+}
+
 function PreferenceRow({
   record,
   actionLabel,
@@ -44,15 +127,20 @@ function PreferenceRow({
   actionLabel: string
   onAction: (preferenceId: string) => void
 }) {
+  const { t } = useTranslation()
+  const label = preferenceFacetLabel(t, record.facet)
   return (
     <li className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-sm">
-      <span className="min-w-0 truncate">
-        <span className="font-medium">{record.facet}</span>
-        <span className="text-muted-foreground">
-          {' '}
-          · {record.scope.type}
-          {record.scope.id ? `:${record.scope.id}` : ''} · {JSON.stringify(record.value)}
+      <span className="min-w-0">
+        <span className="block truncate">
+          <span className="font-medium">{label}</span>
+          <span className="text-muted-foreground">
+            {' '}
+            · {record.scope.type}
+            {record.scope.id ? `:${record.scope.id}` : ''} · {JSON.stringify(record.value)}
+          </span>
         </span>
+        <TechnicalKeyDetails label={label} rawKey={record.facet} />
       </span>
       <button type="button" className={buttonClass} onClick={() => onAction(record.preferenceId)}>
         {actionLabel}
@@ -63,6 +151,7 @@ function PreferenceRow({
 
 function MemoryRow({ record, actions }: { record: TasteMemoryRecordV1; actions: ReactNode }) {
   const { t } = useTranslation()
+  const label = memoryKeyLabel(t, record.key)
   return (
     <li
       data-ui="settings.taste.memory-row"
@@ -72,16 +161,17 @@ function MemoryRow({ record, actions }: { record: TasteMemoryRecordV1; actions: 
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-medium">{record.key}</span>
+            <span className="font-medium">{label}</span>
             <span className="rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
               {t(MEMORY_KIND_LABEL_KEYS[record.kind])}
             </span>
             <span className="text-xs text-muted-foreground">
               {record.scope.type}
-              {record.scope.id ? `:${record.scope.id}` : ''} · {record.status}
+              {record.scope.id ? `:${record.scope.id}` : ''} · {t(MEMORY_STATUS_LABEL_KEYS[record.status])}
             </span>
           </div>
           <p className="mt-1 break-words text-foreground">{record.text}</p>
+          <TechnicalKeyDetails label={label} rawKey={record.key} />
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>
       </div>
@@ -391,7 +481,7 @@ export function TastePreferencesPanel() {
           <section className="space-y-2">
             <h3 className="text-sm font-medium">{t('settings.taste.preferences')}</h3>
             {preferences.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{t('settings.taste.empty')}</p>
+              <p className="text-sm text-muted-foreground">{t('settings.taste.preferencesEmpty')}</p>
             ) : (
               <ul className="space-y-2">
                 {preferences.map((record) => (
@@ -409,7 +499,7 @@ export function TastePreferencesPanel() {
           <section className="space-y-2">
             <h3 className="text-sm font-medium">{t('settings.taste.candidates')}</h3>
             {candidates.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{t('settings.taste.empty')}</p>
+              <p className="text-sm text-muted-foreground">{t('settings.taste.preferenceCandidatesEmpty')}</p>
             ) : (
               <ul className="space-y-2">
                 {candidates.map((record) => (
@@ -562,7 +652,7 @@ export function TastePreferencesPanel() {
             <h3 className="text-sm font-medium">{t('settings.taste.memoryCandidates')}</h3>
             <p className="text-xs text-muted-foreground">{t('settings.taste.memoryUnconfirmed')}</p>
             {memoryCandidates.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{t('settings.taste.memoryEmpty')}</p>
+              <p className="text-sm text-muted-foreground">{t('settings.taste.memoryCandidatesEmpty')}</p>
             ) : (
               <ul className="space-y-2">
                 {memoryCandidates.map((record) => (

@@ -656,7 +656,10 @@ describe('OnboardingPage', () => {
 
     const agreement = screen.getByRole('checkbox', { name: 'onboarding.privacy.accept_policy' })
     expect(agreement).not.toBeChecked()
-    fireEvent.click(screen.getByRole('button', { name: 'onboarding.welcome.continue_without_setup' }))
+    expect(screen.getByText('onboarding.privacy.optional_hint')).toBeInTheDocument()
+    const continueWithoutSetup = screen.getByRole('button', { name: 'onboarding.welcome.continue_without_setup' })
+    expect(continueWithoutSetup).toBeEnabled()
+    fireEvent.click(continueWithoutSetup)
 
     await waitFor(() =>
       expect(MockUsePreferenceUtils.getPreferenceValue('app.onboarding.provider_setup.status')).toBe('skipped')

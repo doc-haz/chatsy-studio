@@ -5,13 +5,17 @@ import { TasteStoreError } from '../store/tasteStore'
 import type { TasteService } from '../tasteService'
 import {
   cloneTasteScope,
+  sameAuthorizedValue,
+  sameTasteScope,
   type TasteMemoryAuthorization,
   type TasteMemoryAuthorizedOperation
 } from './tasteMemoryAuthorization'
 import { tokenizeMemoryText, type TasteMemoryScopeContext } from './tasteMemoryEngine'
+import { normalizeMemoryText } from './tasteMemoryFingerprint'
 import {
   extractAutoLearningCandidates,
   parseTasteMemoryIntent,
+  parseTasteMemoryIntents,
   suggestedScopeForHint,
   type TasteMemoryIntent,
   type TasteMemoryLanguage
@@ -23,6 +27,7 @@ export type TasteMemoryOperationStatus =
   | 'found'
   | 'empty'
   | 'failed'
+  | 'partial'
   | 'candidate_proposed'
   | 'clarification_required'
 
@@ -39,6 +44,8 @@ export interface TasteMemoryOperationResult {
   readonly supersededIds?: readonly string[]
   readonly purgedRevisions?: number
   readonly permanent?: boolean
+  readonly alreadyApplied?: boolean
+  readonly results?: readonly TasteMemoryOperationResult[]
   readonly language?: TasteMemoryLanguage
 }
 
@@ -46,6 +53,9 @@ export interface TasteMemoryTurnContext {
   readonly query: string
   readonly operationResult?: TasteMemoryOperationResult
   readonly authorization?: TasteMemoryAuthorization
+  /** CS-FINAL-001: every independently authorized and verified operation in a multi-operation message. */
+  readonly operationResults?: readonly TasteMemoryOperationResult[]
+  readonly authorizations?: readonly TasteMemoryAuthorization[]
 }
 
 export interface TasteMemoryExecutionInput {
@@ -226,10 +236,33 @@ function runRemember(
   const scope = authorization.scope
   try {
     if (intent.target.type === 'preference' && intent.target.preference) {
+      const preferenceTarget = intent.target.preference
+      const existing = service
+        .listPreferences(true)
+        .find(
+          (record) =>
+            record.status === 'active' &&
+            record.facet === preferenceTarget.facet &&
+            sameTasteScope(record.scope, scope) &&
+            sameAuthorizedValue(record.value, preferenceTarget.value)
+        )
+      if (existing) {
+        return {
+          operationResult: {
+            operation: 'remember',
+            status: 'applied',
+            alreadyApplied: true,
+            message: `Preference ${existing.facet} was already saved with this value; no duplicate was created.`,
+            preferences: [existing],
+            language: intent.language
+          },
+          authorization
+        }
+      }
       const saved = service.rememberPreferenceExplicit({
-        facet: intent.target.preference.facet,
+        facet: preferenceTarget.facet,
         scope,
-        value: intent.target.preference.value,
+        value: preferenceTarget.value,
         source: 'owner_explicit'
       })
       const verified = verifyPersistedPreference(service, saved.preferenceId)
@@ -256,10 +289,34 @@ function runRemember(
       }
     }
     if (intent.target.type === 'memory' && intent.target.memory) {
+      const memoryTarget = intent.target.memory
+      const existing = service
+        .listMemories()
+        .find(
+          (record) =>
+            record.status === 'active' &&
+            record.kind === memoryTarget.kind &&
+            record.key === memoryTarget.key &&
+            sameTasteScope(record.scope, scope) &&
+            normalizeMemoryText(record.text) === normalizeMemoryText(memoryTarget.text)
+        )
+      if (existing) {
+        return {
+          operationResult: {
+            operation: 'remember',
+            status: 'applied',
+            alreadyApplied: true,
+            message: `Memory "${existing.key}" was already saved with this value; no duplicate was created.`,
+            records: [existing],
+            language: intent.language
+          },
+          authorization
+        }
+      }
       const saved = service.rememberMemory({
-        kind: intent.target.memory.kind,
-        key: intent.target.memory.key,
-        text: intent.target.memory.text,
+        kind: memoryTarget.kind,
+        key: memoryTarget.key,
+        text: memoryTarget.text,
         scope,
         source: 'chat'
       })
@@ -494,6 +551,19 @@ function runCorrect(
         permanent: false,
         requiresClarification: false
       }
+      if (sameAuthorizedValue(existing.value, newValue)) {
+        return {
+          operationResult: {
+            operation: 'correct',
+            status: 'applied',
+            alreadyApplied: true,
+            message: `Preference ${existing.facet} already had this value; no duplicate revision was created.`,
+            preferences: [existing],
+            language: intent.language
+          },
+          authorization
+        }
+      }
       const updated = service.correctPreference(existing.preferenceId, newValue)
       const verified = verifyPersistedPreference(service, updated.preferenceId)
       const expectedValue = typeof newValue === 'string' ? newValue : JSON.stringify(newValue ?? '')
@@ -542,6 +612,23 @@ function runCorrect(
         scope: cloneTasteScope(existing.scope),
         permanent: false,
         requiresClarification: false
+      }
+      if (
+        existing.kind === replacement.kind &&
+        existing.key === replacement.key &&
+        normalizeMemoryText(existing.text) === normalizeMemoryText(replacement.text)
+      ) {
+        return {
+          operationResult: {
+            operation: 'correct',
+            status: 'applied',
+            alreadyApplied: true,
+            message: `Memory "${existing.key}" already had this value; no duplicate revision was created.`,
+            records: [existing],
+            language: intent.language
+          },
+          authorization
+        }
       }
       const updated = service.supersedeMemoryWithCorrection(existing.memoryId, {
         kind: replacement.kind,
@@ -791,9 +878,60 @@ function executeAutoLearning(service: TasteService, text: string): TasteMemoryOp
   }
 }
 
+function operationName(action: TasteMemoryIntent['action']): TasteMemoryOperationResult['operation'] {
+  return action === 'none' ? 'remember' : action
+}
+
+function aggregateBatchResults(results: readonly TasteMemoryOperationResult[]): TasteMemoryOperationResult {
+  if (results.length === 1) return results[0]
+  const succeeded = results.filter(
+    (result) => result.status === 'applied' || result.status === 'found' || result.status === 'empty'
+  ).length
+  const failed = results.length - succeeded
+  const status: TasteMemoryOperationStatus =
+    succeeded === results.length
+      ? 'applied'
+      : succeeded === 0
+        ? results.some((result) => result.status === 'clarification_required')
+          ? 'clarification_required'
+          : 'failed'
+        : 'partial'
+  const parts = results.map(
+    (result, index) =>
+      `(${index + 1}) ${result.status}${result.alreadyApplied ? ' (already applied)' : ''}: ${result.message}`
+  )
+  const message =
+    status === 'partial'
+      ? `Partial success: ${succeeded} of ${results.length} operations applied; ${failed} failed or rejected. ${parts.join(' ')}`
+      : status === 'applied'
+        ? `All ${results.length} operations were verified and applied. ${parts.join(' ')}`
+        : `No operation was applied. ${parts.join(' ')}`
+  return {
+    operation: results[0].operation,
+    status,
+    ...(status === 'partial' ? { code: 'TASTE_PARTIAL_SUCCESS' } : {}),
+    message,
+    records: results.flatMap((result) => result.records ?? []),
+    preferences: results.flatMap((result) => result.preferences ?? []),
+    ...(results.some((result) => result.candidates?.length)
+      ? { candidates: results.flatMap((result) => result.candidates ?? []) }
+      : {}),
+    ...(results.some((result) => result.supersededIds?.length)
+      ? { supersededIds: results.flatMap((result) => result.supersededIds ?? []) }
+      : {}),
+    ...(results.some((result) => result.purgedRevisions)
+      ? { purgedRevisions: results.reduce((sum, result) => sum + (result.purgedRevisions ?? 0), 0) }
+      : {}),
+    ...(results.every((result) => result.permanent === true) ? { permanent: true } : {}),
+    results,
+    ...(results[0].language ? { language: results[0].language } : {})
+  }
+}
+
 export function executeTasteMemoryTurn(input: TasteMemoryExecutionInput): TasteMemoryTurnContext {
   const query = input.text
-  const intent = parseTasteMemoryIntent(input.text)
+  const intents = parseTasteMemoryIntents(input.text)
+  const intent = intents[0] ?? parseTasteMemoryIntent(input.text)
   const scopeContext: TasteMemoryScopeContext = {
     assistantId: input.assistantId,
     agentId: input.agentId,
@@ -819,15 +957,36 @@ export function executeTasteMemoryTurn(input: TasteMemoryExecutionInput): TasteM
   }
 
   if (!input.enabled) {
+    const disabled = failure(
+      intent.action,
+      'TASTE_DISABLED',
+      'Taste Engine is disabled; no memory was saved, disclosed, corrected, or forgotten.',
+      intent.language
+    )
+    const disabledAuth = intent.action === 'remember' ? buildRememberAuthorization(intent, scopeContext) : undefined
+    if (intents.length > 1) {
+      const results = intents.map((item) =>
+        failure(
+          operationName(item.action),
+          'TASTE_DISABLED',
+          'Taste Engine is disabled; no memory was saved, disclosed, corrected, or forgotten.',
+          item.language
+        )
+      )
+      const authorizations = intents
+        .filter((item): item is Extract<TasteMemoryIntent, { action: 'remember' }> => item.action === 'remember')
+        .map((item) => buildRememberAuthorization(item, scopeContext))
+      return {
+        query,
+        operationResult: aggregateBatchResults(results),
+        operationResults: results,
+        authorizations
+      }
+    }
     return {
       query,
-      operationResult: failure(
-        intent.action,
-        'TASTE_DISABLED',
-        'Taste Engine is disabled; no memory was saved, disclosed, corrected, or forgotten.',
-        intent.language
-      ),
-      ...(intent.action === 'remember' ? { authorization: buildRememberAuthorization(intent, scopeContext) } : {})
+      operationResult: disabled,
+      ...(disabledAuth ? { authorization: disabledAuth } : {})
     }
   }
 
@@ -835,6 +994,18 @@ export function executeTasteMemoryTurn(input: TasteMemoryExecutionInput): TasteM
   try {
     service = input.getService()
   } catch (error) {
+    if (intents.length > 1) {
+      const results = intents.map((item) => fromError(operationName(item.action), error, item.language))
+      const authorizations = intents
+        .filter((item): item is Extract<TasteMemoryIntent, { action: 'remember' }> => item.action === 'remember')
+        .map((item) => buildRememberAuthorization(item, scopeContext))
+      return {
+        query,
+        operationResult: aggregateBatchResults(results),
+        operationResults: results,
+        authorizations
+      }
+    }
     return {
       query,
       operationResult: fromError(intent.action, error, intent.language),
@@ -842,6 +1013,25 @@ export function executeTasteMemoryTurn(input: TasteMemoryExecutionInput): TasteM
     }
   }
   if (!service) {
+    if (intents.length > 1) {
+      const results = intents.map((item) =>
+        failure(
+          operationName(item.action),
+          'TASTE_LOCKED',
+          'Credential Vault is locked; no memory was disclosed or changed.',
+          item.language
+        )
+      )
+      const authorizations = intents
+        .filter((item): item is Extract<TasteMemoryIntent, { action: 'remember' }> => item.action === 'remember')
+        .map((item) => buildRememberAuthorization(item, scopeContext))
+      return {
+        query,
+        operationResult: aggregateBatchResults(results),
+        operationResults: results,
+        authorizations
+      }
+    }
     return {
       query,
       operationResult: failure(
@@ -851,6 +1041,45 @@ export function executeTasteMemoryTurn(input: TasteMemoryExecutionInput): TasteM
         intent.language
       ),
       ...(intent.action === 'remember' ? { authorization: buildRememberAuthorization(intent, scopeContext) } : {})
+    }
+  }
+
+  if (intents.length > 1) {
+    const results: TasteMemoryOperationResult[] = []
+    const authorizations: TasteMemoryAuthorization[] = []
+    for (const item of intents) {
+      if (item.action === 'remember') {
+        const { operationResult, authorization } = runRemember(service, item, scopeContext)
+        results.push(operationResult)
+        authorizations.push(authorization)
+      } else if (item.action === 'correct') {
+        const { operationResult, authorization } = runCorrect(service, item, scopeContext, {
+          autoLearnEnabled: input.autoLearnEnabled
+        })
+        results.push(operationResult)
+        authorizations.push(authorization)
+      } else if (item.action === 'forget') {
+        const { operationResult, authorization } = runForget(service, item, scopeContext)
+        results.push(operationResult)
+        authorizations.push(authorization)
+      } else if (item.action === 'recall') {
+        const operationResult = executeRecall(service, item, scopeContext)
+        results.push(operationResult)
+        authorizations.push(unresolvedAuthorization('forget', 'read_only'))
+      } else {
+        results.push(
+          failure('remember', 'TASTE_EMPTY_CONTENT', 'No supported memory operation was found.', item.language)
+        )
+        authorizations.push(unresolvedAuthorization('remember', 'empty_content'))
+      }
+    }
+    const aggregate = aggregateBatchResults(results)
+    const alignedAuthorizations = authorizations.filter((_, index) => results[index]?.operation !== 'recall')
+    return {
+      query,
+      operationResult: aggregate,
+      operationResults: results,
+      authorizations: alignedAuthorizations
     }
   }
 
@@ -886,6 +1115,7 @@ export function buildTasteMemoryOperationPromptBlock(result: TasteMemoryOperatio
   const lines: string[] = []
   lines.push(`operation: ${result.operation}`)
   lines.push(`status: ${result.status}`)
+  if (result.alreadyApplied) lines.push('previously_applied: true')
   if (result.code) lines.push(`code: ${result.code}`)
   lines.push(`verified_summary: ${escapePromptText(result.message)}`)
   if (result.records && result.records.length > 0) {
@@ -919,11 +1149,15 @@ export function buildTasteMemoryOperationPromptBlock(result: TasteMemoryOperatio
     )
   } else if (result.status === 'clarification_required') {
     lines.push(
-      'INSTRUCTION: The request is AMBIGUOUS and NOTHING was changed. Ask the user to clarify which specific memory or preference they mean before retrying. Do not guess and do not select the most recent item. Never claim that anything was saved, corrected, or forgotten.'
+      'INSTRUCTION: The request is AMBIGUOUS and NOTHING was changed. Present EVERY entry in possible_matches as a numbered option with its friendly description and saved content, then ask the user which specific option to choose. Never reply "choose an option" without listing the options. Clarify that forgetting via chat only revokes reversibly (it can be restored); permanent deletion happens only when the user explicitly requests permanent deletion. Do not guess, do not select the most recent item, and never claim that anything was saved, corrected, revoked, or permanently deleted.'
+    )
+  } else if (result.status === 'partial') {
+    lines.push(
+      'INSTRUCTION: This turn had PARTIAL SUCCESS. Treat every memory_operation_result block as authoritative and report each operation separately: clearly state which operations were applied or already applied, and which failed or were rejected. Never present a failed operation as saved and never hide a successful one.'
     )
   } else if (result.status === 'failed') {
     lines.push(
-      'INSTRUCTION: The memory operation FAILED. Never claim that information was saved, corrected, or forgotten. Briefly and truthfully explain the failure using the verified code above.'
+      'INSTRUCTION: The memory operation FAILED. Never claim that information was saved, corrected, or forgotten. If another memory_operation_result block in this turn succeeded, report that other success separately. Briefly and truthfully explain this failure using the verified code above.'
     )
   } else if (result.status === 'found' || result.status === 'empty') {
     lines.push(
@@ -931,11 +1165,15 @@ export function buildTasteMemoryOperationPromptBlock(result: TasteMemoryOperatio
     )
   } else if (result.operation === 'remember') {
     lines.push(
-      'INSTRUCTION: The memory write was verified and persisted. Confirm briefly and naturally what was remembered. Do not claim any other item was saved.'
+      result.alreadyApplied
+        ? 'INSTRUCTION: This exact operation had ALREADY been applied and verified by CHATSY; no duplicate was created. This result is authoritative. Confirm briefly the verified state. Do NOT call taste_memory to repeat it, and never report a failure or TASTE_MUTATION_NOT_AUTHORIZED for this already-applied operation.'
+        : 'INSTRUCTION: The memory write was verified and persisted by CHATSY before the model runs; this result is authoritative. Confirm briefly and naturally what was remembered. Do NOT call taste_memory to repeat it; if you already called it, report this verified result and never report a tool authorization error for it. Do not claim any other item was saved.'
     )
   } else if (result.operation === 'correct') {
     lines.push(
-      'INSTRUCTION: The correction was verified and the previous value was superseded. Confirm briefly the new value. Do not repeat the superseded value as current.'
+      result.alreadyApplied
+        ? 'INSTRUCTION: This exact correction had ALREADY been applied and verified; no duplicate revision was created. Confirm briefly the existing verified value. Do NOT call taste_memory to repeat it and never report a tool authorization error for it.'
+        : 'INSTRUCTION: The correction was verified and the previous value was superseded. Confirm briefly the new value. Do not repeat the superseded value as current. This result is authoritative; do not call taste_memory to repeat it.'
     )
   } else if (result.operation === 'forget') {
     lines.push(

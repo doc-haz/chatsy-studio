@@ -47,6 +47,7 @@ import p_omlx from './omlx'
 import p_openai from './openai'
 import p_openai_codex from './openai-codex'
 import p_opencode from './opencode'
+import p_opendesign from './opendesign'
 import p_openrouter from './openrouter'
 import p_ovms from './ovms'
 import p_perplexity from './perplexity'
@@ -143,5 +144,6 @@ export const PROVIDERS: Provider[] = [
   p_zai,
   p_minimax_global,
   p_commandcode,
-  p_silicon_cn
+  p_silicon_cn,
+  p_opendesign
 ]

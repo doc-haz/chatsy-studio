@@ -131,6 +131,7 @@ export const PROVIDER_ICON_LOADERS = {
   openai: () => import('./openai').then(({ OpenaiIcon }) => OpenaiIcon),
   openclaw: () => import('./openclaw').then(({ OpenclawIcon }) => OpenclawIcon),
   opencode: () => import('./opencode').then(({ OpenCodeGoIcon }) => OpenCodeGoIcon),
+  opendesign: () => import('./opendesign/opendesign').then(({ OpendesignIcon }) => OpendesignIcon),
   openrouter: () => import('./openrouter').then(({ OpenrouterIcon }) => OpenrouterIcon),
   paddleocr: () => import('./paddleocr').then(({ PaddleocrIcon }) => PaddleocrIcon),
   parallel: () => import('./parallel').then(({ ParallelIcon }) => ParallelIcon),

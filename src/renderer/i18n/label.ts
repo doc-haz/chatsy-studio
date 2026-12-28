@@ -102,6 +102,7 @@ const providerKeyMap = {
   zai: 'provider.zai',
   'local-embedding': 'provider.local-embedding',
   opencode: 'provider.opencode',
+  opendesign: 'provider.opendesign',
   comfyui: 'provider.comfyui'
 } as const
 

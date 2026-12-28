@@ -150,4 +150,66 @@ describe('PresetProviderSeeder.run — insert-only behavior', () => {
     const after = await dbh.db.select().from(userProviderTable)
     expect(after).toHaveLength(before.length)
   })
+
+  it('seeds the OpenDesign preset when no equivalent custom provider exists', async () => {
+    vi.spyOn(RegistryLoader.prototype, 'loadProviders').mockReturnValueOnce([
+      {
+        id: 'opendesign',
+        name: 'OpenDesign',
+        endpointConfigs: {
+          'openai-chat-completions': { baseUrl: 'https://amr-link.open-design.ai/v1' }
+        },
+        defaultChatEndpoint: 'openai-chat-completions'
+      } as never
+    ])
+    const seed = new PresetProviderSeeder()
+    seed.run(dbh.db)
+
+    const rows = await dbh.db.select().from(userProviderTable)
+    const openDesign = rows.find((row) => row.providerId === 'opendesign')
+    expect(openDesign).toMatchObject({
+      providerId: 'opendesign',
+      presetProviderId: 'opendesign',
+      name: 'OpenDesign',
+      endpointConfigs: null,
+      authConfig: null
+    })
+  })
+
+  it('does not seed a duplicate OpenDesign preset when the owner already has a custom OpenDesign row', async () => {
+    await dbh.db.insert(userProviderTable).values({
+      providerId: 'legacy-open-design',
+      name: 'OpenDesign',
+      orderKey: generateOrderKeyBetween(null, null)
+    })
+    vi.spyOn(RegistryLoader.prototype, 'loadProviders').mockReturnValueOnce([
+      { id: 'opendesign', name: 'OpenDesign', endpointConfigs: {}, defaultChatEndpoint: null } as never
+    ])
+    const seed = new PresetProviderSeeder()
+    seed.run(dbh.db)
+
+    const rows = await dbh.db.select().from(userProviderTable)
+    expect(rows.find((row) => row.providerId === 'legacy-open-design')?.name).toBe('OpenDesign')
+    expect(rows.some((row) => row.providerId === 'opendesign')).toBe(false)
+  })
+
+  it('does not seed a duplicate OpenDesign preset when an existing provider already targets the OpenDesign endpoint', async () => {
+    await dbh.db.insert(userProviderTable).values({
+      providerId: 'custom-open-design-relay',
+      name: 'Relay personal',
+      endpointConfigs: {
+        'openai-chat-completions': { baseUrl: 'https://amr-link.open-design.ai/v1/' }
+      } as never,
+      orderKey: generateOrderKeyBetween(null, null)
+    })
+    vi.spyOn(RegistryLoader.prototype, 'loadProviders').mockReturnValueOnce([
+      { id: 'opendesign', name: 'OpenDesign', endpointConfigs: {}, defaultChatEndpoint: null } as never
+    ])
+    const seed = new PresetProviderSeeder()
+    seed.run(dbh.db)
+
+    const rows = await dbh.db.select().from(userProviderTable)
+    expect(rows.find((row) => row.providerId === 'custom-open-design-relay')?.name).toBe('Relay personal')
+    expect(rows.some((row) => row.providerId === 'opendesign')).toBe(false)
+  })
 })

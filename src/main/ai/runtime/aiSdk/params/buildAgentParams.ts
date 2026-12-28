@@ -399,6 +399,8 @@ export async function buildAgentParams(input: BuildAgentParamsInput): Promise<Bu
     // verified main result used for idempotence.
     tasteMemoryAuthorization: request.tasteMemoryTurn?.authorization,
     tasteMemoryOperationResult: request.tasteMemoryTurn?.operationResult,
+    tasteMemoryAuthorizations: request.tasteMemoryTurn?.authorizations,
+    tasteMemoryOperationResults: request.tasteMemoryTurn?.operationResults,
     // fs_read's exact allow-list: blobs referenced by the conversation, plus
     // whatever the in-flight offload adapter appends mid-turn. Cloned so those
     // per-turn appends never contaminate the RetainedContext shared across the
@@ -461,7 +463,8 @@ export async function buildAgentParams(input: BuildAgentParamsInput): Promise<Bu
               ? {
                   assistantId: assistant?.id,
                   query: latestUserText || undefined,
-                  memoryOperation: tasteMemoryTurn?.operationResult
+                  memoryOperation: tasteMemoryTurn?.operationResult,
+                  memoryOperations: tasteMemoryTurn?.operationResults
                 }
               : undefined
           })

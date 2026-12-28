@@ -395,11 +395,16 @@ export default function OnboardingPage() {
                   />
                 }>
                 <div>
-                  <span>{t('onboarding.privacy.notice')}</span>
-                  <PrivacyPolicyLink className="ml-1 min-h-0 p-0 align-baseline text-xs text-link">
-                    {t('onboarding.privacy.policy')}
-                  </PrivacyPolicyLink>
-                  <span>{t('onboarding.privacy.period')}</span>
+                  <div>
+                    <span>{t('onboarding.privacy.notice')}</span>
+                    <PrivacyPolicyLink className="ml-1 min-h-0 p-0 align-baseline text-xs text-link">
+                      {t('onboarding.privacy.policy')}
+                    </PrivacyPolicyLink>
+                    <span>{t('onboarding.privacy.period')}</span>
+                  </div>
+                  <p className="mt-1 text-left text-[11px] text-muted-foreground/80">
+                    {t('onboarding.privacy.optional_hint')}
+                  </p>
                 </div>
               </ControlRow>
             </div>
