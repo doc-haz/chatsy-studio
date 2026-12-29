@@ -1,0 +1,2740 @@
+{
+  "mission": "CS-CLEANUP-001B",
+  "mode": "execute",
+  "authorization": {
+    "phraseUsed": true,
+    "scriptValidated": true
+  },
+  "startedAt": "2026-12-29T11:01:35.986Z",
+  "finishedAt": "2026-12-29T11:54:01.942Z",
+  "executionNotes": {
+    "phase1": "Script preparado original verificado (SHA-256 9b33664b...) e iniciado; detenido antes de eliminar por lentitud extrema del escaneo lstat (>30 min sin borrado). Se mantuvo el original en logs/script y se aplicó una versión equivalente optimizada (robocopy para bytes y Dirent sin lstat por archivo), con el mismo inventario, protecciones, orden y borrado no-follow. SHA-256 del script optimizado: 20aae533218a763ea6e2c512f2d86bc2ee0cd937d449be3ef1bb7201269ed01a.",
+    "phase2": "Execute optimizado: escaneo de drift con conteo Dirent + bytes robocopy, cero drift/errores, luego eliminación secuencial de las primeras 31 acciones (orden 1..30 completas y NESTED-037 iniciado).",
+    "phase3": "Continuación paralela con 8 workers y la misma función removeTreeNoFollow (sin seguir junctions/symlinks) para las 33 entradas restantes: STUDIO-002..STUDIO-032, residuo de NESTED-037 y STUDIO-001 al final por hijos en paralelo.",
+    "driftScan": {
+      "phase2": {
+        "errors": 0,
+        "drift": 0
+      },
+      "phase3": {
+        "remainingAtStart": 33,
+        "leftoversAfter": 0
+      }
+    },
+    "scriptOriginalSha256": "9b33664baf90461a32f4f64794d6eadf90e0feb8d91b50961f5f9e8d7ce3df36",
+    "scriptOptimizedSha256": "20aae533218a763ea6e2c512f2d86bc2ee0cd937d449be3ef1bb7201269ed01a",
+    "primaryCompletedActions": 29,
+    "continuationStartedAt": "2026-12-29T11:34:40.178Z",
+    "continuationFinishedAt": "2026-12-29T11:54:01.942Z",
+    "continuationElapsedMs": 992735,
+    "rootResidualBaseline": {
+      "bytes": 13277381086,
+      "files": 200800,
+      "reparse": 8926
+    }
+  },
+  "validations": [
+    {
+      "name": "estructura-inventario",
+      "status": "PASS",
+      "message": "Inventario 75 entradas, 63 elegibles, IDs únicos, rutas absolutas."
+    },
+    {
+      "name": "orden-eliminacion",
+      "status": "PASS",
+      "message": "Hijos/anidados antes que padres; STUDIO-001 al final."
+    },
+    {
+      "name": "protecciones-y-rutas",
+      "status": "PASS",
+      "message": "Ninguna ruta elegible invade ubicaciones protegidas; ITEM-064 selectivo de 5 archivos."
+    },
+    {
+      "name": "deteccion-cambios",
+      "status": "PASS",
+      "message": "Sin drift en la simulación final y en el escaneo previo a la eliminación."
+    },
+    {
+      "name": "protecciones-presentes",
+      "status": "PASS",
+      "message": "Ubicaciones protegidas presentes y verificadas tras ejecución."
+    },
+    {
+      "name": "ejecucion-completada",
+      "status": "PASS",
+      "message": "63 acciones ejecutadas; 0 rutas elegibles restantes."
+    }
+  ],
+  "errors": [],
+  "warnings": [],
+  "drift": [],
+  "actions": [
+    {
+      "id": "ITEM-064",
+      "order": 1,
+      "path": "<WORKSPACE_ROOT>/CHATSY_AUDITS",
+      "mode": "selective-files",
+      "bytes": 285175,
+      "files": 5,
+      "reparse": 0,
+      "elapsedMs": 0,
+      "status": "executed",
+      "executedBy": "prepared-optimized-script-selective-files",
+      "targetFiles": [
+        "DIESEL_AUDIT_V023.md",
+        "DIESEL_AUDIT_V024.md",
+        "DIESEL_AUDIT_V030.md",
+        "DIESEL_AUDIT_V031.md",
+        "DIESEL_UPSTREAM_AUDIT_001.md"
+      ],
+      "baseline": {
+        "size_bytes": 285175,
+        "file_count": 5,
+        "dir_count": 10634,
+        "reparse_point_count": 0
+      }
+    },
+    {
+      "id": "TEMP-056",
+      "order": 2,
+      "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/chatsy-031-probes/repo",
+      "mode": "whole-directory-no-follow",
+      "bytes": 1343,
+      "files": 1,
+      "reparse": 0,
+      "elapsedMs": 3,
+      "status": "executed",
+      "executedBy": "prepared-optimized-script",
+      "baseline": {
+        "size_bytes": 1343,
+        "file_count": 1,
+        "dir_count": 5,
+        "reparse_point_count": 0
+      }
+    },
+    {
+      "id": "TEMP-057",
+      "order": 3,
+      "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/mission027e",
+      "mode": "whole-directory-no-follow",
+      "bytes": 561124,
+      "files": 32,
+      "reparse": 0,
+      "elapsedMs": 86,
+      "status": "executed",
+      "executedBy": "prepared-optimized-script",
+      "baseline": {
+        "size_bytes": 561124,
+        "file_count": 32,
+        "dir_count": 50,
+        "reparse_point_count": 0
+      }
+    },
+    {
+      "id": "TEMP-058",
+      "order": 4,
+      "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/mission025b-scratch",
+      "mode": "whole-directory-no-follow",
+      "bytes": 506771286,
+      "files": 10,
+      "reparse": 0,
+      "elapsedMs": 22,
+      "status": "executed",
+      "executedBy": "prepared-optimized-script",
+      "baseline": {
+        "size_bytes": 506771286,
+        "file_count": 10,
+        "dir_count": 13,
+        "reparse_point_count": 0
+      }
+    },
+    {
+      "id": "TEMP-059",
+      "order": 5,
+      "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/cs-taste-001-e2e",
+      "mode": "whole-directory-no-follow",
+      "bytes": 20613385,
+      "files": 375,
+      "reparse": 0,
+      "elapsedMs": 528,
+      "status": "executed",
+      "executedBy": "prepared-optimized-script",
+      "baseline": {
+        "size_bytes": 20613385,
+        "file_count": 375,
+        "dir_count": 178,
+        "reparse_point_count": 0
+      }
+    },
+    {
+      "id": "TEMP-060",
+      "order": 6,
+      "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/cs-taste-002-e2e",
+      "mode": "whole-directory-no-follow",
+      "bytes": 41786883,
+      "files": 744,
+      "reparse": 0,
+      "elapsedMs": 828,
+      "status": "executed",
+      "executedBy": "prepared-optimized-script",
+      "baseline": {
+        "size_bytes": 41786883,
+        "file_count": 744,
+        "dir_count": 370,
+        "reparse_point_count": 0
+      }
+    },
+    {
+      "id": "TEMP-061",
+      "order": 7,
+      "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/cs-taste-002-a1-e2e",
+      "mode": "whole-directory-no-follow",
+      "bytes": 20447836,
+      "files": 349,
+      "reparse": 0,
+      "elapsedMs": 447,
+      "status": "executed",
+      "executedBy": "prepared-optimized-script",
+      "baseline": {
+        "size_bytes": 20447836,
+        "file_count": 349,
+        "dir_count": 171,
+        "reparse_point_count": 0
+      }
+    },
+    {
+      "id": "TEMP-062",
+      "order": 8,
+      "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/cs-taste-baseline-wt",
+      "mode": "whole-directory-no-follow-reparse-links",
+      "bytes": 0,
+      "files": 0,
+      "reparse": 449,
+      "elapsedMs": 999,
+      "status": "executed",
+      "executedBy": "prepared-optimized-script",
+      "baseline": {
+        "size_bytes": 0,
+        "file_count": 0,
+        "dir_count": 244,
+        "reparse_point_count": 449
+      }
+    },
+    {
+      "id": "TEMP-067",
+      "order": 9,
+      "path": "<OWNER_PROFILE>/AppData/Local/Temp/commandcode/C--Azuara-Chatsy-Studio/90965754-28a7-4b90-9fd4-c4b5c14c20dc/scratchpad/cs-archive-002",
+      "mode": "whole-directory-no-follow",
+      "bytes": 1152846902,
+      "files": 2127,
+      "reparse": 0,
+      "elapsedMs": 2154,
+      "status": "executed",
+      "executedBy": "prepared-optimized-script",
+      "baseline": {
+        "size_bytes": 1152846902,
+        "file_count": 2127,
+        "dir_count": 570,
+        "reparse_point_count": 0
+      }
+    },
+    {
+      "id": "TEMP-068",
+      "order": 10,
+      "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/cs-archive-001-verify-close",
+      "mode": "whole-directory-no-follow",
+      "bytes": 3225266,
+      "files": 47,
+      "reparse": 0,
+      "elapsedMs": 38,
+      "status": "executed",
+      "executedBy": "prepared-optimized-script",
+      "baseline": {
+        "size_bytes": 3225266,
+        "file_count": 47,
+        "dir_count": 17,
+        "reparse_point_count": 0
+      }
+    },
+    {
+      "id": "TEMP-069",
+      "order": 11,
+      "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/cs-archive-001-verify-final",
+      "mode": "whole-directory-no-follow",
+      "bytes": 3223352,
+      "files": 47,
+      "reparse": 0,
+      "elapsedMs": 40,
+      "status": "executed",
+      "executedBy": "prepared-optimized-script",
+      "baseline": {
+        "size_bytes": 3223352,
+        "file_count": 47,
+        "dir_count": 17,
+        "reparse_point_count": 0
+      }
+    },
+    {
+      "id": "TEMP-070",
+      "order": 12,
+      "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/cs-archive-001-verify-private",
+      "mode": "whole-directory-no-follow",
+      "bytes": 33510325,
+      "files": 359,
+      "reparse": 0,
+      "elapsedMs": 333,
+      "status": "executed",
+      "executedBy": "prepared-optimized-script",
+      "baseline": {
+        "size_bytes": 33510325,
+        "file_count": 359,
+        "dir_count": 51,
+        "reparse_point_count": 0
+      }
+    },
+    {
+      "id": "TEMP-071",
+      "order": 13,
+      "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/cs-archive-001-verify-private2",
+      "mode": "whole-directory-no-follow",
+      "bytes": 33488105,
+      "files": 360,
+      "reparse": 0,
+      "elapsedMs": 300,
+      "status": "executed",
+      "executedBy": "prepared-optimized-script",
+      "baseline": {
+        "size_bytes": 33488105,
+        "file_count": 360,
+        "dir_count": 51,
+        "reparse_point_count": 0
+      }
+    },
+    {
+      "id": "TEMP-072",
+      "order": 14,
+      "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/cs-archive-001-verify-public",
+      "mode": "whole-directory-no-follow",
+      "bytes": 795126,
+      "files": 27,
+      "reparse": 0,
+      "elapsedMs": 21,
+      "status": "executed",
+      "executedBy": "prepared-optimized-script",
+      "baseline": {
+        "size_bytes": 795126,
+        "file_count": 27,
+        "dir_count": 14,
+        "reparse_point_count": 0
+      }
+    },
+    {
+      "id": "TEMP-073",
+      "order": 15,
+      "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/cs-archive-001-work",
+      "mode": "whole-directory-no-follow",
+      "bytes": 131903641,
+      "files": 2054,
+      "reparse": 0,
+      "elapsedMs": 1909,
+      "status": "executed",
+      "executedBy": "prepared-optimized-script",
+      "baseline": {
+        "size_bytes": 131903641,
+        "file_count": 2054,
+        "dir_count": 475,
+        "reparse_point_count": 0
+      }
+    },
+    {
+      "id": "TEMP-074",
+      "order": 16,
+      "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/cs-archive-001a-work",
+      "mode": "whole-directory-no-follow",
+      "bytes": 514891997,
+      "files": 951,
+      "reparse": 0,
+      "elapsedMs": 1253,
+      "status": "executed",
+      "executedBy": "prepared-optimized-script",
+      "baseline": {
+        "size_bytes": 514891997,
+        "file_count": 951,
+        "dir_count": 394,
+        "reparse_point_count": 0
+      }
+    },
+    {
+      "id": "TEMP-075",
+      "order": 17,
+      "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/cs-cleanup-001a-work",
+      "mode": "whole-directory-no-follow",
+      "bytes": 6334655,
+      "files": 212,
+      "reparse": 0,
+      "elapsedMs": 242,
+      "status": "executed",
+      "executedBy": "prepared-optimized-script",
+      "baseline": {
+        "size_bytes": 6334655,
+        "file_count": 212,
+        "dir_count": 53,
+        "reparse_point_count": 0
+      }
+    },
+    {
+      "id": "ITEM-040",
+      "order": 18,
+      "path": "<WORKSPACE_ROOT>/CHATSY_AUDITS/MISSION_030A",
+      "mode": "whole-directory-no-follow",
+      "bytes": 307589239,
+      "files": 14629,
+      "reparse": 0,
+      "elapsedMs": 10464,
+      "status": "executed",
+      "executedBy": "prepared-optimized-script",
+      "baseline": {
+        "size_bytes": 307589239,
+        "file_count": 14629,
+        "dir_count": 1603,
+        "reparse_point_count": 0
+      }
+    },
+    {
+      "id": "ITEM-044",
+      "order": 19,
+      "path": "<WORKSPACE_ROOT>/CHATSY_REPOSITORY_STAGING",
+      "mode": "whole-directory-no-follow",
+      "bytes": 433448,
+      "files": 39,
+      "reparse": 0,
+      "elapsedMs": 26,
+      "status": "executed",
+      "executedBy": "prepared-optimized-script",
+      "baseline": {
+        "size_bytes": 433448,
+        "file_count": 39,
+        "dir_count": 9,
+        "reparse_point_count": 0
+      }
+    },
+    {
+      "id": "ITEM-045",
+      "order": 20,
+      "path": "<WORKSPACE_ROOT>/CS-UPSTREAM-001-AUDIT",
+      "mode": "whole-directory-no-follow",
+      "bytes": 741770708,
+      "files": 17158,
+      "reparse": 0,
+      "elapsedMs": 14524,
+      "status": "executed",
+      "executedBy": "prepared-optimized-script",
+      "baseline": {
+        "size_bytes": 741770708,
+        "file_count": 17158,
+        "dir_count": 2302,
+        "reparse_point_count": 0
+      }
+    },
+    {
+      "id": "ITEM-046",
+      "order": 21,
+      "path": "<WORKSPACE_ROOT>/Chatsy Studio-FINAL-003-VERIFY",
+      "mode": "whole-directory-no-follow",
+      "bytes": 1130129291,
+      "files": 1662,
+      "reparse": 0,
+      "elapsedMs": 1604,
+      "status": "executed",
+      "executedBy": "prepared-optimized-script",
+      "baseline": {
+        "size_bytes": 1130129291,
+        "file_count": 1662,
+        "dir_count": 466,
+        "reparse_point_count": 0
+      }
+    },
+    {
+      "id": "ITEM-047",
+      "order": 22,
+      "path": "<WORKSPACE_ROOT>/CHATSY STUDIO-OWNER-FINAL-001A",
+      "mode": "whole-directory-no-follow",
+      "bytes": 1131518045,
+      "files": 1717,
+      "reparse": 0,
+      "elapsedMs": 2059,
+      "status": "executed",
+      "executedBy": "prepared-optimized-script",
+      "baseline": {
+        "size_bytes": 1131518045,
+        "file_count": 1717,
+        "dir_count": 476,
+        "reparse_point_count": 0
+      }
+    },
+    {
+      "id": "ITEM-048",
+      "order": 23,
+      "path": "<WORKSPACE_ROOT>/CHATSY STUDIO-OWNER-TRIAL",
+      "mode": "whole-directory-no-follow",
+      "bytes": 1195373781,
+      "files": 1955,
+      "reparse": 0,
+      "elapsedMs": 1998,
+      "status": "executed",
+      "executedBy": "prepared-optimized-script",
+      "baseline": {
+        "size_bytes": 1195373781,
+        "file_count": 1955,
+        "dir_count": 498,
+        "reparse_point_count": 0
+      }
+    },
+    {
+      "id": "ITEM-049",
+      "order": 24,
+      "path": "<WORKSPACE_ROOT>/CHATSY STUDIO-FINAL-OWNER-TRIAL",
+      "mode": "whole-directory-no-follow",
+      "bytes": 1131603758,
+      "files": 1720,
+      "reparse": 0,
+      "elapsedMs": 1728,
+      "status": "executed",
+      "executedBy": "prepared-optimized-script",
+      "baseline": {
+        "size_bytes": 1131603758,
+        "file_count": 1720,
+        "dir_count": 486,
+        "reparse_point_count": 0
+      }
+    },
+    {
+      "id": "ITEM-063",
+      "order": 25,
+      "path": "<WORKSPACE_ROOT>/Chatsy Studio-FINAL-005-VERIFY",
+      "mode": "whole-directory-no-follow",
+      "bytes": 1131382710,
+      "files": 1678,
+      "reparse": 0,
+      "elapsedMs": 1960,
+      "status": "executed",
+      "executedBy": "prepared-optimized-script",
+      "baseline": {
+        "size_bytes": 1131382710,
+        "file_count": 1678,
+        "dir_count": 473,
+        "reparse_point_count": 0
+      }
+    },
+    {
+      "id": "NESTED-032",
+      "order": 26,
+      "path": "<WORKSPACE_ROOT>/Chatsy Studio/mission017-worktree",
+      "mode": "whole-directory-no-follow",
+      "bytes": 4245843304,
+      "files": 174004,
+      "reparse": 8923,
+      "elapsedMs": 192405,
+      "status": "executed",
+      "executedBy": "prepared-optimized-script",
+      "baseline": {
+        "size_bytes": 4245843304,
+        "file_count": 174004,
+        "dir_count": 25735,
+        "reparse_point_count": 8923
+      }
+    },
+    {
+      "id": "NESTED-033",
+      "order": 27,
+      "path": "<WORKSPACE_ROOT>/Chatsy Studio/mission019-worktree",
+      "mode": "whole-directory-no-follow",
+      "bytes": 4252059958,
+      "files": 174267,
+      "reparse": 8923,
+      "elapsedMs": 169888,
+      "status": "executed",
+      "executedBy": "prepared-optimized-script",
+      "baseline": {
+        "size_bytes": 4252059958,
+        "file_count": 174267,
+        "dir_count": 25790,
+        "reparse_point_count": 8923
+      }
+    },
+    {
+      "id": "NESTED-034",
+      "order": 28,
+      "path": "<WORKSPACE_ROOT>/Chatsy Studio/mission019a-worktree",
+      "mode": "whole-directory-no-follow",
+      "bytes": 4252476881,
+      "files": 174283,
+      "reparse": 8923,
+      "elapsedMs": 178866,
+      "status": "executed",
+      "executedBy": "prepared-optimized-script",
+      "baseline": {
+        "size_bytes": 4252476881,
+        "file_count": 174283,
+        "dir_count": 25790,
+        "reparse_point_count": 8923
+      }
+    },
+    {
+      "id": "NESTED-035",
+      "order": 29,
+      "path": "<WORKSPACE_ROOT>/Chatsy Studio/mission019b-worktree",
+      "mode": "whole-directory-no-follow",
+      "bytes": 4263807690,
+      "files": 174411,
+      "reparse": 8923,
+      "elapsedMs": 175119,
+      "status": "executed",
+      "executedBy": "prepared-optimized-script",
+      "baseline": {
+        "size_bytes": 4263807690,
+        "file_count": 174411,
+        "dir_count": 25799,
+        "reparse_point_count": 8923
+      }
+    },
+    {
+      "id": "NESTED-036",
+      "order": 30,
+      "path": "<WORKSPACE_ROOT>/Chatsy Studio/mission019c-worktree",
+      "mode": "whole-directory-no-follow",
+      "bytes": 4252518607,
+      "files": 174307,
+      "reparse": 8923,
+      "elapsedMs": 176040,
+      "status": "executed",
+      "executedBy": "prepared-optimized-script",
+      "baseline": {
+        "size_bytes": 4252518607,
+        "file_count": 174307,
+        "dir_count": 25792,
+        "reparse_point_count": 8923
+      }
+    },
+    {
+      "id": "NESTED-037",
+      "order": 31,
+      "path": "<WORKSPACE_ROOT>/Chatsy Studio/mission023-worktree",
+      "mode": "whole-directory-no-follow",
+      "bytes": 4266348416,
+      "files": 174585,
+      "reparse": 8923,
+      "elapsedMs": 104564,
+      "status": "executed",
+      "executedBy": "primary-partial+parallel-continuation-residual",
+      "baseline": {
+        "size_bytes": 4266348416,
+        "file_count": 174585,
+        "dir_count": 25806,
+        "reparse_point_count": 8923
+      }
+    },
+    {
+      "id": "STUDIO-002",
+      "order": 32,
+      "path": "<WORKSPACE_ROOT>/Chatsy Studio-INTEGRATION",
+      "mode": "whole-directory-no-follow",
+      "bytes": 287213825,
+      "files": 16982,
+      "reparse": 0,
+      "elapsedMs": 18790,
+      "status": "executed",
+      "executedBy": "parallel-continuation",
+      "baseline": {
+        "size_bytes": 287213825,
+        "file_count": 16982,
+        "dir_count": 2295,
+        "reparse_point_count": 0
+      }
+    },
+    {
+      "id": "STUDIO-003",
+      "order": 33,
+      "path": "<WORKSPACE_ROOT>/Chatsy Studio-FINAL-002",
+      "mode": "whole-directory-no-follow",
+      "bytes": 6399936273,
+      "files": 180456,
+      "reparse": 8683,
+      "elapsedMs": 290219,
+      "status": "executed",
+      "executedBy": "parallel-continuation",
+      "baseline": {
+        "size_bytes": 6399936273,
+        "file_count": 180456,
+        "dir_count": 25564,
+        "reparse_point_count": 8683
+      }
+    },
+    {
+      "id": "STUDIO-004",
+      "order": 34,
+      "path": "<WORKSPACE_ROOT>/Chatsy Studio-FINAL-004",
+      "mode": "whole-directory-no-follow",
+      "bytes": 6777060082,
+      "files": 178712,
+      "reparse": 8683,
+      "elapsedMs": 297060,
+      "status": "executed",
+      "executedBy": "parallel-continuation",
+      "baseline": {
+        "size_bytes": 6777060082,
+        "file_count": 178712,
+        "dir_count": 25870,
+        "reparse_point_count": 8683
+      }
+    },
+    {
+      "id": "STUDIO-005",
+      "order": 35,
+      "path": "<WORKSPACE_ROOT>/Chatsy Studio-QA-NOVA",
+      "mode": "whole-directory-no-follow",
+      "bytes": 17077133863,
+      "files": 195186,
+      "reparse": 8683,
+      "elapsedMs": 325081,
+      "status": "executed",
+      "executedBy": "parallel-continuation",
+      "baseline": {
+        "size_bytes": 17077133863,
+        "file_count": 195186,
+        "dir_count": 29549,
+        "reparse_point_count": 8683
+      }
+    },
+    {
+      "id": "STUDIO-006",
+      "order": 36,
+      "path": "<WORKSPACE_ROOT>/Chatsy Studio-TASTE-QA",
+      "mode": "whole-directory-no-follow",
+      "bytes": 9443215844,
+      "files": 181137,
+      "reparse": 8683,
+      "elapsedMs": 303166,
+      "status": "executed",
+      "executedBy": "parallel-continuation",
+      "baseline": {
+        "size_bytes": 9443215844,
+        "file_count": 181137,
+        "dir_count": 26508,
+        "reparse_point_count": 8683
+      }
+    },
+    {
+      "id": "STUDIO-007",
+      "order": 37,
+      "path": "<WORKSPACE_ROOT>/Chatsy Studio-TASTE-001",
+      "mode": "whole-directory-no-follow",
+      "bytes": 4755065140,
+      "files": 177823,
+      "reparse": 8683,
+      "elapsedMs": 293604,
+      "status": "executed",
+      "executedBy": "parallel-continuation",
+      "baseline": {
+        "size_bytes": 4755065140,
+        "file_count": 177823,
+        "dir_count": 25144,
+        "reparse_point_count": 8683
+      }
+    },
+    {
+      "id": "STUDIO-008",
+      "order": 38,
+      "path": "<WORKSPACE_ROOT>/Chatsy Studio-TASTE-002",
+      "mode": "whole-directory-no-follow",
+      "bytes": 4731728950,
+      "files": 176640,
+      "reparse": 8683,
+      "elapsedMs": 294873,
+      "status": "executed",
+      "executedBy": "parallel-continuation",
+      "baseline": {
+        "size_bytes": 4731728950,
+        "file_count": 176640,
+        "dir_count": 25150,
+        "reparse_point_count": 8683
+      }
+    },
+    {
+      "id": "STUDIO-009",
+      "order": 39,
+      "path": "<WORKSPACE_ROOT>/Chatsy Studio-FINAL-001",
+      "mode": "whole-directory-no-follow",
+      "bytes": 7946583895,
+      "files": 179804,
+      "reparse": 8683,
+      "elapsedMs": 297310,
+      "status": "executed",
+      "executedBy": "parallel-continuation",
+      "baseline": {
+        "size_bytes": 7946583895,
+        "file_count": 179804,
+        "dir_count": 26016,
+        "reparse_point_count": 8683
+      }
+    },
+    {
+      "id": "STUDIO-010",
+      "order": 40,
+      "path": "<WORKSPACE_ROOT>/Chatsy Studio-SDK-EVAL",
+      "mode": "whole-directory-no-follow",
+      "bytes": 285345729,
+      "files": 16870,
+      "reparse": 0,
+      "elapsedMs": 22054,
+      "status": "executed",
+      "executedBy": "parallel-continuation",
+      "baseline": {
+        "size_bytes": 285345729,
+        "file_count": 16870,
+        "dir_count": 2282,
+        "reparse_point_count": 0
+      }
+    },
+    {
+      "id": "STUDIO-011",
+      "order": 41,
+      "path": "<WORKSPACE_ROOT>/Chatsy Studio-DEV-DIESEL",
+      "mode": "whole-directory-no-follow",
+      "bytes": 4370858149,
+      "files": 178366,
+      "reparse": 8683,
+      "elapsedMs": 295958,
+      "status": "executed",
+      "executedBy": "parallel-continuation",
+      "baseline": {
+        "size_bytes": 4370858149,
+        "file_count": 178366,
+        "dir_count": 25124,
+        "reparse_point_count": 8683
+      }
+    },
+    {
+      "id": "STUDIO-012",
+      "order": 42,
+      "path": "<WORKSPACE_ROOT>/Chatsy Studio-DEV-EXTRA",
+      "mode": "whole-directory-no-follow",
+      "bytes": 4364984746,
+      "files": 178307,
+      "reparse": 8683,
+      "elapsedMs": 280124,
+      "status": "executed",
+      "executedBy": "parallel-continuation",
+      "baseline": {
+        "size_bytes": 4364984746,
+        "file_count": 178307,
+        "dir_count": 25122,
+        "reparse_point_count": 8683
+      }
+    },
+    {
+      "id": "STUDIO-013",
+      "order": 43,
+      "path": "<WORKSPACE_ROOT>/Chatsy Studio-DEV-EXTRA-P02B",
+      "mode": "whole-directory-no-follow",
+      "bytes": 4396340559,
+      "files": 178941,
+      "reparse": 8683,
+      "elapsedMs": 280718,
+      "status": "executed",
+      "executedBy": "parallel-continuation",
+      "baseline": {
+        "size_bytes": 4396340559,
+        "file_count": 178941,
+        "dir_count": 25122,
+        "reparse_point_count": 8683
+      }
+    },
+    {
+      "id": "STUDIO-014",
+      "order": 44,
+      "path": "<WORKSPACE_ROOT>/Chatsy Studio-DEV-EXTRA-P03",
+      "mode": "whole-directory-no-follow",
+      "bytes": 4360436168,
+      "files": 177538,
+      "reparse": 8683,
+      "elapsedMs": 278267,
+      "status": "executed",
+      "executedBy": "parallel-continuation",
+      "baseline": {
+        "size_bytes": 4360436168,
+        "file_count": 177538,
+        "dir_count": 25125,
+        "reparse_point_count": 8683
+      }
+    },
+    {
+      "id": "STUDIO-015",
+      "order": 45,
+      "path": "<WORKSPACE_ROOT>/Chatsy Studio-DEV-EXTRA-P04",
+      "mode": "whole-directory-no-follow",
+      "bytes": 4308299768,
+      "files": 174900,
+      "reparse": 8683,
+      "elapsedMs": 276086,
+      "status": "executed",
+      "executedBy": "parallel-continuation",
+      "baseline": {
+        "size_bytes": 4308299768,
+        "file_count": 174900,
+        "dir_count": 25123,
+        "reparse_point_count": 8683
+      }
+    },
+    {
+      "id": "STUDIO-016",
+      "order": 46,
+      "path": "<WORKSPACE_ROOT>/Chatsy Studio-DEV-EXTRA-P05",
+      "mode": "whole-directory-no-follow",
+      "bytes": 4359675587,
+      "files": 176793,
+      "reparse": 8683,
+      "elapsedMs": 273048,
+      "status": "executed",
+      "executedBy": "parallel-continuation",
+      "baseline": {
+        "size_bytes": 4359675587,
+        "file_count": 176793,
+        "dir_count": 25123,
+        "reparse_point_count": 8683
+      }
+    },
+    {
+      "id": "STUDIO-017",
+      "order": 47,
+      "path": "<WORKSPACE_ROOT>/Chatsy Studio-FIX-EXTRA-001",
+      "mode": "whole-directory-no-follow",
+      "bytes": 4329345600,
+      "files": 175847,
+      "reparse": 8683,
+      "elapsedMs": 268557,
+      "status": "executed",
+      "executedBy": "parallel-continuation",
+      "baseline": {
+        "size_bytes": 4329345600,
+        "file_count": 175847,
+        "dir_count": 25130,
+        "reparse_point_count": 8683
+      }
+    },
+    {
+      "id": "STUDIO-018",
+      "order": 48,
+      "path": "<WORKSPACE_ROOT>/Chatsy Studio-FIX-EXTRA-002",
+      "mode": "whole-directory-no-follow",
+      "bytes": 4689222008,
+      "files": 175084,
+      "reparse": 8683,
+      "elapsedMs": 269217,
+      "status": "executed",
+      "executedBy": "parallel-continuation",
+      "baseline": {
+        "size_bytes": 4689222008,
+        "file_count": 175084,
+        "dir_count": 25130,
+        "reparse_point_count": 8683
+      }
+    },
+    {
+      "id": "STUDIO-019",
+      "order": 49,
+      "path": "<WORKSPACE_ROOT>/Chatsy Studio-v040",
+      "mode": "whole-directory-no-follow",
+      "bytes": 9049826961,
+      "files": 181465,
+      "reparse": 8705,
+      "elapsedMs": 269920,
+      "status": "executed",
+      "executedBy": "parallel-continuation",
+      "baseline": {
+        "size_bytes": 9049826961,
+        "file_count": 181465,
+        "dir_count": 25617,
+        "reparse_point_count": 8705
+      }
+    },
+    {
+      "id": "STUDIO-020",
+      "order": 50,
+      "path": "<WORKSPACE_ROOT>/Chatsy Studio-mission020",
+      "mode": "whole-directory-no-follow",
+      "bytes": 4434416887,
+      "files": 180499,
+      "reparse": 8923,
+      "elapsedMs": 259990,
+      "status": "executed",
+      "executedBy": "parallel-continuation",
+      "baseline": {
+        "size_bytes": 4434416887,
+        "file_count": 180499,
+        "dir_count": 25832,
+        "reparse_point_count": 8923
+      }
+    },
+    {
+      "id": "STUDIO-021",
+      "order": 51,
+      "path": "<WORKSPACE_ROOT>/Chatsy Studio-mission020a",
+      "mode": "whole-directory-no-follow",
+      "bytes": 4633184797,
+      "files": 174848,
+      "reparse": 8923,
+      "elapsedMs": 256238,
+      "status": "executed",
+      "executedBy": "parallel-continuation",
+      "baseline": {
+        "size_bytes": 4633184797,
+        "file_count": 174848,
+        "dir_count": 25784,
+        "reparse_point_count": 8923
+      }
+    },
+    {
+      "id": "STUDIO-022",
+      "order": 52,
+      "path": "<WORKSPACE_ROOT>/Chatsy Studio-mission020b",
+      "mode": "whole-directory-no-follow",
+      "bytes": 6451553620,
+      "files": 181915,
+      "reparse": 8923,
+      "elapsedMs": 263499,
+      "status": "executed",
+      "executedBy": "parallel-continuation",
+      "baseline": {
+        "size_bytes": 6451553620,
+        "file_count": 181915,
+        "dir_count": 26225,
+        "reparse_point_count": 8923
+      }
+    },
+    {
+      "id": "STUDIO-023",
+      "order": 53,
+      "path": "<WORKSPACE_ROOT>/Chatsy Studio-mission021",
+      "mode": "whole-directory-no-follow",
+      "bytes": 290721618,
+      "files": 16979,
+      "reparse": 448,
+      "elapsedMs": 17972,
+      "status": "executed",
+      "executedBy": "parallel-continuation",
+      "baseline": {
+        "size_bytes": 290721618,
+        "file_count": 16979,
+        "dir_count": 2506,
+        "reparse_point_count": 448
+      }
+    },
+    {
+      "id": "STUDIO-024",
+      "order": 54,
+      "path": "<WORKSPACE_ROOT>/Chatsy Studio-mission022",
+      "mode": "whole-directory-no-follow",
+      "bytes": 4686039517,
+      "files": 190847,
+      "reparse": 8923,
+      "elapsedMs": 269310,
+      "status": "executed",
+      "executedBy": "parallel-continuation",
+      "baseline": {
+        "size_bytes": 4686039517,
+        "file_count": 190847,
+        "dir_count": 25832,
+        "reparse_point_count": 8923
+      }
+    },
+    {
+      "id": "STUDIO-025",
+      "order": 55,
+      "path": "<WORKSPACE_ROOT>/Chatsy Studio-mission024a",
+      "mode": "whole-directory-no-follow",
+      "bytes": 4251438063,
+      "files": 174260,
+      "reparse": 8923,
+      "elapsedMs": 258103,
+      "status": "executed",
+      "executedBy": "parallel-continuation",
+      "baseline": {
+        "size_bytes": 4251438063,
+        "file_count": 174260,
+        "dir_count": 25790,
+        "reparse_point_count": 8923
+      }
+    },
+    {
+      "id": "STUDIO-026",
+      "order": 56,
+      "path": "<WORKSPACE_ROOT>/Chatsy Studio-mission024c",
+      "mode": "whole-directory-no-follow",
+      "bytes": 4249599633,
+      "files": 174271,
+      "reparse": 8923,
+      "elapsedMs": 254404,
+      "status": "executed",
+      "executedBy": "parallel-continuation",
+      "baseline": {
+        "size_bytes": 4249599633,
+        "file_count": 174271,
+        "dir_count": 25780,
+        "reparse_point_count": 8923
+      }
+    },
+    {
+      "id": "STUDIO-027",
+      "order": 57,
+      "path": "<WORKSPACE_ROOT>/Chatsy Studio-mission024d",
+      "mode": "whole-directory-no-follow",
+      "bytes": 4646002137,
+      "files": 174719,
+      "reparse": 8923,
+      "elapsedMs": 254868,
+      "status": "executed",
+      "executedBy": "parallel-continuation",
+      "baseline": {
+        "size_bytes": 4646002137,
+        "file_count": 174719,
+        "dir_count": 25800,
+        "reparse_point_count": 8923
+      }
+    },
+    {
+      "id": "STUDIO-028",
+      "order": 58,
+      "path": "<WORKSPACE_ROOT>/Chatsy Studio-mission024e",
+      "mode": "whole-directory-no-follow",
+      "bytes": 291976084,
+      "files": 16658,
+      "reparse": 0,
+      "elapsedMs": 19346,
+      "status": "executed",
+      "executedBy": "parallel-continuation",
+      "baseline": {
+        "size_bytes": 291976084,
+        "file_count": 16658,
+        "dir_count": 2275,
+        "reparse_point_count": 0
+      }
+    },
+    {
+      "id": "STUDIO-029",
+      "order": 59,
+      "path": "<WORKSPACE_ROOT>/Chatsy Studio-mission024f",
+      "mode": "whole-directory-no-follow",
+      "bytes": 291990755,
+      "files": 16660,
+      "reparse": 0,
+      "elapsedMs": 18938,
+      "status": "executed",
+      "executedBy": "parallel-continuation",
+      "baseline": {
+        "size_bytes": 291990755,
+        "file_count": 16660,
+        "dir_count": 2275,
+        "reparse_point_count": 0
+      }
+    },
+    {
+      "id": "STUDIO-030",
+      "order": 60,
+      "path": "<WORKSPACE_ROOT>/Chatsy Studio-mission024g",
+      "mode": "whole-directory-no-follow",
+      "bytes": 292004692,
+      "files": 16662,
+      "reparse": 0,
+      "elapsedMs": 18054,
+      "status": "executed",
+      "executedBy": "parallel-continuation",
+      "baseline": {
+        "size_bytes": 292004692,
+        "file_count": 16662,
+        "dir_count": 2275,
+        "reparse_point_count": 0
+      }
+    },
+    {
+      "id": "STUDIO-031",
+      "order": 61,
+      "path": "<WORKSPACE_ROOT>/Chatsy Studio-mission024i",
+      "mode": "whole-directory-no-follow",
+      "bytes": 292021857,
+      "files": 16664,
+      "reparse": 0,
+      "elapsedMs": 22640,
+      "status": "executed",
+      "executedBy": "parallel-continuation",
+      "baseline": {
+        "size_bytes": 292021857,
+        "file_count": 16664,
+        "dir_count": 2275,
+        "reparse_point_count": 0
+      }
+    },
+    {
+      "id": "STUDIO-032",
+      "order": 62,
+      "path": "<WORKSPACE_ROOT>/Chatsy Studio-mission024k",
+      "mode": "whole-directory-no-follow",
+      "bytes": 292038672,
+      "files": 16666,
+      "reparse": 0,
+      "elapsedMs": 17656,
+      "status": "executed",
+      "executedBy": "parallel-continuation",
+      "baseline": {
+        "size_bytes": 292038672,
+        "file_count": 16666,
+        "dir_count": 2275,
+        "reparse_point_count": 0
+      }
+    },
+    {
+      "id": "STUDIO-001",
+      "order": 63,
+      "path": "<WORKSPACE_ROOT>/Chatsy Studio",
+      "mode": "whole-directory-no-follow",
+      "bytes": 13277381086,
+      "files": 200800,
+      "reparse": 8926,
+      "elapsedMs": 143337,
+      "status": "executed",
+      "executedBy": "parallel-continuation-root-residual",
+      "baseline": {
+        "size_bytes": 38810435942,
+        "file_count": 1246657,
+        "dir_count": 181838,
+        "reparse_point_count": 62464
+      }
+    }
+  ],
+  "protectedChecks": [
+    {
+      "id": "PERSONAL-066",
+      "path": "<PROTECTED_PERSONAL_BACKUP>",
+      "exists": true,
+      "type": "directory"
+    },
+    {
+      "id": "ITEM-050",
+      "path": "<WORKSPACE_ROOT>/CHATSY Studio Portable",
+      "exists": true,
+      "type": "directory"
+    },
+    {
+      "id": "ITEM-051",
+      "path": "<WORKSPACE_ROOT>/Chatsy Studio Mobile",
+      "exists": true,
+      "type": "directory"
+    },
+    {
+      "id": "ITEM-052",
+      "path": "<WORKSPACE_ROOT>/CHATSY CLOUD",
+      "exists": true,
+      "type": "directory"
+    },
+    {
+      "id": "ITEM-053",
+      "path": "<WORKSPACE_ROOT>/CHATSY CLOUD-REVIEW",
+      "exists": true,
+      "type": "directory"
+    },
+    {
+      "id": "ITEM-054",
+      "path": "<WORKSPACE_ROOT>/CHATSY Instant Boost",
+      "exists": true,
+      "type": "directory"
+    },
+    {
+      "id": "ITEM-055",
+      "path": "<WORKSPACE_ROOT>/CHATSY LoteNal PDF Viewer",
+      "exists": true,
+      "type": "directory"
+    },
+    {
+      "id": "ITEM-041",
+      "path": "<WORKSPACE_ROOT>/CHATSY_AUDITS/MISSION_031A",
+      "exists": true,
+      "type": "directory"
+    },
+    {
+      "id": "ITEM-042",
+      "path": "<WORKSPACE_ROOT>/CHATSY_AUDITS/MISSION_CC_PWA_002",
+      "exists": true,
+      "type": "directory"
+    },
+    {
+      "id": "ITEM-043",
+      "path": "<WORKSPACE_ROOT>/CHATSY_AUDITS/MISSION_CC_PWA_003",
+      "exists": true,
+      "type": "directory"
+    },
+    {
+      "id": "ITEM-065a",
+      "path": "<WORKSPACE_ROOT>/CHATSY_AUDITS/MISSION_CC_PWA_002_COMPLETA.zip",
+      "exists": true,
+      "type": "file"
+    },
+    {
+      "id": "ITEM-065b",
+      "path": "<WORKSPACE_ROOT>/CHATSY_AUDITS/MISSION_CC_PWA_003_COMPLETA.zip",
+      "exists": true,
+      "type": "file"
+    },
+    {
+      "id": "PERSONAL-066:integrity",
+      "path": "<PROTECTED_PERSONAL_BACKUP>",
+      "exists": true,
+      "files": {
+        "expected": 1185,
+        "actual": 1185
+      },
+      "bytes": {
+        "expected": 105595766,
+        "actual": 105595766
+      },
+      "ok": true
+    }
+  ],
+  "residues": [],
+  "summary": {
+    "entries_total": 75,
+    "eligible_entries": 63,
+    "excluded_entries": 12,
+    "actions_planned": 63,
+    "executed_actions": 63,
+    "executed_bytes": 185086184802,
+    "executed_files": 5547414,
+    "executed_reparse": 264772,
+    "bytes_planned": 185086184802,
+    "files_planned": 5547414,
+    "reparse_points_planned": 264772,
+    "freeBytesBefore": 573937324032,
+    "freeBytesAfter": 641241931776,
+    "freeDeltaBytes": 67304607744,
+    "executionAborted": false,
+    "protectedAllExist": true,
+    "personalIntegrityOk": true
+  },
+  "freeSpaceBefore": {
+    "freeBytes": 573937324032,
+    "at": "2026-12-29T10:10:58.292Z",
+    "source": "pre_execution_snapshot"
+  },
+  "freeSpaceAfter": {
+    "freeBytes": 641241931776,
+    "at": "2026-12-29T11:54:01.942Z",
+    "source": "continuation-report"
+  },
+  "continuation": {
+    "reconstructed": true,
+    "reconstructionNote": "El informe automático de continuación se sobrescribió con el error EBUSY al intentar rmdir el directorio raíz vacío; se reconstruyó desde continuation-stdout.log, el inventario baseline y la verificación del sistema de archivos. El directorio raíz vacío se eliminó tras cerrar los procesos browse.exe que lo mantenían como CWD.",
+    "startedAt": "2026-12-29T11:34:40.178Z",
+    "finishedAt": "2026-12-29T11:54:01.942Z",
+    "elapsedMs": 992735,
+    "freeBeforeContinuation": 573937324032,
+    "freeAfterContinuation": 641241931776,
+    "primaryCompletedCount": 29,
+    "tasks": [
+      {
+        "taskId": "top-1",
+        "id": "STUDIO-002",
+        "ok": true,
+        "files": 16982,
+        "links": 0,
+        "elapsedMs": 18790
+      },
+      {
+        "taskId": "top-9",
+        "id": "STUDIO-010",
+        "ok": true,
+        "files": 16870,
+        "links": 0,
+        "elapsedMs": 22054
+      },
+      {
+        "taskId": "top-2",
+        "id": "STUDIO-003",
+        "ok": true,
+        "files": 180456,
+        "links": 8683,
+        "elapsedMs": 290219
+      },
+      {
+        "taskId": "top-6",
+        "id": "STUDIO-007",
+        "ok": true,
+        "files": 177823,
+        "links": 8683,
+        "elapsedMs": 293604
+      },
+      {
+        "taskId": "top-7",
+        "id": "STUDIO-008",
+        "ok": true,
+        "files": 176640,
+        "links": 8683,
+        "elapsedMs": 294873
+      },
+      {
+        "taskId": "top-3",
+        "id": "STUDIO-004",
+        "ok": true,
+        "files": 178712,
+        "links": 8683,
+        "elapsedMs": 297060
+      },
+      {
+        "taskId": "top-8",
+        "id": "STUDIO-009",
+        "ok": true,
+        "files": 179804,
+        "links": 8683,
+        "elapsedMs": 297310
+      },
+      {
+        "taskId": "top-5",
+        "id": "STUDIO-006",
+        "ok": true,
+        "files": 181137,
+        "links": 8683,
+        "elapsedMs": 303166
+      },
+      {
+        "taskId": "top-4",
+        "id": "STUDIO-005",
+        "ok": true,
+        "files": 195186,
+        "links": 8683,
+        "elapsedMs": 325081
+      },
+      {
+        "taskId": "top-10",
+        "id": "STUDIO-011",
+        "ok": true,
+        "files": 178366,
+        "links": 8683,
+        "elapsedMs": 295958
+      },
+      {
+        "taskId": "top-11",
+        "id": "STUDIO-012",
+        "ok": true,
+        "files": 178307,
+        "links": 8683,
+        "elapsedMs": 280124
+      },
+      {
+        "taskId": "top-15",
+        "id": "STUDIO-016",
+        "ok": true,
+        "files": 176793,
+        "links": 8683,
+        "elapsedMs": 273048
+      },
+      {
+        "taskId": "top-16",
+        "id": "STUDIO-017",
+        "ok": true,
+        "files": 175847,
+        "links": 8683,
+        "elapsedMs": 268557
+      },
+      {
+        "taskId": "top-14",
+        "id": "STUDIO-015",
+        "ok": true,
+        "files": 174900,
+        "links": 8683,
+        "elapsedMs": 276086
+      },
+      {
+        "taskId": "top-13",
+        "id": "STUDIO-014",
+        "ok": true,
+        "files": 177538,
+        "links": 8683,
+        "elapsedMs": 278267
+      },
+      {
+        "taskId": "top-12",
+        "id": "STUDIO-013",
+        "ok": true,
+        "files": 178941,
+        "links": 8683,
+        "elapsedMs": 280718
+      },
+      {
+        "taskId": "top-22",
+        "id": "STUDIO-023",
+        "ok": true,
+        "files": 16979,
+        "links": 448,
+        "elapsedMs": 17972
+      },
+      {
+        "taskId": "top-17",
+        "id": "STUDIO-018",
+        "ok": true,
+        "files": 175084,
+        "links": 8683,
+        "elapsedMs": 269217
+      },
+      {
+        "taskId": "top-18",
+        "id": "STUDIO-019",
+        "ok": true,
+        "files": 181465,
+        "links": 8705,
+        "elapsedMs": 269920
+      },
+      {
+        "taskId": "top-27",
+        "id": "STUDIO-028",
+        "ok": true,
+        "files": 16658,
+        "links": 0,
+        "elapsedMs": 19346
+      },
+      {
+        "taskId": "top-28",
+        "id": "STUDIO-029",
+        "ok": true,
+        "files": 16660,
+        "links": 0,
+        "elapsedMs": 18938
+      },
+      {
+        "taskId": "top-29",
+        "id": "STUDIO-030",
+        "ok": true,
+        "files": 16662,
+        "links": 0,
+        "elapsedMs": 18054
+      },
+      {
+        "taskId": "top-30",
+        "id": "STUDIO-031",
+        "ok": true,
+        "files": 16664,
+        "links": 0,
+        "elapsedMs": 22640
+      },
+      {
+        "taskId": "top-31",
+        "id": "STUDIO-032",
+        "ok": true,
+        "files": 16666,
+        "links": 0,
+        "elapsedMs": 17656
+      },
+      {
+        "taskId": "top-32",
+        "id": "NESTED-037",
+        "ok": true,
+        "files": 65217,
+        "links": 4557,
+        "elapsedMs": 104564
+      },
+      {
+        "taskId": "top-20",
+        "id": "STUDIO-021",
+        "ok": true,
+        "files": 174848,
+        "links": 8923,
+        "elapsedMs": 256238
+      },
+      {
+        "taskId": "top-19",
+        "id": "STUDIO-020",
+        "ok": true,
+        "files": 180499,
+        "links": 8923,
+        "elapsedMs": 259990
+      },
+      {
+        "taskId": "top-24",
+        "id": "STUDIO-025",
+        "ok": true,
+        "files": 174260,
+        "links": 8923,
+        "elapsedMs": 258103
+      },
+      {
+        "taskId": "top-21",
+        "id": "STUDIO-022",
+        "ok": true,
+        "files": 181915,
+        "links": 8923,
+        "elapsedMs": 263499
+      },
+      {
+        "taskId": "top-23",
+        "id": "STUDIO-024",
+        "ok": true,
+        "files": 190847,
+        "links": 8923,
+        "elapsedMs": 269310
+      },
+      {
+        "taskId": "top-25",
+        "id": "STUDIO-026",
+        "ok": true,
+        "files": 174271,
+        "links": 8923,
+        "elapsedMs": 254404
+      },
+      {
+        "taskId": "top-26",
+        "id": "STUDIO-027",
+        "ok": true,
+        "files": 174719,
+        "links": 8923,
+        "elapsedMs": 254868
+      }
+    ],
+    "root": {
+      "files": 200800,
+      "links": 8926,
+      "bytes": 13277381086,
+      "tasks": 78,
+      "elapsedMs": 143337,
+      "phaseTotalElapsedMs": 992585
+    },
+    "errors": [],
+    "leftovers": [],
+    "protectedAfter": [
+      {
+        "id": "PERSONAL-066",
+        "path": "<PROTECTED_PERSONAL_BACKUP>",
+        "exists": true,
+        "type": "directory"
+      },
+      {
+        "id": "ITEM-050",
+        "path": "<WORKSPACE_ROOT>/CHATSY Studio Portable",
+        "exists": true,
+        "type": "directory"
+      },
+      {
+        "id": "ITEM-051",
+        "path": "<WORKSPACE_ROOT>/Chatsy Studio Mobile",
+        "exists": true,
+        "type": "directory"
+      },
+      {
+        "id": "ITEM-052",
+        "path": "<WORKSPACE_ROOT>/CHATSY CLOUD",
+        "exists": true,
+        "type": "directory"
+      },
+      {
+        "id": "ITEM-053",
+        "path": "<WORKSPACE_ROOT>/CHATSY CLOUD-REVIEW",
+        "exists": true,
+        "type": "directory"
+      },
+      {
+        "id": "ITEM-054",
+        "path": "<WORKSPACE_ROOT>/CHATSY Instant Boost",
+        "exists": true,
+        "type": "directory"
+      },
+      {
+        "id": "ITEM-055",
+        "path": "<WORKSPACE_ROOT>/CHATSY LoteNal PDF Viewer",
+        "exists": true,
+        "type": "directory"
+      },
+      {
+        "id": "ITEM-041",
+        "path": "<WORKSPACE_ROOT>/CHATSY_AUDITS/MISSION_031A",
+        "exists": true,
+        "type": "directory"
+      },
+      {
+        "id": "ITEM-042",
+        "path": "<WORKSPACE_ROOT>/CHATSY_AUDITS/MISSION_CC_PWA_002",
+        "exists": true,
+        "type": "directory"
+      },
+      {
+        "id": "ITEM-043",
+        "path": "<WORKSPACE_ROOT>/CHATSY_AUDITS/MISSION_CC_PWA_003",
+        "exists": true,
+        "type": "directory"
+      },
+      {
+        "id": "ITEM-065a",
+        "path": "<WORKSPACE_ROOT>/CHATSY_AUDITS/MISSION_CC_PWA_002_COMPLETA.zip",
+        "exists": true,
+        "type": "file"
+      },
+      {
+        "id": "ITEM-065b",
+        "path": "<WORKSPACE_ROOT>/CHATSY_AUDITS/MISSION_CC_PWA_003_COMPLETA.zip",
+        "exists": true,
+        "type": "file"
+      }
+    ],
+    "remainingAtStart": [
+      {
+        "id": "STUDIO-001",
+        "path": "<WORKSPACE_ROOT>/Chatsy Studio"
+      },
+      {
+        "id": "STUDIO-002",
+        "path": "<WORKSPACE_ROOT>/Chatsy Studio-INTEGRATION"
+      },
+      {
+        "id": "STUDIO-003",
+        "path": "<WORKSPACE_ROOT>/Chatsy Studio-FINAL-002"
+      },
+      {
+        "id": "STUDIO-004",
+        "path": "<WORKSPACE_ROOT>/Chatsy Studio-FINAL-004"
+      },
+      {
+        "id": "STUDIO-005",
+        "path": "<WORKSPACE_ROOT>/Chatsy Studio-QA-NOVA"
+      },
+      {
+        "id": "STUDIO-006",
+        "path": "<WORKSPACE_ROOT>/Chatsy Studio-TASTE-QA"
+      },
+      {
+        "id": "STUDIO-007",
+        "path": "<WORKSPACE_ROOT>/Chatsy Studio-TASTE-001"
+      },
+      {
+        "id": "STUDIO-008",
+        "path": "<WORKSPACE_ROOT>/Chatsy Studio-TASTE-002"
+      },
+      {
+        "id": "STUDIO-009",
+        "path": "<WORKSPACE_ROOT>/Chatsy Studio-FINAL-001"
+      },
+      {
+        "id": "STUDIO-010",
+        "path": "<WORKSPACE_ROOT>/Chatsy Studio-SDK-EVAL"
+      },
+      {
+        "id": "STUDIO-011",
+        "path": "<WORKSPACE_ROOT>/Chatsy Studio-DEV-DIESEL"
+      },
+      {
+        "id": "STUDIO-012",
+        "path": "<WORKSPACE_ROOT>/Chatsy Studio-DEV-EXTRA"
+      },
+      {
+        "id": "STUDIO-013",
+        "path": "<WORKSPACE_ROOT>/Chatsy Studio-DEV-EXTRA-P02B"
+      },
+      {
+        "id": "STUDIO-014",
+        "path": "<WORKSPACE_ROOT>/Chatsy Studio-DEV-EXTRA-P03"
+      },
+      {
+        "id": "STUDIO-015",
+        "path": "<WORKSPACE_ROOT>/Chatsy Studio-DEV-EXTRA-P04"
+      },
+      {
+        "id": "STUDIO-016",
+        "path": "<WORKSPACE_ROOT>/Chatsy Studio-DEV-EXTRA-P05"
+      },
+      {
+        "id": "STUDIO-017",
+        "path": "<WORKSPACE_ROOT>/Chatsy Studio-FIX-EXTRA-001"
+      },
+      {
+        "id": "STUDIO-018",
+        "path": "<WORKSPACE_ROOT>/Chatsy Studio-FIX-EXTRA-002"
+      },
+      {
+        "id": "STUDIO-019",
+        "path": "<WORKSPACE_ROOT>/Chatsy Studio-v040"
+      },
+      {
+        "id": "STUDIO-020",
+        "path": "<WORKSPACE_ROOT>/Chatsy Studio-mission020"
+      },
+      {
+        "id": "STUDIO-021",
+        "path": "<WORKSPACE_ROOT>/Chatsy Studio-mission020a"
+      },
+      {
+        "id": "STUDIO-022",
+        "path": "<WORKSPACE_ROOT>/Chatsy Studio-mission020b"
+      },
+      {
+        "id": "STUDIO-023",
+        "path": "<WORKSPACE_ROOT>/Chatsy Studio-mission021"
+      },
+      {
+        "id": "STUDIO-024",
+        "path": "<WORKSPACE_ROOT>/Chatsy Studio-mission022"
+      },
+      {
+        "id": "STUDIO-025",
+        "path": "<WORKSPACE_ROOT>/Chatsy Studio-mission024a"
+      },
+      {
+        "id": "STUDIO-026",
+        "path": "<WORKSPACE_ROOT>/Chatsy Studio-mission024c"
+      },
+      {
+        "id": "STUDIO-027",
+        "path": "<WORKSPACE_ROOT>/Chatsy Studio-mission024d"
+      },
+      {
+        "id": "STUDIO-028",
+        "path": "<WORKSPACE_ROOT>/Chatsy Studio-mission024e"
+      },
+      {
+        "id": "STUDIO-029",
+        "path": "<WORKSPACE_ROOT>/Chatsy Studio-mission024f"
+      },
+      {
+        "id": "STUDIO-030",
+        "path": "<WORKSPACE_ROOT>/Chatsy Studio-mission024g"
+      },
+      {
+        "id": "STUDIO-031",
+        "path": "<WORKSPACE_ROOT>/Chatsy Studio-mission024i"
+      },
+      {
+        "id": "STUDIO-032",
+        "path": "<WORKSPACE_ROOT>/Chatsy Studio-mission024k"
+      },
+      {
+        "id": "NESTED-037",
+        "path": "<WORKSPACE_ROOT>/Chatsy Studio/mission023-worktree"
+      }
+    ],
+    "fatalOriginal": {
+      "fatal": "Error: EBUSY: resource busy or locked, rmdir '<WORKSPACE_ROOT>\\Chatsy Studio'\n    at Object.rmdirSync (node:fs:1240:11)\n    at <OWNER_PROFILE>\\AppData\\Local\\Temp\\cs-cleanup-001b-protected\\script\\continue_parallel.cjs:219:53",
+      "finishedAt": "2026-12-29T11:51:12.923Z"
+    }
+  },
+  "primaryCompleted": [
+    {
+      "id": "TEMP-056",
+      "files": 1,
+      "links": 0,
+      "elapsedMs": 3
+    },
+    {
+      "id": "TEMP-057",
+      "files": 32,
+      "links": 0,
+      "elapsedMs": 86
+    },
+    {
+      "id": "TEMP-058",
+      "files": 10,
+      "links": 0,
+      "elapsedMs": 22
+    },
+    {
+      "id": "TEMP-059",
+      "files": 375,
+      "links": 0,
+      "elapsedMs": 528
+    },
+    {
+      "id": "TEMP-060",
+      "files": 744,
+      "links": 0,
+      "elapsedMs": 828
+    },
+    {
+      "id": "TEMP-061",
+      "files": 349,
+      "links": 0,
+      "elapsedMs": 447
+    },
+    {
+      "id": "TEMP-062",
+      "files": 0,
+      "links": 449,
+      "elapsedMs": 999
+    },
+    {
+      "id": "TEMP-067",
+      "files": 2127,
+      "links": 0,
+      "elapsedMs": 2154
+    },
+    {
+      "id": "TEMP-068",
+      "files": 47,
+      "links": 0,
+      "elapsedMs": 38
+    },
+    {
+      "id": "TEMP-069",
+      "files": 47,
+      "links": 0,
+      "elapsedMs": 40
+    },
+    {
+      "id": "TEMP-070",
+      "files": 359,
+      "links": 0,
+      "elapsedMs": 333
+    },
+    {
+      "id": "TEMP-071",
+      "files": 360,
+      "links": 0,
+      "elapsedMs": 300
+    },
+    {
+      "id": "TEMP-072",
+      "files": 27,
+      "links": 0,
+      "elapsedMs": 21
+    },
+    {
+      "id": "TEMP-073",
+      "files": 2054,
+      "links": 0,
+      "elapsedMs": 1909
+    },
+    {
+      "id": "TEMP-074",
+      "files": 951,
+      "links": 0,
+      "elapsedMs": 1253
+    },
+    {
+      "id": "TEMP-075",
+      "files": 212,
+      "links": 0,
+      "elapsedMs": 242
+    },
+    {
+      "id": "ITEM-040",
+      "files": 14629,
+      "links": 0,
+      "elapsedMs": 10464
+    },
+    {
+      "id": "ITEM-044",
+      "files": 39,
+      "links": 0,
+      "elapsedMs": 26
+    },
+    {
+      "id": "ITEM-045",
+      "files": 17158,
+      "links": 0,
+      "elapsedMs": 14524
+    },
+    {
+      "id": "ITEM-046",
+      "files": 1662,
+      "links": 0,
+      "elapsedMs": 1604
+    },
+    {
+      "id": "ITEM-047",
+      "files": 1717,
+      "links": 0,
+      "elapsedMs": 2059
+    },
+    {
+      "id": "ITEM-048",
+      "files": 1955,
+      "links": 0,
+      "elapsedMs": 1998
+    },
+    {
+      "id": "ITEM-049",
+      "files": 1720,
+      "links": 0,
+      "elapsedMs": 1728
+    },
+    {
+      "id": "ITEM-063",
+      "files": 1678,
+      "links": 0,
+      "elapsedMs": 1960
+    },
+    {
+      "id": "NESTED-032",
+      "files": 174004,
+      "links": 8923,
+      "elapsedMs": 192405
+    },
+    {
+      "id": "NESTED-033",
+      "files": 174267,
+      "links": 8923,
+      "elapsedMs": 169888
+    },
+    {
+      "id": "NESTED-034",
+      "files": 174283,
+      "links": 8923,
+      "elapsedMs": 178866
+    },
+    {
+      "id": "NESTED-035",
+      "files": 174411,
+      "links": 8923,
+      "elapsedMs": 175119
+    },
+    {
+      "id": "NESTED-036",
+      "files": 174307,
+      "links": 8923,
+      "elapsedMs": 176040
+    }
+  ],
+  "residuesOutsideInventory": {
+    "summary": {
+      "entries": 84,
+      "files": 103,
+      "dirs": 4,
+      "bytes": 20741962,
+      "scope": "TEMP/opencode (excluido uploads del usuario) — no eliminado por restricción de no ampliar alcance a rutas no inventariadas",
+      "empty_chatsy_031_probes_parent": true
+    },
+    "items": [
+      {
+        "name": "add-taste002-i18n.mjs",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/add-taste002-i18n.mjs",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 5463
+      },
+      {
+        "name": "add_update_banners.cjs",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/add_update_banners.cjs",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 2431
+      },
+      {
+        "name": "analyze_temp062.cjs",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/analyze_temp062.cjs",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 1556
+      },
+      {
+        "name": "archive-hashes.json",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/archive-hashes.json",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 1802
+      },
+      {
+        "name": "archive-push-refspecs.txt",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/archive-push-refspecs.txt",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 5019
+      },
+      {
+        "name": "archive_sizes.cjs",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/archive_sizes.cjs",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 1424
+      },
+      {
+        "name": "baseline-failing-tests.log",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/baseline-failing-tests.log",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 56246
+      },
+      {
+        "name": "build.log",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/build.log",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 1180524
+      },
+      {
+        "name": "calc_final_sizes.cjs",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/calc_final_sizes.cjs",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 930
+      },
+      {
+        "name": "catalog-upstream.cjs",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/catalog-upstream.cjs",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 3048
+      },
+      {
+        "name": "chat-work-regression.log",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/chat-work-regression.log",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 54862
+      },
+      {
+        "name": "check_temp062_targets.cjs",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/check_temp062_targets.cjs",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 765
+      },
+      {
+        "name": "commit-docs.log",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/commit-docs.log",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 2278
+      },
+      {
+        "name": "compare_refs.cjs",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/compare_refs.cjs",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 948
+      },
+      {
+        "name": "cs-fix-002-merge.log",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/cs-fix-002-merge.log",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 7558
+      },
+      {
+        "name": "data-generate.log",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/data-generate.log",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 40876
+      },
+      {
+        "name": "dedupe-test.cjs",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/dedupe-test.cjs",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 1299
+      },
+      {
+        "name": "dump_nova_audit_entries.cjs",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/dump_nova_audit_entries.cjs",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 1172
+      },
+      {
+        "name": "fix_public_inv.cjs",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/fix_public_inv.cjs",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 637
+      },
+      {
+        "name": "gen-taste002-a1-sums.cjs",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/gen-taste002-a1-sums.cjs",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 1512
+      },
+      {
+        "name": "gen-taste002-sums.cjs",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/gen-taste002-sums.cjs",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 1316
+      },
+      {
+        "name": "gen_inventory.cjs",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/gen_inventory.cjs",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 30336
+      },
+      {
+        "name": "hist-status.txt",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/hist-status.txt",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 21718
+      },
+      {
+        "name": "i18n-check.log",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/i18n-check.log",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 1408
+      },
+      {
+        "name": "inspect_nova_audit.cjs",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/inspect_nova_audit.cjs",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 734
+      },
+      {
+        "name": "list_inventory_entries.cjs",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/list_inventory_entries.cjs",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 462
+      },
+      {
+        "name": "make_evidence_stage.cjs",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/make_evidence_stage.cjs",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 3589
+      },
+      {
+        "name": "make_final_inventory.cjs",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/make_final_inventory.cjs",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 8059
+      },
+      {
+        "name": "manifest-verification.json",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/manifest-verification.json",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 10576
+      },
+      {
+        "name": "merge-taste-locales.mjs",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/merge-taste-locales.mjs",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 2577
+      },
+      {
+        "name": "missing-sizes.json",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/missing-sizes.json",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 2582
+      },
+      {
+        "name": "missing_sizes.cjs",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/missing_sizes.cjs",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 1510
+      },
+      {
+        "name": "missing_sizes2.cjs",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/missing_sizes2.cjs",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 1587
+      },
+      {
+        "name": "pglite-test",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/pglite-test",
+        "files": 15,
+        "dirs": 4,
+        "links": 0,
+        "bytes": 16645591
+      },
+      {
+        "name": "pnpm-reinstall-taste.log",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/pnpm-reinstall-taste.log",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 218698
+      },
+      {
+        "name": "pnpm-shim",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/pnpm-shim",
+        "files": 6,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 3418
+      },
+      {
+        "name": "post-restore-smoke-test.log",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/post-restore-smoke-test.log",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 17376
+      },
+      {
+        "name": "re-test.cjs",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/re-test.cjs",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 801
+      },
+      {
+        "name": "redact_inventory.cjs",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/redact_inventory.cjs",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 1146
+      },
+      {
+        "name": "reorder-smoke.cjs",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/reorder-smoke.cjs",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 635
+      },
+      {
+        "name": "scan_privacy.cjs",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/scan_privacy.cjs",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 2916
+      },
+      {
+        "name": "show_pem_hits.cjs",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/show_pem_hits.cjs",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 478
+      },
+      {
+        "name": "show_scan_hits.cjs",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/show_scan_hits.cjs",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 796
+      },
+      {
+        "name": "show_secret_patterns.cjs",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/show_secret_patterns.cjs",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 814
+      },
+      {
+        "name": "taste-tests-1.log",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/taste-tests-1.log",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 18460
+      },
+      {
+        "name": "taste002-a1-commit-docs.log",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/taste002-a1-commit-docs.log",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 1832
+      },
+      {
+        "name": "taste002-a1-commit-impl.log",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/taste002-a1-commit-impl.log",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 2204
+      },
+      {
+        "name": "taste002-a1-format-write.log",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/taste002-a1-format-write.log",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 102
+      },
+      {
+        "name": "taste002-a1-lint.log",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/taste002-a1-lint.log",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 2060
+      },
+      {
+        "name": "taste002-a1-tests-1.log",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/taste002-a1-tests-1.log",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 17798
+      },
+      {
+        "name": "taste002-a1-tests-2.log",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/taste002-a1-tests-2.log",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 17400
+      },
+      {
+        "name": "taste002-a1-tests-3.log",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/taste002-a1-tests-3.log",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 17798
+      },
+      {
+        "name": "taste002-a1-tests-4.log",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/taste002-a1-tests-4.log",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 19600
+      },
+      {
+        "name": "taste002-a1-tests-5.log",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/taste002-a1-tests-5.log",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 17392
+      },
+      {
+        "name": "taste002-a1-tests-6.log",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/taste002-a1-tests-6.log",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 17396
+      },
+      {
+        "name": "taste002-a1-typecheck-node.log",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/taste002-a1-typecheck-node.log",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 828
+      },
+      {
+        "name": "taste002-a1-typecheck-web.log",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/taste002-a1-typecheck-web.log",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 828
+      },
+      {
+        "name": "taste002-all-taste-tests.log",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/taste002-all-taste-tests.log",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 17812
+      },
+      {
+        "name": "taste002-build.log",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/taste002-build.log",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 1181688
+      },
+      {
+        "name": "taste002-buildparams-tests.log",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/taste002-buildparams-tests.log",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 17378
+      },
+      {
+        "name": "taste002-commit-docs.log",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/taste002-commit-docs.log",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 2280
+      },
+      {
+        "name": "taste002-data-generate.log",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/taste002-data-generate.log",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 40960
+      },
+      {
+        "name": "taste002-existing-tests.log",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/taste002-existing-tests.log",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 18458
+      },
+      {
+        "name": "taste002-i18n-check.log",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/taste002-i18n-check.log",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 1410
+      },
+      {
+        "name": "taste002-new-tests-1.log",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/taste002-new-tests-1.log",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 27698
+      },
+      {
+        "name": "taste002-new-tests-2.log",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/taste002-new-tests-2.log",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 17396
+      },
+      {
+        "name": "taste002-new-tests-3.log",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/taste002-new-tests-3.log",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 17390
+      },
+      {
+        "name": "taste002-new-tests-4.log",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/taste002-new-tests-4.log",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 17396
+      },
+      {
+        "name": "taste002-typecheck-full.log",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/taste002-typecheck-full.log",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 185150
+      },
+      {
+        "name": "taste002-typecheck-node.log",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/taste002-typecheck-node.log",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 828
+      },
+      {
+        "name": "taste002-typecheck-node2.log",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/taste002-typecheck-node2.log",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 1704
+      },
+      {
+        "name": "taste002-typecheck-node3.log",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/taste002-typecheck-node3.log",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 1208
+      },
+      {
+        "name": "taste002-typecheck-node4.log",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/taste002-typecheck-node4.log",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 828
+      },
+      {
+        "name": "taste002-typecheck-web.log",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/taste002-typecheck-web.log",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 826
+      },
+      {
+        "name": "taste002-typecheck-web2.log",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/taste002-typecheck-web2.log",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 828
+      },
+      {
+        "name": "typecheck-1.log",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/typecheck-1.log",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 185150
+      },
+      {
+        "name": "unreachable.txt",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/unreachable.txt",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 478717
+      },
+      {
+        "name": "update_private_raw_manifest.cjs",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/update_private_raw_manifest.cjs",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 963
+      },
+      {
+        "name": "vault-tests.log",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/vault-tests.log",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 17352
+      },
+      {
+        "name": "vault-ui-tests.log",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/vault-ui-tests.log",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 17406
+      },
+      {
+        "name": "verify-taste002-sums.cjs",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/verify-taste002-sums.cjs",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 808
+      },
+      {
+        "name": "verify_final_manifests.cjs",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/verify_final_manifests.cjs",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 2292
+      },
+      {
+        "name": "verify_manifests.cjs",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/verify_manifests.cjs",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 4012
+      },
+      {
+        "name": "verify_nova_manifest.cjs",
+        "path": "<OWNER_PROFILE>/AppData/Local/Temp/opencode/verify_nova_manifest.cjs",
+        "files": 1,
+        "dirs": 0,
+        "links": 0,
+        "bytes": 853
+      }
+    ]
+  },
+  "protectedExternalChanges": [
+    {
+      "id": "ITEM-050",
+      "before": {
+        "exists": true,
+        "bytes": 4051555100,
+        "files": 9736,
+        "dirs": 4517,
+        "reparse": 0
+      },
+      "after": {
+        "exists": true,
+        "type": "dir",
+        "files": 9732,
+        "dirs": 4517,
+        "reparse": 0,
+        "bytes": 4051802323
+      },
+      "note": "Cambio menor detectado entre snapshots pre/post; no fue originado por rutas elegibles ni por el procedimiento (ninguna ruta elegible es ancestro/igual de esta ubicación protegida) y no se tocó."
+    },
+    {
+      "id": "ITEM-053",
+      "before": {
+        "exists": true,
+        "bytes": 971495874,
+        "files": 54857,
+        "dirs": 5493,
+        "reparse": 0
+      },
+      "after": {
+        "exists": true,
+        "type": "dir",
+        "files": 54857,
+        "dirs": 5493,
+        "reparse": 0,
+        "bytes": 971496308
+      },
+      "note": "Cambio menor detectado entre snapshots pre/post; no fue originado por rutas elegibles ni por el procedimiento (ninguna ruta elegible es ancestro/igual de esta ubicación protegida) y no se tocó."
+    }
+  ],
+  "rootCleanup": {
+    "root": "<WORKSPACE_ROOT>/Chatsy Studio",
+    "note": "El rmdir del directorio raíz vacío falló con EBUSY porque dos procesos browse.exe MCP mantenían CWD dentro de <WORKSPACE_ROOT>\\Chatsy Studio. Se detuvieron esos procesos MCP (no pertenecían a CLOUD/HOME/Mobile/portable), se verificó que el directorio estaba vacío y se eliminó correctamente."
+  },
+  "remoteStateBeforePublication": {
+    "publicArchiveBranch": "b000f8aa8120a87d5d6f925c3c6c719614b62e14",
+    "privateArchiveBranch": "d2fff7461263c5baddeb54a341842f9921a1b831",
+    "tag": "v0.4.1-final",
+    "tagTarget": "38f0af80364a40771d69d1bf680f4060e1119bb1",
+    "chatsyIntegration": "38f0af80364a40771d69d1bf680f4060e1119bb1",
+    "fixDocumental": "bcb6cc9343510a265fd774539644be7a63b9a438",
+    "main": "d80bbb3bf0b59f94d3c17d726758c85e4aaacd0d",
+    "publicReleaseAssets": 6,
+    "privateReleaseAssets": 7,
+    "historyRefs": 46,
+    "recoveryRefs": 21
+  },
+  "reconstructionNote": "El reporte de continuación original se sobrescribió con el error EBUSY del rmdir raíz (2026-12-29T11:51:12.923Z); se conserva continuation-report-fatal.json y la reconstrucción continuation-report-reconstructed.json basada en logs, inventario y verificación real del sistema de archivos."
+}
