@@ -92,6 +92,7 @@ El paquete no fue modificado, recompilado, recomprimido ni sustituido. El ZIP hi
   - `CS-ARCHIVE-001A_SHA256SUMS.txt`
   - `CS-ARCHIVE-001_SHA256SUMS.txt` actualizado y manifiesto nuevo sobre entregables CS-ARCHIVE-001/001A/CS-FINAL-004/005 archivados
 - Se preservaron intactas las 46 refs históricas, 21 refs de recuperación, `release/cs-final-003-packaging`, `main` y el borrador `v0.3.1`.
+- **Hallazgos técnicos de CS-RECOVERY-001:** no se localizó un entregable independiente con ese identificador; sus hallazgos técnicos (Credential Vault sin reinicio soportado al perder simultáneamente contraseña maestra y Recovery Key; dependencia de la DEK para credenciales/TASTE y riesgo de estados mixtos si se borra solo `vault.json`) quedaron preservados en `CS-FINAL-004_CORRECTION_REPORT.md` y `CS-FINAL-004_VAULT_RESET_RECOVERY_GUIDE.md`, consolidados en la rama pública documental y en `archive/cs-archive-001`.
 
 ### 4.2 Archivo privado
 
