@@ -123,23 +123,37 @@ describe('generate_image', () => {
   })
 
   describe('applies', () => {
-    const scopeWith = (enableGenerateImage?: boolean, hasPaintingModel = true): ToolApplyScope => ({
+    const scopeWith = (
+      enableGenerateImage?: boolean,
+      hasPaintingModel = true,
+      explicitPreference = false
+    ): ToolApplyScope => ({
       mcpToolIds: new Set(),
       paintingModel: hasPaintingModel ? { uniqueModelId: 'openai::dall-e-3', support: generateSupport } : undefined,
-      assistant: enableGenerateImage === undefined ? undefined : ({ settings: { enableGenerateImage } } as Assistant)
+      assistant:
+        enableGenerateImage === undefined
+          ? undefined
+          : ({
+              settings: {
+                enableGenerateImage,
+                ...(explicitPreference ? { generateImagePreferenceExplicit: true } : {})
+              }
+            } as Assistant)
     })
 
     it('returns false when no painting model is configured', () => {
       expect(entry.applies!(scopeWith(true, false))).toBe(false)
+      expect(entry.applies!(scopeWith(undefined, false, true))).toBe(false)
     })
 
-    it('returns false when the assistant toggle is off (or absent)', () => {
-      expect(entry.applies!(scopeWith(false))).toBe(false)
-      expect(entry.applies!(scopeWith(undefined))).toBe(false)
+    it('returns false only when the assistant has explicitly opted out', () => {
+      expect(entry.applies!(scopeWith(false, true, true))).toBe(false)
+      expect(entry.applies!(scopeWith(false))).toBe(true)
     })
 
-    it('returns true when a painting model is configured and the assistant toggle is on', () => {
+    it('keeps legacy assistants and explicit opt-ins enabled when a painting model is configured', () => {
       expect(entry.applies!(scopeWith(true))).toBe(true)
+      expect(entry.applies!(scopeWith(true, true, true))).toBe(true)
     })
   })
 

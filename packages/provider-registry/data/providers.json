@@ -3,6 +3,55 @@
     {
       "availableInEditions": ["global", "cn"],
       "defaultChatEndpoint": "openai-chat-completions",
+      "description": "CherryIN - AI model provider",
+      "endpointConfigs": {
+        "anthropic-messages": {
+          "adapterFamily": "cherryin",
+          "baseUrl": "https://open.cherryin.net"
+        },
+        "google-generate-content": {
+          "adapterFamily": "cherryin",
+          "baseUrl": "https://open.cherryin.net"
+        },
+        "openai-chat-completions": {
+          "adapterFamily": "cherryin",
+          "baseUrl": "https://open.cherryin.net",
+          "reasoningFormat": {
+            "type": "openai-chat"
+          }
+        },
+        "openai-responses": {
+          "adapterFamily": "cherryin",
+          "baseUrl": "https://open.cherryin.net"
+        }
+      },
+      "id": "cherryin",
+      "metadata": {
+        "website": {
+          "apiKey": "https://open.cherryin.ai/console/token",
+          "billing": "https://open.cherryin.ai/console/topup",
+          "docs": "https://open.cherryin.ai",
+          "models": "https://open.cherryin.ai/pricing",
+          "official": "https://open.cherryin.ai"
+        }
+      },
+      "name": "CherryIN",
+      "serverTools": [
+        {
+          "id": "web-search",
+          "modelScope": "model-dependent",
+          "vendors": ["anthropic", "gemini", "openai"]
+        },
+        {
+          "id": "url-context",
+          "modelScope": "model-dependent",
+          "vendors": ["anthropic", "gemini"]
+        }
+      ]
+    },
+    {
+      "availableInEditions": ["global", "cn"],
+      "defaultChatEndpoint": "openai-chat-completions",
       "description": "SiliconFlow - AI model provider",
       "endpointConfigs": {
         "anthropic-messages": {
@@ -3033,5 +3082,5 @@
       "supplementModelsFromRegistry": true
     }
   ],
-  "version": "8d95e6a056bcec8a"
+  "version": "4218cb4d1ee30bc7"
 }

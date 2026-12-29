@@ -1046,7 +1046,9 @@ it.each([undefined, 'capacity_exceeded'] as const)(
       rejectCreation = previousRejection
       await user.pointer({ target: terminal, keys: '[MouseRight]' })
       await user.click(await screen.findByRole('menuitem', newTerminal))
-      await waitFor(() => expect(screen.getByLabelText('Terminal error')).toHaveTextContent(previousRejection))
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining(previousRejection)))
+      expect(screen.getByLabelText('Terminal error')).toBeEmptyDOMElement()
+      expect(toast.error).toHaveBeenCalledOnce()
       vi.mocked(toast.error).mockClear()
     }
     rejectCreation = 'admission_unavailable'

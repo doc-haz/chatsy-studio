@@ -31,7 +31,7 @@ export type TasteMemoryOperationStatus =
   | 'candidate_proposed'
   | 'clarification_required'
 
-export type TasteMemoryOperationName = 'remember' | 'recall' | 'correct' | 'forget' | 'candidate'
+export type TasteMemoryOperationName = 'remember' | 'recall' | 'correct' | 'forget' | 'candidate' | 'block_category'
 
 export interface TasteMemoryOperationResult {
   readonly operation: TasteMemoryOperationName
@@ -928,6 +928,35 @@ function aggregateBatchResults(results: readonly TasteMemoryOperationResult[]): 
   }
 }
 
+function runBlockCategory(
+  service: TasteService,
+  intent: Extract<TasteMemoryIntent, { action: 'block_category' }>,
+  context: TasteMemoryScopeContext
+): TasteMemoryOperationResult {
+  const scope = resolveScope(intent.scopeHint, context)
+  try {
+    const { tombstone, purged } = service.blockMemoryCategory({ kind: intent.kind, key: intent.key, scope })
+    const verified = service.listTombstones().find((item) => item.tombstoneId === tombstone.tombstoneId)
+    if (!verified || verified.scopeKind !== 'category') {
+      return failure(
+        'block_category',
+        'TASTE_VERIFY_FAILED',
+        'The category block could not be verified; nothing was changed.',
+        intent.language
+      )
+    }
+    return {
+      operation: 'block_category',
+      status: 'applied',
+      message: `The "${intent.key}" memory category is now blocked from automatic learning for this scope${purged.length > 0 ? `; ${purged.length} existing memory revision(s) were permanently purged` : ''}. Other categories are unchanged.`,
+      ...(purged.length > 0 ? { purgedRevisions: purged.length } : {}),
+      language: intent.language
+    }
+  } catch (error) {
+    return fromError('block_category', error, intent.language)
+  }
+}
+
 export function executeTasteMemoryTurn(input: TasteMemoryExecutionInput): TasteMemoryTurnContext {
   const query = input.text
   const intents = parseTasteMemoryIntents(input.text)
@@ -1100,6 +1129,9 @@ export function executeTasteMemoryTurn(input: TasteMemoryExecutionInput): TasteM
     const { operationResult, authorization } = runForget(service, intent, scopeContext)
     return { query, operationResult, authorization }
   }
+  if (intent.action === 'block_category') {
+    return { query, operationResult: runBlockCategory(service, intent, scopeContext) }
+  }
   return { query, operationResult: failure('remember', 'TASTE_ERROR', 'Unsupported memory operation.') }
 }
 
@@ -1162,6 +1194,10 @@ export function buildTasteMemoryOperationPromptBlock(result: TasteMemoryOperatio
   } else if (result.status === 'found' || result.status === 'empty') {
     lines.push(
       'INSTRUCTION: Answer the recall request using ONLY the verified items listed above (or state that none are stored). Never invent or infer memories not listed.'
+    )
+  } else if (result.operation === 'block_category') {
+    lines.push(
+      'INSTRUCTION: The user explicitly blocked this entire memory category from automatic learning. Confirm briefly that automatic learning/import for this category is blocked and that existing category memories were purged if reported above. Do not claim this was only a single memory deletion. Do not call taste_memory for this request.'
     )
   } else if (result.operation === 'remember') {
     lines.push(

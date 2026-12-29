@@ -19,10 +19,12 @@ import {
   type TasteHistoryEntryV1,
   type TasteMemoryHistoryAction,
   type TasteMemoryHistoryEntryV1,
+  type TasteMemoryKind,
   type TasteMemoryRecordV1,
   type TastePortableEnvelopeV1,
   type TastePreferenceRecordV1,
   type TasteRevocationV1,
+  type TasteScopeRef,
   type TasteTombstoneReason,
   type TasteTombstoneV1
 } from '@shared/data/types/taste'
@@ -37,7 +39,12 @@ import {
   validateTransferKdf,
   type TasteTransferKdf
 } from '../crypto/tasteCrypto'
-import { computeMemoryFingerprint } from '../memory/tasteMemoryFingerprint'
+import {
+  computeCategoryTombstoneFingerprint,
+  computeMemoryFingerprint,
+  tombstoneMatchesSlot,
+  tombstoneScopeKind
+} from '../memory/tasteMemoryFingerprint'
 
 export const TASTE_STORE_FORMAT = 'chatsy-taste-store' as const
 export const TASTE_STORE_VERSION = 2 as const
@@ -211,6 +218,23 @@ export interface TasteImportResult {
 export interface TasteStoreOptions {
   readonly filePath: string
   readonly keyProvider: TasteKeyProvider
+}
+
+export function tombstoneBlocksImportedMemory(
+  tombstone: TasteTombstoneV1,
+  record: Pick<TasteMemoryRecordV1, 'kind' | 'key' | 'scope' | 'text'>,
+  fingerprint: string
+): boolean {
+  const scopeKind = tombstoneScopeKind(tombstone)
+  if (scopeKind === 'content') return tombstone.fingerprint === fingerprint
+  if (scopeKind === 'category') {
+    return (
+      tombstoneMatchesSlot(tombstone, record.kind, record.key, record.scope) || tombstone.fingerprint === fingerprint
+    )
+  }
+  // Historical tombstones without scopeKind remain indeterminate: preserve the
+  // conservative slot-level protection instead of silently weakening it.
+  return tombstone.fingerprint === fingerprint || tombstoneMatchesSlot(tombstone, record.kind, record.key, record.scope)
 }
 
 export class TasteStore {
@@ -471,7 +495,8 @@ export class TasteStore {
         scope: { ...item.scope },
         fingerprint,
         createdAt: now,
-        reason
+        reason,
+        scopeKind: 'content'
       })
     }
     payload.tombstones.push(...tombstones)
@@ -496,6 +521,33 @@ export class TasteStore {
       this.save()
     }
     return parsed
+  }
+
+  public addCategoryBlockTombstone(
+    kind: TasteMemoryKind,
+    key: string,
+    scope: TasteScopeRef,
+    reason: TasteTombstoneReason = 'category_blocked'
+  ): TasteTombstoneV1 {
+    const payload = this.requirePayload()
+    const existing = payload.tombstones.find(
+      (item) => tombstoneScopeKind(item) === 'category' && tombstoneMatchesSlot(item, kind, key, scope)
+    )
+    if (existing) return existing
+    const tombstone = this.parseTombstone({
+      tombstoneId: randomUUID(),
+      kind,
+      key,
+      scope: { ...scope },
+      fingerprint: computeCategoryTombstoneFingerprint(kind, key, scope),
+      createdAt: new Date().toISOString(),
+      reason,
+      scopeKind: 'category'
+    })
+    payload.tombstones.push(tombstone)
+    this.touch(payload)
+    this.save()
+    return tombstone
   }
 
   public removeTombstones(predicate: (tombstone: TasteTombstoneV1) => boolean): number {
@@ -832,7 +884,7 @@ export class TasteStore {
     for (const record of importPayload.memories) {
       const fingerprint = computeMemoryFingerprint(record.kind, record.key, record.scope, record.text)
       if (
-        (payload.tombstones.some((item) => item.fingerprint === fingerprint) ||
+        (payload.tombstones.some((item) => tombstoneBlocksImportedMemory(item, record, fingerprint)) ||
           activeRevokedFingerprints.has(fingerprint)) &&
         record.status !== 'revoked'
       ) {

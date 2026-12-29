@@ -13,8 +13,43 @@ import {
 } from '@shared/data/types/taste'
 
 import { TasteStoreError, type TasteStore } from '../store/tasteStore'
-import { computeMemoryFingerprint, normalizeMemoryText } from './tasteMemoryFingerprint'
+import {
+  computeMemoryFingerprint,
+  normalizeMemoryText,
+  tombstoneMatchesSlot,
+  tombstoneScopeKind
+} from './tasteMemoryFingerprint'
 import { isSensitiveForAutoLearning, containsSensitiveSecret } from './tasteMemorySafety'
+
+export function tombstoneBlocksCandidate(
+  tombstone: TasteTombstoneV1,
+  kind: TasteMemoryKind,
+  key: string,
+  scope: TasteScopeRef,
+  fingerprint: string
+): boolean {
+  const scopeKind = tombstoneScopeKind(tombstone)
+  if (scopeKind === 'content') return tombstone.fingerprint === fingerprint
+  // Explicit category blocks and legacy tombstones of indeterminate scope keep
+  // blocking the entire slot. Content-specific deletion only blocks its own
+  // normalized content fingerprint.
+  return tombstoneMatchesSlot(tombstone, kind, key, scope) || tombstone.fingerprint === fingerprint
+}
+
+function tombstoneClearedByExplicitAuthorization(
+  tombstone: TasteTombstoneV1,
+  kind: TasteMemoryKind,
+  key: string,
+  scope: TasteScopeRef,
+  fingerprint: string
+): boolean {
+  const scopeKind = tombstoneScopeKind(tombstone)
+  if (scopeKind === 'content') return tombstone.fingerprint === fingerprint
+  // Explicit remember/correct/restore is renewed user authorization for the
+  // category tombstone or legacy slot tombstone; content tombstones for other
+  // deleted facts in the slot remain untouched.
+  return tombstone.fingerprint === fingerprint || tombstoneMatchesSlot(tombstone, kind, key, scope)
+}
 
 export const TASTE_MEMORY_SEARCH_DEFAULT_LIMIT = 8
 
@@ -369,15 +404,11 @@ export class TasteMemoryEngine {
     )
     if (activeSameFingerprint) return activeSameFingerprint
 
-    // Explicit remember is renewed user authorization: clear a matching
-    // tombstone for this slot and retire any stale proposed candidate.
-    this.store.removeTombstones(
-      (tombstone) =>
-        tombstone.fingerprint === fingerprint ||
-        (tombstone.kind === input.kind &&
-          tombstone.key === parsed.key &&
-          tombstone.scope.type === parsed.scope.type &&
-          tombstone.scope.id === parsed.scope.id)
+    // Explicit remember is renewed user authorization: clear only the
+    // content tombstone for this exact value (or the slot-scoped category /
+    // legacy tombstone). Other deleted facts in the same slot remain blocked.
+    this.store.removeTombstones((tombstone) =>
+      tombstoneClearedByExplicitAuthorization(tombstone, input.kind, parsed.key, parsed.scope, fingerprint)
     )
     for (const candidate of sameSlot.filter((record) => record.status === 'proposed')) {
       this.store.setMemoryStatus(candidate.memoryId, 'revoked', 'revoke', 'superseded by explicit memory')
@@ -423,20 +454,13 @@ export class TasteMemoryEngine {
       return { created: false, record: null, reason: 'sensitive' }
     }
     const fingerprint = computeMemoryFingerprint(input.kind, parsed.key, parsed.scope, parsed.text)
-    // Deliberate privacy policy (CS-OWNER-013): a tombstone blocks proactive
-    // candidates for the whole forgotten slot (fingerprint OR kind+key+scope),
-    // so deleted categories cannot be silently re-identified. Explicit
-    // remember/correct remains the renewed user-authorized path.
+    // CS-FINAL-002 (OWNER authorized policy): content tombstones block only
+    // the same normalized content, allowing new facts in the same category to
+    // be proposed (never auto-activated). Explicit category blocks and legacy
+    // indeterminate tombstones keep blocking the whole kind+key+scope slot.
     const tombstone = this.store
       .listTombstones()
-      .find(
-        (item) =>
-          item.fingerprint === fingerprint ||
-          (item.kind === input.kind &&
-            item.key === parsed.key &&
-            item.scope.type === parsed.scope.type &&
-            item.scope.id === parsed.scope.id)
-      )
+      .find((item) => tombstoneBlocksCandidate(item, input.kind, parsed.key, parsed.scope, fingerprint))
     if (tombstone) return { created: false, record: null, reason: 'forgotten' }
 
     const all = this.store.listMemories(true)
@@ -534,12 +558,9 @@ export class TasteMemoryEngine {
       source: input.source ?? 'chat',
       dataClass: 'personal_memory'
     })
-    this.store.removeTombstones(
-      (tombstone) =>
-        tombstone.kind === input.kind &&
-        tombstone.key === parsed.key &&
-        tombstone.scope.type === parsed.scope.type &&
-        tombstone.scope.id === parsed.scope.id
+    const fingerprint = computeMemoryFingerprint(input.kind, parsed.key, parsed.scope, parsed.text)
+    this.store.removeTombstones((tombstone) =>
+      tombstoneClearedByExplicitAuthorization(tombstone, input.kind, parsed.key, parsed.scope, fingerprint)
     )
     return this.store.supersedeMemory(oldMemoryId, record, 'corrected by owner')
   }
@@ -555,12 +576,9 @@ export class TasteMemoryEngine {
     const record = this.store.getMemory(memoryId)
     if (!record) throw new TasteStoreError('TASTE_NOT_FOUND', 'memory not found')
     if (record.status === 'revoked') {
-      this.store.removeTombstones(
-        (tombstone) =>
-          tombstone.kind === record.kind &&
-          tombstone.key === record.key &&
-          tombstone.scope.type === record.scope.type &&
-          tombstone.scope.id === record.scope.id
+      const fingerprint = computeMemoryFingerprint(record.kind, record.key, record.scope, record.text)
+      this.store.removeTombstones((tombstone) =>
+        tombstoneClearedByExplicitAuthorization(tombstone, record.kind, record.key, record.scope, fingerprint)
       )
       return this.store.setMemoryStatus(memoryId, 'active', 'restore', 'restored by owner')
     }
@@ -574,6 +592,26 @@ export class TasteMemoryEngine {
     const record = this.store.getMemory(memoryId)
     if (!record) throw new TasteStoreError('TASTE_NOT_FOUND', 'memory not found')
     return this.store.deleteMemoryRecord(memoryId, 'deleted', reason)
+  }
+
+  public blockMemoryCategory(input: { kind: TasteMemoryKind; key: string; scope: TasteScopeRef }): {
+    tombstone: TasteTombstoneV1
+    purged: TasteMemoryRecordV1[]
+  } {
+    const key = TasteMemoryKeySchema.safeParse(input.key)
+    if (!key.success) throw new TasteStoreError('TASTE_VALIDATION_FAILED', 'invalid memory key')
+    assertScope(input.scope)
+    const scope = { type: input.scope.type, id: input.scope.id }
+    const existing = this.store
+      .listMemories(true)
+      .find((record) => tombstoneMatchesSlot(record, input.kind, key.data, scope))
+    let purged: TasteMemoryRecordV1[] = []
+    if (existing) {
+      const result = this.store.deleteMemoryRecord(existing.memoryId, 'deleted', 'category blocked by owner')
+      purged = result.purged
+    }
+    const tombstone = this.store.addCategoryBlockTombstone(input.kind, key.data, scope, 'category_blocked')
+    return { tombstone, purged }
   }
 
   public search(options: TasteMemorySearchOptions = {}): ScoredTasteMemory[] {

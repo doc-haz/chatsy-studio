@@ -12,7 +12,9 @@ import {
   type TasteMemoryTurnContext
 } from '@main/features/taste'
 
+import { tombstoneBlocksCandidate } from '../memory/tasteMemoryEngine'
 import { buildTasteMemoryOperationPromptBlock } from '../memory/tasteMemoryOperations'
+import { tombstoneBlocksImportedMemory } from '../store/tasteStore'
 
 function createHarness() {
   const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), 'chatsy-taste-final001-'))
@@ -238,19 +240,81 @@ describe('CS-FINAL-001 — CS-OWNER-009 authoritative TASTE communication', () =
 })
 
 describe('CS-FINAL-001 — CS-OWNER-013 deliberate slot-scoped tombstone privacy', () => {
-  it('blocks identical, normalized and same-slot candidates, permits other slots, survives restart, and explicit remember remains allowed', () => {
+  it('CS-FINAL-002: content tombstones block only deleted content/variants, allow new same-category candidates, preserve imports/restart, and explicit remember reauthorizes', () => {
     const harness = createHarness()
     const { run } = harness
     applied(run('Remember that I live in Monterrey').operationResult)
-    const deleted = applied(run('Permanently forget that I live in Monterrey').operationResult)
+    applied(run('Actually, I live in Saltillo, not Monterrey').operationResult)
+    const envelope = harness.service.exportEnvelope('NovaTasteTransfer#2026')
+    const deleted = applied(run('Permanently forget that I live in Saltillo').operationResult)
     expect(deleted.permanent).toBe(true)
-    expect(harness.service.listTombstones()).toHaveLength(1)
+    expect(harness.service.listMemories(true)).toHaveLength(0)
+    const contentTombstones = harness.service.listTombstones()
+    expect(contentTombstones.length).toBeGreaterThanOrEqual(2)
+    expect(contentTombstones.every((item) => item.scopeKind === 'content')).toBe(true)
 
-    for (const text of ['I live in Monterrey', 'i live in monterrey!!!', 'I live in Guadalajara']) {
-      const auto = run(text, { autoLearnEnabled: true })
-      expect(auto.operationResult).toBeUndefined()
+    for (const text of ['I live in Saltillo', 'i live in saltillo!!!', 'I live in Monterrey']) {
+      expect(run(text, { autoLearnEnabled: true }).operationResult).toBeUndefined()
       expect(harness.service.listMemoryCandidates()).toHaveLength(0)
       expect(harness.service.listMemories(true)).toHaveLength(0)
+    }
+
+    const proposed = run('I live in Guadalajara', { autoLearnEnabled: true }).operationResult
+    expect(proposed).toMatchObject({ status: 'candidate_proposed' })
+    expect(harness.service.listMemories()).toHaveLength(0)
+    const candidateId = harness.service.listMemoryCandidates()[0].memoryId
+    expect(harness.service.confirmMemoryCandidate(candidateId).status).toBe('active')
+    expect(harness.service.listMemories()[0]).toMatchObject({ key: 'residence', text: 'I live in Guadalajara' })
+
+    const otherSlot = run('I work at Northwind', { autoLearnEnabled: true }).operationResult
+    expect(otherSlot).toMatchObject({ status: 'candidate_proposed' })
+
+    const imported = harness.service.importEnvelope(envelope, 'NovaTasteTransfer#2026', 'merge')
+    expect(imported.ignored).toBeGreaterThan(0)
+    expect(harness.service.listMemories().filter((record) => record.key === 'residence')).toHaveLength(1)
+    expect(harness.service.listMemories().find((record) => record.key === 'residence')?.text).toBe(
+      'I live in Guadalajara'
+    )
+
+    harness.restart()
+    expect(
+      harness.service.proposeMemoryCandidate({
+        kind: 'personal_fact',
+        key: 'residence',
+        text: 'I live in Saltillo',
+        scope: { type: 'global', id: null }
+      })
+    ).toMatchObject({ created: false, reason: 'forgotten' })
+    expect(harness.service.listTombstones().some((item) => item.scopeKind === 'content')).toBe(true)
+
+    const renewed = applied(run('Remember that I live in Monterrey').operationResult)
+    expect(renewed.records?.[0]).toMatchObject({
+      kind: 'personal_fact',
+      key: 'residence',
+      text: 'I live in Monterrey',
+      status: 'active'
+    })
+    expect(
+      harness.service.listMemories().filter((record) => record.kind === 'personal_fact' && record.key === 'residence')
+    ).toHaveLength(1)
+  })
+
+  it('CS-FINAL-002: explicit never-remember request blocks the entire category, purges existing records, blocks old imports, and allows other categories', () => {
+    const harness = createHarness()
+    const { run } = harness
+    applied(run('Remember that I live in Monterrey').operationResult)
+    const envelope = harness.service.exportEnvelope('NovaTasteTransfer#2026')
+    const blocked = applied(run('Nunca recuerdes mi residencia').operationResult)
+    expect(blocked.operation).toBe('block_category')
+    expect(blocked.purgedRevisions).toBeGreaterThanOrEqual(1)
+    expect(harness.service.listMemories(true)).toHaveLength(0)
+    const category = harness.service.listTombstones().find((item) => item.scopeKind === 'category')
+    expect(category).toMatchObject({ kind: 'personal_fact', key: 'residence', reason: 'category_blocked' })
+    expect(category?.fingerprint).not.toContain('Monterrey')
+
+    for (const text of ['I live in Monterrey', 'I live in Guadalajara']) {
+      expect(run(text, { autoLearnEnabled: true }).operationResult).toBeUndefined()
+      expect(harness.service.listMemoryCandidates()).toHaveLength(0)
     }
     expect(
       harness.service.proposeMemoryCandidate({
@@ -261,15 +325,14 @@ describe('CS-FINAL-001 — CS-OWNER-013 deliberate slot-scoped tombstone privacy
       })
     ).toMatchObject({ created: false, reason: 'forgotten' })
 
+    const imported = harness.service.importEnvelope(envelope, 'NovaTasteTransfer#2026', 'merge')
+    expect(imported.ignored).toBeGreaterThan(0)
+    expect(harness.service.listMemories(true).filter((record) => record.key === 'residence')).toHaveLength(0)
+
     const otherSlot = run('I work at Northwind', { autoLearnEnabled: true }).operationResult
     expect(otherSlot).toMatchObject({ status: 'candidate_proposed' })
-    expect(harness.service.listMemoryCandidates()).toHaveLength(1)
-    const candidateId = harness.service.listMemoryCandidates()[0].memoryId
-    expect(harness.service.confirmMemoryCandidate(candidateId).status).toBe('active')
-    expect(harness.service.listMemories()).toHaveLength(1)
 
     harness.restart()
-    expect(harness.service.listTombstones()).toHaveLength(1)
     expect(
       harness.service.proposeMemoryCandidate({
         kind: 'personal_fact',
@@ -279,14 +342,33 @@ describe('CS-FINAL-001 — CS-OWNER-013 deliberate slot-scoped tombstone privacy
       })
     ).toMatchObject({ created: false, reason: 'forgotten' })
 
-    const renewed = applied(run('Remember that I live in Monterrey').operationResult)
-    expect(renewed.records?.[0]).toMatchObject({
-      kind: 'personal_fact',
+    const renewed = applied(run('Remember that I live in Guadalajara').operationResult)
+    expect(renewed.records?.[0]).toMatchObject({ key: 'residence', text: 'I live in Guadalajara', status: 'active' })
+  })
+
+  it('CS-FINAL-002: legacy tombstones without scopeKind preserve conservative slot-level blocking', () => {
+    const legacy = {
+      tombstoneId: 'legacy-1',
+      kind: 'personal_fact' as const,
       key: 'residence',
-      text: 'I live in Monterrey',
-      status: 'active'
-    })
-    expect(harness.service.listTombstones()).toHaveLength(0)
+      scope: { type: 'global' as const, id: null },
+      fingerprint: 'a'.repeat(64),
+      createdAt: new Date().toISOString(),
+      reason: 'deleted' as const
+    }
+    expect(
+      tombstoneBlocksCandidate(legacy, 'personal_fact', 'residence', { type: 'global', id: null }, 'b'.repeat(64))
+    ).toBe(true)
+    expect(
+      tombstoneBlocksCandidate(legacy, 'personal_fact', 'employer', { type: 'global', id: null }, 'b'.repeat(64))
+    ).toBe(false)
+    expect(
+      tombstoneBlocksImportedMemory(
+        legacy,
+        { kind: 'personal_fact', key: 'residence', scope: { type: 'global', id: null }, text: 'I live in Guadalajara' },
+        'b'.repeat(64)
+      )
+    ).toBe(true)
   })
 
   it('blocks importing an envelope exported before permanent deletion', () => {

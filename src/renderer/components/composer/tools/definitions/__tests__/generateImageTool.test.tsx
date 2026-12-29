@@ -42,7 +42,7 @@ describe('generateImageTool', () => {
     mockUsePreference.mockReset()
     mockUpdateAssistant.mockReset()
     mockUseAssistant.mockReturnValue({
-      assistant: { settings: { enableGenerateImage: false } },
+      assistant: { settings: { enableGenerateImage: false, generateImagePreferenceExplicit: true } },
       updateAssistant: mockUpdateAssistant
     })
     mockUsePreference.mockReturnValue(['openai::dall-e-3', vi.fn()])
@@ -55,10 +55,26 @@ describe('generateImageTool', () => {
     expect(launcher.disabledReason).toBeTruthy()
   })
 
-  it('persists the toggle to the assistant setting', async () => {
+  it('persists an explicit opt-in toggle to the assistant setting', async () => {
     const launcher = await firstLauncher(renderRuntime())
     launcher.action?.({} as never)
-    expect(mockUpdateAssistant).toHaveBeenCalledWith({ settings: { enableGenerateImage: true } })
+    expect(mockUpdateAssistant).toHaveBeenCalledWith({
+      settings: { enableGenerateImage: true, generateImagePreferenceExplicit: true }
+    })
+  })
+
+  it('treats legacy assistants with the old false default as enabled and allows explicit opt-out', async () => {
+    mockUseAssistant.mockReturnValue({
+      assistant: { settings: { enableGenerateImage: false } },
+      updateAssistant: mockUpdateAssistant
+    })
+    const launcher = await firstLauncher(renderRuntime())
+    expect(launcher.active).toBe(true)
+    expect(launcher.disabled).toBe(false)
+    launcher.action?.({} as never)
+    expect(mockUpdateAssistant).toHaveBeenCalledWith({
+      settings: { enableGenerateImage: false, generateImagePreferenceExplicit: true }
+    })
   })
 
   it('does not toggle when disabled (no painting model)', async () => {

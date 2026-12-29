@@ -13,6 +13,7 @@ import { dynamicTool } from 'ai'
 import { artifactService } from '@data/services/ArtifactService'
 import { loggerService } from '@logger'
 import { GENERATE_IMAGE_TOOL_NAME } from '@shared/ai/builtinTools'
+import { isGenerateImageEnabledForAssistant } from '@shared/data/types/assistant'
 
 import { buildGenerateImageToolSchema, type GenerateImageToolInput } from '../../../generateImageTool'
 import {
@@ -71,11 +72,10 @@ export function createGenerateImageToolEntry(): ToolEntry {
     defer: 'auto',
     tool: fallbackGenerateImageTool,
     buildTool: (scope) => buildGenerateImageTool(scope.paintingModel),
-    // Two gates: the composer toggle (`assistant.settings.enableGenerateImage`) is the user's per-assistant
-    // opt-in, and a global painting model (Settings > Default Model) is what the tool actually generates with.
-    // Both are required — without a model there is nothing to generate; without the opt-in the model
-    // shouldn't be offered image generation at all.
-    applies: (scope) => Boolean(scope.paintingModel) && Boolean(scope.assistant?.settings?.enableGenerateImage)
+    // CS-FINAL-002 (CS-OWNER-001): natural image generation is offered whenever a default painting model
+    // is configured. The composer toggle remains available as an explicit opt-out, while legacy assistants
+    // with the old persisted `false` default are still treated as enabled unless explicitly toggled off.
+    applies: (scope) => Boolean(scope.paintingModel) && isGenerateImageEnabledForAssistant(scope.assistant?.settings)
   }
 }
 

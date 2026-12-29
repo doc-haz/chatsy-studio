@@ -204,16 +204,23 @@ export const TasteMemoryHistoryEntryV1Schema = z.strictObject({
 
 export type TasteMemoryHistoryEntryV1 = z.infer<typeof TasteMemoryHistoryEntryV1Schema>
 
-export const TASTE_TOMBSTONE_REASONS = ['deleted', 'revoked', 'imported'] as const
+export const TASTE_TOMBSTONE_REASONS = ['deleted', 'revoked', 'imported', 'category_blocked'] as const
 
 export const TasteTombstoneReasonSchema = z.enum(TASTE_TOMBSTONE_REASONS)
 
 export type TasteTombstoneReason = z.infer<typeof TasteTombstoneReasonSchema>
 
+export const TASTE_TOMBSTONE_SCOPES = ['content', 'category', 'legacy'] as const
+
+export const TasteTombstoneScopeSchema = z.enum(TASTE_TOMBSTONE_SCOPES)
+
+export type TasteTombstoneScope = z.infer<typeof TasteTombstoneScopeSchema>
+
 /**
- * Content-free tombstone for permanently deleted memories. Prevents automatic
- * relearning of explicitly forgotten information without renewed explicit
- * user authorization. Contains no readable memory text.
+ * Content-free tombstone for forgotten memories. Contains no readable memory
+ * text. `content` blocks the exact normalized content, `category` blocks the
+ * whole kind+key+scope slot, and omitted/`legacy` preserves the historical
+ * indeterminate slot-level protection of older stores.
  */
 export const TasteTombstoneV1Schema = z.strictObject({
   tombstoneId: z.string().min(1),
@@ -222,7 +229,8 @@ export const TasteTombstoneV1Schema = z.strictObject({
   scope: TasteScopeRefSchema,
   fingerprint: z.string().min(16),
   createdAt: z.iso.datetime(),
-  reason: TasteTombstoneReasonSchema
+  reason: TasteTombstoneReasonSchema,
+  scopeKind: TasteTombstoneScopeSchema.optional()
 })
 
 export type TasteTombstoneV1 = z.infer<typeof TasteTombstoneV1Schema>

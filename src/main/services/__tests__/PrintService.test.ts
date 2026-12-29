@@ -86,6 +86,23 @@ describe('PrintService', () => {
     expect(html).toContain('@page')
   })
 
+  it('fits the A4 printable width and wraps paginated tables, rows, code and titles without overflow', () => {
+    const html = buildPrintableHtml({
+      title: 'Unbreakable_Title_'.repeat(30),
+      markdown: '| A | B |\n| --- | --- |\n| long-value | another |\n\n```text\nline\n```',
+      sourcePath: '/Users/me/Notes/report.md'
+    })
+
+    expect(html).not.toContain('max-width: 176mm')
+    expect(html).toMatch(/main\s*\{[^}]*width:\s*100%[^}]*max-width:\s*100%/s)
+    expect(html).toMatch(/\.printable-title\s*\{[^}]*overflow-wrap:\s*anywhere/s)
+    expect(html).toMatch(/pre\s*\{[^}]*break-inside:\s*auto[^}]*overflow-wrap:\s*anywhere/s)
+    expect(html).toMatch(/table\s*\{[^}]*break-inside:\s*auto/s)
+    expect(html).toMatch(/thead\s*\{[^}]*display:\s*table-header-group/s)
+    expect(html).toMatch(/tr\s*\{[^}]*break-inside:\s*avoid/s)
+    expect(html).toMatch(/th,\s*td\s*\{[^}]*overflow-wrap:\s*anywhere[^}]*word-break:\s*break-word/s)
+  })
+
   it('reports success after exporting a printable document to PDF through a WindowManager-owned print window', async () => {
     const service = new PrintService()
 

@@ -5,9 +5,11 @@ import type {
   TasteConflictV1,
   TasteHistoryEntryV1,
   TasteMemoryHistoryEntryV1,
+  TasteMemoryKind,
   TasteMemoryRecordV1,
   TastePortableEnvelopeV1,
   TastePreferenceRecordV1,
+  TasteScopeRef,
   TasteTombstoneV1
 } from '@shared/data/types/taste'
 import type { ProviderAttemptFactV1 } from '@shared/data/types/universalRegistry'
@@ -205,6 +207,13 @@ export class TasteService {
 
   public deleteMemory(memoryId: string, reason?: string): TasteMemoryDeleteResult {
     return this.requireMemory().deleteMemory(memoryId, reason)
+  }
+
+  public blockMemoryCategory(input: { kind: TasteMemoryKind; key: string; scope: TasteScopeRef }): {
+    tombstone: TasteTombstoneV1
+    purged: TasteMemoryRecordV1[]
+  } {
+    return this.requireMemory().blockMemoryCategory(input)
   }
 
   public listMemories(includeInactive = false): TasteMemoryRecordV1[] {

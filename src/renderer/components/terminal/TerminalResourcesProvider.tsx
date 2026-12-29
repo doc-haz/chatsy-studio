@@ -349,7 +349,6 @@ function useTerminalResourcesState(sessionId: string, active: boolean, extraVisi
         if (currentSession.current === sessionId) {
           const item = observed.current.find((item) => item.id === id)
           if (item) setCloseError({ ref: item, message: String(cause) })
-          toast.error(String(cause))
         }
         return 'rejected'
       }
@@ -390,7 +389,7 @@ function useTerminalResourcesState(sessionId: string, active: boolean, extraVisi
       return receipt.resource.id
     } catch (cause) {
       if (currentSession.current === sessionId) {
-        setError(String(cause))
+        setError(null)
         toast.error(String(cause))
       }
       return undefined
@@ -414,7 +413,6 @@ function useTerminalResourcesState(sessionId: string, active: boolean, extraVisi
     } catch (cause) {
       if (currentSession.current === sessionId) {
         setError(String(cause))
-        toast.error(String(cause))
       }
     }
   }

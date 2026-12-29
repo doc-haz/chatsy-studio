@@ -4,13 +4,20 @@ import type { ApprovalRequestedEvent } from '@main/ai/types'
 import { stripCitationMarkers } from '@main/ai/utils/citationIds'
 import { BaseService, DependsOn, Injectable, Phase, ServicePhase } from '@main/core/lifecycle'
 import { t } from '@main/i18n'
-import { extractAgentSessionId, isAgentSessionTopic } from '@shared/ai/agentSessionTopic'
+import { buildAgentSessionTopicId, extractAgentSessionId, isAgentSessionTopic } from '@shared/ai/agentSessionTopic'
 import type { ConversationNavigationTarget } from '@shared/types/navigation'
 import { CONVERSATION_NOTIFICATION_ACTION_KEY } from '@shared/types/notification'
 
 import { resolveNotificationConversationName } from './notificationActivation'
 
 const sentenceSegmenter = new Intl.Segmenter(undefined, { granularity: 'sentence' })
+
+interface AgentTurnTerminalNotificationEvent {
+  boundary: 'turn' | 'row-roll'
+  sessionId: string
+  assistantMessageId: string
+  status: 'success' | 'paused' | 'error'
+}
 
 @Injectable('ConversationNotificationService')
 @DependsOn(['AgentSessionRuntimeService', 'AiStreamManager', 'NotificationService'])
@@ -31,6 +38,50 @@ export class ConversationNotificationService extends BaseService {
     this.registerDisposable(
       application.get('AgentSessionRuntimeService').onApprovalRequested((event) => this.handleApprovalRequested(event))
     )
+    this.registerDisposable(
+      application.get('AgentSessionRuntimeService').onTurnTerminal((event) => this.handleAgentTurnTerminal(event))
+    )
+  }
+
+  /**
+   * CS-FINAL-002 (CS-OWNER-003): WORK / agent-session turns use the existing
+   * notification center + Native Notification + completion-sound preferences.
+   * Only actionable outcomes notify: successful completion and real errors.
+   * Paused turns are user-visible state and do not generate noise; row-roll
+   * boundaries are internal bookkeeping. Notifications carry no private model
+   * output, only the conversation name and navigation target.
+   */
+  private handleAgentTurnTerminal(event: AgentTurnTerminalNotificationEvent): void {
+    if (event.boundary !== 'turn') return
+    const topicId = buildAgentSessionTopicId(event.sessionId)
+    const target = this.resolveConversationTarget(topicId)
+    const conversationName = resolveNotificationConversationName(target, t('agent.session.new'))
+    const finishedAt = Date.now()
+    if (event.status === 'success') {
+      void application.get('NotificationService').publish(
+        {
+          eventKey: `task-completion:${topicId}:${event.assistantMessageId}`,
+          category: 'system',
+          kind: 'task-completion',
+          title: t('notification.completion.agent'),
+          message: conversationName,
+          createdAt: finishedAt,
+          target: { kind: 'conversation', ...target, replyPreview: '' }
+        },
+        { source: 'assistant', completion: true }
+      )
+      return
+    }
+    if (event.status === 'error') {
+      void application.get('NotificationService').publishTaskResult({
+        resultId: `agent-turn:${event.assistantMessageId}`,
+        source: 'agent',
+        status: 'failed',
+        name: conversationName,
+        finishedAt,
+        target: { kind: 'conversation', ...target, messageId: event.assistantMessageId }
+      })
+    }
   }
 
   private handleConversationUnsuccessful(event: ConversationUnsuccessfulEvent): void {

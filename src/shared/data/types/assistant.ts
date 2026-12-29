@@ -90,6 +90,8 @@ export const AssistantSettingsSchema = z.object({
   enableWebSearch: z.boolean(),
   /** Offer the `generate_image` tool to the model (needs a painting model in Settings › Default Model). */
   enableGenerateImage: z.boolean(),
+  /** True once the user explicitly toggled image generation; legacy assistants without this marker keep it enabled by default. */
+  generateImagePreferenceExplicit: z.boolean().optional(),
   /** Absent = no constraint; see `AssistantReplyLanguageSchema`. */
   replyLanguage: AssistantReplyLanguageSchema.optional(),
 
@@ -115,7 +117,22 @@ export const DEFAULT_ASSISTANT_SETTINGS: AssistantSettings = {
   maxToolCalls: 100,
   enableMaxToolCalls: true,
   enableWebSearch: false,
-  enableGenerateImage: false
+  enableGenerateImage: true
+}
+
+/**
+ * CS-FINAL-002 (CS-OWNER-001): natural image generation is enabled by default
+ * whenever a default painting model is configured. Only an explicit user
+ * toggle stored with `generateImagePreferenceExplicit` can opt an assistant out;
+ * legacy persisted `false` values without that marker keep the old default
+ * off-gate from silently blocking natural image requests.
+ */
+export function isGenerateImageEnabledForAssistant(
+  settings: Pick<AssistantSettings, 'enableGenerateImage' | 'generateImagePreferenceExplicit'> | null | undefined
+): boolean {
+  if (!settings) return false
+  if (settings.generateImagePreferenceExplicit === true) return settings.enableGenerateImage === true
+  return true
 }
 
 // ============================================================================

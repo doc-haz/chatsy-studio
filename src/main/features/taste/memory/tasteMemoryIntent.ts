@@ -69,11 +69,21 @@ export interface TasteNoMemoryIntent {
   readonly raw: string
 }
 
+export interface TasteBlockCategoryIntent {
+  readonly action: 'block_category'
+  readonly language: TasteMemoryLanguage
+  readonly raw: string
+  readonly kind: TasteMemoryKind
+  readonly key: string
+  readonly scopeHint: TasteMemoryScopeHint
+}
+
 export type TasteMemoryIntent =
   | TasteRememberIntent
   | TasteRecallIntent
   | TasteCorrectIntent
   | TasteForgetIntent
+  | TasteBlockCategoryIntent
   | TasteNoMemoryIntent
 
 export interface TasteAutoLearningCandidate {
@@ -567,10 +577,67 @@ function extractRecallQuery(text: string): { query: string | null; all: boolean 
   return { query, all: false }
 }
 
+const CATEGORY_BLOCK_NEGATION_PATTERNS: readonly RegExp[] = [
+  /\b(?:nunca|jam[aá]s)\s+(?:quiero\s+que\s+)?(?:recuerdes|memorices|guardes|almacenes|aprendas)\b/i,
+  /\bno\s+(?:quiero\s+que|vuelvas\s+a)\s*(?:recuerdes|memorices|guardes|almacenes|aprendas)\b/i,
+  /\bno\s+(?:recuerdes|memorices|guardes|almacenes|aprendas)\b/i,
+  /\bnever\s+(?:remember|store|save|learn|memorize)\b/i,
+  /\bdo\s+not\s+(?:remember|store|save|learn|memorize)\b/i,
+  /\bdon't\s+(?:remember|store|save|learn|memorize)\b/i,
+  /\b(?:block|prohibit|forbid)\s+(?:remembering|storing|saving)?\s*(?:my\s+)?\b/i
+]
+
+const CATEGORY_BLOCK_TARGETS: readonly { kind: TasteMemoryKind; key: string; pattern: RegExp }[] = [
+  {
+    kind: 'personal_fact',
+    key: 'residence',
+    pattern:
+      /\b(?:residencia|domicilio|ciudad(?:\s+de\s+residencia)?|d[oó]nde\s+vivo|vivienda|mi\s+casa)\b|\b(?:residence|home\s+address|city(?:\s+of\s+residence)?|where\s+i\s+live|home\s+town)\b/i
+  },
+  {
+    kind: 'personal_fact',
+    key: 'employer',
+    pattern:
+      /\b(?:empresa|empleador|empleo|trabajo|d[oó]nde\s+trabajo|mi\s+compa[nñ][ií]a)\b|\b(?:employer|company|workplace|where\s+i\s+work|job)\b/i
+  },
+  {
+    kind: 'personal_fact',
+    key: 'profession',
+    pattern: /\b(?:profesi[oó]n|ocupaci[oó]n|a\s+qu[eé]\s+me\s+dedico)\b|\b(?:profession|occupation)\b/i
+  },
+  {
+    kind: 'personal_fact',
+    key: 'birthday',
+    pattern: /\b(?:cumplea[nñ]os|fecha\s+de\s+nacimiento)\b|\b(?:birthday|date\s+of\s+birth)\b/i
+  },
+  {
+    kind: 'personal_fact',
+    key: 'allergy',
+    pattern: /\b(?:alergia|alergias)\b|\b(?:allergy|allergies)\b/i
+  }
+]
+
+function parseExplicitCategoryBlock(raw: string, language: TasteMemoryLanguage): TasteBlockCategoryIntent | null {
+  if (!CATEGORY_BLOCK_NEGATION_PATTERNS.some((pattern) => pattern.test(raw))) return null
+  const target = CATEGORY_BLOCK_TARGETS.find((entry) => entry.pattern.test(raw))
+  if (!target) return null
+  return {
+    action: 'block_category',
+    language,
+    raw,
+    kind: target.kind,
+    key: target.key,
+    scopeHint: detectScopeHint(raw)
+  }
+}
+
 export function parseTasteMemoryIntent(text: string): TasteMemoryIntent {
   const raw = text.trim()
   const language = detectMemoryLanguage(raw)
   if (!raw) return { action: 'none', language, raw }
+
+  const categoryBlock = parseExplicitCategoryBlock(raw, language)
+  if (categoryBlock) return categoryBlock
 
   // Recall must be checked before remember ("do you remember..." is a query).
   if (isQuestionLike(raw) || RECALL_PATTERNS.some((pattern) => pattern.test(raw))) {

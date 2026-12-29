@@ -7,6 +7,7 @@ import { getQuickPanelSearchAliases } from '@renderer/components/composer/quickP
 import { GENERATE_IMAGE_TOOLBAR_MANIFEST } from '@renderer/components/composer/tools/toolbarManifests'
 import { defineTool, type ToolLauncherApi } from '@renderer/components/composer/tools/types'
 import { useAssistant } from '@renderer/hooks/useAssistant'
+import { isGenerateImageEnabledForAssistant } from '@shared/data/types/assistant'
 
 interface Props {
   assistantId: string
@@ -14,23 +15,24 @@ interface Props {
 }
 
 /**
- * Toggle that flips `assistant.settings.enableGenerateImage`, which gates the `generate_image`
- * builtin tool on the main side (see `PaintingTool.ts`'s `applies`). The actual image is produced
- * by a separate painting model configured in Settings › Default Model, so the toggle is disabled
- * (with a hint) until one is set — there is nothing to generate with otherwise.
+ * Toggle that explicitly opts an assistant in or out of natural `generate_image` generation.
+ * CS-FINAL-002: image generation is enabled by default whenever a painting model is configured;
+ * toggling records `generateImagePreferenceExplicit` so legacy assistants keep working naturally.
  */
 const useGenerateImageToolController = ({ assistantId, launcher }: Props) => {
   const { t } = useTranslation()
   const { assistant, updateAssistant } = useAssistant(assistantId)
   const [paintingModelId] = usePreference('feature.paintings.default_model_id')
 
-  const enabled = assistant?.settings.enableGenerateImage ?? false
+  const enabled = Boolean(paintingModelId) && isGenerateImageEnabledForAssistant(assistant?.settings)
   const disabledReason = paintingModelId ? undefined : t('chat.input.generate_image_no_model')
   const isDisabled = Boolean(disabledReason)
 
   const handleToggle = useCallback(() => {
     if (!assistant || isDisabled) return
-    void updateAssistant({ settings: { enableGenerateImage: !enabled } })
+    void updateAssistant({
+      settings: { enableGenerateImage: !enabled, generateImagePreferenceExplicit: true }
+    })
   }, [assistant, enabled, isDisabled, updateAssistant])
 
   useEffect(() => {

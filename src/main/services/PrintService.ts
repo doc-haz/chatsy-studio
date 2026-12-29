@@ -169,7 +169,8 @@ export function buildPrintableHtml({ title, markdown, sourcePath }: PrintableDoc
     }
 
     main {
-      max-width: 176mm;
+      width: 100%;
+      max-width: 100%;
       margin: 0 auto;
     }
 
@@ -181,6 +182,7 @@ export function buildPrintableHtml({ title, markdown, sourcePath }: PrintableDoc
       font-size: 24pt;
       line-height: 1.2;
       font-weight: 700;
+      overflow-wrap: anywhere;
     }
 
     h1,
@@ -224,7 +226,7 @@ export function buildPrintableHtml({ title, markdown, sourcePath }: PrintableDoc
     }
 
     pre {
-      break-inside: avoid;
+      break-inside: auto;
       overflow-wrap: anywhere;
       white-space: pre-wrap;
       border: 1px solid #d8dee4;
@@ -241,6 +243,14 @@ export function buildPrintableHtml({ title, markdown, sourcePath }: PrintableDoc
     table {
       width: 100%;
       border-collapse: collapse;
+      break-inside: auto;
+    }
+
+    thead {
+      display: table-header-group;
+    }
+
+    tr {
       break-inside: avoid;
     }
 
@@ -250,6 +260,8 @@ export function buildPrintableHtml({ title, markdown, sourcePath }: PrintableDoc
       padding: 6pt 8pt;
       text-align: left;
       vertical-align: top;
+      overflow-wrap: anywhere;
+      word-break: break-word;
     }
 
     th {
@@ -260,6 +272,11 @@ export function buildPrintableHtml({ title, markdown, sourcePath }: PrintableDoc
     img {
       max-width: 100%;
       height: auto;
+      break-inside: avoid;
+    }
+
+    a {
+      overflow-wrap: anywhere;
     }
   </style>
 </head>

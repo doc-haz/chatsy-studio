@@ -40,6 +40,14 @@ const NOTIFICATION_PREF_KEYS = [
 const mocks = vi.hoisted(() => ({
   agentSessionGetById: vi.fn(),
   agentApprovalListener: undefined as ((event: ApprovalRequestedEvent) => void) | undefined,
+  agentTurnTerminalListener: undefined as
+    | ((event: {
+        sessionId: string
+        assistantMessageId: string
+        status: 'success' | 'paused' | 'error'
+        boundary: 'turn' | 'row-roll'
+      }) => void)
+    | undefined,
   applicationGet: vi.fn(),
   broadcastToType: vi.fn(),
   completionListener: undefined as ((event: ConversationCompletedEvent) => void) | undefined,
@@ -107,6 +115,8 @@ vi.mock('electron', async () => {
       on: (event: string, listener: () => void) => mocks.focusListeners.set(event, listener),
       removeListener: (event: string) => mocks.focusListeners.delete(event),
       getLocale: () => 'en-US',
+      getPath: () => '/mock/userData',
+      setAppLogsPath: vi.fn(),
       setBadgeCount: (...args: Parameters<typeof mocks.setBadgeCount>) => mocks.setBadgeCount(...args)
     },
     Notification: class extends EventEmitter {
@@ -148,6 +158,23 @@ function emitCompletion(overrides: Partial<ConversationCompletedEvent> = {}): vo
     turnId: 'turn-1',
     completedAt: Date.now(),
     responseText: 'I checked the implementation. Here is the final answer.',
+    ...overrides
+  })
+}
+
+function emitAgentTurnTerminal(
+  overrides: Partial<{
+    sessionId: string
+    assistantMessageId: string
+    status: 'success' | 'paused' | 'error'
+    boundary: 'turn' | 'row-roll'
+  }> = {}
+): void {
+  mocks.agentTurnTerminalListener?.({
+    sessionId: 'session-1',
+    assistantMessageId: 'assistant-1',
+    status: 'success',
+    boundary: 'turn',
     ...overrides
   })
 }
@@ -215,6 +242,7 @@ describe('NotificationService', () => {
     mocks.isActiveInFocusedWindow.mockResolvedValue(false)
     mocks.electronNotifications.length = 0
     mocks.agentApprovalListener = undefined
+    mocks.agentTurnTerminalListener = undefined
     mocks.completionListener = undefined
     mocks.streamApprovalListener = undefined
     notificationPrefListener = undefined
@@ -250,6 +278,17 @@ describe('NotificationService', () => {
         return {
           onApprovalRequested: (listener: (event: ApprovalRequestedEvent) => void) => {
             mocks.agentApprovalListener = listener
+            return { dispose: vi.fn() }
+          },
+          onTurnTerminal: (
+            listener: (event: {
+              sessionId: string
+              assistantMessageId: string
+              status: 'success' | 'paused' | 'error'
+              boundary: 'turn' | 'row-roll'
+            }) => void
+          ) => {
+            mocks.agentTurnTerminalListener = listener
             return { dispose: vi.fn() }
           }
         }
@@ -1686,6 +1725,37 @@ describe('NotificationService', () => {
       'Refactor project'
     )
     expect(mocks.broadcastToType).not.toHaveBeenCalled()
+  })
+
+  it('notifies WORK task completion through native notifications and deduplicates terminal replays', () => {
+    emitAgentTurnTerminal()
+
+    expect(mocks.electronNotifications).toHaveLength(1)
+    expect(mocks.electronNotifications[0].options).toMatchObject({
+      title: 'Agent task complete',
+      body: 'Refactor project'
+    })
+    mocks.electronNotifications[0].click?.()
+    expect(mocks.focusOrOpen).toHaveBeenCalledWith(
+      expect.objectContaining({ conversationType: 'agent', conversationId: 'session-1' }),
+      'Refactor project',
+      null,
+      undefined,
+      undefined
+    )
+
+    emitAgentTurnTerminal()
+    expect(mocks.electronNotifications).toHaveLength(1)
+  })
+
+  it('notifies WORK errors through task results and ignores paused or row-roll terminals', () => {
+    emitAgentTurnTerminal({ status: 'paused' })
+    emitAgentTurnTerminal({ boundary: 'row-roll' })
+    expect(mocks.electronNotifications).toHaveLength(0)
+
+    emitAgentTurnTerminal({ status: 'error', assistantMessageId: 'assistant-error' })
+    expect(mocks.electronNotifications).toHaveLength(1)
+    expect(mocks.electronNotifications[0].options.body).toContain('Refactor project')
   })
 
   it('identifies Agent completion and includes its session and last response sentence', () => {

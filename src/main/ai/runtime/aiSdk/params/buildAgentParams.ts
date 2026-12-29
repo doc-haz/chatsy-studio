@@ -29,6 +29,7 @@ import { isCodexProviderId } from '@shared/data/presets/codex'
 import {
   type Assistant,
   DEFAULT_ASSISTANT_SETTINGS,
+  isGenerateImageEnabledForAssistant,
   MAX_TOOL_CALLS,
   MIN_TOOL_CALLS
 } from '@shared/data/types/assistant'
@@ -249,7 +250,7 @@ export async function buildAgentParams(input: BuildAgentParamsInput): Promise<Bu
               (toolSignals.hasAnyKnowledgeBase && knowledgeBaseIds.length > 0) ||
               hasFileAttachments ||
               Object.keys(request.callOverrides?.tools ?? {}).length > 0 ||
-              assistant?.settings.enableGenerateImage === true
+              toolSignals.generateImageEnabled
             : false,
           reasoningEffort: request.reasoningEffort ?? assistant?.settings.reasoning_effort
         })
@@ -633,6 +634,7 @@ async function resolveRequestToolSignals(
   browserEnabled?: boolean
   computerUseEnabled?: boolean
   genUiEnabled: boolean
+  generateImageEnabled: boolean
 }> {
   let mcpIdList = request.mcpToolIds
   if (!mcpIdList && request.assistantId) {
@@ -660,6 +662,11 @@ async function resolveRequestToolSignals(
       !request.oneShot &&
       assistant &&
       application.get('PreferenceService').get('chat.gen_ui.enabled')
+    ),
+    generateImageEnabled: Boolean(
+      assistant &&
+      isGenerateImageEnabledForAssistant(assistant.settings) &&
+      application.get('PreferenceService').get('feature.paintings.default_model_id')
     ),
     hasAnyKnowledgeBase: resolveHasAnyKnowledgeBase()
   }
