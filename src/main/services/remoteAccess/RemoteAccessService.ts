@@ -212,6 +212,37 @@ export class RemoteAccessService extends BaseService {
     clearLocalAgentModelCache()
   }
 
+  /** Invalidates cached identity, pairings, tokens and active sessions after a Vault reset/restore. */
+  public invalidateForVaultReset(): void {
+    if (this.stopped) return
+    this.identity = undefined
+    this.resetOffer = undefined
+    this.identityFailed = false
+    this.recovering = false
+    this.advertisement.stop()
+    this.pairing.clear()
+    this.tokens.clear()
+    for (const [stream, entry] of this.connections) {
+      this.terminate(stream, entry, 1001, 'Credential vault reset')
+    }
+    const endpoint = this.endpoint
+    this.refreshRelay(false)
+    if (endpoint) {
+      const revision = ++this.endpointRevision
+      this.endpoint = { port: endpoint.port, ipv6: endpoint.ipv6 }
+      void this.getIdentity()
+        .then((identity) => {
+          if (revision !== this.endpointRevision || !this.endpoint) return
+          this.endpoint.identity = deviceIdentityId(identity)
+          this.advertisement.update(this.endpoint.identity, endpoint.port, endpoint.ipv6)
+        })
+        .catch(() => {
+          if (revision !== this.endpointRevision) return
+          application.get('CacheService').setShared('feature.remote_access.discovery_status', 'unavailable')
+        })
+    }
+  }
+
   /** Gateway pushes its actual listener; temporary local API leases never enable discovery. */
   updateDirectEndpoint(endpoint: { port: number; ipv6?: boolean } | undefined): void {
     if (this.endpoint?.port === endpoint?.port && this.endpoint?.ipv6 === endpoint?.ipv6) return

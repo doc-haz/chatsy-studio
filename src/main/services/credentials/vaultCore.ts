@@ -108,6 +108,9 @@ export type VaultErrorCode =
   | 'VAULT_MALFORMED_FILE'
   | 'VAULT_MALFORMED_SECRET'
   | 'VAULT_WEAK_PASSWORD'
+  | 'VAULT_BUSY'
+  | 'VAULT_RESET_CONFIRMATION_INVALID'
+  | 'VAULT_RESET_SNAPSHOT_INVALID'
 
 export class CredentialVaultError extends Error {
   constructor(

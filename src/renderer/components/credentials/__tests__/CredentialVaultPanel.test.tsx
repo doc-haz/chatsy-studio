@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -321,5 +321,67 @@ describe('CredentialVaultPanel recovery and settings flows', () => {
     await user.click(screen.getByRole('button', { name: 'Create vault' }))
 
     expect(await screen.findByLabelText('Recovery Key')).toHaveValue(recoveryKey)
+  })
+
+  it('offers reset while locked with explicit warnings and cancel leaves the vault untouched', async () => {
+    ipcRequestMock.mockImplementation(async (route: string) => {
+      if (route === 'credential_vault.status.get') return lockedStatus
+      if (route === 'credential_vault.list_backups') return []
+      throw new Error(`Unexpected route ${route}`)
+    })
+
+    render(<CredentialVaultPanel />)
+    await screen.findByText('Locked')
+    await user.click(screen.getByRole('button', { name: 'Reset credential vault' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText(/Previous credentials will no longer be available/i)).toBeInTheDocument()
+    expect(within(dialog).getByText(/TASTE ENGINE memories depend cryptographically/i)).toBeInTheDocument()
+    expect(within(dialog).getByText(/encrypted credential backup does not include TASTE/i)).toBeInTheDocument()
+    expect(within(dialog).queryByRole('button', { name: 'Export encrypted backup' })).not.toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Reset vault' })).toBeDisabled()
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(ipcRequestMock).not.toHaveBeenCalledWith('credential_vault.reset', expect.anything())
+  })
+
+  it('offers backup export when unlocked and resets with the explicit phrase and a new Recovery Key', async () => {
+    const recoveryKey = 'CSRK1-ZZZZZ-YYYYY-XXXXX-WWWWW-VVVVV-UUUUU-TTTTT-SSSSS-RRRRR-QQQQQ-PPPPP-NNNNN'
+    ipcRequestMock.mockImplementation(async (route: string) => {
+      if (route === 'credential_vault.status.get') return unlockedStatus
+      if (route === 'credential_vault.list_backups') return []
+      if (route === 'credential_vault.export_backup') return { fileName: 'before-reset.chatsybackup' }
+      if (route === 'credential_vault.reset') {
+        return {
+          status: { ...unlockedStatus, generation: 2, hasRecoveryKey: true },
+          recoveryKey,
+          snapshotId: 'vault-reset-test'
+        }
+      }
+      throw new Error(`Unexpected route ${route}`)
+    })
+
+    render(<CredentialVaultPanel />)
+    await screen.findByText('Unlocked')
+    await user.click(screen.getByRole('button', { name: 'Reset credential vault' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByPlaceholderText('Backup password'), 'backup password 01')
+    await user.click(within(dialog).getByRole('button', { name: 'Export encrypted backup' }))
+    await waitFor(() =>
+      expect(toastMock.success).toHaveBeenCalledWith('Encrypted backup saved as before-reset.chatsybackup.')
+    )
+    await user.type(within(dialog).getByLabelText('New master password'), 'new reset password 01')
+    await user.type(within(dialog).getByLabelText('Confirm password'), 'new reset password 01')
+    await user.type(within(dialog).getByLabelText('Type RESET VAULT to confirm'), 'RESET VAULT')
+    const submit = within(dialog).getByRole('button', { name: 'Reset vault' })
+    expect(submit).toBeEnabled()
+    await user.click(submit)
+    await waitFor(() =>
+      expect(ipcRequestMock).toHaveBeenCalledWith('credential_vault.reset', {
+        newPassword: 'new reset password 01',
+        confirmation: 'RESET VAULT'
+      })
+    )
+    expect(await screen.findByLabelText('Recovery Key')).toHaveValue(recoveryKey)
+    await waitFor(() => expect(toastMock.success).toHaveBeenCalledWith(expect.stringContaining('vault-reset-test')))
   })
 })

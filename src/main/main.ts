@@ -116,6 +116,14 @@ const startApp = async () => {
   // Wait for lifecycle bootstrap (all core services are now ready)
   await bootstrapPromise
 
+  // Complete cleanup from a vault reset interrupted after the new vault was installed.
+  try {
+    const { recoverPendingVaultReset } = await import('@main/services/credentials/credentialVaultService')
+    await recoverPendingVaultReset()
+  } catch (error) {
+    logger.error('Pending credential vault reset recovery failed', error as Error)
+  }
+
   // Attempt non-fatal OS-keystore auto-unlock if the user opted to remember the Vault password on this computer.
   try {
     const { credentialVault } = await import('@main/services/credentials/credentialVault')

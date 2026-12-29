@@ -118,6 +118,28 @@ export const credentialVaultRequestSchemas = {
       })
     )
   }),
+  'credential_vault.reset': defineRoute({
+    input: z.strictObject({
+      newPassword: vaultPasswordSchema,
+      confirmation: z.string().min(1).max(100)
+    }),
+    output: z.object({
+      status: vaultStatusSchema,
+      recoveryKey: z.string().min(1).max(256),
+      snapshotId: z.string().min(1).max(200),
+      archived: z.object({
+        databaseProviders: z.number().int().nonnegative(),
+        sensitivePreferences: z.number().int().nonnegative(),
+        agentEnvironments: z.number().int().nonnegative(),
+        pluginSecrets: z.number().int().nonnegative(),
+        mcpOAuthFiles: z.number().int().nonnegative(),
+        copilotTokens: z.number().int().nonnegative(),
+        remoteIdentityFiles: z.number().int().nonnegative(),
+        tasteFiles: z.number().int().nonnegative(),
+        omittedLegacyPlaintext: z.number().int().nonnegative()
+      })
+    })
+  }),
   'credential_vault.restore_backup': defineRoute({
     input: z.strictObject({
       fileName: z.string().min(1).max(200),

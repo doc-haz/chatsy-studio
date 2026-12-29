@@ -32,7 +32,10 @@ const VAULT_ERROR_KEYS: Record<string, string> = {
   VAULT_RECOVERY_NOT_CONFIGURED: 'settings.credential_vault.error_recovery_not_configured',
   VAULT_WEAK_PASSWORD: 'settings.credential_vault.password_too_short',
   VAULT_LOCKED: 'settings.credential_vault.error_locked',
-  VAULT_MALFORMED_FILE: 'settings.credential_vault.error_malformed_file'
+  VAULT_MALFORMED_FILE: 'settings.credential_vault.error_malformed_file',
+  VAULT_BUSY: 'settings.credential_vault.error_busy',
+  VAULT_RESET_CONFIRMATION_INVALID: 'settings.credential_vault.reset_confirmation_invalid',
+  VAULT_RESET_SNAPSHOT_INVALID: 'settings.credential_vault.reset_snapshot_invalid'
 }
 
 function getVaultErrorCode(cause: unknown): string | undefined {
@@ -78,6 +81,10 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
   const [rememberPassword, setRememberPassword] = useState(false)
   const [generateRecoveryKeyOnCreate, setGenerateRecoveryKeyOnCreate] = useState(true)
   const [backups, setBackups] = useState<BackupEntry[]>([])
+  const [resetOpen, setResetOpen] = useState(false)
+  const [resetNewPassword, setResetNewPassword] = useState('')
+  const [resetConfirmPassword, setResetConfirmPassword] = useState('')
+  const [resetConfirmation, setResetConfirmation] = useState('')
   const [busy, setBusy] = useState(false)
 
   const applyStatus = useCallback(
@@ -306,6 +313,44 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
       await ipcApi.request('credential_vault.restore_backup', { fileName, password: backupPassword })
       setBackupPassword('')
       toast.success(t('settings.credential_vault.backup_restored'))
+    })
+
+  const resetConfirmationPhrase = t('settings.credential_vault.reset_confirmation_phrase')
+
+  const clearResetForm = () => {
+    setResetNewPassword('')
+    setResetConfirmPassword('')
+    setResetConfirmation('')
+  }
+
+  const closeReset = () => {
+    setResetOpen(false)
+    clearResetForm()
+  }
+
+  const resetVault = () =>
+    run(async () => {
+      if (resetNewPassword.length < minimumLength) {
+        toast.error(t('settings.credential_vault.password_too_short', { min: minimumLength }))
+        return
+      }
+      if (resetNewPassword !== resetConfirmPassword) {
+        toast.error(t('settings.credential_vault.password_mismatch'))
+        return
+      }
+      if (resetConfirmation.trim() !== resetConfirmationPhrase) {
+        toast.error(t('settings.credential_vault.reset_confirmation_invalid'))
+        return
+      }
+      const result = await ipcApi.request('credential_vault.reset', {
+        newPassword: resetNewPassword,
+        confirmation: resetConfirmation.trim()
+      })
+      closeReset()
+      setRecoveryMode(false)
+      setGeneratedRecoveryKey(result.recoveryKey)
+      applyStatus(result.status)
+      toast.success(t('settings.credential_vault.reset_success', { snapshotId: result.snapshotId }))
     })
 
   if (!status) {
@@ -799,6 +844,146 @@ export function CredentialVaultPanel({ onStatusChange }: { onStatusChange?: (sta
           </div>
         </>
       ) : null}
+
+      {status.status !== 'uninitialized' ? (
+        <div className="mt-2 flex flex-col gap-2 border-t border-border pt-3">
+          <div className="text-xs font-medium">{t('settings.credential_vault.reset_title')}</div>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            {t('settings.credential_vault.reset_description')}
+          </p>
+          <div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-8"
+              disabled={busy}
+              onClick={() => setResetOpen(true)}>
+              {t('settings.credential_vault.reset_open')}
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
+      <Dialog
+        open={resetOpen}
+        onOpenChange={(next) => {
+          if (!next) closeReset()
+          else setResetOpen(true)
+        }}>
+        <DialogContent size="compact" className="max-h-[90vh] overflow-y-auto" closeLabel={t('common.close')}>
+          <DialogHeader>
+            <DialogTitle>{t('settings.credential_vault.reset_dialog_title')}</DialogTitle>
+            <DialogDescription>{t('settings.credential_vault.reset_description')}</DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-3 text-sm">
+            <ul className="list-disc space-y-1 pl-5 text-xs leading-relaxed text-muted-foreground">
+              <li>{t('settings.credential_vault.reset_warning_credentials')}</li>
+              <li>{t('settings.credential_vault.reset_warning_preserved')}</li>
+              <li>{t('settings.credential_vault.reset_warning_taste')}</li>
+              <li>{t('settings.credential_vault.reset_warning_taste_backup')}</li>
+              <li>{t('settings.credential_vault.reset_warning_backup')}</li>
+              <li>{t('settings.credential_vault.reset_warning_new_password')}</li>
+            </ul>
+
+            {status.status === 'unlocked' ? (
+              <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  {t('settings.credential_vault.reset_unlocked_backups')}
+                </p>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  {t('settings.credential_vault.reset_taste_export_hint')}
+                </p>
+                <Input
+                  type="password"
+                  placeholder={t('settings.credential_vault.backup_password')}
+                  autoComplete="new-password"
+                  spellCheck={false}
+                  value={backupPassword}
+                  disabled={busy}
+                  onChange={(event) => setBackupPassword(event.target.value)}
+                  className="h-8"
+                />
+                <div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-8"
+                    disabled={busy || backupPassword.length < minimumLength}
+                    onClick={() => void exportBackup()}>
+                    {t('settings.credential_vault.export_backup')}
+                  </Button>
+                </div>
+              </div>
+            ) : null}
+
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="vault-reset-new-password" className="text-xs text-muted-foreground">
+                {t('settings.credential_vault.reset_new_password')}
+              </Label>
+              <Input
+                id="vault-reset-new-password"
+                type="password"
+                autoComplete="new-password"
+                spellCheck={false}
+                value={resetNewPassword}
+                disabled={busy}
+                onChange={(event) => setResetNewPassword(event.target.value)}
+                className="h-8"
+              />
+              <Label htmlFor="vault-reset-new-password-confirm" className="text-xs text-muted-foreground">
+                {t('settings.credential_vault.confirm_password')}
+              </Label>
+              <Input
+                id="vault-reset-new-password-confirm"
+                type="password"
+                autoComplete="new-password"
+                spellCheck={false}
+                value={resetConfirmPassword}
+                disabled={busy}
+                onChange={(event) => setResetConfirmPassword(event.target.value)}
+                className="h-8"
+              />
+              <Label htmlFor="vault-reset-confirmation" className="text-xs text-muted-foreground">
+                {t('settings.credential_vault.reset_confirmation_label', { phrase: resetConfirmationPhrase })}
+              </Label>
+              <Input
+                id="vault-reset-confirmation"
+                type="text"
+                autoComplete="off"
+                spellCheck={false}
+                placeholder={resetConfirmationPhrase}
+                value={resetConfirmation}
+                disabled={busy}
+                onChange={(event) => setResetConfirmation(event.target.value)}
+                className="h-8 font-mono text-xs"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <Button type="button" variant="ghost" size="sm" className="h-8" disabled={busy} onClick={closeReset}>
+                {t('settings.credential_vault.reset_cancel')}
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                className="h-8"
+                disabled={
+                  busy ||
+                  resetNewPassword.length < minimumLength ||
+                  resetNewPassword !== resetConfirmPassword ||
+                  resetConfirmation.trim() !== resetConfirmationPhrase
+                }
+                loading={busy}
+                onClick={() => void resetVault()}>
+                {t('settings.credential_vault.reset_submit')}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

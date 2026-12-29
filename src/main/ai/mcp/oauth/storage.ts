@@ -21,7 +21,17 @@ const logger = loggerService.withContext('Mcp:OAuthStorage')
 const LEGACY_ISSUER = 'legacy'
 const volatileSecrets = new Map<string, OAuthSecretData>()
 const volatileStorage = new Map<string, OAuthStorageData>()
+const storageInstances = new Set<JsonFileStorage>()
 const UNWRITABLE_STORAGE_ERROR_CODES = new Set(['EPERM', 'EACCES', 'EROFS'])
+
+/** Drops process-memory OAuth credentials/caches after a Credential Vault reset or restore. */
+export function resetMcpOAuthStorageCaches(): void {
+  volatileSecrets.clear()
+  volatileStorage.clear()
+  for (const instance of storageInstances) {
+    instance.clearMemoryCaches()
+  }
+}
 
 function isStorageAccessError(error: unknown): boolean {
   return (
@@ -104,6 +114,13 @@ export class JsonFileStorage implements IOAuthStorage {
   ) {
     this.filePath = storagePath(configDir, serverUrlHash)
     this.cipher = cipher
+    storageInstances.add(this)
+  }
+
+  /** Clears in-process decrypted/cached OAuth data; the next read comes from disk. */
+  public clearMemoryCaches(): void {
+    this.cache = null
+    this.secretCache = null
   }
 
   private issuerKey(ctx?: OAuthClientInformationContext, valueIssuer?: string): string {

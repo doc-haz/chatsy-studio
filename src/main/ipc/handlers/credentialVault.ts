@@ -8,6 +8,7 @@ import {
   listEncryptedCredentialBackups,
   lockCredentialVault,
   recoverCredentialVaultWithRecoveryKey,
+  resetCredentialVault,
   setCredentialVaultAutoLockMinutes,
   touchCredentialVaultActivity,
   unlockCredentialVault
@@ -87,6 +88,15 @@ const handlers: IpcHandlersFor<typeof credentialVaultRequestSchemas> = {
   'credential_vault.auto_lock.set': async ({ autoLockMinutes }) => {
     setCredentialVaultAutoLockMinutes(autoLockMinutes)
     return publicStatus()
+  },
+  'credential_vault.reset': async ({ newPassword, confirmation }) => {
+    const result = await resetCredentialVault(newPassword, confirmation)
+    return {
+      status: publicStatus(),
+      recoveryKey: result.recoveryKey,
+      snapshotId: result.snapshotId,
+      archived: result.archived
+    }
   },
   'credential_vault.activity.touch': async () => {
     touchCredentialVaultActivity()

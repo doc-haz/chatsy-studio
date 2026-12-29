@@ -113,6 +113,107 @@ export class CredentialVaultManager {
   private settingsLoaded = false
   private autoLockTimer: ReturnType<typeof setTimeout> | null = null
   private activeOperations = 0
+  private resetInProgress = false
+
+  private assertNotResetting(): void {
+    if (this.resetInProgress) {
+      throw new CredentialVaultError('VAULT_BUSY', 'Hay un restablecimiento del almacén de credenciales en curso')
+    }
+  }
+
+  /** Serialize a destructive vault reset and reject incompatible concurrent operations. */
+  public beginResetExclusive(): () => void {
+    this.ensureLoaded()
+    if (this.resetInProgress || this.activeOperations > 0) {
+      throw new CredentialVaultError('VAULT_BUSY', 'Hay operaciones del almacén de credenciales en curso')
+    }
+    this.resetInProgress = true
+    this.clearAutoLockTimer()
+    let released = false
+    return () => {
+      if (released) return
+      released = true
+      this.resetInProgress = false
+      if (this.dek && !this.autoLockTimer) this.scheduleAutoLock()
+    }
+  }
+
+  public installResetVault(newPassword: string): {
+    status: CredentialVaultPublicStatus
+    recoveryKey: string
+  } {
+    if (!this.resetInProgress) {
+      throw new CredentialVaultError('VAULT_BUSY', 'El restablecimiento del almacén no está autorizado')
+    }
+    const created = createVaultFile(newPassword, { generateRecoveryKey: true })
+    if (!created.recoveryKey) {
+      created.dek.fill(0)
+      throw new CredentialVaultError('VAULT_MALFORMED_FILE', 'No se pudo generar la nueva Recovery Key')
+    }
+    try {
+      this.persistVaultFile(created.file)
+    } catch (error) {
+      created.dek.fill(0)
+      throw error
+    }
+    this.clearAutoLockTimer()
+    this.clearDek()
+    this.vaultFile = created.file
+    this.dek = created.dek
+    this.fileLoaded = true
+    this.lastError = undefined
+    try {
+      const remembered = this.getRememberedKeyPath()
+      if (fs.existsSync(remembered)) fs.unlinkSync(remembered)
+    } catch (error) {
+      logger.warn('Remembered vault password could not be removed during reset', error as Error)
+    }
+    this.loadSettings()
+    this.scheduleAutoLock()
+    logger.info('Credential vault reset; new vault initialized', {
+      version: created.file.version,
+      hasRecoveryKey: hasRecoveryKey(created.file)
+    })
+    this.emit()
+    return { status: this.getPublicStatus(), recoveryKey: created.recoveryKey }
+  }
+
+  public installRestoredVaultFromSnapshot(content: string): CredentialVaultPublicStatus {
+    if (!this.resetInProgress) {
+      throw new CredentialVaultError('VAULT_BUSY', 'La restauración del almacén no está autorizada')
+    }
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(content)
+    } catch {
+      throw new CredentialVaultError(
+        'VAULT_RESET_SNAPSHOT_INVALID',
+        'El Vault del respaldo de restablecimiento no es válido'
+      )
+    }
+    if (!isValidVaultFile(parsed)) {
+      throw new CredentialVaultError(
+        'VAULT_RESET_SNAPSHOT_INVALID',
+        'El Vault del respaldo de restablecimiento no es válido'
+      )
+    }
+    this.clearAutoLockTimer()
+    this.clearDek()
+    this.persistVaultFile(parsed)
+    this.vaultFile = parsed
+    this.fileLoaded = true
+    this.lastError = undefined
+    try {
+      const remembered = this.getRememberedKeyPath()
+      if (fs.existsSync(remembered)) fs.unlinkSync(remembered)
+    } catch (error) {
+      logger.warn('Remembered vault password could not be removed during restore', error as Error)
+    }
+    this.loadSettings()
+    logger.info('Credential vault restored from reset snapshot')
+    this.emit()
+    return this.getPublicStatus()
+  }
 
   public getPaths(): CredentialVaultPaths {
     return this.pathsOverride ?? defaultPaths()
@@ -120,6 +221,7 @@ export class CredentialVaultManager {
 
   /** Test-only: isolate vault paths without touching the real portable layout. */
   public configureForTesting(paths: CredentialVaultPaths | null): void {
+    this.resetInProgress = false
     this.lock()
     this.clearAutoLockTimer()
     this.pathsOverride = paths
@@ -302,6 +404,7 @@ export class CredentialVaultManager {
   }
 
   public saveRememberedPassword(password: string): boolean {
+    this.assertNotResetting()
     if (!this.isRememberAvailable()) return false
     const filePath = this.getRememberedKeyPath()
     fs.mkdirSync(path.dirname(filePath), { recursive: true })
@@ -319,6 +422,7 @@ export class CredentialVaultManager {
   }
 
   public forgetRememberedPassword(): CredentialVaultPublicStatus {
+    this.assertNotResetting()
     const filePath = this.getRememberedKeyPath()
     try {
       if (fs.existsSync(filePath)) fs.unlinkSync(filePath)
@@ -331,6 +435,7 @@ export class CredentialVaultManager {
 
   /** Safe startup auto-unlock; fails closed to locked state if moved to another PC/user. */
   public tryAutoUnlockRemembered(): boolean {
+    this.assertNotResetting()
     if (this.getStatus() !== 'locked') return false
     if (!this.hasRememberedPassword()) return false
     if (!this.isRememberAvailable()) return false
@@ -416,11 +521,13 @@ export class CredentialVaultManager {
   }
 
   public touchActivity(): void {
+    this.assertNotResetting()
     if (!this.dek) return
     this.scheduleAutoLock()
   }
 
   public beginOperation(): () => void {
+    this.assertNotResetting()
     this.activeOperations += 1
     this.touchActivity()
     let ended = false
@@ -442,6 +549,7 @@ export class CredentialVaultManager {
   }
 
   public setAutoLockMinutes(minutes: AutoLockMinutes): CredentialVaultPublicStatus {
+    this.assertNotResetting()
     if (!isAutoLockMinutes(minutes)) {
       throw new CredentialVaultError('VAULT_MALFORMED_FILE', 'Intervalo de bloqueo automático inválido')
     }
@@ -469,6 +577,7 @@ export class CredentialVaultManager {
     password: string,
     options: { generateRecoveryKey?: boolean } = {}
   ): { status: CredentialVaultPublicStatus; recoveryKey?: string } {
+    this.assertNotResetting()
     this.ensureLoaded()
     if (this.vaultFile) {
       throw new CredentialVaultError('VAULT_MALFORMED_FILE', 'El almacén de credenciales ya existe')
@@ -533,6 +642,7 @@ export class CredentialVaultManager {
   }
 
   public unlock(password: string): CredentialVaultPublicStatus {
+    this.assertNotResetting()
     this.ensureLoaded()
     if (!this.vaultFile) {
       throw new CredentialVaultError('VAULT_UNINITIALIZED', 'El almacén de credenciales aún no se ha configurado')
@@ -567,6 +677,7 @@ export class CredentialVaultManager {
   }
 
   public lock(): CredentialVaultPublicStatus {
+    this.assertNotResetting()
     const wasUnlocked = this.dek !== null
     this.clearAutoLockTimer()
     this.clearDek()
@@ -598,6 +709,7 @@ export class CredentialVaultManager {
   }
 
   public changePassword(currentPassword: string, newPassword: string): CredentialVaultPublicStatus {
+    this.assertNotResetting()
     assertMasterPassword(newPassword)
     const dek = this.requireDek()
     this.ensureLoaded()
@@ -619,6 +731,7 @@ export class CredentialVaultManager {
     status: CredentialVaultPublicStatus
     recoveryKey: string
   } {
+    this.assertNotResetting()
     const dek = this.requireDek()
     this.ensureLoaded()
     if (!this.vaultFile) throw new CredentialVaultError('VAULT_UNINITIALIZED', 'El almacén no está configurado')
@@ -636,6 +749,7 @@ export class CredentialVaultManager {
   }
 
   public recoverWithRecoveryKey(recoveryKey: string, newPassword: string): CredentialVaultPublicStatus {
+    this.assertNotResetting()
     assertMasterPassword(newPassword)
     this.ensureLoaded()
     if (!this.vaultFile) {
@@ -715,6 +829,7 @@ export class CredentialVaultManager {
 
   /** Restore a vault file from an encrypted backup. Keeps the vault locked. */
   public restoreVaultFile(content: string): CredentialVaultPublicStatus {
+    this.assertNotResetting()
     let parsed: unknown
     try {
       parsed = JSON.parse(content)
