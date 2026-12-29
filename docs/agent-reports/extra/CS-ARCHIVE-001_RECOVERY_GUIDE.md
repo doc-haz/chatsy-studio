@@ -1,5 +1,8 @@
 # CS-ARCHIVE-001 — Guía de recuperación para DIESEL / continuidad del archivo
 
+> **Actualizacion CS-ARCHIVE-001A (2026-12-29):** COMMAND levanto la suspension tras cerrar CS-FINAL-004/CS-FINAL-005. El tag `v0.4.1-final` apunta al commit compilado `38f0af80364a40771d69d1bf680f4060e1119bb1` y la release publica `CHATSY STUDIO 0.4.1 FINAL` fue publicada y verificada. El estado descrito originalmente en este informe corresponde al cierre historico de CS-ARCHIVE-001; consulta `CS-ARCHIVE-001A_FINAL_PUBLICATION_REPORT.md`, `CS-ARCHIVE-001A_REMOTE_VERIFICATION.md` y `CS-ARCHIVE-001A_FINAL_CLEANUP_INVENTORY.json`. No se elimino ninguna carpeta local.
+
+
 - **Misión:** CS-ARCHIVE-001.
 - **Fecha:** 2026-12-28 (America/Mexico_City).
 - **Estado:** referencias públicas e infraestructura privada de archivo publicadas y verificadas; **tag `v0.4.1-final` y release pública `CHATSY STUDIO 0.4.1 FINAL` SUSPENDIDOS por CS-FINAL-004 hasta nueva autorización de CHATSY COMMAND**; **no se eliminó ninguna carpeta local**.

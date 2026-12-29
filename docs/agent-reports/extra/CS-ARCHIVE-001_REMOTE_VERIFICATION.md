@@ -1,5 +1,10 @@
 # CS-ARCHIVE-001 — Verificación remota
 
+> **Actualizacion CS-ARCHIVE-001A (2026-12-29):** COMMAND levanto la suspension tras cerrar CS-FINAL-004/CS-FINAL-005. El tag `v0.4.1-final` apunta al commit compilado `38f0af80364a40771d69d1bf680f4060e1119bb1` y la release publica `CHATSY STUDIO 0.4.1 FINAL` fue publicada y verificada. El estado descrito originalmente en este informe corresponde al cierre historico de CS-ARCHIVE-001; consulta `CS-ARCHIVE-001A_FINAL_PUBLICATION_REPORT.md`, `CS-ARCHIVE-001A_REMOTE_VERIFICATION.md` y `CS-ARCHIVE-001A_FINAL_CLEANUP_INVENTORY.json`. No se elimino ninguna carpeta local.
+>
+> **Nota de vigencia:** la ausencia de tag/release y el estado suspendido documentados abajo son el estado historico al cierre de CS-ARCHIVE-001; la verificacion vigente de la publicacion definitiva esta en `CS-ARCHIVE-001A_REMOTE_VERIFICATION.md`.
+
+
 - **Fecha de verificación:** 2026-12-28 (America/Mexico_City; 2026-12-29 UTC).
 - **Alcance:** repositorio público `doc-haz/chatsy-studio`, repositorio privado `doc-haz/chatsy-studio-archive`, release privada `cs-archive-001-evidence`, refs históricas y de recuperación, ausencia de tag/release definitiva y estado del borrador previo.
 - **Resultado general:** **refs públicas de archivo/históricas verificadas y evidencia privada verificada; tag `v0.4.1-final` y release `CHATSY STUDIO 0.4.1 FINAL` NO publicados (SUSPENDIDOS por CS-FINAL-004)**. No se modificó ninguna ref publicada previamente ni el borrador `v0.3.1`.

@@ -22,7 +22,7 @@ Actividad reportada:
 |---|---|---|
 | `C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe` | Proceso | Finalizado |
 | `<RAÍZ_DEL_REPOSITORIO>\resources\binaries\win32-x64\rg.exe` | Proceso | Finalizado |
-| `%TEMP%\__PSSCRIPTPOLICYTEST_*.ps1` | Archivo | Eliminado |
+| `<CARPETA_TEMPORAL>\__PSSCRIPTPOLICYTEST_...PS1` | Archivo | Eliminado |
 | Hash `14E086393D14A1FCF18F12BF8A154879` | Archivo | Eliminado |
 
 ### Ejecutable afectado, procedencia y versión

@@ -1,5 +1,10 @@
 # CS-ARCHIVE-001 — Revisión de privacidad, secretos y exclusiones
 
+> **Actualizacion CS-ARCHIVE-001A (2026-12-29):** COMMAND levanto la suspension tras cerrar CS-FINAL-004/CS-FINAL-005. El tag `v0.4.1-final` apunta al commit compilado `38f0af80364a40771d69d1bf680f4060e1119bb1` y la release publica `CHATSY STUDIO 0.4.1 FINAL` fue publicada y verificada. El estado descrito originalmente en este informe corresponde al cierre historico de CS-ARCHIVE-001; consulta `CS-ARCHIVE-001A_FINAL_PUBLICATION_REPORT.md`, `CS-ARCHIVE-001A_REMOTE_VERIFICATION.md` y `CS-ARCHIVE-001A_FINAL_CLEANUP_INVENTORY.json`. No se elimino ninguna carpeta local.
+>
+> **Revision CS-ARCHIVE-001A:** se revisaron de nuevo las evidencias ignoradas de CS-FINAL-004/005 y el snapshot crudo del archivo; no se identificaron secretos reales ni perfiles personales. Las evidencias nuevas se archivaron en la release privada `cs-archive-001-evidence` (asset `CS-ARCHIVE-001A_CS-FINAL-004-005_EVIDENCE.zip`).
+
+
 - **Fecha:** 2026-12-28 (America/Mexico_City).
 - **Alcance:** revisión proporcional previa a la publicación de referencias, ramas, documentación, evidencia y activos; incluye el historial alcanzable desde las referencias publicadas y el snapshot histórico del propietario.
 - **Resultado:** **no se identificaron API keys, tokens, contraseñas maestras, Recovery Keys reales, credenciales SSH, archivos de autenticación reales, perfiles personales ni datos clínicos que fueran a publicarse.** No se detectó ningún secreto histórico que obligue a detener una referencia ya publicada. Las coincidencias encontradas son fixtures, placeholders, valores sintéticos de pruebas o referencias documentales.

@@ -1,4 +1,4 @@
-CHATSY STUDIO 0.3.1 — ALWAYS PORTABLE (Windows x64)
+CHATSY STUDIO 0.4.1 FINAL — ALWAYS PORTABLE (Windows x64)
 
 This is a self-contained portable ZIP. There is no NSIS installer, no self-extracting
 stub (SFX), no Windows Registry writes, no administrator rights required and no
@@ -69,6 +69,27 @@ RECOVERY
 - Without a Recovery Key or encrypted backup, encrypted credentials cannot be decrypted; other
   data (conversations, notes, non-sensitive settings) does not depend on the master password.
 
+CREDENTIAL VAULT RESET (FORGOTTEN PASSWORD AND RECOVERY KEY)
+- If you forgot both the master password and the Recovery Key, open Settings > General >
+  Credential Vault and choose "Reset credential vault" (available while locked). This is a
+  deliberate, explicit reset: type RESTABLECER VAULT / RESET VAULT, create a new master
+  password and save the new Recovery Key shown once.
+- Before resetting, CHATSY STUDIO keeps an encrypted snapshot of the previous vault, its
+  remembered-key file, the previous TASTE store and the still-encrypted dependent secrets under
+  chatsy-data/credentials/vault-resets/<snapshot-id>/ with a manifest that contains hashes, not
+  secrets. Conversations, assistants, models/providers metadata, files, knowledge bases, WORK
+  settings, safe ACP/CLI settings and visual preferences are preserved.
+- TASTE memories are cryptographically tied to the previous Vault: they are archived with the
+  previous vault snapshot and are not opened with the new vault. After the reset a new empty
+  TASTE store is created; you may import a compatible TASTE portable export from Settings >
+  Personal information. To recover the old vault/TASTE later, you need the original master
+  password or Recovery Key and the supported snapshot-recovery procedure (see
+  docs/CREDENTIAL_VAULT.md). Without that material, old encrypted credentials and TASTE
+  memories cannot be decrypted.
+- If the vault is unlocked, the reset dialog offers the existing encrypted credential backup
+  before resetting; TASTE export remains available from Personal information. Resetting never
+  disables encryption and never modifies conversations or non-sensitive configuration.
+
 REMOTE CATALOGS AND NETWORK
 - Remote Extension/Marketplace catalogs are DISABLED by default.
 - External destinations (skills.cherryin.ai, skills.sh, GitHub, ModelScope, DashScope,
@@ -77,7 +98,7 @@ REMOTE CATALOGS AND NETWORK
 - The core app starts and works offline. There is no telemetry, no automatic update
   check, and no data is sent except to providers you configure or catalogs you consent
   to load.
-- The v0.3.1 Native Updater is disabled by default (`CHATSY_APP_UPDATES_ENABLED=false`):
+- The Native Updater is disabled by default (`CHATSY_APP_UPDATES_ENABLED=false`):
   it performs no automatic checks and no auto-install and reads no keys, feed or enablement from
   environment variables. If the owner enables it later, it will only use public GitHub Releases
   HTTPS with Ed25519-signed manifests, verified full chatsy-data backup, durable anti-replay state
@@ -85,7 +106,8 @@ REMOTE CATALOGS AND NETWORK
 
 SECURITY AND NORTON
 - Windows x64 artifacts are unsigned (Authenticode NotSigned). Verify SHA-256 and
-  SHA-512 with SHA256SUMS-0.3.1.txt / SHA512SUMS-0.3.1.txt before running.
+  SHA-512 with SHA256SUMS-0.4.1.txt / SHA512SUMS-0.4.1.txt before running
+  (final artifact: CHATSY-STUDIO-0.4.1-FINAL-win-x64-portable.zip).
 - The earlier Norton IDP.HELU.PSD11 detection for the 0.1.2 SFX portable is documented
   in docs/NORTON_DETECTIONS.md. This release uses a ZIP with win-unpacked and no
   extraction to %TEMP%; Norton is never disabled and no exclusions are created.

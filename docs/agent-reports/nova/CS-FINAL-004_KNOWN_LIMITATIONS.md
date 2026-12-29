@@ -1,0 +1,28 @@
+# CS-FINAL-004 — Limitaciones conocidas
+
+Estado: corrección de restablecimiento selectivo del Credential Vault probada en perfiles sintéticos. Las limitaciones siguientes se documentan sin ocultarlas y no bloquean la operación de reset con Vault cifrado v1/v2.
+
+## 1. Limitaciones del restablecimiento y recuperación
+
+1. **Sin contraseña original ni Recovery Key no hay descifrado.** El restablecimiento crea un Vault nuevo; no recupera, descifra ni restaura las credenciales anteriores en el Vault activo. El snapshot conserva material cifrado únicamente para recuperarlo después si se dispone de la contraseña/Recovery Key originales.
+2. **Secretos legacy en texto plano no se respaldan.** Si un perfil antiguo contiene credenciales todavía en texto plano (proveedores, preferencias sensibles, agentes, plugins, OAuth MCP, Copilot o identidad remota) y el Vault está bloqueado, el reset las limpia activamente pero no las copia al snapshot, para no almacenar contraseñas/claves descifradas. Deben reconfigurarse o recuperarse del respaldo de credenciales/exportaciones previas si existían.
+3. **Recuperación del Vault anterior sin botón dedicado.** El backend probado `restoreCredentialVaultResetSnapshot(snapshotId, oldPassword)` y el snapshot permiten recuperar el Vault anterior; la interfaz de usuario implementada en esta misión cubre el restablecimiento, no un catálogo/botón de restauración de snapshots. La recuperación es un procedimiento técnico/asistido documentado en `CS-FINAL-004_VAULT_RESET_RECOVERY_GUIDE.md`.
+4. **Restaurar el snapshot antiguo reemplaza el Vault activo actual.** Antes de hacerlo se crea automáticamente un snapshot `pre-restore` del estado nuevo, pero la restauración deja el Vault nuevo inactivo hasta que se vuelva a recuperar su snapshot. No hay fusión automática de credenciales entre ambos Vault.
+5. **TASTE antiguo depende del Vault anterior.** El almacén TASTE se conserva íntegro en el snapshot, pero no se puede leer con la DEK nueva. Tras el reset, TASTE crea un almacén nuevo; las memorias antiguas se recuperan restaurando el Vault+Taste anteriores o importando una exportación portable TASTE compatible (si existía).
+6. **Recorded key no se reactiva automáticamente.** `remembered-key.bin` antiguo se conserva cifrado en el snapshot, pero no se restaura en el estado activo al recuperar el snapshot; el usuario debe introducir la contraseña original (se evita reactivar una asociación antigua).
+7. **Identidad remota y tokens externos.** Se invalidan identidad/conexiones remotas activas y los archivos/cachés en memoria de OAuth MCP/Copilot/identidad; dispositivos remotos emparejados deberán re-emparejarse con la identidad nueva. Credenciales de navegador (cookies) y Cherry Account no dependen de la DEK del Vault y no se borran; herramientas/CLI externas que conserven sus propios tokens fuera de CHATSY pueden requerir cierre de sesión manual.
+8. **Snapshot contiene material cifrado y metadatos sensibles.** Aunque no contiene texto plano ni secretos descifrados y `manifest.json` no tiene secretos, el directorio `vault-resets/` debe tratarse como material sensible (cifrado anterior). Si no se necesita recuperación posterior, puede eliminarse manualmente; el reset no lo elimina para preservar la recuperación.
+9. **Interrupción y fallos:** el journal y `recoverPendingVaultReset()` cubren la limpieza posterior a la instalación del Vault nuevo; no se probó corte real de energía/OS a mitad de escritura de disco ni fallo de hardware. Los snapshots se escriben en temp + rename y verifican hashes; el fsync es best-effort en Windows.
+10. **No es una auditoría criptográfica formal.** Se reutilizan Vault v2/scrypt+AES-GCM, Recovery Key, DPAPI/safeStorage y tokens existentes; no se debilitó el cifrado ni se introdujo puerta trasera.
+11. **Alcance de plataforma y empaquetado:** validación de esta misión en Windows x64 con perfiles sintéticos y build de desarrollo/compilación; no se generó ZIP definitivo, no se cambió la versión (`0.4.1`) ni se publicó release. La portabilidad del snapshot se probó mediante traslado de perfil en pruebas unitarias; no se repitió una homologación completa de todas las plataformas.
+12. **Límites históricos de CHATSY STUDIO vigentes:** los documentados en CS-FINAL-002/003 (PDF visual dependiente de proveedor sin rasterizado selectivo, artefactos dependientes del modelo/toolchain, imágenes naturales con proveedores simulados, notificaciones WORK sin prueba física de sonido/escritorio, toast Vault `aria-hidden` bajo diálogo modal, fallos ambientales de symlinks Windows/anuncios oficiales bajo mock Electron, CDP histórico, ACP/CLI no portables sin host, etc.) permanecen sin cambios.
+
+## 2. Riesgos residuales específicos
+
+- Si el usuario restablece el Vault y luego configura nuevas credenciales en los mismos registros de proveedor, esas nuevas credenciales se guardan con la DEK nueva; el snapshot anterior conserva las antiguas cifradas por separado y la restauración reemplaza las activas.
+- Los archivos OAuth MCP/identidad antigua sólo se respaldan si estaban cifrados con Vault o DPAPI; variantes legacy en claro quedan fuera del snapshot (ver punto 2).
+- Los archivos del snapshot antiguo no deben copiarse manualmente sobre un perfil nuevo sin restaurar también el `vault.json` y los secretos cifrados correspondientes; hacerlo produciría estados mixtos que fallan cerrados (`VAULT_MALFORMED_SECRET`) y no descifran.
+
+## 3. Estado
+
+Ninguna de estas limitaciones impide que el usuario con Vault bloqueado, sin contraseña ni Recovery Key, continúe usando CHATSY STUDIO con una contraseña maestra nueva y Recovery Key nueva, conservando conversaciones, configuraciones no sensibles y una copia cifrada recuperable del Vault/TASTE anteriores.

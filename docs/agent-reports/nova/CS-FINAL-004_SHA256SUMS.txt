@@ -1,0 +1,17 @@
+5fce8e5fa7032bdbaf75740df531648f7459d3121759746a26006d258e8f211e  docs/agent-reports/nova/CS-FINAL-004_CORRECTION_REPORT.md
+3c18128c54965803e772e844f00c6ee8a9a076ac1384f1e9f33fb80a8c975c22  docs/agent-reports/nova/CS-FINAL-004_VALIDATION_MATRIX.md
+19829c95e9dce40b77d1c978ab63c0448a2d3cdeabcd02738628b72052ea2750  docs/agent-reports/nova/CS-FINAL-004_VAULT_RESET_RECOVERY_GUIDE.md
+c720c64377c432bd5b1f92f2b52ec9341552f847afe74ca1eab55f1bef74aa3d  docs/agent-reports/nova/CS-FINAL-004_KNOWN_LIMITATIONS.md
+dc035a2c5a14b9839b44d2594c748b077d91a53b2c2387d54c7d20c3f3e3d293  .context/verification/cs-final-004/evidence/vault-reset-ui.json
+dbf494f3b22e9e55a7bb28b83b15d2e7bac194d067a2d4867d4eb24f8785931a  .context/verification/cs-final-004/evidence/screenshots/01-vault-panel-unlocked-reset-option.png
+68ffaeb284ec42a0bdf1cf56372b6d1c67c05bae039cb0ae4f60b624a42e872a  .context/verification/cs-final-004/evidence/screenshots/02-vault-reset-dialog-unlocked.png
+3fe6fbd65ef1a408ef6776cb770719e78f9fed4bb418187d2079249f856514a9  .context/verification/cs-final-004/evidence/screenshots/03-vault-reset-dialog-locked.png
+cb34b4a0f5e9ce4f11b1b4d24a2073ebeefe21d1e3666788434139fd11c5d0b0  .context/verification/cs-final-004/logs/vault-tests.log
+1adf07a4edb274dcb8cf1495964dfeced8f16fb3a948111261efbcf6e18dee80  .context/verification/cs-final-004/logs/vault-ui-tests.log
+b3493bc4b28e2d7b2df50c6d0b01ebb2699e329b7c8cad69a03c4745d1ec2ed1  .context/verification/cs-final-004/logs/taste-suite.log
+b970939874ec558af8a980a22c5b8a349fc295cac09ea8e7ced3b08e92f7f59e  .context/verification/cs-final-004/logs/tool-gating.log
+30ce0d550754988280d517883be221dd228884173ad361a6d6b68c8c9f8d4cb1  .context/verification/cs-final-004/logs/typecheck.log
+63bf1771b842824a32a6e5177a67171d0f41f2f1a01438710df26665195e33b4  .context/verification/cs-final-004/logs/i18n-check.log
+18d8641bbea8a040bea66c0209f98ec93c5df9568a2e9b219db6e53e1726ab4c  .context/verification/cs-final-004/logs/format.log
+27849e3922b5a38304bc463934fd3d31efe31da5be09b3ad780e13516c68df3a  .context/verification/cs-final-004/logs/lint.log
+a60ff901a681ee8b4a1fd973edc069f5553d5f1e249fc16b579596a43669159b  .context/verification/cs-final-004/logs/build.log

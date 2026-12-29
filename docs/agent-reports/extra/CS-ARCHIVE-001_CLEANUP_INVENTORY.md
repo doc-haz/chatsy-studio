@@ -1,5 +1,10 @@
 # CS-ARCHIVE-001 - Inventario de limpieza (copia publica redactada)
 
+> **Actualizacion CS-ARCHIVE-001A (2026-12-29):** COMMAND levanto la suspension tras cerrar CS-FINAL-004/CS-FINAL-005. El tag `v0.4.1-final` apunta al commit compilado `38f0af80364a40771d69d1bf680f4060e1119bb1` y la release publica `CHATSY STUDIO 0.4.1 FINAL` fue publicada y verificada. El estado descrito originalmente en este informe corresponde al cierre historico de CS-ARCHIVE-001; consulta `CS-ARCHIVE-001A_FINAL_PUBLICATION_REPORT.md`, `CS-ARCHIVE-001A_REMOTE_VERIFICATION.md` y `CS-ARCHIVE-001A_FINAL_CLEANUP_INVENTORY.json`. No se elimino ninguna carpeta local.
+>
+> **Inventario vigente:** este Markdown conserva el inventario historico de 62 entradas como referencia; el inventario definitivo actualizado (64 entradas, incluido CS-FINAL-004 ya cerrado y CS-FINAL-005-VERIFY) es `CS-ARCHIVE-001A_FINAL_CLEANUP_INVENTORY.json`. El JSON historico `CS-ARCHIVE-001_CLEANUP_INVENTORY.json` no fue borrado.
+
+
 - Generado: 2026-12-29T05:03:35.538Z
 - Estado: CS-FINAL-004 ACTIVE - TAG/RELEASE DEFINITIVA SUSPENDIDA; NO SE EJECUTO LIMPIEZA
 - Workspace: `<WORKSPACE_ROOT>`
