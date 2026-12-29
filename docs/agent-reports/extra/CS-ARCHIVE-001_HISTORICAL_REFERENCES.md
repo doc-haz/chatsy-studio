@@ -76,7 +76,7 @@ Además de las refs históricas, la rama `archive/cs-archive-001` incorpora en `
 - **Auditorías Studio**: `docs/archive/historical-audits/` con `DIESEL_AUDIT_V023/V024/V030/V031`, `DIESEL_UPSTREAM_AUDIT_001`, informes de `MISSION_030A` (Locode/CHATSY WORK) y `MISSION_031A` (PWA/Mobile). `MISSION_CC_PWA_*` (CHATSY CLOUD) no se incluyeron ni tocaron.
 - **Staging de repositorio 013-B:** `docs/archive/repository-staging-2026-12-20/` (39 archivos).
 - **Checkout histórico público:** `docs/archive/historical-checkout-2026-12-28/` (29 archivos + README).
-- **Informes CS-ARCHIVE-001:** `docs/agent-reports/extra/CS-ARCHIVE-001_*` (8 Markdown + JSON + SHA256SUMS).
+- **Informes CS-ARCHIVE-001:** `docs/agent-reports/extra/CS-ARCHIVE-001_*` (7 Markdown + JSON + SHA256SUMS).
 - **Misiones previas ya presentes en la línea de archivo:** CS-FINAL-001/002 en `docs/agent-reports/nova/`; CS-QA-001R en `docs/agent-reports/nova/` (rama QA ya ancestral y también ref histórica); CS-DEV-002A/002B/003/004/005, CS-FIX-001/002, CS-TASTE-001/002/A1 y CS-FINAL-003 en `docs/agent-reports/extra|nova`; documentación CHATSY histórica (portabilidad, ACP/CLI, Toolchain portable, Credential Vault, CHATSY WORK, OpenDesign, LOCAL AI, TASTE) en `docs/chatsy/`, `docs/agent-reports/` y ramas históricas publicadas.
 - **Evidencia curada:** `CS-ARCHIVE-001_PRIVATE_EVIDENCE.zip` (1,290 entradas manifiesto, 32,489,846 bytes, SHA-256 `5d00a798…`) en la release privada `cs-archive-001-evidence`, más ZIPs candidatos históricos y ZIP final pendiente en la misma release privada; ver `CS-ARCHIVE-001_REMOTE_VERIFICATION.md`.
 

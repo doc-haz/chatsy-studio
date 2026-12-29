@@ -11,7 +11,7 @@
 | URL | https://github.com/doc-haz/chatsy-studio |
 | Metadatos API | `full_name=doc-haz/chatsy-studio`, `private=false`, `fork=true`, `default_branch=main`, `archived=false`, permisos admin/push/pull verdaderos |
 | `origin/main` | `d80bbb3bf0b59f94d3c17d726758c85e4aaacd0d` (sin cambios) |
-| Rama de archivo | `refs/heads/archive/cs-archive-001` → `7c456e42c33e3697c732cac1cced47beceba0cbe` (commit de consolidación; los entregables CS-ARCHIVE-001 se añadieron en commits posteriores sobre esta misma rama) |
+| Rama de archivo | `refs/heads/archive/cs-archive-001` → `7c456e42c33e3697c732cac1cced47beceba0cbe` (commit de consolidación); commit verificado que añade los 9 entregables CS-ARCHIVE-001 → `7e96b2e4ec707d41780af204d8fed10d67af1688` (el HEAD final de la rama puede avanzar solo por fast-forward documental; ver §2.1 y §7) |
 | Rama de integración | `refs/heads/chatsy-integration` → `f1d05d8bdc2f5e4e67a0086c5a6e3a498926f393` |
 | Rama de empaquetado | `refs/heads/release/cs-final-003-packaging` → `536e4de1876c38ce70e398c84dc2d9bd4626bd30` |
 | `git ls-remote origin` (conteo) | **72 refs totales**: 1 `main`, 3 ramas especiales (`archive/cs-archive-001`, `chatsy-integration`, `release/cs-final-003-packaging`), 46 `archive/history/...`, 21 `archive/recovery/...`, 0 tags |
@@ -38,6 +38,17 @@ Resultados observados:
 - `ls-remote` del clon confirmó `main`, `chatsy-integration` y `release/cs-final-003-packaging` en los SHA de la tabla anterior; ninguna ref `refs/tags/*` devuelta.
 - El árbol del clon contiene `docs/archive/historical-checkout-2026-12-28/README.md` (y 30 entradas en ese directorio, incluyendo README y 29 archivos) y `docs/agent-reports/extra/CS-UPSTREAM-001/CS-UPSTREAM-001_EXECUTIVE_REPORT.md`.
 - El clon se mantiene como evidencia temporal de verificación; no se modificó ni se hizo push desde él.
+
+### 2.1 Verificación posterior de los entregables publicados (commit `7e96b2e4`)
+
+Se creó un segundo clon parcial independiente en `%TEMP%/opencode/cs-archive-001-verify-final` (sin reutilizar el repositorio de trabajo) con `git clone --filter=blob:none --no-checkout --depth 1 --single-branch --branch archive/cs-archive-001 https://github.com/doc-haz/chatsy-studio.git`, seguido de `sparse-checkout` únicamente para `docs/agent-reports/extra/CS-ARCHIVE-001*`.
+
+Resultados observados:
+
+- `HEAD` del clon y `git ls-remote origin refs/heads/archive/cs-archive-001` = **`7e96b2e4ec707d41780af204d8fed10d67af1688`**.
+- Los 9 entregables estuvieron presentes en el árbol remoto con los tamaños esperados (Master 19,757 bytes; Repository Inventory 13,557; Historical References 12,306; Remote Verification 10,745 en ese commit; Recovery Guide 14,326; Privacy Exclusions 8,744; Cleanup Inventory MD 22,674; JSON 48,329; SHA256SUMS 1,029).
+- La verificación de las 8 entradas de `CS-ARCHIVE-001_SHA256SUMS.txt` contra los archivos del clon independiente dio **8/8 correctos, `bad=0`**.
+- Este commit es un avance fast-forward sobre `7c456e42…`; no hubo force-push ni reescritura de refs.
 
 ## 3. Refs históricas y de recuperación verificadas
 
@@ -97,6 +108,6 @@ Verificación de descarga real:
 ## 7. Verificación de los entregables y estado remoto final
 
 - El commit de consolidación `7c456e42c33e3697c732cac1cced47beceba0cbe` fue verificado en clon independiente y en `git ls-remote`; contiene la consolidación documental previa (CS-TASTE-003, CS-UPSTREAM-001, auditorías, staging y checkout histórico público).
-- Los entregables CS-ARCHIVE-001 (7 Markdown + JSON + manifiesto SHA-256) se incorporan en un commit posterior fast-forward sobre `archive/cs-archive-001`; la rama remota no se fuerza ni se reescribe. El SHA exacto del HEAD final se reporta en la entrega a COMMAND y es comprobable con `git ls-remote origin refs/heads/archive/cs-archive-001`.
-- Los hashes de los entregables se validan contra `CS-ARCHIVE-001_SHA256SUMS.txt`; cualquier actualización documental posterior debe regenerar ese manifiesto y verificarse de nuevo.
+- El commit **`7e96b2e4ec707d41780af204d8fed10d67af1688`** fue verificado en un segundo clon independiente: contiene los 9 entregables CS-ARCHIVE-001 (7 Markdown + JSON + manifiesto SHA-256) y el manifiesto validó 8/8 hashes sin fallos.
+- Cualquier actualización documental posterior sobre `archive/cs-archive-001` debe ser fast-forward, regenerar `CS-ARCHIVE-001_SHA256SUMS.txt` y verificarse de nuevo. El SHA exacto del HEAD final de la rama se reporta en la entrega a COMMAND y es comprobable con `git ls-remote origin refs/heads/archive/cs-archive-001`.
 - Estado vigente al cierre: **tag `v0.4.1-final` ausente; release pública `CHATSY STUDIO 0.4.1 FINAL` ausente; borrador previo `v0.3.1` intacto; 0 tags remotos; ninguna carpeta local eliminada.**

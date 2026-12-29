@@ -54,7 +54,7 @@
 | Commit utilizado para compilar el paquete CS-FINAL-003 | `28ba9d0761de877e74ce1f9c82407440768721d2` (higiene documental sin cambio funcional) |
 | Cabeza de la rama de empaquetado | `536e4de1876c38ce70e398c84dc2d9bd4626bd30` (commit documental CS-FINAL-003) |
 | Commit de consolidación inicial de archivo | `7c456e42c33e3697c732cac1cced47beceba0cbe` (rama `archive/cs-archive-001`; consolida TASTE-003, CS-UPSTREAM-001, auditorías, staging y checkout histórico público) |
-| Commits de los entregables CS-ARCHIVE-001 | Publicados como avance fast-forward de `archive/cs-archive-001`; el SHA final de la rama se reporta en la entrega a COMMAND y es verificable con `git ls-remote origin refs/heads/archive/cs-archive-001` |
+| Commits de los entregables CS-ARCHIVE-001 | `7e96b2e4ec707d41780af204d8fed10d67af1688` verificado en clon independiente (9 entregables presentes; manifiesto 8/8). El HEAD final de `archive/cs-archive-001` puede avanzar solo por fast-forward documental y se reporta en la entrega a COMMAND; verificable con `git ls-remote origin refs/heads/archive/cs-archive-001` |
 
 **Nota sobre publicación futura:** cuando COMMAND autorice después de CS-FINAL-004, el tag/release de producto deberá apuntar exactamente al commit aprobado/compilado que COMMAND indique, verificando antes el SHA del ZIP publicado. No debe crearse el tag ahora ni reutilizarse el borrador `v0.3.1`.
 
