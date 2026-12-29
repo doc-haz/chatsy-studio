@@ -1,0 +1,16 @@
+﻿CHATSY STUDIO baseline audit (read-only)
+date=2026-12-28T13:48:00.5467588-06:00
+integration_path=C:\Azuara\Chatsy Studio-INTEGRATION
+integration_branch=chatsy-integration
+integration_head=ef8079ed471986c6cfb4b1195ea5539b273ed9cd
+integration_status_porcelain=
+integration_version=0.4.1
+upstream_path=C:\Azuara\CS-UPSTREAM-001-AUDIT\upstream-reference
+upstream_release=v2.2.12
+upstream_head=947ccd131c09475d56b60d5c42ef23fd3d114d59
+upstream_version=2.2.12
+merge_base=31451eff9af13ae408608ebf5190a58469490533
+merge_base_subject=31451eff9af13ae408608ebf5190a58469490533 2026-12-21T17:54:42+08:00 fix(extensions): keep install actions reachable in small windows (#29324)
+chatsy_commits_above_merge_base=60
+upstream_commits_above_merge_base=334
+v2.2.11_commits_to_v2.2.12=178

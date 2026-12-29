@@ -1,0 +1,10 @@
+﻿CHATSY STUDIO vs upstream v2.2.12 - schema and build deltas
+chatsy_migration_head=0064_agent_session_completed_at.sql (latest; 0..64 valid per v0.4.0 report)
+upstream_migration_tail=0065_plugin_ownership.sql, 0066_agent_session_message_pos_index.sql
+chatsy_has_0065=False; chatsy_has_0066=False
+0065_plugin_ownership: creates mcp_tool and plugin tables; alters mcp_server (is_session); migrates plugin rows; rebuilds plugin_component/installation/entity_state/kv/secret; drops mcp_server.disabled_tools, disabled_auto_approve_tools, source_plugin_id; drops agent_global_skill.source_plugin_id. Destructive schema migration tied to #28717.
+0066_agent_session_message_pos_index: CREATE INDEX agent_session_message_session_pos_idx ON agent_session_message(session_id,pos) WHERE pos IS NOT NULL. Tied to #29978.
+upstream_new_path_keys=feature.ffmpeg.binary, feature.llama_server.binary, feature.llm.models
+chatsy_has_new_path_keys=False
+electron_builder: CHATSY appId=com.chatsy.studio productName=CHATSY STUDIO portable ZIP dir package; upstream appId=com.kangfenmao.CherryStudio productName=Cherry Studio nsis+portable; upstream excludes LICENSE/NOTICE from files, CHATSY keeps them; 
+package_diff: see package-diff-up-vs-chatsy.txt; upstream adds devDependency @cherryinternal/accounts-portal 0.3.1; CHATSY removed it. CHATSY @mlx-node packages are github:CherryHQ/mlx-node forks; upstream uses npm @mlx-node/{asr,core,tts} 0.0.38.

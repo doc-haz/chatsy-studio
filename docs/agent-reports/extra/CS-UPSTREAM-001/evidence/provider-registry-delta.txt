@@ -1,0 +1,11 @@
+﻿CHATSY STUDIO vs upstream v2.2.12 - provider registry delta
+generated=2026-12-28 (static read-only)
+upstream_providers=71 chatsy_providers=70
+only_upstream=cherryin,qwen-token-plan
+only_chatsy=silicon-cn
+changed_common=silicon,gateway
+models_json: upstream=1057 chatsy=1047 added_upstream=10 removed=0
+added_model_ids=claude-opus-5-6, claude-sonnet-5-6, gemini-helium, k3-2-flash, hy4-1-flash (10 total)
+provider_models: upstream=2100 chatsy=2123 added_upstream=36 removed_upstream_relative=59 (all silicon-cn)
+added_provider_models_by_provider=claude-code:2, copilot:2, gateway:2, gemini:1, openrouter:4, qwen-token-plan:23, vertexai:2
+upstream_new_data_files=local-models.json, local-runtimes.json, qwen3AsrRelease.json, qwen3TtsRelease.json

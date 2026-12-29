@@ -1,0 +1,7 @@
+﻿CHATSY STUDIO vs upstream v2.2.12 - local AI summary
+chatsy_localModel_dirs=acquisition, capabilities, catalog, installation, runtime
+upstream_localModel_dirs=acquisition, capabilities, engines, installation, runtime (no catalog dir; engines=llamaServer, mlx, ryzenHybridBridge; capabilities includes llm)
+chatsy_localModel_capabilities=asr, embedding, ocr, tts (no llm)
+upstream_llm_local=GGUF via llama.cpp/llama-server, MLX (Apple Silicon macOS 26.2+), Ryzen Hybrid Bridge (Windows/Linux x64); runtimes/models fetched on demand
+docs=upstream-reference/docs/dev/references/ai/local-models.md
+upstream_commits=584d92beef (ALREADY PRESENT CS-DEV-004 U04-01 -> CHATSY 28063ecb1a), e9506bde77, 70feee346a, 8d3ced8d9d, d056de3eca, 636418f98d, 6a83bf5894, 13f23f6a35, 887ca50bcc, 60e43b9b73, b51a663a59 (DEFER)

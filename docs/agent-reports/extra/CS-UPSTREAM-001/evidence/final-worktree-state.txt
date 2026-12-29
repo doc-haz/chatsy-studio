@@ -1,0 +1,15 @@
+﻿Final read-only state verification (CS-UPSTREAM-001)
+date=2026-12-28T14:16:52.0837159-06:00
+integration_path=C:\Azuara\Chatsy Studio-INTEGRATION
+integration_branch=chatsy-integration
+integration_head=ef8079ed471986c6cfb4b1195ea5539b273ed9cd
+integration_status_porcelain=
+integration_version=0.4.1
+upstream_path=C:\Azuara\CS-UPSTREAM-001-AUDIT\upstream-reference
+upstream_head=947ccd131c09475d56b60d5c42ef23fd3d114d59
+upstream_status_porcelain=
+upstream_version=2.2.12
+taste002_path=C:\Azuara\Chatsy Studio-TASTE-002
+taste002_head=ef8079ed471986c6cfb4b1195ea5539b273ed9cd
+taste002_status_porcelain=
+note=CHATSY Studio Portable exists and was not inspected/modified; audit wrote only inside C:\Azuara\CS-UPSTREAM-001-AUDIT

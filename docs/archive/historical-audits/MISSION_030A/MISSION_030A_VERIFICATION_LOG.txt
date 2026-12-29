@@ -1,0 +1,64 @@
+MISSION 030-A — DIESEL — VERIFICATION LOG
+Date: 2026-12-23 (America/Mexico_City)
+Scope: isolated research directory C:\Azuara\CHATSY_AUDITS\MISSION_030A
+No production code was written, no global install was run, no commit or push was made.
+
+1) BASELINE — CHATSY STUDIO 0.4.1 (read-only worktree)
+   Path: C:\Azuara\Chatsy Studio-v040
+   Branch: mission027-functional-portable
+   HEAD: 105c48fb375bc8e83649fc434a808e19eb38d499
+   package.json version: 0.4.1
+   Upstream base tag: upstream-v2.2.10 = 0621bfa4faa18e20ebb053825ed73731bf60d126
+   git status --short --branch: clean (no working-tree changes)
+   Note: the old 2024 tag v0.4.1 inherited from Cherry is NOT CHATSY Studio 0.4.1.
+   ACP package directories under CS/packages ending in -acp: 30 (includes the base runtime package).
+   No full CHATSY test suite was run in this mission; only read-only source inspection.
+
+2) LOCODE OFFICIAL REPOSITORY — current snapshot
+   URL: https://github.com/octavia-23/locode.git
+   GitHub API metadata: public, not archived, default branch main, SPDX MIT, owner/author Akshat Yadav.
+   Latest released version observed: v0.2.1; no later release in API.
+   Clone: C:\Azuara\CHATSY_AUDITS\MISSION_030A\locode-src
+   git rev-parse HEAD: 754a6daa790b8315714dcbe66e91d5564d1eb44b
+   git describe --tags --always --dirty: v0.2.1-5-g754a6da
+   Commit date: 2026-12-23T14:29:58+05:30
+   Prior 025-B evaluated commit 5e17c0856aa5ca4f16d94d9e043ef813fc485972.
+   git diff --stat 5e17c0856aa5ca4f16d94d9e043ef813fc485972..HEAD:
+     29 files changed, 8453 insertions(+), 183 deletions(-)
+   release asset reported by GitHub API: Locode_0.2.1_x64-setup.exe, 47,187,365 bytes.
+   README test badge/count (359 passed) is stale relative to actual run below.
+
+3) LOCODE LOCAL VERIFICATION (isolated clone)
+   npm ci --no-audit --no-fund
+     exit 0; added 262 packages.
+   npm run typecheck
+     exit 0 (tsc --noEmit)
+   npm test  (log: locode-npm-test.log)
+     exit 0
+     tests 379; pass 378; fail 0; cancelled 0; skipped 1; todo 0; duration 24094.7044 ms
+     skipped test: "workspace rejects symlink escape outside root when symlinks are permitted"
+       reason: OS does not permit unprivileged symlink creation (Windows).
+   npm run build
+     exit 0; tsup build to dist/ (CLI bundle).
+   desktop: npm ci --no-audit --no-fund
+     exit 0; added 164 packages; npm warned esbuild/node-pty install scripts not covered by allowScripts.
+   desktop: npm run build  (log: locode-desktop-build.log)
+     exit 0: tsc --noEmit && vite build.
+     Vite warning: some chunks >500 kB after minification (Code 373.91 kB; index 537.99 kB).
+   Rust / Tauri native tests and installer build: NOT RUN. No claim is made for native packaging.
+
+4) EVIDENCE FILES
+   locode-npm-test.log              — full npm test stdout/stderr
+   locode-desktop-build.log         — full desktop build stdout/stderr
+   locode-src/                      — pinned source checkout + local build artifacts (not delivered product)
+   README.md, package.json, LICENSE, src/**, desktop/** etc. are referenced with commit-pinned lines in the five deliverables.
+
+5) DELIVERABLE HYGIENE
+   All five Markdown deliverables are in this directory.
+   Markdown tables were checked for consistent column counts.
+   SHA-256 manifest: MISSION_030A_SHA256SUMS.txt (generated after final document edits).
+
+6) LIMITS
+   - No network/provider API calls with personal credentials; no agent installers; no global npm installs.
+   - No production UI launch of Locode or CHATSY was performed.
+   - Static architecture review does not certify every runtime path or security condition in either project.

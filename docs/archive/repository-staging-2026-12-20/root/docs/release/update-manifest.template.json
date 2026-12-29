@@ -1,0 +1,24 @@
+{
+  "_comment": "TEMPLATE ONLY — placeholder strings are intentionally invalid under the schema and MUST NOT be published. The draft release workflow generates a real manifest with actual size/hashes from the built artifact. Not consumed by the app while CHATSY_APP_UPDATES_ENABLED=false.",
+  "schemaVersion": 1,
+  "product": "CHATSY STUDIO",
+  "channel": "beta",
+  "version": "<version>",
+  "releasedAt": "<ISO-8601 UTC timestamp>",
+  "notesUrl": "<https://github.com/doc-haz/chatsy-studio/releases/tag/vX.Y.Z>",
+  "assets": [
+    {
+      "platform": "windows",
+      "arch": "x64",
+      "kind": "portable-zip",
+      "name": "CHATSY-STUDIO-<version>-win-x64-portable.zip",
+      "size": 0,
+      "sha256": "<64 lowercase hex chars>",
+      "sha512": "<128 lowercase hex chars>",
+      "signature": {
+        "type": "none",
+        "status": "unsigned"
+      }
+    }
+  ]
+}

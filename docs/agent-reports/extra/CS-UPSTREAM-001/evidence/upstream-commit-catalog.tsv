@@ -1,0 +1,335 @@
+commit	date	subject	areas	file_count
+f4ac1d18ef	2026-12-21	fix(i18n): restore renderer locale key order		18
+52d3a37354	2026-12-21	fix(remote-access): absorb pre-open WebSocket errors on relay data socket (#29391)		2
+0059576fd2	2026-12-21	fix(release): include unpublished main changes before hotfix metadata sync (#29404)	skills,portability-security	4
+314ab84c15	2026-12-21	fix(release): bound generated draft notes and link the full changelog (#29413)	portability-security	4
+3f2a56063f	2026-12-21	docs(release): specify recovery for validated draft uploads (#29414)	portability-security	3
+0277b29bb6	2026-12-21	feat(release): resume failed draft finalization without rebuilding (#29417)	portability-security	11
+8077c1321d	2026-12-21	fix(provider-billing): settle cache-write, tier, and image rates (#29383)	provider	2
+5bc798a51b	2026-12-21	fix(skills): keep archive wrapper skills out of Marketplace (#29428)	skills	2
+bbfa053a81	2026-12-21	fix(notes): match managed directories on path boundaries (#29405)		2
+82a0d8f60e	2026-12-21	fix(knowledge): reveal truncated row cells on hover in narrow lists (#29401)	ui	2
+9bce588eff	2026-12-21	fix(resource-list): keep top fade working in packaged CSS (#29433)	ui,chat	2
+8f590f165f	2026-12-21	fix(global-search): preserve the selected branch for shared message hits (#29394)	ui	7
+95d888e5ca	2026-12-21	fix(knowledge): reveal full sortable column names in tooltips (fixes #29374) (#29385)	ui	2
+febf12915d	2026-12-21	fix(phone-remote): remove preview margin covering pairing instructions (#29435)	ui	1
+c85fdc06b6	2026-12-21	fix(phone-remote): reset scroll position when entering pairing step (fixes #29410) (#29425)	ui	3
+f8587d2cac	2026-12-21	fix(cron): reject unknown tool arguments before saving jobs (#29400)	chat	2
+623ce3c01e	2026-12-21	fix(extensions): wrap skill registry link in narrow install dialog (#29429)	ui,skills	2
+15858aa9b0	2026-12-21	fix(e2e): locate Application singleton in minified production bundles (#29443)		2
+12d91041bc	2026-12-21	feat(sidebar): make the Archive page reachable from the sidebar (#29412)	ui,chat,provider,stream,artifacts,image,portability-security	19
+79b8b57aa7	2026-12-21	fix(phone-remote): keep download step controls inside narrow viewport (#29444)	ui	3
+203c89a590	2026-12-21	fix(phone-remote): show full connection method label in narrow detached window (#29445)	ui	2
+484d80e2c6	2026-12-21	test(e2e-regression): align graceful restart tests with Application lookup (#29458)		1
+97bce05bf1	2026-12-21	fix(mcp-manifest): reject bare parent-directory arguments (#29449)		2
+60f19b5a4a	2026-12-22	fix(context-usage): unify /context window usage and compaction budget (#29363) (#29415)	ui,chat,provider,stream,context,work	66
+fc6b4e095d	2026-12-22	chore(release): sync v2.2.10 metadata (#29473)	portability-security,packaging-deps	4
+20f92c4de7	2026-12-22	fix(scheduled-tasks): preserve opened session view across tab switches (#29474)	ui	2
+f43101a128	2026-12-22	docs(plugin-platform): define a standalone npm package contract (#29427)	skills	3
+ae176a5908	2026-12-22	docs(release): align sync-only run ID guidance with finalize-only recovery (#29482)	portability-security	1
+97762d429f	2026-12-22	fix(extensions): keep install preview usable in small detached windows (#29483)	ui,skills	3
+c2b8236e48	2026-12-22	refactor(plugin-package): pack and verify a single npm tarball (#29432)	skills,packaging-deps	13
+4103ddf948	2026-12-22	docs(release-workflow): scope draft recovery steps for finalize-only mode (#29481)	portability-security	1
+8d507bd20b	2026-12-22	feat(plugin-release): sign catalog updates for verified npm tarballs (#28677)	skills,portability-security,packaging-deps	3
+12e8e56095	2026-12-22	feat(agent-plugins): manage bundled tools, skills and guidance in Extensions (#28717)	ui,chat,reasoning,stream,context,memory,work,skills,artifacts,web-search,image,notifications,portability-security,packaging-deps	486
+c12fe03d82	2026-12-22	fix(ai-sdk): apply preset provider temperature rules to copied providers (#29467)	chat	4
+e3e0130318	2026-12-22	fix(scheduled-tasks): sync the open session title after a task rename (#29472)	ui	2
+b37b96d63c	2026-12-22	chore: version packages (#29487)	stream,packaging-deps	5
+5babf768c7	2026-12-22	fix(work-menu): keep Work filters reachable at high zoom (fixes #29461) (#29471)	ui,chat	2
+81451c49e2	2026-12-22	fix(knowledge-base): reveal truncated status labels on hover (fixes #29456) (#29466)	ui	2
+3a55549e8f	2026-12-22	fix(resource-list): keep keyboard focus ring clear of the top fade mask (#29464)	ui,chat	4
+81c421ab72	2026-12-22	fix(phone-remote): fit the iOS download QR code inside short detached windows (#29453)	ui	5
+84b3294811	2026-12-22	fix(phone-remote): allow desktop identity recovery in detached windows (#29451)	ui	4
+2c5ebff651	2026-12-22	fix(phone-remote): keep relay menu options visible in short windows (fixes #29480) (#29485)	ui	2
+a18300d905	2026-12-22	fix(ui-button): preserve nested SVG dimensions (#29349)	ui,chat	12
+2e7ee90699	2026-12-22	docs(website-docs): synchronize shared content (#29491)	artifacts,image	19
+149c406ecb	2026-12-22	fix(api-gateway): normalize Gemini ThinkingLevel enum case and unset sentinel (#27468)	provider	2
+bb6fd3e1d3	2026-12-22	fix(archive-settings): keep Empty Archive visible in narrow windows (fixes #29505) (#29510)	ui	2
+835a5362de	2026-12-22	fix(archive): keep batch item names visible in narrow windows (fixes #29504) (#29509)	ui	2
+81aebce8b6	2026-12-22	fix(resource-list): clear stale scroll fade after collapsing all (fixes #29497) (#29502)	ui,chat	3
+98253c7b4a	2026-12-22	fix(skills): label standalone ZIP skills as local (fixes #29495) (#29500)	ui,skills	2
+5f381d061d	2026-12-22	fix(phone-remote): reveal the pairing heading in short windows (fixes #29494) (#29499)	ui	3
+1d93aabbd6	2026-12-22	fix(knowledge): reveal truncated source cells on hover and focus (fixes #29507, fixes #29508) (#29511)	ui	2
+a47fe01ea7	2026-12-22	fix(scheduled-tasks): exit embedded session when task binding is removed (#29523)	ui	2
+55981063ea	2026-12-22	fix(knowledge): let clicks pass through the open sort tooltip to headers beneath (fixes #29514) (#29522)	ui	3
+e790479bc0	2026-12-22	fix(extensions): wrap MCP endpoints in narrow plugin review dialog (#29531)	ui,skills	2
+5848b1d19a	2026-12-22	fix(extensions): let keyboard focus return to the skill review scroll area (#29532)	ui,skills	2
+e66d20c25b	2026-12-22	fix(composer): preserve undo history across tab switches (#29524)	ui	5
+e414b8e1f6	2026-12-22	fix(archive): stop batch toolbar buttons overlapping in narrow windows (#29552)	ui	5
+5eb315c78d	2026-12-22	fix(extensions): keep plugin skill toggles in sync after global changes (#29544)	ui,skills	7
+da4c196f6c	2026-12-22	fix(scripts): harden lint:changed argument handling and tool spawn (#29268)		3
+038dd52987	2026-12-22	fix(device-connections): keep wrapped pairing heading visible after first Tab in tiny phone remote windows (#29564)	ui	3
+df2e132a33	2026-12-22	fix(knowledge-base): close status tooltip once the label fits (#29554)	ui	2
+970e5c606a	2026-12-22	fix(paintings): keep prompt entry and size label usable for portrait output (#29563)	ui,image	3
+18cfabc113	2026-12-22	fix(archive): keep item name and row actions visible together in narrow windows (#29565)	ui	4
+79e4aeac8f	2026-12-22	fix(e2e): recover the app singleton in minified builds so full regression can start (#28130)	avatar,reasoning,work,skills,artifacts	49
+c4d69bdfb0	2026-12-21	fix(provider-error): pass structured codes from validation payloads to error classifier (#29009)	provider	2
+fee1ee5a50	2026-12-22	fix(skills): keep name-shaped ZIP skill IDs out of system imports (#29572)	skills	2
+b97df5bc6f	2026-12-22	fix(extensions): keep plugin review text clear of the scrollbar (fixes #29568) (#29574)	ui,skills	2
+7d611e8c96	2026-12-22	fix(knowledge): preserve source cell focus during divider resize (fixes #29569) (#29575)	ui	2
+cdd5b60aa3	2026-12-22	fix(extensions): preserve stdio command argument boundaries in plugin review (fixes #29566) (#29573)	ui,work,skills	3
+0026190687	2026-12-22	fix(work): refresh display menu labels after hidden language changes (#29321)	ui,chat	3
+0f284811e9	2026-12-22	fix(knowledge): keep the focused source visible across row layout changes (#29397)	ui	3
+584d92beef	2026-12-22	fix(local-model): time out stalled mirror attempts so fallback recovers (#29279)	chat,local-ai	3
+93d4cb1ad6	2026-12-22	fix(scheduled-tasks): load run history beyond 500 entries (#28622)	ui	6
+8a4e7f16f9	2026-12-21	fix(mcp-tasks): avoid spurious wakeups for auto-fulfilled task input (#28384)	chat	4
+f1c8183a66	2026-12-22	fix(chat): confirm before discarding a detached chat draft (#29399)	ui,chat	7
+a740918aa8	2026-12-22	fix(web-search): escape API keys with joinApiKeyString to prevent token corruption (#29599)	ui,provider,web-search	2
+5b9cb819d8	2026-12-22	fix(composer): keep the input border unchanged on focus (#29606)	ui,chat	1
+4a782e03f3	2026-12-22	fix(ci): resolve Nightly CI regressions from #28717 (#29608)	ui,chat,memory,work	5
+5cbe84a780	2026-12-22	docs(pi-durable): separate Bash waiting from execution deadlines (#29592)	work	6
+c01ee5f822	2026-12-22	fix(pi-durable): keep long Bash commands running after the foreground wait (#29593)	chat,work	7
+c6394d5657	2026-12-22	test(agent-profile): return agent skills in the profile pane fixture (#29604)		0
+4b02ff4786	2026-12-22	fix(knowledge): refresh truncated cell tooltips after font changes (#29601)	ui	2
+e8f74b7e33	2026-12-22	test(knowledge): exercise focus retention with real source rows (#29591)	ui	1
+4e0e3aa447	2026-12-22	fix(skills): lock the global toggle while the parent plugin is disabled (#29580)	ui,skills	2
+43fae00043	2026-12-22	fix(packaging): include the target node-pty binding in Linux builds (#29585)		2
+c4e88e016a	2026-12-22	fix(plugin-schemas): reject missing or malformed engine range operands (#29583)	skills	2
+6cb02b0847	2026-12-22	fix(tool-schema): handle malformed nested resource ids (#29584)	chat	2
+fd40ffb84c	2026-12-22	fix(workspace): honor agent memory opt-outs in MCP discovery and guidance (#29589)		0
+9b184909f6	2026-12-22	test(doctor): verify fix guidance against the app MCP server (#29603)		0
+25e26ac48f	2026-12-22	fix(provider-billing): resolve empty apiModelId from unique model id (#29617)	provider	2
+07db14c389	2026-12-22	feat(provider-registry): support Kimi K3.2 Flash in Kimi Code (#29581)	chat,provider,reasoning	8
+986a898585	2026-12-22	chore: version packages (#29623)	provider,packaging-deps	3
+6c8a7d1a6e	2026-12-22	fix(extensions): show install review errors and re-preview in short windows (#29540)	ui,skills	20
+7547c37bd3	2026-12-22	fix(chat): coalesce repeated compaction warnings in restored replies (#29579)	ui,chat	2
+af2eb30ca3	2026-12-22	fix(extensions): keep local plugin review controls in view (fixes #29570) (#29576)	ui,skills	2
+10900a54bd	2026-12-22	fix(api-gateway): normalize numeric Gemini thinking levels (#29577)	provider	4
+4955718ab1	2026-12-22	fix(scheduled-tasks): detect session rebinding while a tab is hidden (#29600)	ui,chat	11
+362c08216c	2026-12-22	fix(knowledge): show status tooltip on narrow icon-only badges (#29553)	ui	2
+af53aba98f	2026-12-22	fix(ai-provider): route copied Copilot providers through OAuth config (#29630)	chat,provider	3
+c1380f0209	2026-12-22	docs(pi-durable): specify automatic continuation after background Bash completes (#29610)	work	9
+7fb585d6d7	2026-12-22	fix(agent): distinguish idle sessions and correct tool and workbench states (#29622)	ui,chat,stream,context,work	60
+ac1ec941bc	2026-12-22	fix(work): keep Work filters submenu inside narrow standalone windows (fixes #29616) (#29626)	ui,chat	2
+48403a5569	2026-12-22	chore(agent-runtime): prepare 34 runtime packages for public npm release (#29635)	work,portability-security,packaging-deps	73
+f18662135d	2026-12-22	test(e2e): drop Exa web-search check from tool settings case (#29611)		2
+f5bf03abfc	2026-12-22	test(e2e): fit detached Archive smoke height to display work area (#29607)		1
+39392c9f91	2026-12-22	fix(chat-tools): prevent accidental header selection and show full commands on expand (#29637)	ui,chat	11
+03f3d58ca5	2026-12-22	feat(provider-registry): add Claude Opus 5.6 and Sonnet 5.6 (#29636)	provider,reasoning	9
+ec595b2d5d	2026-12-22	chore: version packages (#29638)	provider,work,packaging-deps	72
+de00286b96	2026-12-22	feat(provider): add the Qwen Token Plan provider preset (#23261)	avatar,chat,provider,context	45
+36948a1ead	2026-12-22	fix(redaction): keep URL masking within serialized JSON fields (#29586)		2
+bda0380c99	2026-12-22	fix(date-time-picker): drop hidden seconds when entering time directly (#29625)	ui	4
+7e8f864612	2026-12-22	fix(vcs): list HTTP in Git repository URL help (fixes #28919) (#28927)	skills	19
+93fb57436d	2026-12-22	fix(skills): lock skill list toggle while parent plugin unavailable (#29658)	ui,skills	4
+b8b9b084ab	2026-12-22	fix(pi-durable): recognize copied CherryIN providers for empty signatures (#29641)	chat,work	2
+a67b139725	2026-12-22	test(chat-tools): update disclosure test fixtures for the command preview (#29648)	ui,chat	2
+dc05a7dfee	2026-12-22	feat(pi-durable): resume the owning reply after background Bash completes (#29631)	chat,work,notifications,packaging-deps	44
+daa33b6e1e	2026-12-22	fix(composer): align notice banners and workspace tray width with composer (#29664)	ui,chat,provider,image	7
+bfd2ec9c8a	2026-12-22	feat(usage): unify local agent usage, move entry to Settings, and add spreadsheet export (#29187)	ui,chat,provider,stream,work,image	68
+584bb21018	2026-12-22	fix(composer): restore question and tool approval shortcuts in active conversations (#28995)	ui,chat	5
+34900472d5	2026-12-22	chore(claude-code): upgrade agent SDK to 0.3.355 (#29655)	chat,work,packaging-deps	9
+34356429bf	2026-12-22	chore: version packages (#29668)	provider,context,work,packaging-deps	6
+ae43b9e294	2026-12-22	fix(agent-sessions): hide trailing agent icon when row actions reveal on hover (#29666)	ui	2
+afd200cecf	2026-12-22	fix(claude-code): style download status banner as a bordered card with error icon (#29667)	ui,work	2
+07f99c17a7	2026-12-22	fix(model-selection): block chat sends with models that cannot chat (#23558)	ui,chat,provider,context	33
+ae23b5ba71	2026-12-22	fix(mcp): reinitialize expired remote HTTP sessions on 404 health probe (#29640)	chat	4
+e1c23e1539	2026-12-22	feat(model-selector): let users reorder pinned models (#29639)	ui	15
+27491a45bf	2026-12-22	fix(agent-ui): restore approval shortcuts and simplify tool output (#29656)	ui,chat,reasoning,work,skills	55
+a9d1b53346	2026-12-22	fix(scheduled-tasks): clarify the linked session button label	ui	19
+c204dd4ffb	2026-12-22	fix(agent-sessions): keep list controls with sessions and localize grouped timestamps	ui,chat	28
+1e413a8124	2026-12-22	fix(plugin-vcs): use localized agent term in Chinese Git plugin copy (#29674)	skills	2
+c3107199ae	2026-12-22	fix(renderer): remove redundant tooltips from common icon buttons (#29676)	ui,chat,context	12
+558e385bd0	2026-12-22	feat(agent-workbench): pin conversation in maximized tab groups	ui,chat,context	9
+0606b2944b	2026-12-22	fix(models): remove row-level web-search settings icon from ModelSelector (#29677)	ui	2
+98c1f48270	2026-12-22	fix(tool-schema): drop the empty additionalProperties our tool conversion invents (#23749)	chat	2
+22817d86ee	2026-12-22	fix(agent-workbench): reveal launcher single-key hints only while Command/Ctrl is held (#29665)	ui	5
+6df8555aaa	2026-12-22	fix(knowledge): keep focused item visible when list rows wrap (#29646) (#29657)	ui	3
+1378243fae	2026-12-22	fix(chat-tools): preserve action labels beside long file paths (fixes #28937) (#28948)	ui,chat	2
+f019232838	2026-12-22	fix(agent-workbench): allow opening right workbench from non-workbench right panels (#29679)	ui,context	3
+4333cd8670	2026-12-22	fix(agent-workbench): keep panel toggles in the conversation toolbar	ui	4
+009587712a	2026-12-22	fix(icons): correct OpenAI GPT-6 Solar icon fallback (fixes #28843) (#28853)		2
+b72c497895	2026-12-22	fix(i18n): localize Agent runtime hint in Greek and Thai (fixes #28823) (#28832)		3
+b132d5ec2e	2026-12-22	fix(agent-chat): remove duplicate project opener and guide users to Overview	ui,work	29
+48074d0fcb	2026-12-22	fix(cherry-cloud): start account-read budgets at the head of the queue (#29588)	ui,chat	9
+eb36a6f388	2026-12-22	fix(topic-naming): localize conversation naming failure toasts (#29687)	ui,chat	8
+66c3d89896	2026-12-22	feat(sidebar): slim default pins and unpin Phone Remote (#29688)	skills	27
+b09443fd15	2026-12-22	fix(i18n): consolidate QA copy and wording fixes (#29695)	ui,chat,skills	55
+6f5d5d042c	2026-12-22	fix(agent-overview): omit shortcuts already visible in the workbench	ui	2
+09d17c7ebe	2026-12-22	fix(agent-tools): localize the Enter Plan Mode tool header (#29686)	ui,chat	20
+537f02413b	2026-12-22	feat(sidebar): use the Unplug icon for Extensions (#29685)	ui,provider	3
+63445642b7	2026-12-22	fix(scheduled-tasks): show failed run causes in the interface language (#29684)	ui	6
+b876af8427	2026-12-22	feat(agent-avatar): give agents random and ID-derived default avatars (#29689)	ui,avatar,chat,work,image,notifications	38
+8df00446e9	2026-12-22	fix(provider): restore OpenAI Codex prompt cache affinity (#29629)	chat,provider,stream,context,work,packaging-deps	33
+2baec3490b	2026-12-22	chore: version packages (#29697)	avatar,packaging-deps	3
+81a9b683b8	2026-12-22	fix(ai-sdk): reject adaptive thinking envelopes that carry budget_tokens (#23750)	chat,provider	26
+9381b66cc2	2026-12-22	fix(terminal): recover execution capacity after confirmed scope cleanup		17
+da40de8c84	2026-12-22	fix(renderer-toast): restore operation titles for naming failures		2
+974c3876b3	2026-12-22	fix(claude-code): deny Read of PDFs when the connection cannot take documents (#23745)	chat,work	8
+5db7b71da6	2026-12-23	fix(openclaw): preserve existing gateway auth token during config sync (#29660)	work	4
+d577897a69	2026-12-23	fix(agent-sessions): preserve other sessions when reusing a task (#29323)	ui,chat,work	4
+6e64aa8397	2026-12-23	chore: version packages (#29705)	work,packaging-deps	3
+5daf91b221	2026-12-23	fix(extensions): scope empty scan results to the selected category (#28187)	ui,skills	2
+d87483711c	2026-12-23	feat(i18n): check renderer literal translation key coverage in i18n:check (#29723)		23
+5f1a208449	2026-12-23	chore(toolchain): upgrade TypeScript to 7.1.2 and tsrs to 7.1.0 with fast checks	avatar,chat,provider,work,skills,artifacts,web-search,packaging-deps	55
+1cda714d1c	2026-12-23	test(agent-chat): find the active sidebar toggle outside the artifact pane	ui,artifacts	1
+0a0822b0f8	2026-12-23	fix(toolchain): keep Oxlint on the pinned tsgolint backend		1
+d112a927bb	2026-12-23	perf(search): size the first search chunk to the requested page (#29724)		2
+71f08143b1	2026-12-23	hotfix(telegram): restore packaged channel setup and log underlying error causes (#29715)	chat	8
+305ef00d7c	2026-12-23	hotfix(extensions): move agent management to My Extensions (#29717)	ui,chat,provider,skills	33
+4719da1873	2026-12-23	perf(agent-session): skip task plan sync while tool input streams (#29727)	chat,work	2
+93a0fae07b	2026-12-23	fix(agent-orphan-sweep): require UUID tokens, preserve clean contexts on crash reconcile, and log removed paths (#29731)	chat,work	8
+5a9c67eef3	2026-12-23	hotfix(agent-runtime): omit compaction summaries and meta entries from dialogue projection (#29739)	work	9
+413bf2a21f	2026-12-23	hotfix(process-env): sanitize NUL bytes at preboot and spawn boundaries (#29729)	chat,work,portability-security	17
+66236613a8	2026-12-23	hotfix(pi-durable): stop repeated reconnects and defer archived child loading (#29742)	chat,work	11
+45634f8eb7	2026-12-23	hotfix(i18n): restore finished_tasks and add terminal/shell_task builtin tool keys (#29719)	ui,work	20
+a67447a5da	2026-12-23	fix(release): skip malformed hotfix notes without blocking backports (#29748)	skills,portability-security	5
+7c10a36001	2026-12-23	hotfix(markdown): fall back to input tree when harden returns undefined (#29720)	ui,skills,artifacts	4
+fef3a47042	2026-12-23	fix(pi-durable): bound edit results for oversized lines (#29673)	ui,chat,work,skills,packaging-deps	60
+701bc95757	2026-12-23	hotfix(agent-runtime-claude-code): guard active turns against unowned and coalesced empty results (#29743)	chat,work	6
+6c499a0883	2026-12-23	hotfix(chat): align the thinking indicator with other progress labels (#29749)	ui,chat,stream	3
+db445c9f93	2026-12-23	fix(models): keep pinned models in provider list and preserve scroll position (#29678)	ui	5
+9d12e2d5e6	2026-12-23	fix(local-agents): support generic in-place CLI upgrades (#29762)	ui,work	32
+fe224b713c	2026-12-23	chore(release): sync v2.2.11 metadata (#29753)	portability-security,packaging-deps	4
+65ab824258	2026-12-23	fix(tooltips): suppress redundant hover hints (#29775)	ui,minimal-mode,chat,provider,context,work,skills,artifacts,web-search,image,notifications	146
+fec9ef835e	2026-12-23	fix(browser-panel): remove tabs closed by window.close() (#29779)	ui	3
+6b066fef48	2026-12-23	hotfix(ai-retry): honor developerRole dialect and expand developer-role fallback (#29725)	chat	14
+6e4a8fbf7b	2026-12-23	fix(responses): harden Responses API stream, error, and gateway compatibility (#29741)	chat,provider,stream,packaging-deps	26
+3a7866a243	2026-12-23	chore: version packages (#29771)	work,packaging-deps	66
+c01183e9d2	2026-12-23	fix(computer-use): update to 0.4.2 to prevent macOS permission window memory growth (#29752)	packaging-deps	3
+987a87e70e	2026-12-23	ci(plugin-release): publish reviewed plugins via npm trusted publishing (#28678)	skills,portability-security	11
+f302386e44	2026-12-23	feat(plugin-download): verify npm tarballs against the signed catalog (#28690)	skills	4
+49d0cfda88	2026-12-23	test(ai-retry): verify developer role fallback through Cherry consumers (#29783)	chat,skills	6
+c1b4abd0ca	2026-12-23	fix(api-gateway): restore and harden local Claude auto-mode classifier (#29734)	chat,stream,work	21
+5e630b06a5	2026-12-23	feat(provider-registry): add Gemini Helium to the Gemini API (#28827)	chat,provider,reasoning	10
+0e1add1dce	2026-12-23	fix(agent-workbench): hide unconfirmed terminal cleanup prompts	ui,provider,context	31
+a9438e037a	2026-12-23	fix(agent-sessions): only inherit workspaces from project-aware actions (#29792)	ui	7
+3316b72275	2026-12-23	fix(file-watcher): fall back to polling for EISDIR on Windows and preserve watcher errno (#29795)		7
+de09b404e0	2026-12-23	fix(tool-timeline): show filenames, edit ranges and verified write counts (#29787)	ui,chat,work,portability-security	36
+5d214aac92	2026-12-23	fix(composer): preserve drafts when Enter finds no MCP server (#29789)	ui,chat	2
+1a9030d8e2	2026-12-23	feat(provider): gzip-compress CherryIN and Cherry Cloud request bodies (#29760)	chat,provider	8
+141ab5f6d7	2026-12-23	fix(tool-schema): strip non-portable patterns in dependency schemas (#29595)	chat	2
+6cdb1764f4	2026-12-23	fix(ai-sdk): apply no-think suffix to copied OVMS providers (#29530)	chat	2
+308b3e9770	2026-12-23	fix(mcp): reject disabled tools without requesting approval (#29320)	chat	3
+68383b660b	2026-12-23	fix(ai-provider): tolerate non-standard streaming tool_calls across providers (#29802)	chat,provider,stream,local-ai,packaging-deps	36
+356419c46a	2026-12-23	chore: version packages (#29809)	chat,provider,stream,work,packaging-deps	73
+b9c4f8068b	2026-12-23	fix(agent): apply the Context Management threshold to pi-durable sessions (#29805)	chat,context,work,portability-security	3
+475e94d51c	2026-12-23	fix(provider-registry): normalize listing suffixes for reasoning controls (#29555)	provider,reasoning	4
+e08bcfc215	2026-12-23	chore: version packages (#29810)	provider,reasoning,packaging-deps	3
+88b973548d	2026-12-23	fix(plugin-vcs): resolve default branch and upstream from full Git refs (#29587)	provider,skills	4
+467d5abb6a	2026-12-23	fix(gemini-schema): handle malformed resource ids without aborting turns (#28742)	chat	3
+231e8c1f36	2026-12-23	fix(file-storage): truncate deduplicated note names to filesystem limit (#29620)		3
+cbc8114d8d	2026-12-23	fix(telegram-channel): use non-zero draft_id and validate draft updates (#29804)	chat	2
+a5b77f615c	2026-12-23	fix(provider-preset): honor copied provider preset in enable_thinking gate (#29770)	provider,reasoning	2
+f47ed5acec	2026-12-23	feat(chat-process-group): refine live/completed folding, retry header, and motion (#29807)	ui,chat,provider,reasoning,stream,work,skills,artifacts	35
+2527339221	2026-12-23	fix(notes-directory): compare resolved paths in notes directory validation (#29513)		4
+4788f71569	2026-12-23	fix(agent-workspace): keep provisioning preview layout and completion marker (#29813)	ui,work,image	7
+6dfc997a3b	2026-12-23	chore(toolchain): migrate type-aware Oxlint checks to tsrs-lint (#29730)	ui,chat,provider,stream,context,memory,work,skills,artifacts,web-search,image,packaging-deps	125
+930c83e219	2026-12-23	feat(github): support admin override for blocked PR merges (#29819)	skills	29
+14e1e22686	2026-12-23	fix(ai-sdk): account for default Anthropic thinking budget when computing maxOutputTokens (#29818)	chat	2
+3b89a4bc4a	2026-12-23	fix(agent-sessions): share one trailing slot for hints and row actions (#29821)	ui,chat	5
+03e888d8e9	2026-12-23	fix(provider-registry): reject day 00 in model date snapshot suffix (#29822)	provider	2
+c3568fabfa	2026-12-23	fix(test-fixtures): restore lint and type checks for agent and GitHub tests	ui,work,skills	2
+bebd19a269	2026-12-23	fix(chat-ui): align conversation controls and improve scheduled task history and report navigation (#29781)	ui,avatar,chat,context,work,skills,image	44
+2e42848b85	2026-12-23	feat(avatar-picker): add an Upload tab and custom avatar colors (#29791)	ui,avatar,chat,image,packaging-deps	43
+dcbd91b5de	2026-12-23	fix(agent-create): drop the runtime hint and shorten over-explained copy (#29797)	ui	25
+ba85505c14	2026-12-23	fix(utils): handle truncated PE optional header in signature check (#29831)	portability-security	2
+04283d6d5c	2026-12-23	fix(agent-workbench): align agent control status and terminal handover (#29830)	ui,avatar,context,image	28
+2fe97ac506	2026-12-23	fix(model-selector): keep the pinned star fully yellow (#29828)	ui	1
+ef059b5039	2026-12-23	fix(cherry-support-seeder): keep Cherry Assistant as the first-entry agent (#29817)		2
+470cccd9e3	2026-12-23	fix(message-tokens): keep the token card summary pinned while details scroll (#29827)	ui,chat,context	1
+48b2e3c860	2026-12-23	fix(terminal): preserve Windows scope cleanup confirmation (#29811)		7
+73f78c7fe9	2026-12-23	fix(model-retry): handle namespaced reasoning ids and flat 400 token rejections (#29736)	chat,provider,reasoning,context	7
+71bb381568	2026-12-23	fix(pi-gateway): log cause stack for failed model requests (#29801)	chat,work	6
+d852b028b7	2026-12-23	fix(knowledge): reuse stored vectors when reindexing an item (#29790)	ui	64
+e9506bde77	2026-12-23	feat(local-model): integrate local chat models, hardware-aware catalog, resumable downloads, and library UI (#29761)	ui,avatar,chat,provider,reasoning,stream,memory,local-ai,skills,artifacts,image,portability-security,packaging-deps	267
+70feee346a	2026-12-23	fix(local-model): harden llama-server reuse, abort cleanup, and response parsing (#29836)	chat,local-ai	2
+44de8393ae	2026-12-23	chore: version packages (#29832)	avatar,chat,provider,reasoning,context,local-ai,portability-security,packaging-deps	12
+59d803ff9b	2026-12-23	fix(agent-notes): remove the stale proposed phone remote note (#29769)		3
+d6b540da93	2026-12-23	fix(ai-replay): preserve DeepSeek reasoning replay across Anthropic, Responses, and Chat routes (#29744)	ui,chat,provider,reasoning,stream,context,work,skills,packaging-deps	31
+4ab7785d55	2026-12-23	fix(pe-signature): read PE headers beyond the 512-byte DOS stub (#29837)	portability-security	2
+2af282a466	2026-12-24	feat(chat-messages): compact live process groups with latest-row preview and preference (#29826)	ui,chat,reasoning,stream	42
+1137f42ce7	2026-12-24	fix(agent-sessions): keep status badges aligned before agent avatars (#29806)	ui,chat	7
+846892df0c	2026-12-24	fix(plugin-settings): localize built-in names and align plugin list and detail views (#29838)	ui,skills	23
+f53c9b5716	2026-12-24	fix(search): preserve email autolink brackets only for bracketed queries (#29800)		3
+2b777baf5a	2026-12-24	fix(pe-signature): return false for unknown optional header magic (#29839)	portability-security	2
+494927f907	2026-12-24	docs(agent-notes): propose client routing for Cherry Cloud Auto (#28329)		6
+4f04b08914	2026-12-24	docs(agent-runtime): specify lightweight Claude delivery and native Pi RPC (#29661)		3
+44a1b1907d	2026-12-24	feat(agent-runtime): support native Pi RPC and ship Claude without platform binaries (#29669)	chat,work,skills,packaging-deps	49
+168f7d71c1	2026-12-24	docs(agent-runtime): specify resource placement and lease ownership (#29708)		3
+422c06c95c	2026-12-24	feat(agent-runtime): add scoped resource leases and opt-in ACP sharing (#29710)	work	17
+6101b940bb	2026-12-24	docs(agent-runtime): specify harness resource lease migration (#29782)		3
+b991352064	2026-12-24	feat(agent-runtime): adopt harness leases and route shared Codex threads (#29785)	chat,work	31
+e3c8a83b8a	2026-12-24	docs(agent-runtime): specify compatible desktop process sharing (#29796)		3
+c264ae073d	2026-12-24	feat(agent-runtime): share compatible desktop Codex and ACP processes (#29798)	chat,work	33
+0a40a543fb	2026-12-24	feat(provider-settings): show providers as independent rows in Model Services (#29829)	ui,provider	30
+f2f542ab09	2026-12-24	chore: version packages (#29848)	work,packaging-deps	72
+9ea48dca73	2026-12-24	fix(github-plugin): classify execFile timeouts as timedOut (#29845)	skills	3
+4f609ed08e	2026-12-24	fix(chat-messages): stop avatar animation after interrupted turns (#29851)	ui,avatar,chat	4
+3279a7596f	2026-12-24	fix(scheduled-tasks): format dates in the interface language (#29849)	ui,chat	14
+0d2e364d19	2026-12-24	fix(mcp): refresh event subscriptions after server changes and KeepAlive resume (#29857)	ui	4
+f1daa11a1b	2026-12-24	feat(chat-messages): add a setting to hide message headers (#28861)	ui,chat,provider,reasoning,local-ai,skills,portability-security	43
+b11a55d8e6	2026-12-24	fix(terminal): decode UTF-8 incrementally and isolate per-source output matcher buffers (#29860)	chat	2
+ad87847f83	2026-12-24	fix(network-probes): keep digit-bearing Chromium error codes intact (#29850)		2
+c46bf820ea	2026-12-24	feat(chat): name the assistant in the top bar when headers are hidden (#29846)	ui,chat	37
+6f6c06a822	2026-12-24	docs(agent-runtime): specify unified runtime opening and verified capabilities (#29862)		3
+06f1ede0ae	2026-12-24	feat(agent-runtime): unify runtime open contract and verified capabilities (#29863)	chat,work	48
+c188fcfecb	2026-12-24	refactor(agent-runtime-acp): decouple session events from desktop naming (#29865)	chat,work	22
+60ec0721ea	2026-12-24	fix(plugin-vcs): reject HEAD as clone branch name (#29866)	skills	2
+277b8e0d27	2026-12-24	fix(chat): abort and drain in-flight streams before clearing topic messages (#29861)	chat,stream	3
+8aeb57a077	2026-12-24	fix(chat-renderer): isolate message updates and stop redundant animation work (#29870)	ui,chat,provider,reasoning,stream,work,artifacts,web-search,image,portability-security,packaging-deps	83
+432d7599af	2026-12-24	fix(agent-workbench): use prefixed file icons in workbench tabs (#29871)	ui	2
+82e547bd0f	2026-12-24	fix(terminal): release completed output captures under budget (#29876)		8
+a51ce209d1	2026-12-24	fix(shortcut): ignore inherited object keys in token lookup (#29873)		2
+7e350c0245	2026-12-24	feat(notification): decouple notification center from OS delivery (#29868)	ui,notifications	14
+c7a0a43241	2026-12-24	feat(agent-sessions): add create project action to project section header (#29878)	ui	2
+916aad3f47	2026-12-24	fix(agent-ui): align Pi shell task tool rows with shell styling (#29879)	ui,chat	5
+7a3d6c12b9	2026-12-24	test(e2e): smoke coverage for scheduled-tasks conversation visibility and in-place report (feat #29388) (#29765)		1
+3293adc033	2026-12-24	feat(minimal-mode): add experimental Work and Chat workspace (#21053)	ui,minimal-mode,chat,provider,stream,context,work,artifacts,notifications	193
+13f23f6a35	2026-12-24	fix(provider-registry): match amd-890m-64g local model profile on linux (#29904)	chat,provider,local-ai	4
+887ca50bcc	2026-12-24	fix(local-model): align settings header, toolbar, and model groups (#29903)	ui,local-ai	1
+7bf3ee713d	2026-12-24	feat(provider-registry): support Hunyuan 4.1 Flash (#29906)	provider	5
+9fe310f73c	2026-12-24	docs(agent-notes): propose silent sign-in adoption of the Cloud default model (#29766)		3
+38c8372ee1	2026-12-24	feat(onboarding): gate the first-run login experiment on consent (#28399)	ui,chat,provider,stream,work,packaging-deps	34
+a8837dd437	2026-12-24	feat(cherry-cloud): adopt the Cloud default model silently at sign-in instead of plan activation (#29767)	ui	28
+bb10dfc85a	2026-12-24	fix(agent-runtime-pi): restore declaration builds on Windows (#29912)	work	2
+8db8b1a9cb	2026-12-24	feat(plugin-vcs): add worktree session defaults (#29882)	ui,chat,work,skills,image	51
+5da44b4d6a	2026-12-24	fix(cherry-cloud): recover a token refresh whose response was lost (#28379)		1
+bf4d1633fd	2026-12-24	fix(github-plugin): handle stdin errors when gh exits early (#29911)	skills	2
+f5e5d4612f	2026-12-24	fix(plugin-vcs): classify git run timeouts as timedOut (#29905)	skills	2
+616a00b8ab	2026-12-24	fix(ci): run Nightly CI Repair in full access mode		1
+910d1bdfdb	2026-12-24	fix(resource-catalog): keep auto-created agents in smart approval mode (#29914)	ui	5
+6a83bf5894	2026-12-24	fix(local-model): project runtime selectableEfforts for local chat models (#29915)		2
+daa37d7db5	2026-12-24	feat(tool-timeline): show source chips for batched web fetch (#29916)	ui,chat	2
+4a9a828404	2026-12-24	fix(download-filename): parse RFC 5987 language tags in Content-Disposition (#29918)		2
+2b6c22bccf	2026-12-24	feat(icons): use pen edit icon for new conversation actions (#29922)	ui	1
+7f02be1e6a	2026-12-24	fix(agent-diff): align changes panel styles and dedupe Git diff entry (#29907)	ui,skills	36
+e98eb1c887	2026-12-24	fix(gemini): ignore inherited keys in aggregator lookup (#29902)		2
+7dbea02fdb	2026-12-24	fix(agent-composer): preserve newer drafts across stale unmounts (#29921)	ui,chat,image	7
+9ee486ff3c	2026-12-24	feat(agent-commentary): support message phases and progress commentary guidance (#29923)	ui,chat	38
+3625b7d953	2026-12-24	fix(search-snippet): keep surrogate pairs intact in snippets (#29898)		2
+c87d98888e	2026-12-24	fix(provider-endpoint): recognize scheme-less and uppercase base URLs (#29892)	provider	2
+58086badad	2026-12-24	fix(agent-session): refine cross-session delivery presentation (#29883)	ui,chat,stream,work	26
+fe09ac5da4	2026-12-24	chore(release): prepare v2.2.12	portability-security,packaging-deps	4
+e60f277553	2026-12-24	fix(plugin-sdk): keep agent UI boundary comment domain-neutral	skills	1
+45184eb742	2026-12-24	test(local-agent-auth): stop shared service after lifecycle suite		1
+ec58214cca	2026-12-24	fix(release): backport #29992 to v2.2.12 (#29994)	ui,chat,portability-security,packaging-deps	6
+679f23f717	2026-12-25	fix(release): backport #29978 to v2.2.12 (#29995)	ui,chat,context,work,skills,artifacts,image,portability-security,packaging-deps	27
+5c51ada9aa	2026-12-25	fix(release): backport #29884 to v2.2.12 (#30005)	ui,chat,skills,portability-security,packaging-deps	23
+746cee5fb4	2026-12-25	fix(release): backport #29993 to v2.2.12 (#30010)	ui,chat,portability-security,packaging-deps	5
+b6ec748f18	2026-12-25	fix(release): backport #30013 to v2.2.12 (#30014)	ui,work,portability-security,packaging-deps	22
+f6cde83d22	2026-12-25	fix(release): backport #30016 to v2.2.12 (#30021)	skills,image,portability-security,packaging-deps	4
+135e0255ad	2026-12-25	fix(release): backport #30022 to v2.2.12 (#30025)	ui,work,skills,image,portability-security,packaging-deps	15
+b9bd28ebee	2026-12-25	fix(release): backport #30015 to v2.2.12 (#30027)	ui,chat,stream,context,work,image,portability-security,packaging-deps	30
+2f3970923f	2026-12-25	fix(release): backport #30019 to v2.2.12 (#30028)	work	2
+8d5deccc66	2026-12-25	test(plugin-sdk): ignore comments in core plugin boundary guard	skills	1
+fc17a0fd80	2026-12-25	fix(release): backport #30020 to v2.2.12 (#30030)	ui,chat,stream,portability-security,packaging-deps	14
+deda30a29b	2026-12-25	fix(packaging): retry macOS signing on timestamp failures		3
+ca6f0a0005	2026-12-25	fix(release): backport #30042 to v2.2.12 (#30043)	ui,chat,stream,portability-security,packaging-deps	43
+16cf6b2f6b	2026-12-25	fix(release): backport #30052 to v2.2.12 (#30054)	ui,chat,context,portability-security,packaging-deps	12
+05501a5595	2026-12-25	fix(release): backport #30060 to v2.2.12 (#30062)	portability-security,packaging-deps	9
+8d3ced8d9d	2026-12-25	fix(release): backport #30011 to v2.2.12 (#30063)	ui,chat,provider,memory,local-ai,artifacts,portability-security	134
+60e43b9b73	2026-12-24	fix(release): backport #30093 to v2.2.12 (#30096)	chat,local-ai,portability-security	4
+ae6a5370f5	2026-12-25	fix(release): backport #30061 to v2.2.12 (#30094)	ui,chat,portability-security,packaging-deps	10
+895600d376	2026-12-25	fix(release): backport #30064 to v2.2.12 (#30099)	ui,chat,stream,portability-security,packaging-deps	16
+bdd606062d	2026-12-25	fix(release): backport #30098 to v2.2.12 (#30107)	ui,chat,stream,portability-security,packaging-deps	8
+10478bdace	2026-12-25	fix(release): backport #30106 to v2.2.12 (#30108)	ui,chat,provider,context,portability-security,packaging-deps	17
+b51a663a59	2026-12-25	fix(release): backport #30068 to v2.2.12 (#30118)	chat,local-ai	1
+ce790f7e6a	2026-12-25	fix(release): backport #30121 to v2.2.12 (#30124)	ui,chat,stream,portability-security,packaging-deps	14
+0b3966abe4	2026-12-25	fix(release): backport #30126 to v2.2.12 (#30128)	ui,chat	7
+3dc9d75de0	2026-12-25	fix(test): await GitHub workspace source draft updates (#30133)	skills	1
+2b39560c53	2026-12-25	fix(release): backport #30041 to v2.2.12 (#30145)	ui,chat,reasoning,context,portability-security,packaging-deps	40
+2362568e88	2026-12-25	fix(release): backport #29991 to v2.2.12 (#30146)	ui,chat,portability-security,packaging-deps	7
+636418f98d	2026-12-25	fix(release): backport #30006 to v2.2.12 (#30153)	ui,chat,provider,stream,context,memory,local-ai,work,skills,artifacts,portability-security,packaging-deps	144
+d056de3eca	2026-12-25	fix(release): backport #30132 to v2.2.12 (#30154)	ui,chat,provider,memory,local-ai,skills,artifacts,portability-security,packaging-deps	49
+947ccd131c	2026-12-25	fix(release): backport #30152 to v2.2.12 (#30167)	ui,chat,portability-security,packaging-deps	10
