@@ -21,7 +21,9 @@ El usuario puede:
 - recuperar el acceso desde el estado bloqueado con la Recovery Key, sin la contraseña anterior;
 - configurar el bloqueo automático por inactividad (5, 15, 30, 60 minutos o nunca; predeterminado
   15) y conservar el bloqueo manual;
-- exportar y restaurar respaldos cifrados con una contraseña de respaldo independiente.
+- exportar y restaurar respaldos cifrados con una contraseña de respaldo independiente;
+- restablecer selectivamente el almacén cuando se perdió la contraseña maestra y también la
+  Recovery Key, con confirmación explícita y respaldo cifrado del almacén anterior (CS-FINAL-004).
 
 Archivos principales:
 
@@ -199,6 +201,13 @@ DPAPI se conserva solo para elementos heredados aún no migrados).
 - `credential_vault.export_backup({password})`, `credential_vault.list_backups` y
   `credential_vault.restore_backup({fileName, password})`: respaldos cifrados independientes;
   restaurar requiere el vault desbloqueado.
+- `credential_vault.reset({newPassword, confirmation})`: restablecimiento explícito disponible
+  con el almacén bloqueado o desbloqueado. Exige la frase localizada (`RESTABLECER VAULT` /
+  `RESET VAULT`), usa una operación exclusiva fail-closed (`VAULT_BUSY`), crea un snapshot
+  atómico del almacén anterior y de sus dependencias antes de reemplazar `vault.json`, genera una
+  Recovery Key nueva y devuelve el estado desbloqueado y la clave una sola vez. La recuperación
+  técnica del snapshot anterior se realiza con `restoreCredentialVaultResetSnapshot(snapshotId,
+  oldPassword)` (prueba la contraseña original contra el vault archivado antes de modificar).
 
 El panel muestra estado; formularios de inicializar (con opción de generar Recovery Key), desbloquear
 y recuperar con **¿Olvidaste tu contraseña?**; botón de bloqueo manual; cambio de contraseña con
@@ -238,6 +247,44 @@ Procedimientos de recuperación:
   mover con la carpeta portable. Los elementos heredados que aún dependan de `safeStorage` deben
   migrarse en el equipo original antes de mover la carpeta. La opción de recordar contraseña en el
   equipo no se transfiere.
+
+### 7.1 Restablecimiento selectivo del almacén (CS-FINAL-004)
+
+Disponible en **Configuración → General → Almacén de credenciales → Restablecer almacén de
+credenciales**, incluso cuando el almacén está bloqueado. El diálogo explica las consecuencias,
+solicita la frase `RESTABLECER VAULT` (es-MX; `RESET VAULT` en inglés) y, si el almacén está
+desbloqueado, ofrece antes la exportación de respaldo cifrado; la exportación TASTE permanece en
+Configuración → Información personal. Al confirmar se crea una contraseña maestra nueva y una
+Recovery Key nueva, mostrada una sola vez. No se usan contraseñas universales ni puertas traseras y
+no se debilita el cifrado.
+
+Antes de reemplazar el vault activo se crea un snapshot atómico e irrepetible en
+`chatsy-data/credentials/vault-resets/<snapshot-id>/` (junto a `vault.json`, por lo que viaja con
+la carpeta portable), con `manifest.json` (hashes y conteos, sin secretos), `vault/vault.json`,
+`vault/remembered-key.bin` (si existía), `vault/vault-settings.json`, `taste/` (almacén TASTE
+anterior completo), `data/vault-database-secrets.json` (solo valores aún cifrados: proveedores,
+preferencias sensibles, agentes, plugins; nunca texto plano heredado) y `files/` (OAuth MCP, token
+Copilot e identidad remota cifrados). Un journal en `credentials/vault-reset-journal.json` permite
+que `recoverPendingVaultReset()` complete la limpieza si el proceso se interrumpe después de
+instalar el vault nuevo.
+
+Se conservan conversaciones, historial, asistentes, metadatos de modelos/proveedores, archivos,
+bases de conocimiento, configuración no sensible de WORK/ACP/CLI y preferencias visuales. Se
+invalidan la DEK anterior, la contraseña recordada y las copias activas de credenciales cifradas
+de proveedores, preferencias sensibles, agentes, plugins, OAuth MCP, Copilot e identidad remota
+(las conexiones remotas y cachés locales se invalidan). **TASTE ENGINE depende de la DEK
+anterior:** su almacén no se elimina ni se abre con la nueva DEK; se archiva en el snapshot y el
+vault nuevo inicia un almacén TASTE vacío. Un respaldo TASTE portable compatible exportado antes
+puede importarse después; para abrir el almacén TASTE antiguo debe recuperarse el vault anterior
+con su contraseña original.
+
+Limitaciones: los secretos heredados que estuvieran en texto plano y nunca se sellaron no se
+guardan en el snapshot (se limpian de la copia activa y no son recuperables); la recuperación del
+snapshot anterior es un procedimiento técnico/asistido, no un botón de interfaz, y requiere la
+contraseña original (no la Recovery Key si no se recuerda la contraseña del archivo archivado);
+las copias solo pueden descifrarse con el vault anterior; no hay promesa de recuperación sin
+material criptográfico suficiente. Las credenciales de Cherry Account/cookies de navegador no
+dependen de esta DEK y no forman parte del restablecimiento.
 
 ## 8. TOTP / 2FAS (U07 diferido)
 
